@@ -67,7 +67,7 @@ export default function PreLanding() {
             transition={{ duration: exiting ? 0.6 : 1, delay: exiting ? 0.05 : 0.6 }}
             className="font-display font-bold text-4xl sm:text-6xl lg:text-8xl leading-[0.95] tracking-tight max-w-5xl mt-8 drop-shadow-[0_6px_30px_rgba(0,0,0,0.9)]"
           >
-            Experience culture and design{" "}
+            Experience culture{" "}
             <span className="italic font-medium gold-text">like never before.</span>
           </motion.h1>
 
@@ -77,7 +77,7 @@ export default function PreLanding() {
             transition={{ duration: exiting ? 0.5 : 1, delay: exiting ? 0.1 : 1 }}
             className="font-serif-it text-lg sm:text-2xl text-[#F5EFE6]/70 mt-8 max-w-2xl leading-relaxed"
           >
-            Are you ready for the tale of Indian history and culture?
+            Experience culture and design like never before.
           </motion.p>
 
           <motion.div
