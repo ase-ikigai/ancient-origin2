@@ -1,0 +1,112 @@
+{
+  "project_name": "Ancient Origin",
+  "theme": "Ancient Indian Temple Architecture x Dark Sleek Editorial Luxe",
+  "archetype": "ARCHETYPE 5: LUXURY & ANCIENT HERITAGE",
+  "instructions_to_main_agent": [
+    "You are building 'Ancient Origin' — a luxury e-commerce platform for Indian handwoven silk sarees (Banarasi, Mysore, Kanjeevaram, Chanderi, Paithani).",
+    "Implement the Yokai Reborn inspired landing layout: massive serif headings, subject/dancer overlapping typography, golden accent text, floating golden silk dust particles, minimal float navigation bar.",
+    "Implement the 3-step scroll story crossfade on the landing page hero: (1) Ruined ancient temple statue in moody dark stone, (2) Seamless crossfade as user scrolls into a graceful Odissi classical dancer in traditional pose, (3) Grand reveal of main titles: 'Tales of indian heritage, redefined.' and 'Sarees that speak for their own.'",
+    "Store catalog must include tabs: 'All', 'Fresh Arrivals', 'Clearance Sale', 'Out of Stock', and 'Other' (cotton t-shirts & contemporary heritage apparel). Provide price high-to-low sorting and regional origin filters (Varanasi, Mysore, Kanchipuram, Chanderi, Yeola).",
+    "Separate portals: Guest store browsing + Cart drawer + Guest checkout, Admin Dashboard (saree management CRUD, approval requests, manufacturer directory, order assignment & timeline track), Manufacturer Dashboard (submit sarees for approval, mark out of stock, assigned order acceptance, and posting status updates on the shared order timeline).",
+    "All interactive elements (buttons, inputs, tabs, filter pills, drawer toggles, status updates) MUST include role-based data-testid attributes in kebab-case."
+  ],
+  "typography": {
+    "google_fonts_url": "https://fonts.googleapis.com/css2?family=Cinzel:wght@400;600;700;800;900&family=Cormorant+Garamond:ital,wght@0,400;0,600;0,700;1,400&family=Manrope:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap",
+    "font_family_heading": "'Cinzel', 'Cormorant Garamond', serif",
+    "font_family_subheading": "'Cormorant Garamond', serif",
+    "font_family_body": "'Manrope', sans-serif",
+    "font_family_mono": "'JetBrains Mono', monospace",
+    "rules": [
+      "Headlines (H1/H2) must use 'Cinzel' with tight letter spacing (tracking-tight) and rich golden/champagne color.",
+      "Subtitles and quote highlights must use italicized 'Cormorant Garamond'.",
+      "Body text must use 'Manrope' for high legibility on dark slate backgrounds.",
+      "NEVER use Inter or Arial for headlines."
+    ]
+  },
+  "colors": {
+    "background_dark": "#0B0907",
+    "background_card": "#14110E",
+    "background_card_hover": "#1D1915",
+    "surface_glass": "rgba(20, 17, 14, 0.75)",
+    "primary_gold": "#D4AF37",
+    "gold_hover": "#F3E5AB",
+    "gold_subtle": "rgba(212, 175, 55, 0.15)",
+    "crimson_temple": "#8B1E1E",
+    "crimson_accent": "#B22222",
+    "ganga_dusk_flame": "#E06D3B",
+    "text_primary": "#F5EFE6",
+    "text_secondary": "#A89F91",
+    "text_muted": "#6E6558",
+    "border_gold": "rgba(212, 175, 55, 0.25)",
+    "border_subtle": "rgba(255, 255, 255, 0.08)"
+  },
+  "visual_enhancers": {
+    "texture": "Subtle stone grain / silk shimmer gradient background",
+    "borders": "1px solid rgba(212,175,55,0.2) with hover light bleed",
+    "glassmorphism": "backdrop-blur-xl bg-[#14110E]/80 border border-[#D4AF37]/20",
+    "shadows": "0 10px 40px -10px rgba(0, 0, 0, 0.8), 0 0 20px -5px rgba(212, 175, 55, 0.15)",
+    "particles": "Floating golden silk dust particles in hero and landing sections"
+  },
+  "image_urls": {
+    "ancient_temple_ruins": "https://images.pexels.com/photos/27719237/pexels-photo-27719237.jpeg?auto=compress&cs=tinysrgb&dpr=2&h=650&w=940",
+    "ancient_carvings": "https://images.pexels.com/photos/17659256/pexels-photo-17659256.jpeg?auto=compress&cs=tinysrgb&dpr=2&h=650&w=940",
+    "odissi_dancer_full": "https://images.pexels.com/photos/15678073/pexels-photo-15678073.jpeg?auto=compress&cs=tinysrgb&dpr=2&h=650&w=940",
+    "odissi_dancer_portrait": "https://images.pexels.com/photos/14090681/pexels-photo-14090681.jpeg?auto=compress&cs=tinysrgb&dpr=2&h=650&w=940",
+    "banarasi_gold_saree": "https://images.pexels.com/photos/38890438/pexels-photo-38890438.jpeg?auto=compress&cs=tinysrgb&dpr=2&h=650&w=940",
+    "orange_silk_saree": "https://images.pexels.com/photos/28943474/pexels-photo-28943474.jpeg?auto=compress&cs=tinysrgb&dpr=2&h=650&w=940",
+    "kanjeevaram_temple_saree": "https://images.unsplash.com/photo-1652111132299-ff1056c87b35?crop=entropy&cs=srgb&fm=jpg&q=85",
+    "ganga_aarti_dusk": "https://images.unsplash.com/photo-1463592177119-bab2a00f3ccb?crop=entropy&cs=srgb&fm=jpg&q=85"
+  },
+  "scroll_story_implementation_notes": {
+    "library": "framer-motion",
+    "structure": "Pin a 300vh viewport section using sticky position. Track useScroll progress (0 to 1).",
+    "stage_1_progress": "0.0 - 0.35: Ancient Temple Statue in ruins (dark monochrome stone, slow zoom in, opacity 1 to 0.2)",
+    "stage_2_progress": "0.30 - 0.70: Crossfade to Odissi Dancer in mudra pose (vibrant traditional attire, golden glow aura, opacity 0 to 1 to 0.4)",
+    "stage_3_progress": "0.65 - 1.00: Main Titles reveal ('Tales of indian heritage, redefined.' and 'Sarees that speak for their own.') with CTA button 'Explore Our Store'",
+    "parallax_elements": "Floating golden sparkle dust particles and decorative temple arch SVG vectors moving at differential Y speeds."
+  },
+  "key_components": [
+    {
+      "name": "FloatingHeader",
+      "style": "Glassmorphism dark container with gold border, brand logo 'ANCIENT ORIGIN', nav links (Heritage, Store, Origins, About Us), cart drawer trigger with item badge, and role switch pill (Guest / Admin / Manufacturer)."
+    },
+    {
+      "name": "ScrollStoryHero",
+      "style": "300vh sticky scroll sequence with crossfade layers (statue -> dancer -> main titles), floating particles, Yokai Reborn typography style."
+    },
+    {
+      "name": "RegionalOriginsStrip",
+      "style": "Interactive horizontal carousel / grid highlighting India's iconic silk regions: Banaras (UP), Kanchipuram (TN), Mysore (KA), Chanderi (MP), Paithani (MH) with heritage notes."
+    },
+    {
+      "name": "StoreSection",
+      "style": "Filter bar with tabs (All, Fresh Arrivals, Clearance Sale, Out of Stock, Other/Apparel), region selector pill buttons, price high-to-low sort toggle, search bar. Product cards featuring high-res imagery, gold foil badges, quick add-to-cart."
+    },
+    {
+      "name": "ProductDetailModal",
+      "style": "Dark modal with high-res saree zoom, fabric composition (100% Pure Mulberry Silk / Zari work), loom origin, craft history, add to cart & buy now buttons."
+    },
+    {
+      "name": "CartDrawer",
+      "style": "Slide-over drawer with item list, subtotal, shipping calculation, guest checkout form with address input and instant order placement."
+    },
+    {
+      "name": "AdminPortal",
+      "style": "Dashboard with analytics overview, Saree Inventory table (Add/Edit/Delete, set In Stock / Out of Stock status), Manufacturer approval queue for pending submitted sarees, Order Management tab to assign orders to manufacturers & post updates."
+    },
+    {
+      "name": "ManufacturerPortal",
+      "style": "Dashboard for weaver artisan units: Submit new saree listing with photo/price/description for Admin approval, toggle stock status, view assigned orders, post live timeline updates (e.g., 'Warping set', 'Gold Zari weaving in progress', 'Dispatched')."
+    },
+    {
+      "name": "OrderTimelineModal",
+      "style": "Shared visual timeline showing artisan updates with timestamps (Order Confirmed -> Silk Selection -> Loom Weaving -> Quality Inspection -> Shipped)."
+    }
+  ],
+  "UNIVERSAL_GUIDELINES_FOR_MAIN_AGENT": [
+    "Ensure dark mode is default with warm gold #D4AF37 and deep crimson #8B1E1E accents.",
+    "Do NOT use transparent dropdown backgrounds or plain unstyled selects.",
+    "All buttons must have subtle scale micro-interactions on hover/active (framer-motion whileHover={{ scale: 1.02 }} whileTap={{ scale: 0.98 }}).",
+    "All key interactive elements MUST include data-testid attributes (e.g. data-testid='explore-store-button', data-testid='saree-card', data-testid='cart-drawer-toggle', data-testid='filter-fresh-arrivals', data-testid='admin-saree-submit-button')."
+  ]
+}

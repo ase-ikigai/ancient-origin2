@@ -1,0 +1,35 @@
+import { createContext, useContext, useEffect, useState } from "react";
+import { api } from "@/lib/api";
+
+const AuthCtx = createContext(null);
+
+export function AuthProvider({ children }) {
+  const [user, setUser] = useState(null);
+
+  useEffect(() => {
+    if (!localStorage.getItem("ao_token")) {
+      setUser(false);
+      return;
+    }
+    api.get("/auth/me").then((r) => setUser(r.data)).catch(() => {
+      localStorage.removeItem("ao_token");
+      setUser(false);
+    });
+  }, []);
+
+  const login = async (email, password, role) => {
+    const { data } = await api.post("/auth/login", { email, password, role });
+    localStorage.setItem("ao_token", data.token);
+    setUser(data.user);
+    return data.user;
+  };
+
+  const logout = () => {
+    localStorage.removeItem("ao_token");
+    setUser(false);
+  };
+
+  return <AuthCtx.Provider value={{ user, login, logout }}>{children}</AuthCtx.Provider>;
+}
+
+export const useAuth = () => useContext(AuthCtx);
