@@ -3,6 +3,7 @@ import { BrowserRouter, Routes, Route, Navigate } from "react-router-dom";
 import { Toaster } from "sonner";
 import { AuthProvider } from "@/context/AuthContext";
 import { CartProvider } from "@/context/CartContext";
+import PreLanding from "@/pages/PreLanding";
 import Landing from "@/pages/Landing";
 import Store from "@/pages/Store";
 import ProductDetail from "@/pages/ProductDetail";
@@ -19,7 +20,8 @@ function App() {
         <CartProvider>
           <BrowserRouter>
             <Routes>
-              <Route path="/" element={<Landing />} />
+              <Route path="/" element={<PreLanding />} />
+              <Route path="/home" element={<Landing />} />
               <Route path="/store" element={<Store />} />
               <Route path="/saree/:id" element={<ProductDetail />} />
               <Route path="/checkout" element={<Checkout />} />
