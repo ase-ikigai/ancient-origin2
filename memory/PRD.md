@@ -16,7 +16,7 @@ Follow-up: Add ChatGPT AI integration -> user chose BOTH (shopper stylist chat +
 Shoppers (guest), Admin (store owner, vachhi3@gmail.com), Manufacturers/weavers
 
 ## Implemented (2026-10-16, iteration 2)
-- Scroll story: Nataraja (tandava) -> dancer's kajal eyes (matched to same dancer) -> zoom out to full dancer -> title; gold temple-arch frames, rotating mandala, maroon glow, side scripts
+- Scroll story: Nataraja (tandava) -> "Then there was the creation" (temple karana reliefs, Natya Shastra; eyes stage removed per user) -> zoom out to full dancer -> title; gold temple-arch frames, rotating mandala, maroon glow, side scripts
 - Headline font Bodoni Moda; header Admin / Manufacturer buttons (/login?role=...)
 - Checkout stepper Bag -> Delivery -> Payment -> Confirmed; Razorpay Standard Checkout code ready (create order + signature verify), auto-enabled when RAZORPAY_KEY_ID/SECRET set; until then 'pay on confirmation'
 - Live updates: customer LiveTracker (5s), portal LiveActivity feed + toasts + 5s badge polling

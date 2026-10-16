@@ -6,7 +6,7 @@ import { Embers } from "@/components/site/Embers";
 
 const IMG = "https://static.prod-images.emergentagent.com/jobs/55e8a073-484f-45a0-9ce0-724193ee87a9/images/";
 const NATARAJA = IMG + "57f12d36b81074e7c92028ed57169c05a2784e9357f7cfca51140a26eab8dc0f.jpeg";
-const EYES = IMG + "61c5be4b895dd463dc6acf6a95fd1f0b373ceb66e4cd83978ce4a19a054c3212.jpeg";
+const CREATION = IMG + "3734763d436ea761c974faeb73838c5395d4e6cef5b936ae4140fba52b37fc2d.jpeg";
 const DANCER = IMG + "50224b2b7050c9b5b7f64171c4cf786da7ab46cefb77efae40ccb4bb05349139.jpeg";
 
 function Mandala() {
@@ -47,7 +47,7 @@ function Arch({ src, alt, o, s, origin = "50% 50%", testid }) {
 
 function Chapter({ o, num, color = "#D4AF37", children, className }) {
   return (
-    <motion.div style={{ opacity: o }} className={`absolute px-6 ${className}`}>
+    <motion.div style={{ opacity: o }} className={`absolute px-6 drop-shadow-[0_2px_14px_rgba(0,0,0,1)] ${className}`}>
       <p className="text-[11px] uppercase tracking-[0.5em]" style={{ color }}>Chapter {num}</p>
       <p className="font-display italic text-3xl sm:text-5xl text-[#F5EFE6] mt-3 leading-tight">{children}</p>
     </motion.div>
@@ -60,7 +60,7 @@ export function ScrollStory() {
   const natO = useTransform(p, [0, 0.2, 0.3], [1, 1, 0]);
   const natS = useTransform(p, [0, 0.3], [1, 1.12]);
   const eyeO = useTransform(p, [0.22, 0.32, 0.44, 0.52], [0, 1, 1, 0]);
-  const eyeS = useTransform(p, [0.22, 0.52], [1.6, 2]);
+  const eyeS = useTransform(p, [0.22, 0.52], [1, 1.15]);
   const danO = useTransform(p, [0.44, 0.52, 0.8, 0.92], [0, 1, 1, 0.4]);
   const danS = useTransform(p, [0.46, 0.78], [3.4, 1]);
   const c1 = useTransform(p, [0, 0.12, 0.2], [1, 1, 0]);
@@ -78,23 +78,17 @@ export function ScrollStory() {
         <SideScript side="left" text="Tandava · Abhinaya · Nritta" />
         <SideScript side="right" text="Mysore · Banaras · Kanchipuram" />
         <Arch src={NATARAJA} alt="Nataraja in the cosmic tandava" o={natO} s={natS} origin="50% 45%" testid="story-nataraja" />
-        <motion.div style={{ opacity: eyeO }} className="absolute inset-0 grid place-items-center px-4" data-testid="story-eyes">
-          <div className="relative w-full max-w-6xl">
-            <div className="h-px bg-gradient-to-r from-transparent via-[#D4AF37] to-transparent" />
-            <div className="relative h-[34vh] sm:h-[42vh] overflow-hidden">
-              <motion.img src={EYES} alt="Kajal-lined eyes of a classical dancer" style={{ scale: eyeS, transformOrigin: "50% 41%" }} className="h-full w-full object-cover object-[50%_41%]" />
-              <div className="absolute inset-0 bg-[linear-gradient(90deg,#0B0907_0%,transparent_22%,transparent_78%,#0B0907_100%)]" />
-            </div>
-            <div className="h-px bg-gradient-to-r from-transparent via-[#D4AF37] to-transparent" />
-          </div>
-        </motion.div>
+        <Arch src={CREATION} alt="Ancient temple reliefs of the karana dance poses" o={eyeO} s={eyeS} origin="50% 60%" testid="story-creation" />
         <Arch src={DANCER} alt="Classical dancer in full pose" o={danO} s={danS} origin="52% 20%" testid="story-dancer" />
         <div className="absolute inset-0 bg-[radial-gradient(ellipse_at_center,transparent_45%,#0B0907_100%)]" />
         <div className="absolute inset-x-0 bottom-0 h-1/3 bg-gradient-to-t from-[#0B0907] to-transparent" />
         <Embers />
 
         <Chapter o={c1} num="I" className="inset-x-0 bottom-24 text-center">In the beginning, there was the dance.</Chapter>
-        <Chapter o={c2} num="II" color="#E06D3B" className="inset-x-0 bottom-20 text-center">Every story begins with a gaze.</Chapter>
+        <Chapter o={c2} num="II" color="#E06D3B" className="inset-x-0 bottom-20 text-center">
+          Then there was the creation.
+          <span className="block font-serif-it not-italic text-base sm:text-xl text-[#F5EFE6]/75 mt-3 max-w-2xl mx-auto">Sage Bharata wrote the Natya Shastra, and India carved its first dance into stone.</span>
+        </Chapter>
         <Chapter o={c3} num="III" className="left-0 md:left-10 bottom-24 max-w-md">And the whole of India moves with her.</Chapter>
 
         <motion.div style={{ opacity: titleO, y: titleY }} className="absolute inset-0 flex flex-col items-center justify-center text-center px-6">
