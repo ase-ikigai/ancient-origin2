@@ -1,0 +1,42 @@
+{
+  "summary": "Iteration 2 E2E. Backend: new pytest file test_iter2_payments_activity.py, 8 tests: payments config disabled, verify returns 400, pay_later order + track, validation, /activity auth, full live flow assign->accept->Weaving->confirm->track, no regression on older confirms, track case-insensitive and 404. Together with the iteration-1 suite (TestAI excluded) that is 25/25 passing, and the login lockout now works. Frontend (Playwright at 1920 and 390): the scroll story stages fade in order (nataraja -> eyes -> dancer, then hero-title reaches opacity 1). The headline renders in Bodoni Moda. explore-store-button goes to /store. nav-admin-button and nav-manufacturer-button open /login?role=... with that role active. At 390px the header fits with no overflow (scrollWidth 390). Checkout: Bag inc/dec updates the total, the empty delivery form is blocked, payment-pending-setup shows, 'Place order' works, order-success shows the order number, and live-tracker has Placed checked with the cart cleared. On admin Overview, the new order appeared in live-activity within about 3s, notification-count went 8 -> 9 and a toast fired. Admin assigned via the UI. The manufacturer portal live-activity showed Assigned with badge 1. The manufacturer accepted and posted Weaving via the UI, admin live-activity showed both entries, and admin 'confirm' set 'Customer sees: Weaving'. On the open mobile success page, the customer live-tracker ticked Weaving within about 4s without a reload. Regression: all 5 store filters, admin catalogue with 8 rows and the add dialog, and the stylist chat (1 message, streamed reply with a product link) all pass. All TEST_ data was cleaned up.",
+  "backend_issues": {
+    "critical": [],
+    "minor": [
+      {"endpoint": "DELETE /api/admin/manufacturers/{uid}", "issue": "It pushes a confirmed timeline entry with status 'Placed' (by admin). /api/track then returns 'Placed' twice in steps, and the activity feed shows 'Placed' as if it were a new order. Consider a non-public status (e.g. 'Unassigned') that track filters out, like it already does for Assigned/Declined."},
+      {"endpoint": "POST /api/orders", "issue": "email is a plain str with no format validation (the frontend uses type=email, but the API accepts anything)."}
+    ]
+  },
+  "frontend_issues": {
+    "ui_bugs": [
+      {"component": "AdminPortal Overview stats", "issue": "The stat cards (Orders to assign / Unread updates) are only fetched when the tab changes, so they do not live-update. After a new order arrived, the bell showed 9 while 'Unread updates' still said 8. Refresh the stats inside the same 5s poll (or when LiveActivity sees fresh items).", "selector": "[data-testid^='stat-']", "priority": "LOW"},
+      {"component": "AdminPortal stats fetch", "issue": "The API call has no .catch, so a 403/401 appears as an Emergent 'Unhandled rejection' overlay. I reproduced this by logging in as a manufacturer in another tab of the same browser: the token in localStorage is shared, the admin tab keeps polling with the manufacturer token and gets 403s. Add error handling, and consider redirecting to /login when the stored role no longer matches.", "selector": "[data-testid='admin-overview']", "priority": "LOW"}
+    ],
+    "integration_issues": [],
+    "design_issues": [
+      {"screen": "Landing scroll story", "issues": ["The kajal-eyes close-up and the full-dancer image are clearly two different women, so the 'zoom out to the same dancer' story does not hold. Regenerate the eyes crop from the dancer image, or make the faces match.", "The vertical side scripts (Tandava / Mysore...) are 11px at 50% gold opacity and barely readable."]},
+      {"screen": "Mobile landing (390px)", "issues": ["The floating 'Ask our stylist' button overlaps the 'Scroll to awaken' hint at the bottom center."]},
+      {"screen": "Checkout order-success (mobile)", "issues": ["The stepper is left-aligned while the success block is centered, which looks slightly off."]}
+    ]
+  },
+  "test_report_links": ["/app/backend/tests/test_iter2_payments_activity.py", "/app/backend/tests/test_ancient_origin.py", "/app/test_reports/pytest/pytest_results_iter2.xml"],
+  "action_items": [
+    "Optional: live-refresh the Overview stat cards on the 5s poll",
+    "Optional: add a catch / auth-redirect to the AdminPortal (and ManufacturerPortal) stats/orders fetches to avoid unhandled-rejection overlays",
+    "Optional: replace the 'Placed' timeline entry from manufacturer delete with a non-public status",
+    "Optional: make the eyes close-up the same dancer as the full-pose image"
+  ],
+  "critical_code_review_comments": [
+    "place_order with Razorpay enabled: rzp.order.create runs before insert. That ordering is fine, but there is no try/except, so a Razorpay API error gives a raw 500. Wrap it and return a 502 with a message.",
+    "Pending (unpaid Razorpay) orders are never cleaned up. Once keys are enabled, consider a TTL or cleanup for 'Awaiting payment' orders.",
+    "LiveTracker: if public_status is 'Cancelled', FLOW.indexOf gives -1, then 0, so 'Placed' stays checked. That is acceptable, and the cancel message shows.",
+    "/orders/unread for admin counts unread_admin without PAID_FILTER. This is OK today because pending orders are created with unread_admin=false."
+  ],
+  "updated_files": ["/app/backend/tests/test_iter2_payments_activity.py (new)", "/app/backend/tests/test_ancient_origin.py (test_order_validation now uses a valid phone/address; the 422 from the stricter OrderIn is correct)"],
+  "success_rate": {"backend": "100% (25/25)", "frontend": "100% of requested flows"},
+  "test_credentials": "Admin vachhi3@gmail.com / Origin@2026 works. A TEST_ manufacturer was created and deleted during the run.",
+  "seed_data_creation": "None kept. Deleted 10 TEST_ orders, the TEST_ manufacturers (via the API) and the stylist chat session. login_attempts collection cleared.",
+  "retest_needed": false,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "Run: cd /app/backend && REACT_APP_BACKEND_URL=<url> python -m pytest tests/ -n 0 -k 'not TestAI'. When testing admin and manufacturer at the same time in Playwright, use separate browser contexts: the token lives in localStorage and the tabs overwrite each other. The stylist session key is localStorage 'ao_stylist_sid'. Clean up: orders customer.name /^TEST_/, manufacturers via DELETE /api/admin/manufacturers/{id}."
+}

@@ -15,6 +15,12 @@ Follow-up: Add ChatGPT AI integration -> user chose BOTH (shopper stylist chat +
 ## Personas
 Shoppers (guest), Admin (store owner, vachhi3@gmail.com), Manufacturers/weavers
 
+## Implemented (2026-10-16, iteration 2)
+- Scroll story: Nataraja (tandava) -> dancer's kajal eyes (matched to same dancer) -> zoom out to full dancer -> title; gold temple-arch frames, rotating mandala, maroon glow, side scripts
+- Headline font Bodoni Moda; header Admin / Manufacturer buttons (/login?role=...)
+- Checkout stepper Bag -> Delivery -> Payment -> Confirmed; Razorpay Standard Checkout code ready (create order + signature verify), auto-enabled when RAZORPAY_KEY_ID/SECRET set; until then 'pay on confirmation'
+- Live updates: customer LiveTracker (5s), portal LiveActivity feed + toasts + 5s badge polling
+
 ## Implemented (2026-10-16)
 - Landing scroll story (statue -> dancer -> title), embers, grain, info sections (About/History are [placeholder]), origins strip
 - Store: All / Fresh Arrivals / Clearance / Out of Stock / Other (apparel), region filter, price sort, detail, cart drawer, guest checkout (no payment) with order number
@@ -24,7 +30,8 @@ Shoppers (guest), Admin (store owner, vachhi3@gmail.com), Manufacturers/weavers
 - Seed: 6 sarees + 2 tees (AI-generated images)
 
 ## Backlog
-- P1: online payments, order confirmation email/SMS, shopper order tracking page (API /api/track exists), wishlist, search
+- P0: user to add Razorpay test keys -> test real payment
+- P1: online payment confirmation email/SMS, shopper order tracking page (API /api/track exists), wishlist, search
 - P2: shopper accounts, reviews, multi-image per saree, multi-language, analytics; mobile hamburger menu; themed delete dialogs
 
 ## Next tasks

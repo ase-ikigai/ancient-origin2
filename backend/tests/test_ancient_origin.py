@@ -203,9 +203,9 @@ class TestOrders:
 
     def test_order_validation(self):
         out = requests.get(f"{API}/products", params={"section": "out"}).json()[0]
-        r = requests.post(f"{API}/orders", json={"name": "TEST_x", "phone": "1", "address": "a", "items": [{"product_id": out["id"], "qty": 1}]})
+        r = requests.post(f"{API}/orders", json={"name": "TEST_x", "phone": "9876543210", "address": "Some address", "items": [{"product_id": out["id"], "qty": 1}]})
         assert r.status_code == 400
-        r = requests.post(f"{API}/orders", json={"name": "TEST_x", "phone": "1", "address": "a", "items": []})
+        r = requests.post(f"{API}/orders", json={"name": "TEST_x", "phone": "9876543210", "address": "Some address", "items": []})
         assert r.status_code == 400
         assert requests.get(f"{API}/track/AO-000000").status_code == 404
 

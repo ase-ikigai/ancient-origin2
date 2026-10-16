@@ -25,7 +25,7 @@ const loadRzp = () =>
 
 function Stepper({ step }) {
   return (
-    <ol className="flex items-center gap-2 sm:gap-4 mb-10" data-testid="checkout-stepper">
+    <ol className="flex items-center justify-center md:justify-start gap-2 sm:gap-4 mb-10" data-testid="checkout-stepper">
       {STEPS.map((s, i) => (
         <li key={s} className="flex items-center gap-2 sm:gap-4">
           <span className={`h-7 w-7 rounded-full grid place-items-center text-xs border ${i <= step ? "bg-[#D4AF37] text-[#0B0907] border-[#D4AF37]" : "border-[#D4AF37]/25 text-[#6E6558]"}`}>{i + 1}</span>

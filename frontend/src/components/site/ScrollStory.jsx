@@ -6,7 +6,7 @@ import { Embers } from "@/components/site/Embers";
 
 const IMG = "https://static.prod-images.emergentagent.com/jobs/55e8a073-484f-45a0-9ce0-724193ee87a9/images/";
 const NATARAJA = IMG + "57f12d36b81074e7c92028ed57169c05a2784e9357f7cfca51140a26eab8dc0f.jpeg";
-const EYES = IMG + "2a83af0fccba0b16fb9e4982ec5d6531444772768a10f61a11c826ae19bbeafb.jpeg";
+const EYES = IMG + "61c5be4b895dd463dc6acf6a95fd1f0b373ceb66e4cd83978ce4a19a054c3212.jpeg";
 const DANCER = IMG + "50224b2b7050c9b5b7f64171c4cf786da7ab46cefb77efae40ccb4bb05349139.jpeg";
 
 function Mandala() {
@@ -24,7 +24,7 @@ function Mandala() {
 
 function SideScript({ side, text }) {
   return (
-    <p className={`hidden md:block absolute top-1/2 -translate-y-1/2 ${side === "left" ? "left-8" : "right-8"} font-display text-[11px] tracking-[0.8em] uppercase text-[#D4AF37]/50`} style={{ writingMode: "vertical-rl", transform: side === "left" ? "translateY(-50%) rotate(180deg)" : undefined }}>
+    <p className={`hidden md:block absolute top-1/2 -translate-y-1/2 ${side === "left" ? "left-8" : "right-8"} font-display text-xs tracking-[0.7em] uppercase text-[#D4AF37]/80`} style={{ writingMode: "vertical-rl", transform: side === "left" ? "translateY(-50%) rotate(180deg)" : undefined }}>
       {text}
     </p>
   );
@@ -82,7 +82,7 @@ export function ScrollStory() {
           <div className="relative w-full max-w-6xl">
             <div className="h-px bg-gradient-to-r from-transparent via-[#D4AF37] to-transparent" />
             <div className="relative h-[34vh] sm:h-[42vh] overflow-hidden">
-              <motion.img src={EYES} alt="Kajal-lined eyes of a classical dancer" style={{ scale: eyeS, transformOrigin: "50% 44%" }} className="h-full w-full object-cover object-[50%_44%]" />
+              <motion.img src={EYES} alt="Kajal-lined eyes of a classical dancer" style={{ scale: eyeS, transformOrigin: "50% 41%" }} className="h-full w-full object-cover object-[50%_41%]" />
               <div className="absolute inset-0 bg-[linear-gradient(90deg,#0B0907_0%,transparent_22%,transparent_78%,#0B0907_100%)]" />
             </div>
             <div className="h-px bg-gradient-to-r from-transparent via-[#D4AF37] to-transparent" />
@@ -108,7 +108,7 @@ export function ScrollStory() {
           </Link>
         </motion.div>
 
-        <motion.div style={{ opacity: hintO }} className="absolute bottom-6 inset-x-0 text-center text-[10px] uppercase tracking-[0.4em] text-[#A89F91]">
+        <motion.div style={{ opacity: hintO }} className="absolute bottom-6 left-6 md:left-0 md:inset-x-0 md:text-center text-[10px] uppercase tracking-[0.4em] text-[#A89F91]">
           Scroll to awaken
         </motion.div>
       </div>

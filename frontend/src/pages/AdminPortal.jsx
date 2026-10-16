@@ -39,9 +39,9 @@ export default function AdminPortal() {
   const [stats, setStats] = useState(null);
   const [unread, refreshUnread] = useUnread();
 
-  const loadProducts = () => api.get("/portal/products").then((r) => setProducts(r.data));
-  const loadMfrs = () => api.get("/admin/manufacturers").then((r) => setMfrs(r.data));
-  const loadStats = () => api.get("/admin/stats").then((r) => setStats(r.data));
+  const loadProducts = () => api.get("/portal/products").then((r) => setProducts(r.data)).catch(() => {});
+  const loadMfrs = () => api.get("/admin/manufacturers").then((r) => setMfrs(r.data)).catch(() => {});
+  const loadStats = () => api.get("/admin/stats").then((r) => setStats(r.data)).catch(() => {});
   const reloadAll = () => { loadProducts(); loadStats(); };
 
   useEffect(() => {
@@ -49,6 +49,10 @@ export default function AdminPortal() {
     loadMfrs();
     loadStats();
   }, [tab]);
+
+  useEffect(() => {
+    loadStats();
+  }, [unread]);
 
   const pending = products.filter((p) => p.status === "pending").length;
   const tabs = [

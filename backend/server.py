@@ -324,7 +324,7 @@ async def create_manufacturer(body: ManufacturerIn, _=Depends(admin_only)):
 @api.delete("/admin/manufacturers/{uid}")
 async def delete_manufacturer(uid: str, user=Depends(admin_only)):
     await db.users.delete_one({"id": uid, "role": "manufacturer"})
-    entry = tl("admin", user["name"], "Placed", "Manufacturer removed - order needs reassignment", True)
+    entry = tl("admin", user["name"], "Unassigned", "Manufacturer removed - order needs reassignment", True)
     await db.orders.update_many({"manufacturer_id": uid, "status": {"$nin": ["Delivered", "Cancelled"]}},
                                 {"$set": {"manufacturer_id": None, "manufacturer_name": None, "status": "Placed", "unread_admin": True}, "$push": {"timeline": entry}})
     return {"ok": True}
@@ -339,7 +339,7 @@ class CartItem(BaseModel):
 class OrderIn(BaseModel):
     name: str = Field(min_length=2, max_length=100)
     phone: str = Field(min_length=6, max_length=20)
-    email: str = ""
+    email: str = Field("", pattern=r"^$|^[^@\s]+@[^@\s]+\.[^@\s]+$")
     address: str = Field(min_length=5, max_length=500)
     items: List[CartItem]
 
@@ -511,7 +511,7 @@ async def track(order_number: str):
     o = await db.orders.find_one({"order_number": order_number.upper()}, NO_ID)
     if not o:
         raise HTTPException(404, "Order not found")
-    steps = [{"status": e["status"], "at": e["at"]} for e in o["timeline"] if e["confirmed"] and e["status"] not in ("Declined", "Assigned")]
+    steps = [{"status": e["status"], "at": e["at"]} for e in o["timeline"] if e["confirmed"] and e["status"] not in ("Declined", "Assigned", "Unassigned")]
     return {"order_number": o["order_number"], "public_status": o["public_status"], "payment_status": o.get("payment_status"), "total": o["total"], "items": o["items"], "created_at": o["created_at"], "steps": steps}
 
 
