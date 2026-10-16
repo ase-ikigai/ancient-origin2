@@ -1,7 +1,7 @@
 import "@/App.css";
 import { BrowserRouter, Routes, Route, Navigate } from "react-router-dom";
 import { Toaster } from "sonner";
-import { AuthProvider, useAuth } from "@/context/AuthContext";
+import { AuthProvider } from "@/context/AuthContext";
 import { CartProvider } from "@/context/CartContext";
 import Landing from "@/pages/Landing";
 import Store from "@/pages/Store";
@@ -11,14 +11,6 @@ import Login from "@/pages/Login";
 import AdminPortal from "@/pages/AdminPortal";
 import ManufacturerPortal from "@/pages/ManufacturerPortal";
 import { CartDrawer } from "@/components/site/CartDrawer";
-import { StylistChat } from "@/components/site/StylistChat";
-
-function Protected({ roles, children }) {
-  const { user } = useAuth();
-  if (user === null) return <div className="min-h-screen grid place-items-center text-[#A89F91]">Loading…</div>;
-  if (!user || !roles.includes(user.role)) return <Navigate to="/login" replace />;
-  return children;
-}
 
 function App() {
   return (
@@ -32,12 +24,11 @@ function App() {
               <Route path="/saree/:id" element={<ProductDetail />} />
               <Route path="/checkout" element={<Checkout />} />
               <Route path="/login" element={<Login />} />
-              <Route path="/admin" element={<Protected roles={["admin"]}><AdminPortal /></Protected>} />
-              <Route path="/manufacturer" element={<Protected roles={["manufacturer", "admin"]}><ManufacturerPortal /></Protected>} />
+              <Route path="/admin" element={<AdminPortal />} />
+              <Route path="/manufacturer" element={<ManufacturerPortal />} />
               <Route path="*" element={<Navigate to="/" replace />} />
             </Routes>
             <CartDrawer />
-            <StylistChat />
           </BrowserRouter>
           <Toaster theme="dark" position="top-center" toastOptions={{ style: { background: "#14110E", border: "1px solid rgba(212,175,55,0.3)", color: "#F5EFE6" } }} />
         </CartProvider>

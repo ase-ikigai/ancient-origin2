@@ -1,7 +1,5 @@
 import { useState } from "react";
 import { toast } from "sonner";
-import { Sparkles, Upload } from "lucide-react";
-import { streamPost } from "@/lib/stream";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
@@ -15,36 +13,6 @@ export function ProductForm({ open, onOpenChange, initial, isAdmin, onSaved }) {
   const [f, setF] = useState(initial ? { ...initial, sale_price: initial.sale_price ?? "" } : EMPTY);
   const [busy, setBusy] = useState(false);
   const ch = (k) => (e) => setF({ ...f, [k]: e.target.value });
-
-  const upload = async (e) => {
-    const file = e.target.files?.[0];
-    if (!file) return;
-    const fd = new FormData();
-    fd.append("file", file);
-    setBusy(true);
-    try {
-      const { data } = await api.post("/upload", fd);
-      setF((x) => ({ ...x, image_url: data.url }));
-    } catch (err) {
-      toast.error(errMsg(err));
-    } finally {
-      setBusy(false);
-    }
-  };
-
-  const [writing, setWriting] = useState(false);
-  const writeAI = async () => {
-    if (!f.name.trim()) return toast.error("Enter a name first");
-    setWriting(true);
-    setF((x) => ({ ...x, description: "" }));
-    try {
-      await streamPost("/ai/describe", { name: f.name, origin: f.origin, category: f.category, notes: initial ? "" : f.description }, (t) => setF((x) => ({ ...x, description: x.description + t })));
-    } catch (err) {
-      toast.error(err.message);
-    } finally {
-      setWriting(false);
-    }
-  };
 
   const save = async (e) => {
     e.preventDefault();
@@ -84,18 +52,11 @@ export function ProductForm({ open, onOpenChange, initial, isAdmin, onSaved }) {
             <Input required type="number" min="1" placeholder="Price ₹" value={f.price} onChange={ch("price")} className={fc} data-testid="product-form-price" />
             {isAdmin && <Input type="number" min="1" placeholder="Sale price ₹ (clearance)" value={f.sale_price} onChange={ch("sale_price")} className={fc} data-testid="product-form-sale-price" />}
           </div>
-          <button type="button" onClick={writeAI} disabled={writing} className="inline-flex items-center gap-2 text-xs uppercase tracking-[0.15em] text-[#F3E5AB] hover:text-[#D4AF37] disabled:opacity-50" data-testid="product-form-ai-write">
-            <Sparkles className="h-3.5 w-3.5" /> {writing ? "Writing…" : "Write description with AI"}
-          </button>
-          <Textarea placeholder="Description (or type a few notes, then use AI)" value={f.description} onChange={ch("description")} className={`${fc} min-h-24`} data-testid="product-form-description" />
+          <Textarea placeholder="Description" value={f.description} onChange={ch("description")} className={`${fc} min-h-24`} data-testid="product-form-description" />
           <div className="flex items-center gap-3">
             {f.image_url && <img src={img(f.image_url)} alt="" className="h-16 w-14 object-cover rounded" data-testid="product-form-preview" />}
-            <label className="flex-1 flex items-center justify-center gap-2 cursor-pointer rounded-md border border-dashed border-[#D4AF37]/30 py-3 text-xs text-[#A89F91] hover:text-[#F3E5AB]">
-              <Upload className="h-4 w-4" /> {busy ? "Uploading…" : "Upload image"}
-              <input type="file" accept="image/*" onChange={upload} className="hidden" data-testid="product-form-image-input" />
-            </label>
           </div>
-          <Input placeholder="…or paste image URL" value={f.image_url} onChange={ch("image_url")} className={fc} data-testid="product-form-image-url" />
+          <Input placeholder="Paste image URL" value={f.image_url} onChange={ch("image_url")} className={fc} data-testid="product-form-image-url" />
           <label className="flex items-center gap-3 text-sm text-[#A89F91]">
             <Switch checked={f.is_new} onCheckedChange={(v) => setF({ ...f, is_new: v })} data-testid="product-form-is-new" /> Mark as fresh arrival
           </label>

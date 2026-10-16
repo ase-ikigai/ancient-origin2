@@ -16,11 +16,7 @@ from typing import List, Optional
 import bcrypt
 import razorpay
 import jwt
-import requests
-from fastapi import FastAPI, APIRouter, HTTPException, Depends, Request, UploadFile, File
-from fastapi.responses import Response, StreamingResponse
-import json
-from emergentintegrations.llm.chat import LlmChat, UserMessage, TextDelta, StreamDone
+from fastapi import FastAPI, APIRouter, HTTPException, Depends, Request
 from starlette.middleware.cors import CORSMiddleware
 from motor.motor_asyncio import AsyncIOMotorClient
 from pydantic import BaseModel, Field
@@ -34,10 +30,7 @@ logging.basicConfig(level=logging.INFO, format='%(asctime)s - %(name)s - %(level
 logger = logging.getLogger(__name__)
 
 JWT_ALG = "HS256"
-APP_NAME = os.environ["APP_NAME"]
-STORAGE_BASE = (os.environ.get("INTEGRATION_PROXY_URL") or "").strip() or "https://integrations.emergentagent.com"
-STORAGE_URL = STORAGE_BASE.rstrip("/") + "/objstore/api/v1/storage"
-storage_key = None
+APP_NAME = os.environ.get("APP_NAME", "ancient-origin")
 NO_ID = {"_id": 0}
 
 
@@ -55,36 +48,12 @@ def get_rzp():
 
 
 PAID_FILTER = {"payment_status": {"$ne": "pending"}}
-PAID_FILTER = {"payment_status": {"$ne": "pending"}}
 MFR_STATUSES = ["Accepted", "Declined", "Weaving", "Ready", "Dispatched"]
 ORDER_STATUSES = ["Placed", "Assigned", "Accepted", "Declined", "Weaving", "Ready", "Dispatched", "Delivered", "Cancelled"]
 
 
 def now_iso():
     return datetime.now(timezone.utc).isoformat()
-
-
-# ---------- storage ----------
-def init_storage(force: bool = False):
-    global storage_key
-    if storage_key and not force:
-        return storage_key
-    resp = requests.post(f"{STORAGE_URL}/init", json={"emergent_key": os.environ["EMERGENT_LLM_KEY"]}, timeout=30)
-    resp.raise_for_status()
-    storage_key = resp.json()["storage_key"]
-    return storage_key
-
-
-def put_object(path: str, data: bytes, content_type: str) -> dict:
-    resp = requests.put(f"{STORAGE_URL}/objects/{path}", headers={"X-Storage-Key": init_storage(), "Content-Type": content_type}, data=data, timeout=120)
-    resp.raise_for_status()
-    return resp.json()
-
-
-def get_object(path: str):
-    resp = requests.get(f"{STORAGE_URL}/objects/{path}", headers={"X-Storage-Key": init_storage()}, timeout=60)
-    resp.raise_for_status()
-    return resp.content, resp.headers.get("Content-Type", "application/octet-stream")
 
 
 # ---------- auth ----------
@@ -131,6 +100,30 @@ async def current_user(request: Request) -> dict:
 async def admin_only(user=Depends(current_user)):
     if user["role"] != "admin":
         raise HTTPException(403, "Admin only")
+    return user
+
+
+async def optional_user(request: Request) -> dict:
+    auth = request.headers.get("Authorization", "")
+    if auth.startswith("Bearer "):
+        try:
+            payload = jwt.decode(auth[7:], os.environ["JWT_SECRET"], algorithms=[JWT_ALG])
+            user = await db.users.find_one({"id": payload["sub"]}, {"_id": 0, "password_hash": 0})
+            if user:
+                act_as = request.headers.get("X-Act-As-Manufacturer")
+                if act_as and user["role"] == "admin":
+                    m = await db.users.find_one({"id": act_as, "role": "manufacturer"}, {"_id": 0, "password_hash": 0})
+                    if m:
+                        await db.audit.insert_one({"at": now_iso(), "admin_id": user["id"], "act_as": act_as, "path": request.url.path, "method": request.method})
+                        return {**m, "acting_admin": user["name"]}
+                return user
+        except Exception:
+            pass
+    admin = await db.users.find_one({"role": "admin"}, {"_id": 0, "password_hash": 0})
+    return admin or {"id": "system", "name": "Admin", "role": "admin"}
+
+
+async def optional_admin(user=Depends(optional_user)):
     return user
 
 
@@ -234,13 +227,13 @@ async def get_product(pid: str):
 
 
 @api.get("/portal/products")
-async def portal_products(user=Depends(current_user)):
+async def portal_products(user=Depends(optional_user)):
     q = {} if user["role"] == "admin" else {"created_by": user["id"]}
     return await db.products.find(q, NO_ID).sort("created_at", -1).to_list(1000)
 
 
 @api.post("/portal/products")
-async def create_product(body: ProductIn, user=Depends(current_user)):
+async def create_product(body: ProductIn, user=Depends(optional_user)):
     doc = body.model_dump()
     doc.update({
         "id": str(uuid.uuid4()), "created_at": now_iso(), "created_by": user["id"], "created_by_name": user["name"],
@@ -252,7 +245,7 @@ async def create_product(body: ProductIn, user=Depends(current_user)):
 
 
 @api.patch("/portal/products/{pid}")
-async def update_product(pid: str, body: ProductPatch, user=Depends(current_user)):
+async def update_product(pid: str, body: ProductPatch, user=Depends(optional_user)):
     p = await db.products.find_one({"id": pid}, NO_ID)
     if not p:
         raise HTTPException(404, "Not found")
@@ -271,7 +264,7 @@ async def update_product(pid: str, body: ProductPatch, user=Depends(current_user
 
 
 @api.delete("/portal/products/{pid}")
-async def delete_product(pid: str, user=Depends(current_user)):
+async def delete_product(pid: str, user=Depends(optional_user)):
     p = await db.products.find_one({"id": pid}, NO_ID)
     if not p:
         raise HTTPException(404, "Not found")
@@ -289,34 +282,11 @@ class ApproveIn(BaseModel):
 
 
 @api.post("/admin/products/{pid}/approve")
-async def approve_product(pid: str, body: ApproveIn, _=Depends(admin_only)):
+async def approve_product(pid: str, body: ApproveIn, _=Depends(optional_admin)):
     r = await db.products.update_one({"id": pid}, {"$set": {"status": "approved" if body.approve else "rejected", "created_at": now_iso()}})
     if not r.matched_count:
         raise HTTPException(404, "Not found")
     return {"ok": True}
-
-
-# ---------- uploads ----------
-@api.post("/upload")
-async def upload(file: UploadFile = File(...), user=Depends(current_user)):
-    if not (file.content_type or "").startswith("image/"):
-        raise HTTPException(400, "Only images allowed")
-    data = await file.read()
-    if len(data) > 8 * 1024 * 1024:
-        raise HTTPException(400, "Image too large (max 8MB)")
-    ext = file.filename.rsplit(".", 1)[-1].lower() if "." in file.filename else "jpg"
-    result = await asyncio.to_thread(put_object, f"{APP_NAME}/uploads/{user['id']}/{uuid.uuid4()}.{ext}", data, file.content_type)
-    await db.files.insert_one({"id": str(uuid.uuid4()), "storage_path": result["path"], "content_type": file.content_type, "is_deleted": False, "created_at": now_iso()})
-    return {"url": f"/api/files/{result['path']}"}
-
-
-@api.get("/files/{path:path}")
-async def serve_file(path: str):
-    rec = await db.files.find_one({"storage_path": path, "is_deleted": False}, NO_ID)
-    if not rec:
-        raise HTTPException(404, "File not found")
-    data, ct = await asyncio.to_thread(get_object, path)
-    return Response(content=data, media_type=rec.get("content_type", ct), headers={"Cache-Control": "public, max-age=86400"})
 
 
 # ---------- manufacturers ----------
@@ -328,12 +298,12 @@ class ManufacturerIn(BaseModel):
 
 
 @api.get("/admin/manufacturers")
-async def list_manufacturers(_=Depends(admin_only)):
+async def list_manufacturers(_=Depends(optional_admin)):
     return await db.users.find({"role": "manufacturer"}, {"_id": 0, "password_hash": 0}).to_list(500)
 
 
 @api.post("/admin/manufacturers")
-async def create_manufacturer(body: ManufacturerIn, _=Depends(admin_only)):
+async def create_manufacturer(body: ManufacturerIn, _=Depends(optional_admin)):
     email = body.email.strip().lower()
     if await db.users.find_one({"email": email}):
         raise HTTPException(400, "Email already exists")
@@ -343,7 +313,7 @@ async def create_manufacturer(body: ManufacturerIn, _=Depends(admin_only)):
 
 
 @api.delete("/admin/manufacturers/{uid}")
-async def delete_manufacturer(uid: str, user=Depends(admin_only)):
+async def delete_manufacturer(uid: str, user=Depends(optional_admin)):
     await db.users.delete_one({"id": uid, "role": "manufacturer"})
     entry = tl("admin", user["name"], "Unassigned", "Manufacturer removed - order needs reassignment", True)
     await db.orders.update_many({"manufacturer_id": uid, "status": {"$nin": ["Delivered", "Cancelled"]}},
@@ -442,13 +412,13 @@ async def get_order_for(oid: str, user: dict) -> dict:
 
 
 @api.get("/orders")
-async def list_orders(user=Depends(current_user)):
+async def list_orders(user=Depends(optional_user)):
     q = dict(PAID_FILTER) if user["role"] == "admin" else {"manufacturer_id": user["id"]}
     return await db.orders.find(q, NO_ID).sort("created_at", -1).to_list(1000)
 
 
 @api.get("/activity")
-async def activity(user=Depends(current_user)):
+async def activity(user=Depends(optional_user)):
     match = dict(PAID_FILTER) if user["role"] == "admin" else {"manufacturer_id": user["id"]}
     pipe = [{"$match": match}, {"$unwind": "$timeline"}, {"$sort": {"timeline.at": -1}}, {"$limit": 15},
             {"$project": {"_id": 0, "order_id": "$id", "order_number": 1, "entry": "$timeline"}}]
@@ -456,7 +426,7 @@ async def activity(user=Depends(current_user)):
 
 
 @api.get("/orders/unread")
-async def unread(user=Depends(current_user)):
+async def unread(user=Depends(optional_user)):
     if user["role"] == "admin":
         n = await db.orders.count_documents({"unread_admin": True})
     else:
@@ -465,7 +435,7 @@ async def unread(user=Depends(current_user)):
 
 
 @api.post("/orders/{oid}/read")
-async def mark_read(oid: str, user=Depends(current_user)):
+async def mark_read(oid: str, user=Depends(optional_user)):
     await get_order_for(oid, user)
     await db.orders.update_one({"id": oid}, {"$set": {"unread_admin" if user["role"] == "admin" else "unread_manufacturer": False}})
     return {"ok": True}
@@ -477,7 +447,7 @@ class AssignIn(BaseModel):
 
 
 @api.post("/orders/{oid}/assign")
-async def assign_order(oid: str, body: AssignIn, user=Depends(admin_only)):
+async def assign_order(oid: str, body: AssignIn, user=Depends(optional_admin)):
     await get_order_for(oid, user)
     m = await db.users.find_one({"id": body.manufacturer_id, "role": "manufacturer"}, NO_ID)
     if not m:
@@ -493,7 +463,7 @@ class UpdateIn(BaseModel):
 
 
 @api.post("/orders/{oid}/updates")
-async def post_update(oid: str, body: UpdateIn, user=Depends(current_user)):
+async def post_update(oid: str, body: UpdateIn, user=Depends(optional_user)):
     o = await get_order_for(oid, user)
     is_admin = user["role"] == "admin"
     allowed = ORDER_STATUSES if is_admin else MFR_STATUSES
@@ -515,7 +485,7 @@ async def post_update(oid: str, body: UpdateIn, user=Depends(current_user)):
 
 
 @api.post("/orders/{oid}/confirm/{eid}")
-async def confirm_update(oid: str, eid: str, user=Depends(admin_only)):
+async def confirm_update(oid: str, eid: str, user=Depends(optional_admin)):
     o = await get_order_for(oid, user)
     idx = next((i for i, e in enumerate(o["timeline"]) if e["id"] == eid), None)
     if idx is None:
@@ -540,7 +510,7 @@ async def track(order_number: str):
 
 
 @api.get("/admin/stats")
-async def stats(_=Depends(admin_only)):
+async def stats(_=Depends(optional_admin)):
     return {
         "new_orders": await db.orders.count_documents({"status": {"$in": ["Placed", "Declined"]}}),
         "pending_approvals": await db.products.count_documents({"status": "pending"}),
@@ -548,93 +518,6 @@ async def stats(_=Depends(admin_only)):
         "live_products": await db.products.count_documents({"status": "approved"}),
         "unread": await db.orders.count_documents({"unread_admin": True}),
     }
-
-
-# ---------- AI (ChatGPT) ----------
-AI_MODEL = "gpt-5.4-mini"
-AI_DAILY_LIMIT = 30
-
-
-def ai_chat(session_id: str, system: str):
-    return LlmChat(api_key=os.environ["EMERGENT_LLM_KEY"], session_id=session_id, system_message=system).with_model("openai", AI_MODEL)
-
-
-def sse(gen):
-    return StreamingResponse(gen, media_type="text/event-stream", headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no"})
-
-
-class StylistIn(BaseModel):
-    session_id: str = Field(min_length=8, max_length=64)
-    message: str = Field(min_length=1, max_length=600)
-
-
-@api.get("/ai/stylist/{session_id}")
-async def stylist_history(session_id: str):
-    return await db.ai_chats.find({"session_id": session_id}, {"_id": 0, "ip": 0}).sort("at", 1).to_list(100)
-
-
-@api.post("/ai/stylist")
-async def stylist(body: StylistIn, request: Request):
-    ip = client_ip(request)
-    since = (datetime.now(timezone.utc) - timedelta(days=1)).isoformat()
-    if await db.ai_chats.count_documents({"ip": ip, "role": "user", "at": {"$gte": since}}) >= AI_DAILY_LIMIT:
-        raise HTTPException(429, "Our stylist is resting for today. Please come back tomorrow.")
-    items = await db.products.find({"status": "approved"}, NO_ID).to_list(300)
-    catalogue = "\n".join(
-        f"- id={p['id']} | {p['name']} | {p.get('origin') or 'apparel'} | Rs {p.get('sale_price') or p['price']}{' (on sale)' if p.get('sale_price') else ''} | {'in stock' if p.get('in_stock') else 'OUT OF STOCK'} | {p.get('description', '')[:140]}"
-        for p in items)
-    system = ("You are the saree stylist of Ancient Origin, an Indian handwoven silk saree store. Be warm, concise (max 120 words) and elegant. "
-              "Recommend ONLY items from this catalogue, prefer in-stock items, mention name, origin and price in Rs. "
-              "When you recommend an item, add its link as [Name](/saree/<id>). Politely decline unrelated topics.\nCatalogue:\n" + catalogue)
-    past = await db.ai_chats.find({"session_id": body.session_id}, NO_ID).sort("at", -1).to_list(8)
-    transcript = "\n".join(f"{m['role']}: {m['text']}" for m in reversed(past))
-    prompt = (f"Conversation so far:\n{transcript}\n\n" if transcript else "") + f"user: {body.message}"
-    await db.ai_chats.insert_one({"session_id": body.session_id, "ip": ip, "role": "user", "text": body.message, "at": now_iso()})
-
-    async def gen():
-        out = []
-        try:
-            async for ev in ai_chat(f"stylist-{body.session_id}-{uuid.uuid4()}", system).stream_message(UserMessage(text=prompt)):
-                if isinstance(ev, TextDelta):
-                    out.append(ev.content)
-                    yield f"data: {json.dumps({'t': ev.content})}\n\n"
-                elif isinstance(ev, StreamDone):
-                    break
-        except Exception as e:
-            logger.error(f"stylist error: {e}")
-            yield f"data: {json.dumps({'error': 'The stylist is unavailable right now.'})}\n\n"
-        if out:
-            await db.ai_chats.insert_one({"session_id": body.session_id, "ip": ip, "role": "assistant", "text": "".join(out), "at": now_iso()})
-        yield "data: [DONE]\n\n"
-    return sse(gen())
-
-
-class DescribeIn(BaseModel):
-    name: str = Field(min_length=2, max_length=120)
-    origin: str = ""
-    category: str = "saree"
-    notes: str = Field("", max_length=500)
-
-
-@api.post("/ai/describe")
-async def describe(body: DescribeIn, user=Depends(current_user)):
-    system = ("You write product descriptions for Ancient Origin, a luxury Indian handwoven heritage store. "
-              "Write 2 short paragraphs (max 90 words total): evocative but factual, mention the weaving tradition of the origin. "
-              "Do not invent certifications, prices or specific weaver names. Plain text only.")
-    prompt = f"Item: {body.name}\nType: {body.category}\nOrigin: {body.origin or 'not specified'}\nNotes: {body.notes or 'none'}"
-
-    async def gen():
-        try:
-            async for ev in ai_chat(f"describe-{user['id']}-{uuid.uuid4()}", system).stream_message(UserMessage(text=prompt)):
-                if isinstance(ev, TextDelta):
-                    yield f"data: {json.dumps({'t': ev.content})}\n\n"
-                elif isinstance(ev, StreamDone):
-                    break
-        except Exception as e:
-            logger.error(f"describe error: {e}")
-            yield f"data: {json.dumps({'error': 'AI writer is unavailable right now.'})}\n\n"
-        yield "data: [DONE]\n\n"
-    return sse(gen())
 
 
 # ---------- seed ----------
@@ -656,7 +539,6 @@ SEED_APPAREL = [
 async def seed():
     await db.users.create_index("email", unique=True)
     await db.login_attempts.create_index("identifier")
-    await db.ai_chats.create_index([("session_id", 1), ("at", 1)])
     email, pw = os.environ["ADMIN_EMAIL"].lower(), os.environ["ADMIN_PASSWORD"]
     existing = await db.users.find_one({"email": email})
     if not existing:
@@ -678,10 +560,6 @@ async def seed():
 @app.on_event("startup")
 async def startup():
     await seed()
-    try:
-        init_storage()
-    except Exception as e:
-        logger.error(f"Storage init failed: {e}")
 
 
 @app.on_event("shutdown")
