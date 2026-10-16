@@ -26,7 +26,7 @@ export default function PreLanding() {
 
   const handleEnter = useCallback(() => {
     setExiting(true);
-    setTimeout(() => navigate("/home"), 900);
+    setTimeout(() => navigate("/home"), 1200);
   }, [navigate]);
 
   return (
@@ -35,7 +35,7 @@ export default function PreLanding() {
         className="relative h-screen overflow-hidden bg-[#0B0907]"
         data-testid="pre-landing"
         animate={exiting ? { opacity: 0, scale: 1.05 } : { opacity: 1, scale: 1 }}
-        transition={{ duration: 0.9, ease: [0.4, 0, 0.2, 1] }}
+        transition={{ duration: 1.2, ease: [0.4, 0, 0.2, 1] }}
       >
         <div className="absolute inset-0">
           <motion.img
@@ -43,7 +43,7 @@ export default function PreLanding() {
             alt=""
             className="h-full w-full object-cover opacity-20 blur-[2px]"
             animate={exiting ? { scale: 1.15, opacity: 0 } : {}}
-            transition={{ duration: 1, ease: "easeInOut" }}
+            transition={{ duration: 1.3, ease: "easeInOut" }}
           />
           <div className="absolute inset-0 bg-[radial-gradient(ellipse_at_50%_50%,#5a1414_0%,#2a0d0a_35%,#0B0907_75%)] opacity-90" />
         </div>
@@ -67,23 +67,14 @@ export default function PreLanding() {
             transition={{ duration: exiting ? 0.6 : 1, delay: exiting ? 0.05 : 0.6 }}
             className="font-display font-bold text-4xl sm:text-6xl lg:text-8xl leading-[0.95] tracking-tight max-w-5xl mt-8 drop-shadow-[0_6px_30px_rgba(0,0,0,0.9)]"
           >
-            Experience culture{" "}
+            Experience culture and design{" "}
             <span className="italic font-medium gold-text">like never before.</span>
           </motion.h1>
-
-          <motion.p
-            initial={{ opacity: 0, y: 20 }}
-            animate={exiting ? { opacity: 0, y: -20 } : { opacity: 1, y: 0 }}
-            transition={{ duration: exiting ? 0.5 : 1, delay: exiting ? 0.1 : 1 }}
-            className="font-serif-it text-lg sm:text-2xl text-[#F5EFE6]/70 mt-8 max-w-2xl leading-relaxed"
-          >
-            Experience culture and design like never before.
-          </motion.p>
 
           <motion.div
             initial={{ opacity: 0, y: 20 }}
             animate={exiting ? { opacity: 0, y: -20 } : { opacity: 1, y: 0 }}
-            transition={{ duration: exiting ? 0.4 : 0.8, delay: exiting ? 0.15 : 1.4 }}
+            transition={{ duration: exiting ? 0.4 : 0.8, delay: exiting ? 0.1 : 1.2 }}
             className="mt-12"
           >
             <button
@@ -91,7 +82,7 @@ export default function PreLanding() {
               className="btn-glow group inline-flex items-center gap-3 rounded-full bg-[#D4AF37] px-10 py-4 text-sm font-semibold uppercase tracking-[0.2em] text-[#0B0907] hover:bg-[#F3E5AB] transition-colors"
               data-testid="enter-button"
             >
-              Enter the tale
+              Explore the tale
               <ArrowRight className="h-4 w-4 transition-transform group-hover:translate-x-1" />
             </button>
           </motion.div>
