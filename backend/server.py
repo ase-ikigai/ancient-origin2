@@ -16,7 +16,8 @@ from typing import List, Optional
 import bcrypt
 import razorpay
 import jwt
-from fastapi import FastAPI, APIRouter, HTTPException, Depends, Request
+from fastapi import FastAPI, APIRouter, HTTPException, Depends, Request, UploadFile, File
+from fastapi.responses import FileResponse
 from starlette.middleware.cors import CORSMiddleware
 from motor.motor_asyncio import AsyncIOMotorClient
 from pydantic import BaseModel, Field
@@ -45,6 +46,33 @@ def rzp_keys():
 def get_rzp():
     kid, sec = rzp_keys()
     return (razorpay.Client(auth=(kid, sec)), kid) if kid and sec else (None, None)
+
+
+UPLOAD_DIR = ROOT_DIR / "uploads"
+UPLOAD_DIR.mkdir(exist_ok=True)
+ALLOWED_EXT = {".jpg", ".jpeg", ".png", ".webp", ".gif"}
+MAX_SIZE = 5 * 1024 * 1024
+
+
+@api.post("/upload")
+async def upload_image(file: UploadFile = File(...)):
+    ext = Path(file.filename).suffix.lower()
+    if ext not in ALLOWED_EXT:
+        raise HTTPException(400, f"File type {ext} not allowed. Use jpg, png, webp or gif.")
+    data = await file.read()
+    if len(data) > MAX_SIZE:
+        raise HTTPException(400, "File too large. Max 5 MB.")
+    name = f"{uuid.uuid4().hex}{ext}"
+    (UPLOAD_DIR / name).write_bytes(data)
+    return {"url": f"/api/uploads/{name}"}
+
+
+@api.get("/uploads/{name}")
+async def serve_upload(name: str):
+    path = UPLOAD_DIR / name
+    if not path.exists() or not path.is_file():
+        raise HTTPException(404, "File not found")
+    return FileResponse(path)
 
 
 PAID_FILTER = {"payment_status": {"$ne": "pending"}}

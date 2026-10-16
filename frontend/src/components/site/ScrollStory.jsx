@@ -89,7 +89,7 @@ export function ScrollStory() {
           Then there was the creation.
           <span className="block font-serif-it not-italic text-base sm:text-xl text-[#F5EFE6]/75 mt-3 max-w-2xl mx-auto">Sage Bharata wrote the Natya Shastra, and India carved its first dance into stone.</span>
         </Chapter>
-        <Chapter o={c3} num="III" className="left-0 md:left-10 bottom-24 max-w-md">And the whole of India moves with her.</Chapter>
+        <Chapter o={c3} num="III" className="left-0 md:left-10 bottom-24 max-w-md">Now, the whole of India moves with her tale.</Chapter>
 
         <motion.div style={{ opacity: titleO, y: titleY }} className="absolute inset-0 flex flex-col items-center justify-center text-center px-6">
           <p className="text-[11px] uppercase tracking-[0.6em] text-[#D4AF37] mb-6">Ancient Origin</p>
