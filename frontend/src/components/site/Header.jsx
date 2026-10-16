@@ -14,7 +14,7 @@ export function Header() {
           <Link to="/store" className="hover:text-[#F3E5AB] transition-colors" data-testid="nav-store">Store</Link>
           <a href="/#origins" className="hidden md:inline hover:text-[#F3E5AB] transition-colors" data-testid="nav-origins">Origins</a>
           <a href="/#about" className="hidden md:inline hover:text-[#F3E5AB] transition-colors" data-testid="nav-about">Our Story</a>
-          <Link to="/login" className="hidden sm:inline hover:text-[#F3E5AB] transition-colors" data-testid="nav-portal">Portal</Link>
+          <Link to="/login" className="hover:text-[#F3E5AB] transition-colors" data-testid="nav-portal">Portal</Link>
           <button onClick={() => setOpen(true)} className="relative text-[#F3E5AB]" data-testid="cart-drawer-toggle" aria-label="Open cart">
             <ShoppingBag className="h-5 w-5" strokeWidth={1.4} />
             {count > 0 && (

@@ -5,6 +5,7 @@ ROOT_DIR = Path(__file__).parent
 load_dotenv(ROOT_DIR / '.env')
 
 import os
+import asyncio
 import uuid
 import logging
 import random
@@ -36,6 +37,7 @@ STORAGE_BASE = (os.environ.get("INTEGRATION_PROXY_URL") or "").strip() or "https
 STORAGE_URL = STORAGE_BASE.rstrip("/") + "/objstore/api/v1/storage"
 storage_key = None
 NO_ID = {"_id": 0}
+MFR_STATUSES = ["Accepted", "Declined", "Weaving", "Ready", "Dispatched"]
 ORDER_STATUSES = ["Placed", "Assigned", "Accepted", "Declined", "Weaving", "Ready", "Dispatched", "Delivered", "Cancelled"]
 
 
@@ -67,6 +69,10 @@ def get_object(path: str):
 
 
 # ---------- auth ----------
+def client_ip(request: Request) -> str:
+    return request.headers.get("x-forwarded-for", request.client.host if request.client else "x").split(",")[0].strip()
+
+
 def hash_password(p: str) -> str:
     return bcrypt.hashpw(p.encode(), bcrypt.gensalt()).decode()
 
@@ -111,7 +117,7 @@ class LoginIn(BaseModel):
 @api.post("/auth/login")
 async def login(body: LoginIn, request: Request):
     email = body.email.strip().lower()
-    ident = f"{request.client.host if request.client else 'x'}:{email}"
+    ident = f"{client_ip(request)}:{email}"
     att = await db.login_attempts.find_one({"identifier": ident})
     if att and att.get("count", 0) >= 5 and att.get("locked_until", "") > now_iso():
         raise HTTPException(429, "Too many attempts. Try again in 15 minutes.")
@@ -132,12 +138,12 @@ async def me(user=Depends(current_user)):
 
 # ---------- products ----------
 class ProductIn(BaseModel):
-    name: str
+    name: str = Field(min_length=2, max_length=120)
     description: str = ""
     origin: str = ""
-    category: str = "saree"
-    price: float
-    sale_price: Optional[float] = None
+    category: str = Field("saree", pattern="^(saree|apparel)$")
+    price: float = Field(gt=0)
+    sale_price: Optional[float] = Field(None, gt=0)
     image_url: str = ""
     is_new: bool = False
     in_stock: bool = True
@@ -225,6 +231,8 @@ async def update_product(pid: str, body: ProductPatch, user=Depends(current_user
     if not p:
         raise HTTPException(404, "Not found")
     data = body.model_dump(exclude_none=True)
+    if data.get("price") is not None and data["price"] <= 0:
+        raise HTTPException(400, "Price must be positive")
     if user["role"] != "admin":
         if p["created_by"] != user["id"]:
             raise HTTPException(403, "Not your item")
@@ -271,7 +279,7 @@ async def upload(file: UploadFile = File(...), user=Depends(current_user)):
     if len(data) > 8 * 1024 * 1024:
         raise HTTPException(400, "Image too large (max 8MB)")
     ext = file.filename.rsplit(".", 1)[-1].lower() if "." in file.filename else "jpg"
-    result = put_object(f"{APP_NAME}/uploads/{user['id']}/{uuid.uuid4()}.{ext}", data, file.content_type)
+    result = await asyncio.to_thread(put_object, f"{APP_NAME}/uploads/{user['id']}/{uuid.uuid4()}.{ext}", data, file.content_type)
     await db.files.insert_one({"id": str(uuid.uuid4()), "storage_path": result["path"], "content_type": file.content_type, "is_deleted": False, "created_at": now_iso()})
     return {"url": f"/api/files/{result['path']}"}
 
@@ -281,7 +289,7 @@ async def serve_file(path: str):
     rec = await db.files.find_one({"storage_path": path, "is_deleted": False}, NO_ID)
     if not rec:
         raise HTTPException(404, "File not found")
-    data, ct = get_object(path)
+    data, ct = await asyncio.to_thread(get_object, path)
     return Response(content=data, media_type=rec.get("content_type", ct), headers={"Cache-Control": "public, max-age=86400"})
 
 
@@ -309,8 +317,11 @@ async def create_manufacturer(body: ManufacturerIn, _=Depends(admin_only)):
 
 
 @api.delete("/admin/manufacturers/{uid}")
-async def delete_manufacturer(uid: str, _=Depends(admin_only)):
+async def delete_manufacturer(uid: str, user=Depends(admin_only)):
     await db.users.delete_one({"id": uid, "role": "manufacturer"})
+    entry = tl("admin", user["name"], "Placed", "Manufacturer removed - order needs reassignment", True)
+    await db.orders.update_many({"manufacturer_id": uid, "status": {"$nin": ["Delivered", "Cancelled"]}},
+                                {"$set": {"manufacturer_id": None, "manufacturer_name": None, "status": "Placed", "unread_admin": True}, "$push": {"timeline": entry}})
     return {"ok": True}
 
 
@@ -321,10 +332,10 @@ class CartItem(BaseModel):
 
 
 class OrderIn(BaseModel):
-    name: str
-    phone: str
+    name: str = Field(min_length=2, max_length=100)
+    phone: str = Field(min_length=6, max_length=20)
     email: str = ""
-    address: str
+    address: str = Field(min_length=5, max_length=500)
     items: List[CartItem]
 
 
@@ -409,9 +420,12 @@ class UpdateIn(BaseModel):
 @api.post("/orders/{oid}/updates")
 async def post_update(oid: str, body: UpdateIn, user=Depends(current_user)):
     o = await get_order_for(oid, user)
-    if body.status not in ORDER_STATUSES:
-        raise HTTPException(400, "Invalid status")
     is_admin = user["role"] == "admin"
+    allowed = ORDER_STATUSES if is_admin else MFR_STATUSES
+    if body.status not in allowed:
+        raise HTTPException(400, "Invalid status")
+    if not is_admin and (o["status"] == "Assigned") != (body.status in ("Accepted", "Declined")):
+        raise HTTPException(400, "Accept or decline the order first" if o["status"] == "Assigned" else "Order already responded")
     entry = tl(user["role"], user["name"], body.status, body.note, confirmed=is_admin)
     upd = {"status": body.status}
     if is_admin:
@@ -428,10 +442,16 @@ async def post_update(oid: str, body: UpdateIn, user=Depends(current_user)):
 @api.post("/orders/{oid}/confirm/{eid}")
 async def confirm_update(oid: str, eid: str, user=Depends(admin_only)):
     o = await get_order_for(oid, user)
-    entry = next((e for e in o["timeline"] if e["id"] == eid), None)
-    if not entry:
+    idx = next((i for i, e in enumerate(o["timeline"]) if e["id"] == eid), None)
+    if idx is None:
         raise HTTPException(404, "Update not found")
-    await db.orders.update_one({"id": oid, "timeline.id": eid}, {"$set": {"timeline.$.confirmed": True, "public_status": entry["status"], "unread_manufacturer": bool(o.get("manufacturer_id"))}})
+    tlist = o["timeline"]
+    for e in tlist[: idx + 1]:
+        e["confirmed"] = True
+    upd = {"timeline": tlist, "unread_manufacturer": bool(o.get("manufacturer_id"))}
+    if tlist[idx]["status"] != "Declined" and not any(e["confirmed"] and e["by_role"] != "customer" for e in tlist[idx + 1:]):
+        upd["public_status"] = tlist[idx]["status"]
+    await db.orders.update_one({"id": oid}, {"$set": upd})
     return await db.orders.find_one({"id": oid}, NO_ID)
 
 
@@ -479,7 +499,7 @@ async def stylist_history(session_id: str):
 
 @api.post("/ai/stylist")
 async def stylist(body: StylistIn, request: Request):
-    ip = request.headers.get("x-forwarded-for", request.client.host if request.client else "x").split(",")[0].strip()
+    ip = client_ip(request)
     since = (datetime.now(timezone.utc) - timedelta(days=1)).isoformat()
     if await db.ai_chats.count_documents({"ip": ip, "role": "user", "at": {"$gte": since}}) >= AI_DAILY_LIMIT:
         raise HTTPException(429, "Our stylist is resting for today. Please come back tomorrow.")

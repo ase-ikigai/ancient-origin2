@@ -1,0 +1,47 @@
+{
+  "summary": "First full E2E run of Ancient Origin. Backend: 21 pytest cases (catalogue filters/sort/origin, auth, manufacturer CRUD, product CRUD, approvals, manufacturer soft-delete, upload+serve, full order lifecycle, track, AI describe + stylist SSE) - 20/21 pass; the brute-force lockout never fires behind the ingress. Frontend (Playwright, 1920 + 390): landing scroll story/title/subtitle/explore button -> /store, every store filter, origin filter, both price sorts, product detail, add to cart, cart drawer qty, guest checkout (order number shown), admin login + all tabs, create manufacturer, add saree with image upload + streaming AI description, stock toggle, sale price edit -> clearance, delete, manufacturer add -> approval -> live, manufacturer delete -> out of stock, assign -> manufacturer badge -> accept -> Weaving -> admin confirm -> customer status = Weaving, stylist streaming chat with /saree/<id> links + history after reload, mobile layouts (no horizontal overflow). Every core flow works. All TEST_ data cleaned up and seeded products are back to their original state.",
+  "backend_issues": {
+    "critical": [
+      {"endpoint": "POST /api/auth/login", "issue": "The brute-force lockout never triggers in this deployment. The lockout key uses request.client.host, which is the ingress/proxy pod IP and changes between requests (10.211.2.199 and 10.211.2.200 were both seen). Failed attempts get split across keys, so 6+ bad passwords all return 401 and never 429. Fix: build the key from the first X-Forwarded-For IP (as /ai/stylist already does), or key on email only.", "priority": "HIGH"}
+    ],
+    "minor": [
+      {"endpoint": "POST /api/orders/{oid}/confirm/{eid}", "issue": "Confirming an older entry sets public_status to that entry's status even when a later status is already published. Repro: the manufacturer posts Accepted and then Weaving, and the admin confirms Weaving. The 'Confirm & publish' button stays on Accepted, and clicking it moves the customer status back from Weaving to Accepted. Fix: only update public_status when the entry is the latest confirmed one, or auto-confirm older entries. Also, a confirmed 'Declined' entry would show Declined to the customer."},
+      {"endpoint": "POST /api/orders/{oid}/updates", "issue": "The backend lets a manufacturer post any status (Delivered, Cancelled, Placed, etc.). Only the UI limits the choice to Weaving/Ready/Dispatched. The backend should restrict the statuses a manufacturer can send."},
+      {"endpoint": "POST /api/upload, GET /api/files/*", "issue": "put_object/get_object use the synchronous requests library inside async handlers, which blocks the event loop. Use asyncio.to_thread or httpx.AsyncClient."},
+      {"endpoint": "POST /api/portal/products", "issue": "There is no validation for price > 0, sale_price < price or a non-empty name. The OrderIn name/phone/address fields can also be empty strings."},
+      {"endpoint": "DELETE /api/admin/manufacturers/{uid}", "issue": "Removing a manufacturer leaves their active orders still assigned to the deleted id. Those orders get stuck because the admin assign section only shows for Placed/Declined orders. Consider unassigning the orders or blocking the delete."}
+    ]
+  },
+  "frontend_issues": {
+    "ui_bugs": [],
+    "integration_issues": [],
+    "design_issues": [
+      {"screen": "Landing About us + footer", "issues": ["Placeholder copy is visible to users: '[placeholder: a short paragraph about the founders...]', '[placeholder: contact email / phone]', '[placeholder: studio address]'"]},
+      {"screen": "Mobile header (390px)", "issues": ["Only STORE and the cart show. Origins / Our story / Portal are hidden and there is no hamburger menu (the portal is still reachable from the footer)."]},
+      {"screen": "Mobile portal tabs", "issues": ["The Approvals and Manufacturers tabs are off-screen (horizontal scroll with no hint)", "The catalogue row hides the stock label and approval status, and names are truncated", "Opening an order puts the detail below the list, so the user has to scroll"]},
+      {"screen": "Portal delete confirms", "issues": ["window.confirm() is used for product and manufacturer deletes instead of a themed shadcn AlertDialog"]}
+    ]
+  },
+  "test_report_links": ["/app/backend/tests/test_ancient_origin.py", "/app/test_reports/pytest/pytest_results.xml"],
+  "action_items": [
+    "Fix the login lockout key so it uses the X-Forwarded-For client IP (or email only); currently lockout never triggers",
+    "Prevent confirm-update from moving public_status back to an older status (hide or auto-confirm older pending entries)",
+    "Restrict the statuses a manufacturer can post on the backend",
+    "Replace the [placeholder: ...] copy in About us and the footer",
+    "Add a mobile nav menu and make the portal tabs visibly scrollable on mobile",
+    "Optional: async storage calls; price/sale_price validation; handle orders when their manufacturer is deleted"
+  ],
+  "critical_code_review_comments": [
+    "server.py login: identifier = request.client.host + email is unreliable behind the k8s ingress",
+    "server.py confirm_update: no ordering check on public_status",
+    "server.py put_object/get_object: blocking requests calls in async routes",
+    "Auth uses a Bearer token in localStorage (no httpOnly cookies, CORS allow_credentials=False). This is consistent within the app, but noted against the playbook checklist. The bcrypt hash starts with $2b$ and seed_admin re-hashes when the password changes."
+  ],
+  "updated_files": ["/app/backend/tests/test_ancient_origin.py"],
+  "success_rate": {"backend": "95% (20/21)", "frontend": "100% of requested flows"},
+  "test_credentials": "Admin vachhi3@gmail.com / Origin@2026 (role admin) - works",
+  "seed_data_creation": "None kept. Created TEST_ manufacturers, products and orders plus AI chat sessions during the run and deleted them all afterwards. Seeded 8 products verified unchanged.",
+  "retest_needed": true,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "Run: cd /app/backend && REACT_APP_BACKEND_URL=<url> python -m pytest tests/test_ancient_origin.py -n 0 (pytest.ini adds xdist; use -n 0 for sequential runs). The suite makes 2 AI calls (TestAI); deselect with -k 'not TestAI' to save credits. The lockout test fails until the X-Forwarded-For fix lands. After a run, clean up with mongo: products/users name /^TEST_/, orders customer.name /^TEST_/, ai_chats session_id /^TEST_/, login_attempts /test_lock/."
+}
