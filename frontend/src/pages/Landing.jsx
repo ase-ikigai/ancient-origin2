@@ -1,5 +1,6 @@
+import { useState, useEffect } from "react";
 import { Link } from "react-router-dom";
-import { motion } from "framer-motion";
+import { motion, AnimatePresence } from "framer-motion";
 import { ArrowRight } from "lucide-react";
 import { Header } from "@/components/site/Header";
 import { Footer } from "@/components/site/Footer";
@@ -73,9 +74,46 @@ function Origins() {
   );
 }
 
+function StoryIntro({ onDone }) {
+  useEffect(() => {
+    const t = setTimeout(onDone, 3000);
+    return () => clearTimeout(t);
+  }, [onDone]);
+
+  return (
+    <motion.div
+      key="story-intro"
+      initial={{ opacity: 0 }}
+      animate={{ opacity: 1 }}
+      exit={{ opacity: 0, scale: 1.05 }}
+      transition={{ duration: 1, ease: [0.4, 0, 0.2, 1] }}
+      className="fixed inset-0 z-[60] bg-[#0B0907] flex flex-col items-center justify-center text-center px-6"
+      data-testid="story-intro"
+    >
+      <motion.p
+        initial={{ opacity: 0, y: 20 }}
+        animate={{ opacity: 1, y: 0 }}
+        transition={{ duration: 0.8, delay: 0.3 }}
+        className="font-display italic text-4xl sm:text-6xl lg:text-7xl text-[#F5EFE6] leading-tight drop-shadow-[0_4px_20px_rgba(0,0,0,0.8)]"
+      >
+        Start the story?
+      </motion.p>
+      <motion.div
+        initial={{ scaleX: 0 }}
+        animate={{ scaleX: 1 }}
+        transition={{ duration: 2.2, delay: 0.8, ease: "linear" }}
+        className="mt-10 h-[1px] w-48 bg-[#D4AF37]/50 origin-left"
+      />
+    </motion.div>
+  );
+}
+
 export default function Landing() {
+  const [showIntro, setShowIntro] = useState(true);
+
   return (
     <div className="bg-[#0B0907]" data-testid="landing-page">
+      <AnimatePresence>{showIntro && <StoryIntro onDone={() => setShowIntro(false)} />}</AnimatePresence>
       <Header />
       <ScrollStory />
       <div className="zari-divider mx-auto max-w-4xl" />
