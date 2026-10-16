@@ -22,8 +22,9 @@ from starlette.middleware.cors import CORSMiddleware
 from motor.motor_asyncio import AsyncIOMotorClient
 from pydantic import BaseModel, Field
 
-client = AsyncIOMotorClient(os.environ['MONGO_URL'])
-db = client[os.environ['DB_NAME']]
+MONGO_URL = os.environ['MONGO_URL']
+client = AsyncIOMotorClient(MONGO_URL)
+db = client[os.environ.get('DB_NAME') or MONGO_URL.rsplit('/', 1)[-1].split('?')[0] or 'ancient-origin']
 
 app = FastAPI()
 api = APIRouter(prefix="/api")
