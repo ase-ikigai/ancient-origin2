@@ -13,10 +13,10 @@ import ManufacturerPortal from "@/pages/ManufacturerPortal";
 import { CartDrawer } from "@/components/site/CartDrawer";
 import { StylistChat } from "@/components/site/StylistChat";
 
-function Protected({ role, children }) {
+function Protected({ roles, children }) {
   const { user } = useAuth();
   if (user === null) return <div className="min-h-screen grid place-items-center text-[#A89F91]">Loading…</div>;
-  if (!user || user.role !== role) return <Navigate to="/login" replace />;
+  if (!user || !roles.includes(user.role)) return <Navigate to="/login" replace />;
   return children;
 }
 
@@ -32,8 +32,8 @@ function App() {
               <Route path="/saree/:id" element={<ProductDetail />} />
               <Route path="/checkout" element={<Checkout />} />
               <Route path="/login" element={<Login />} />
-              <Route path="/admin" element={<Protected role="admin"><AdminPortal /></Protected>} />
-              <Route path="/manufacturer" element={<Protected role="manufacturer"><ManufacturerPortal /></Protected>} />
+              <Route path="/admin" element={<Protected roles={["admin"]}><AdminPortal /></Protected>} />
+              <Route path="/manufacturer" element={<Protected roles={["manufacturer", "admin"]}><ManufacturerPortal /></Protected>} />
               <Route path="*" element={<Navigate to="/" replace />} />
             </Routes>
             <CartDrawer />

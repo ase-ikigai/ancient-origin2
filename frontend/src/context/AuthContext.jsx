@@ -26,6 +26,7 @@ export function AuthProvider({ children }) {
 
   const logout = () => {
     localStorage.removeItem("ao_token");
+    localStorage.removeItem("ao_act_as");
     setUser(false);
   };
 

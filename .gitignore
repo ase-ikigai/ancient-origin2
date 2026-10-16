@@ -31,6 +31,8 @@ dist/
 dist
 
 # Environment files (comprehensive coverage)
+backend/.secrets.env
+*.secrets.env
 
 *token.json*
 *credentials.json*

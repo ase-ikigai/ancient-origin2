@@ -1,8 +1,9 @@
-from dotenv import load_dotenv
+from dotenv import load_dotenv, dotenv_values
 from pathlib import Path
 
 ROOT_DIR = Path(__file__).parent
 load_dotenv(ROOT_DIR / '.env')
+SECRETS_FILE = ROOT_DIR / '.secrets.env'
 
 import os
 import asyncio
@@ -38,9 +39,22 @@ STORAGE_BASE = (os.environ.get("INTEGRATION_PROXY_URL") or "").strip() or "https
 STORAGE_URL = STORAGE_BASE.rstrip("/") + "/objstore/api/v1/storage"
 storage_key = None
 NO_ID = {"_id": 0}
-RZP_ID = os.environ.get("RAZORPAY_KEY_ID", "").strip()
-RZP_SECRET = os.environ.get("RAZORPAY_KEY_SECRET", "").strip()
-rzp = razorpay.Client(auth=(RZP_ID, RZP_SECRET)) if RZP_ID and RZP_SECRET else None
+
+
+def rzp_keys():
+    # Prefer real env (production secrets); else read private .secrets.env fresh so no restart is needed.
+    file_vals = dotenv_values(SECRETS_FILE) if SECRETS_FILE.exists() else {}
+    kid = (os.environ.get("RAZORPAY_KEY_ID") or file_vals.get("RAZORPAY_KEY_ID") or "").strip()
+    sec = (os.environ.get("RAZORPAY_KEY_SECRET") or file_vals.get("RAZORPAY_KEY_SECRET") or "").strip()
+    return kid, sec
+
+
+def get_rzp():
+    kid, sec = rzp_keys()
+    return (razorpay.Client(auth=(kid, sec)), kid) if kid and sec else (None, None)
+
+
+PAID_FILTER = {"payment_status": {"$ne": "pending"}}
 PAID_FILTER = {"payment_status": {"$ne": "pending"}}
 MFR_STATUSES = ["Accepted", "Declined", "Weaving", "Ready", "Dispatched"]
 ORDER_STATUSES = ["Placed", "Assigned", "Accepted", "Declined", "Weaving", "Ready", "Dispatched", "Delivered", "Cancelled"]
@@ -87,7 +101,7 @@ def verify_password(p: str, h: str) -> bool:
 
 
 def make_token(user: dict) -> str:
-    payload = {"sub": user["id"], "role": user["role"], "type": "access", "exp": datetime.now(timezone.utc) + timedelta(hours=12)}
+    payload = {"sub": user["id"], "role": user["role"], "type": "access", "exp": datetime.now(timezone.utc) + timedelta(days=30)}
     return jwt.encode(payload, os.environ["JWT_SECRET"], algorithm=JWT_ALG)
 
 
@@ -104,6 +118,13 @@ async def current_user(request: Request) -> dict:
     user = await db.users.find_one({"id": payload["sub"]}, {"_id": 0, "password_hash": 0})
     if not user:
         raise HTTPException(401, "User not found")
+    act_as = request.headers.get("X-Act-As-Manufacturer")
+    if act_as and user["role"] == "admin":
+        m = await db.users.find_one({"id": act_as, "role": "manufacturer"}, {"_id": 0, "password_hash": 0})
+        if not m:
+            raise HTTPException(404, "Manufacturer not found")
+        await db.audit.insert_one({"at": now_iso(), "admin_id": user["id"], "act_as": act_as, "path": request.url.path, "method": request.method})
+        return {**m, "acting_admin": user["name"]}
     return user
 
 
@@ -360,7 +381,8 @@ async def place_order(body: OrderIn):
         price = p.get("sale_price") or p["price"]
         items.append({"product_id": p["id"], "name": p["name"], "price": price, "qty": it.qty, "image_url": p.get("image_url", ""), "origin": p.get("origin", "")})
         total += price * it.qty
-    online = rzp is not None
+    online = get_rzp()[0] is not None
+    rzp, rzp_id = get_rzp()
     order = {
         "id": str(uuid.uuid4()), "order_number": f"AO-{random.randint(100000, 999999)}", "created_at": now_iso(),
         "customer": {"name": body.name, "phone": body.phone, "email": body.email, "address": body.address},
@@ -375,14 +397,15 @@ async def place_order(body: OrderIn):
     if online:
         ro = await asyncio.to_thread(rzp.order.create, {"amount": int(round(total * 100)), "currency": "INR", "receipt": order["order_number"], "payment_capture": 1})
         order["razorpay_order_id"] = ro["id"]
-        res.update({"razorpay_order_id": ro["id"], "key_id": RZP_ID, "amount": ro["amount"]})
+        res.update({"razorpay_order_id": ro["id"], "key_id": rzp_id, "amount": ro["amount"]})
     await db.orders.insert_one(order)
     return res
 
 
 @api.get("/payments/config")
 async def payments_config():
-    return {"enabled": rzp is not None, "key_id": RZP_ID if rzp else None}
+    rzp, rzp_id = get_rzp()
+    return {"enabled": rzp is not None, "key_id": rzp_id}
 
 
 class VerifyIn(BaseModel):
@@ -394,6 +417,7 @@ class VerifyIn(BaseModel):
 
 @api.post("/payments/verify")
 async def verify_payment(body: VerifyIn):
+    rzp, _ = get_rzp()
     if not rzp:
         raise HTTPException(400, "Online payments not enabled")
     o = await db.orders.find_one({"id": body.order_id, "razorpay_order_id": body.razorpay_order_id}, NO_ID)
