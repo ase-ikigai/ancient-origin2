@@ -13,6 +13,7 @@ from datetime import datetime, timezone, timedelta
 from typing import List, Optional
 
 import bcrypt
+import razorpay
 import jwt
 import requests
 from fastapi import FastAPI, APIRouter, HTTPException, Depends, Request, UploadFile, File
@@ -37,6 +38,10 @@ STORAGE_BASE = (os.environ.get("INTEGRATION_PROXY_URL") or "").strip() or "https
 STORAGE_URL = STORAGE_BASE.rstrip("/") + "/objstore/api/v1/storage"
 storage_key = None
 NO_ID = {"_id": 0}
+RZP_ID = os.environ.get("RAZORPAY_KEY_ID", "").strip()
+RZP_SECRET = os.environ.get("RAZORPAY_KEY_SECRET", "").strip()
+rzp = razorpay.Client(auth=(RZP_ID, RZP_SECRET)) if RZP_ID and RZP_SECRET else None
+PAID_FILTER = {"payment_status": {"$ne": "pending"}}
 MFR_STATUSES = ["Accepted", "Declined", "Weaving", "Ready", "Dispatched"]
 ORDER_STATUSES = ["Placed", "Assigned", "Accepted", "Declined", "Weaving", "Ready", "Dispatched", "Delivered", "Cancelled"]
 
@@ -355,16 +360,54 @@ async def place_order(body: OrderIn):
         price = p.get("sale_price") or p["price"]
         items.append({"product_id": p["id"], "name": p["name"], "price": price, "qty": it.qty, "image_url": p.get("image_url", ""), "origin": p.get("origin", "")})
         total += price * it.qty
+    online = rzp is not None
     order = {
         "id": str(uuid.uuid4()), "order_number": f"AO-{random.randint(100000, 999999)}", "created_at": now_iso(),
         "customer": {"name": body.name, "phone": body.phone, "email": body.email, "address": body.address},
-        "items": items, "total": total, "status": "Placed", "public_status": "Placed",
+        "items": items, "total": total, "status": "Awaiting payment" if online else "Placed",
+        "public_status": "Awaiting payment" if online else "Placed",
+        "payment_status": "pending" if online else "pay_later",
         "manufacturer_id": None, "manufacturer_name": None,
-        "timeline": [tl("customer", body.name, "Placed", "Order placed by customer", True)],
-        "unread_admin": True, "unread_manufacturer": False,
+        "timeline": [] if online else [tl("customer", body.name, "Placed", "Order placed - payment on confirmation", True)],
+        "unread_admin": not online, "unread_manufacturer": False,
     }
+    res = {"order_id": order["id"], "order_number": order["order_number"], "total": total, "payment": "razorpay" if online else "pay_later"}
+    if online:
+        ro = await asyncio.to_thread(rzp.order.create, {"amount": int(round(total * 100)), "currency": "INR", "receipt": order["order_number"], "payment_capture": 1})
+        order["razorpay_order_id"] = ro["id"]
+        res.update({"razorpay_order_id": ro["id"], "key_id": RZP_ID, "amount": ro["amount"]})
     await db.orders.insert_one(order)
-    return {"order_number": order["order_number"], "total": total}
+    return res
+
+
+@api.get("/payments/config")
+async def payments_config():
+    return {"enabled": rzp is not None, "key_id": RZP_ID if rzp else None}
+
+
+class VerifyIn(BaseModel):
+    order_id: str
+    razorpay_order_id: str
+    razorpay_payment_id: str
+    razorpay_signature: str
+
+
+@api.post("/payments/verify")
+async def verify_payment(body: VerifyIn):
+    if not rzp:
+        raise HTTPException(400, "Online payments not enabled")
+    o = await db.orders.find_one({"id": body.order_id, "razorpay_order_id": body.razorpay_order_id}, NO_ID)
+    if not o:
+        raise HTTPException(404, "Order not found")
+    if o["payment_status"] == "paid":
+        return {"order_number": o["order_number"], "total": o["total"]}
+    try:
+        rzp.utility.verify_payment_signature({"razorpay_order_id": body.razorpay_order_id, "razorpay_payment_id": body.razorpay_payment_id, "razorpay_signature": body.razorpay_signature})
+    except razorpay.errors.SignatureVerificationError:
+        raise HTTPException(400, "Payment verification failed")
+    entry = tl("customer", o["customer"]["name"], "Placed", f"Paid online via Razorpay ({body.razorpay_payment_id})", True)
+    await db.orders.update_one({"id": o["id"]}, {"$set": {"payment_status": "paid", "razorpay_payment_id": body.razorpay_payment_id, "status": "Placed", "public_status": "Placed", "unread_admin": True}, "$push": {"timeline": entry}})
+    return {"order_number": o["order_number"], "total": o["total"]}
 
 
 async def get_order_for(oid: str, user: dict) -> dict:
@@ -376,8 +419,16 @@ async def get_order_for(oid: str, user: dict) -> dict:
 
 @api.get("/orders")
 async def list_orders(user=Depends(current_user)):
-    q = {} if user["role"] == "admin" else {"manufacturer_id": user["id"]}
+    q = dict(PAID_FILTER) if user["role"] == "admin" else {"manufacturer_id": user["id"]}
     return await db.orders.find(q, NO_ID).sort("created_at", -1).to_list(1000)
+
+
+@api.get("/activity")
+async def activity(user=Depends(current_user)):
+    match = dict(PAID_FILTER) if user["role"] == "admin" else {"manufacturer_id": user["id"]}
+    pipe = [{"$match": match}, {"$unwind": "$timeline"}, {"$sort": {"timeline.at": -1}}, {"$limit": 15},
+            {"$project": {"_id": 0, "order_id": "$id", "order_number": 1, "entry": "$timeline"}}]
+    return await db.orders.aggregate(pipe).to_list(15)
 
 
 @api.get("/orders/unread")
@@ -460,7 +511,8 @@ async def track(order_number: str):
     o = await db.orders.find_one({"order_number": order_number.upper()}, NO_ID)
     if not o:
         raise HTTPException(404, "Order not found")
-    return {"order_number": o["order_number"], "public_status": o["public_status"], "total": o["total"], "items": o["items"], "created_at": o["created_at"]}
+    steps = [{"status": e["status"], "at": e["at"]} for e in o["timeline"] if e["confirmed"] and e["status"] not in ("Declined", "Assigned")]
+    return {"order_number": o["order_number"], "public_status": o["public_status"], "payment_status": o.get("payment_status"), "total": o["total"], "items": o["items"], "created_at": o["created_at"], "steps": steps}
 
 
 @api.get("/admin/stats")

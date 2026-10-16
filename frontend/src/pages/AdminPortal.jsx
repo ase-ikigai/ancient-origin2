@@ -4,6 +4,7 @@ import { ProductsTable } from "@/components/portal/ProductsTable";
 import { OrdersPanel } from "@/components/portal/OrdersPanel";
 import { Manufacturers } from "@/components/portal/Manufacturers";
 import { Approvals } from "@/components/portal/Approvals";
+import { LiveActivity } from "@/components/portal/LiveActivity";
 import { api } from "@/lib/api";
 
 function Overview({ stats, go }) {
@@ -26,6 +27,7 @@ function Overview({ stats, go }) {
           </button>
         ))}
       </div>
+      <div className="mt-8 max-w-2xl"><LiveActivity onOpenOrders={() => go("orders")} /></div>
     </div>
   );
 }

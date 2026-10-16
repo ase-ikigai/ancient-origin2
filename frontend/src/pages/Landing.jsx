@@ -1,13 +1,10 @@
-import { useRef } from "react";
 import { Link } from "react-router-dom";
-import { motion, useScroll, useTransform } from "framer-motion";
+import { motion } from "framer-motion";
 import { ArrowRight } from "lucide-react";
 import { Header } from "@/components/site/Header";
 import { Footer } from "@/components/site/Footer";
-import { Embers } from "@/components/site/Embers";
+import { ScrollStory } from "@/components/site/ScrollStory";
 
-const STATUE = "https://static.prod-images.emergentagent.com/jobs/55e8a073-484f-45a0-9ce0-724193ee87a9/images/d28d685fcb6cdf3f7713942eec30af8cf1349fd990dd564d1fe41db2654bd561.jpeg";
-const DANCER = "https://static.prod-images.emergentagent.com/jobs/55e8a073-484f-45a0-9ce0-724193ee87a9/images/50224b2b7050c9b5b7f64171c4cf786da7ab46cefb77efae40ccb4bb05349139.jpeg";
 const IMG = "https://static.prod-images.emergentagent.com/jobs/55e8a073-484f-45a0-9ce0-724193ee87a9/images/";
 
 const ORIGINS = [
@@ -18,56 +15,6 @@ const ORIGINS = [
   { name: "Bishnupur", state: "West Bengal", img: "7a421613856a290dd64868c65af7422c5c1549d63478232c407ead17cd0b2e06.jpeg" },
   { name: "Kerala", state: "Kerala", img: "3d81d06734a58350ca14e16934c90d3957d28eb2d7d2ae266b890f973a85527f.jpeg" },
 ];
-
-function ScrollStory() {
-  const ref = useRef(null);
-  const { scrollYProgress: p } = useScroll({ target: ref, offset: ["start start", "end end"] });
-  const statueO = useTransform(p, [0, 0.28, 0.42], [1, 1, 0]);
-  const statueS = useTransform(p, [0, 0.42], [1, 1.18]);
-  const introO = useTransform(p, [0, 0.12, 0.25], [1, 1, 0]);
-  const dancerO = useTransform(p, [0.28, 0.45, 0.7, 0.88], [0, 1, 1, 0.45]);
-  const dancerS = useTransform(p, [0.28, 1], [1.08, 1]);
-  const midO = useTransform(p, [0.42, 0.52, 0.62, 0.68], [0, 1, 1, 0]);
-  const titleO = useTransform(p, [0.66, 0.82], [0, 1]);
-  const titleY = useTransform(p, [0.66, 0.85], [60, 0]);
-  const hintO = useTransform(p, [0, 0.08], [1, 0]);
-
-  return (
-    <section ref={ref} className="relative h-[320vh]" data-testid="scroll-story">
-      <div className="sticky top-0 h-screen overflow-hidden">
-        <motion.img src={STATUE} alt="Ancient temple statue in ruins" style={{ opacity: statueO, scale: statueS }} className="absolute inset-0 h-full w-full object-cover grayscale-[35%]" />
-        <motion.img src={DANCER} alt="Classical dancer in pose" style={{ opacity: dancerO, scale: dancerS }} className="absolute inset-0 h-full w-full object-cover object-top md:object-contain" />
-        <div className="absolute inset-0 bg-[radial-gradient(ellipse_at_center,transparent_30%,#0B0907_85%)]" />
-        <div className="absolute inset-x-0 bottom-0 h-1/3 bg-gradient-to-t from-[#0B0907] to-transparent" />
-        <Embers />
-
-        <motion.div style={{ opacity: introO }} className="absolute inset-x-0 bottom-24 px-6 text-center">
-          <p className="text-[11px] uppercase tracking-[0.5em] text-[#A89F91]">Chapter I</p>
-          <p className="font-serif-it text-3xl sm:text-5xl text-[#F5EFE6] mt-3">Stone remembers what time forgets.</p>
-        </motion.div>
-        <motion.div style={{ opacity: midO }} className="absolute left-6 md:left-16 bottom-28 max-w-sm">
-          <p className="text-[11px] uppercase tracking-[0.5em] text-[#E06D3B]">Chapter II</p>
-          <p className="font-serif-it text-3xl sm:text-4xl mt-3">And then, the stillness began to dance.</p>
-        </motion.div>
-
-        <motion.div style={{ opacity: titleO, y: titleY }} className="absolute inset-0 flex flex-col items-center justify-center text-center px-6">
-          <p className="text-[11px] uppercase tracking-[0.5em] text-[#D4AF37] mb-6">Ancient Origin</p>
-          <h1 className="font-display font-semibold text-4xl sm:text-5xl lg:text-7xl leading-[1.05] max-w-5xl" data-testid="hero-title">
-            Tales of Indian <span className="gold-text">heritage</span>,<br /> redefined.
-          </h1>
-          <p className="font-serif-it text-xl sm:text-2xl text-[#A89F91] mt-6" data-testid="hero-subtitle">Sarees that speak for their own.</p>
-          <Link to="/store" className="btn-glow mt-10 inline-flex items-center gap-3 rounded-full bg-[#D4AF37] px-8 py-4 text-sm font-semibold uppercase tracking-[0.2em] text-[#0B0907] hover:bg-[#F3E5AB]" data-testid="explore-store-button">
-            Explore our store <ArrowRight className="h-4 w-4" />
-          </Link>
-        </motion.div>
-
-        <motion.div style={{ opacity: hintO }} className="absolute bottom-6 inset-x-0 text-center text-[10px] uppercase tracking-[0.4em] text-[#6E6558]">
-          Scroll to awaken
-        </motion.div>
-      </div>
-    </section>
-  );
-}
 
 const INFO = [
   { k: "01", t: "What we do", d: "We bring handwoven silk sarees from India's great weaving towns into one place - Mysore crepe, Banarasi brocade, Kanjeevaram temple borders, Paithani peacocks and more - sourced directly from the looms that made them famous." },

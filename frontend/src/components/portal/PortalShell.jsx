@@ -9,7 +9,7 @@ export function useUnread() {
   const refresh = () => api.get("/orders/unread").then((r) => setCount(r.data.count)).catch(() => {});
   useEffect(() => {
     refresh();
-    const t = setInterval(refresh, 20000);
+    const t = setInterval(refresh, 5000);
     return () => clearInterval(t);
   }, []);
   return [count, refresh];

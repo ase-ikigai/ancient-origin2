@@ -12,7 +12,7 @@ export function OrdersPanel({ isAdmin, manufacturers = [], onRead }) {
   const load = () => api.get("/orders").then((r) => setOrders(r.data));
   useEffect(() => {
     load();
-    const t = setInterval(load, 20000);
+    const t = setInterval(load, 5000);
     return () => clearInterval(t);
   }, []);
 

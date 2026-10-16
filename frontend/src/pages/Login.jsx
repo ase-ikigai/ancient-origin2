@@ -1,16 +1,17 @@
 import { useState } from "react";
-import { useNavigate } from "react-router-dom";
+import { useNavigate, useSearchParams } from "react-router-dom";
 import { Header } from "@/components/site/Header";
 import { Input } from "@/components/ui/input";
 import { useAuth } from "@/context/AuthContext";
 import { errMsg } from "@/lib/api";
 
-const STATUE = "https://static.prod-images.emergentagent.com/jobs/55e8a073-484f-45a0-9ce0-724193ee87a9/images/d28d685fcb6cdf3f7713942eec30af8cf1349fd990dd564d1fe41db2654bd561.jpeg";
+const STATUE = "https://static.prod-images.emergentagent.com/jobs/55e8a073-484f-45a0-9ce0-724193ee87a9/images/f3a1cf0ddc46deb2c12db4959544af4be179fab967318b2e99a19945022ed054.jpeg";
 
 export default function Login() {
   const { login } = useAuth();
   const nav = useNavigate();
-  const [role, setRole] = useState("admin");
+  const [sp] = useSearchParams();
+  const [role, setRole] = useState(sp.get("role") === "manufacturer" ? "manufacturer" : "admin");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [err, setErr] = useState("");

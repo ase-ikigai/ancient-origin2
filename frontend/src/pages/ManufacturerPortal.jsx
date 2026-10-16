@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { PortalShell, useUnread } from "@/components/portal/PortalShell";
 import { ProductsTable } from "@/components/portal/ProductsTable";
 import { OrdersPanel } from "@/components/portal/OrdersPanel";
+import { LiveActivity } from "@/components/portal/LiveActivity";
 import { api } from "@/lib/api";
 
 export default function ManufacturerPortal() {
@@ -25,6 +26,7 @@ export default function ManufacturerPortal() {
         <>
           <p className="text-sm text-[#A89F91] mb-6">Accept orders assigned to you and send progress updates. The admin confirms each update before customers see it.</p>
           <OrdersPanel isAdmin={false} onRead={refreshUnread} />
+          <div className="mt-8 max-w-2xl"><LiveActivity /></div>
         </>
       )}
       {tab === "sarees" && (
