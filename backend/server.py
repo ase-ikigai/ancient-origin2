@@ -140,6 +140,33 @@ class LoginIn(BaseModel):
     role: str
 
 
+class RegisterIn(BaseModel):
+    name: str = Field(min_length=2, max_length=100)
+    email: str
+    password: str = Field(min_length=6)
+
+
+@api.post("/auth/register")
+async def register(body: RegisterIn, request: Request):
+    email = body.email.strip().lower()
+    if not email or "@" not in email:
+        raise HTTPException(422, "Invalid email address")
+    existing = await db.users.find_one({"email": email})
+    if existing:
+        raise HTTPException(409, "An account with this email already exists")
+    user = {
+        "id": str(uuid.uuid4()),
+        "name": body.name.strip(),
+        "email": email,
+        "password_hash": hash_password(body.password),
+        "role": "customer",
+        "created_at": now_iso(),
+    }
+    await db.users.insert_one(user)
+    safe = {k: v for k, v in user.items() if k not in ("_id", "password_hash")}
+    return {"token": make_token(safe), "user": safe}
+
+
 @api.post("/auth/login")
 async def login(body: LoginIn, request: Request):
     email = body.email.strip().lower()
@@ -148,9 +175,11 @@ async def login(body: LoginIn, request: Request):
     if att and att.get("count", 0) >= 5 and att.get("locked_until", "") > now_iso():
         raise HTTPException(429, "Too many attempts. Try again in 15 minutes.")
     user = await db.users.find_one({"email": email}, NO_ID)
-    if not user or not verify_password(body.password, user["password_hash"]) or user["role"] != body.role:
+    if not user or not verify_password(body.password, user["password_hash"]):
         count = (att or {}).get("count", 0) + 1
         await db.login_attempts.update_one({"identifier": ident}, {"$set": {"count": count, "locked_until": (datetime.now(timezone.utc) + timedelta(minutes=15)).isoformat()}}, upsert=True)
+        raise HTTPException(401, "Invalid email or password")
+    if body.role != "customer" and user["role"] != body.role:
         raise HTTPException(401, "Invalid email or password")
     await db.login_attempts.delete_one({"identifier": ident})
     user.pop("password_hash")

@@ -3,6 +3,7 @@ import { BrowserRouter, Routes, Route, Navigate } from "react-router-dom";
 import { Toaster } from "sonner";
 import { AuthProvider, useAuth } from "@/context/AuthContext";
 import { CartProvider } from "@/context/CartContext";
+import AuthPage from "@/pages/AuthPage";
 import Landing from "@/pages/Landing";
 import Store from "@/pages/Store";
 import ProductDetail from "@/pages/ProductDetail";
@@ -20,6 +21,20 @@ function Protected({ roles, children }) {
   return children;
 }
 
+function AuthGate() {
+  const { user } = useAuth();
+  if (user === null) return <div className="min-h-screen grid place-items-center text-[#A89F91]">Loading…</div>;
+  if (user && user.role === "customer") return <Navigate to="/store" replace />;
+  return <AuthPage />;
+}
+
+function HomeRoute() {
+  const { user } = useAuth();
+  if (user === null) return <div className="min-h-screen grid place-items-center text-[#A89F91]">Loading…</div>;
+  if (user && user.role === "customer") return <Navigate to="/store" replace />;
+  return <Landing />;
+}
+
 function App() {
   return (
     <div className="App grain">
@@ -27,7 +42,8 @@ function App() {
         <CartProvider>
           <BrowserRouter>
             <Routes>
-              <Route path="/" element={<Landing />} />
+              <Route path="/" element={<HomeRoute />} />
+              <Route path="/welcome" element={<AuthGate />} />
               <Route path="/store" element={<Store />} />
               <Route path="/saree/:id" element={<ProductDetail />} />
               <Route path="/checkout" element={<Checkout />} />

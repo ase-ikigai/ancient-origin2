@@ -97,9 +97,14 @@ export function ScrollStory() {
             Tales of Indian <span className="italic font-medium gold-text">heritage,</span><br /> redefined.
           </h1>
           <p className="font-serif-it text-xl sm:text-2xl text-[#F5EFE6]/80 mt-6" data-testid="hero-subtitle">Sarees that speak for their own.</p>
-          <Link to="/store" className="btn-glow mt-10 inline-flex items-center gap-3 rounded-full bg-[#D4AF37] px-8 py-4 text-sm font-semibold uppercase tracking-[0.2em] text-[#0B0907] hover:bg-[#F3E5AB]" data-testid="explore-store-button">
-            Explore our store <ArrowRight className="h-4 w-4" />
-          </Link>
+          <div className="mt-10 flex flex-col sm:flex-row items-center gap-4">
+            <Link to="/store" className="btn-glow inline-flex items-center gap-3 rounded-full bg-[#D4AF37] px-8 py-4 text-sm font-semibold uppercase tracking-[0.2em] text-[#0B0907] hover:bg-[#F3E5AB]" data-testid="explore-store-button">
+              Explore our store <ArrowRight className="h-4 w-4" />
+            </Link>
+            <Link to="/welcome" className="btn-glow inline-flex items-center gap-3 rounded-full border border-[#D4AF37]/50 px-8 py-4 text-sm uppercase tracking-[0.2em] text-[#F3E5AB] hover:bg-[#D4AF37]/10" data-testid="hero-signin-button">
+              Sign In
+            </Link>
+          </div>
         </motion.div>
 
         <motion.div style={{ opacity: hintO }} className="absolute bottom-6 left-6 md:left-0 md:inset-x-0 md:text-center text-[10px] uppercase tracking-[0.4em] text-[#A89F91]">
