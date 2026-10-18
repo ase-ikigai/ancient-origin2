@@ -5,20 +5,34 @@ import { Eye, EyeOff, ArrowRight, Sparkles } from "lucide-react";
 import { useAuth } from "@/context/AuthContext";
 import { errMsg } from "@/lib/api";
 
-const IMG = "https://static.prod-images.emergentagent.com/jobs/55e8a073-484f-45a0-9ce0-724193ee87a9/images/";
-const DANCER = IMG + "50224b2b7050c9b5b7f64171c4cf786da7ab46cefb77efae40ccb4bb05349139.jpeg";
-const NATARAJA = IMG + "57f12d36b81074e7c92028ed57169c05a2784e9357f7cfca51140a26eab8dc0f.jpeg";
+const IMG_CDN = "https://static.prod-images.emergentagent.com/jobs/55e8a073-484f-45a0-9ce0-724193ee87a9/images/";
+const NATARAJA = IMG_CDN + "57f12d36b81074e7c92028ed57169c05a2784e9357f7cfca51140a26eab8dc0f.jpeg";
+const SAREE_IMG = "/images/saree-lotus.jpg";
 
-function FloatingOrb({ delay, size, x, y }) {
-  return (
-    <motion.div
-      className="absolute rounded-full pointer-events-none"
-      style={{ width: size, height: size, left: x, top: y, background: "radial-gradient(circle, rgba(212,175,55,0.15) 0%, transparent 70%)" }}
-      animate={{ y: [0, -20, 0], opacity: [0.3, 0.6, 0.3] }}
-      transition={{ duration: 6, delay, repeat: Infinity, ease: "easeInOut" }}
-    />
-  );
-}
+const HERO_CONTENT = {
+  signin: {
+    image: SAREE_IMG,
+    tagline: "Welcome home",
+    heading: (
+      <>
+        Draped in tradition,<br />
+        <span className="font-serif-it text-[#E06D3B]">woven with love</span>
+      </>
+    ),
+    sub: "Sign in to rediscover the elegance of India's timeless handlooms — your curated collection awaits.",
+  },
+  signup: {
+    image: NATARAJA,
+    tagline: "Begin your journey",
+    heading: (
+      <>
+        Where every thread<br />
+        <span className="font-serif-it text-[#E06D3B]">tells a story</span>
+      </>
+    ),
+    sub: "Join us and explore handwoven silk sarees from India's legendary weaving towns — sourced directly from the looms.",
+  },
+};
 
 function AuthInput({ label, type: initialType, value, onChange, testId, togglePassword }) {
   const [focused, setFocused] = useState(false);
@@ -63,21 +77,13 @@ export default function AuthPage() {
   const [err, setErr] = useState("");
   const [busy, setBusy] = useState(false);
 
-  useEffect(() => {
-    setErr("");
-  }, [mode]);
+  useEffect(() => { setErr(""); }, [mode]);
 
   const submit = async (e) => {
     e.preventDefault();
     setErr("");
-    if (mode === "signup" && password !== confirmPw) {
-      setErr("Passwords do not match");
-      return;
-    }
-    if (mode === "signup" && password.length < 6) {
-      setErr("Password must be at least 6 characters");
-      return;
-    }
+    if (mode === "signup" && password !== confirmPw) { setErr("Passwords do not match"); return; }
+    if (mode === "signup" && password.length < 6) { setErr("Password must be at least 6 characters"); return; }
     setBusy(true);
     try {
       if (mode === "signin") {
@@ -94,44 +100,59 @@ export default function AuthPage() {
   };
 
   const isSignUp = mode === "signup";
+  const hero = HERO_CONTENT[mode];
 
   return (
     <div className="min-h-screen flex" data-testid="auth-page">
-      {/* Left — hero image */}
-      <div className="hidden lg:block lg:w-[55%] relative overflow-hidden">
+      {/* Left — hero image, seamlessly blended */}
+      <div className="hidden lg:block lg:w-[55%] relative overflow-hidden bg-[#0B0907]">
         <AnimatePresence mode="wait">
-          <motion.img
+          <motion.div
             key={mode}
-            src={isSignUp ? NATARAJA : DANCER}
-            alt=""
-            className="absolute inset-0 h-full w-full object-cover"
-            initial={{ opacity: 0, scale: 1.1 }}
-            animate={{ opacity: 1, scale: 1 }}
-            exit={{ opacity: 0, scale: 0.95 }}
-            transition={{ duration: 0.8 }}
-          />
-        </AnimatePresence>
-        <div className="absolute inset-0 bg-gradient-to-r from-transparent via-transparent to-[#0B0907]" />
-        <div className="absolute inset-0 bg-gradient-to-t from-[#0B0907] via-transparent to-transparent" />
-        <div className="absolute bottom-0 left-0 right-0 p-12">
-          <motion.div initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.3 }}>
-            <p className="text-[11px] uppercase tracking-[0.5em] text-[#D4AF37] mb-4">Est. since generations</p>
-            <h2 className="font-display text-4xl xl:text-5xl leading-tight text-[#F5EFE6]">
-              Where every thread<br />
-              <span className="font-serif-it text-[#E06D3B]">tells a story</span>
-            </h2>
-            <p className="mt-4 text-[#A89F91] max-w-md leading-relaxed">
-              Discover handwoven silk sarees from India's legendary weaving towns — sourced directly from the looms.
-            </p>
+            className="absolute inset-0"
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            transition={{ duration: 0.7 }}
+          >
+            <img
+              src={hero.image}
+              alt=""
+              className="absolute inset-0 h-full w-full object-cover"
+            />
+            {/* Multi-layer blending into #0B0907 background */}
+            <div className="absolute inset-0 bg-gradient-to-r from-[#0B0907]/40 via-transparent to-[#0B0907]" />
+            <div className="absolute inset-0 bg-gradient-to-t from-[#0B0907] via-[#0B0907]/30 to-[#0B0907]/60" />
+            <div className="absolute inset-0 bg-gradient-to-b from-[#0B0907] via-transparent to-transparent h-[30%]" />
+            <div className="absolute inset-0 bg-[#0B0907]/20" />
           </motion.div>
+        </AnimatePresence>
+
+        {/* Text overlay */}
+        <div className="absolute bottom-0 left-0 right-0 p-12 z-10">
+          <AnimatePresence mode="wait">
+            <motion.div
+              key={mode}
+              initial={{ opacity: 0, y: 30 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={{ opacity: 0, y: -20 }}
+              transition={{ duration: 0.5, delay: 0.2 }}
+            >
+              <p className="text-[11px] uppercase tracking-[0.5em] text-[#D4AF37] mb-4">{hero.tagline}</p>
+              <h2 className="font-display text-4xl xl:text-5xl leading-tight text-[#F5EFE6]">
+                {hero.heading}
+              </h2>
+              <p className="mt-4 text-[#A89F91] max-w-md leading-relaxed text-sm">
+                {hero.sub}
+              </p>
+            </motion.div>
+          </AnimatePresence>
         </div>
-        <FloatingOrb delay={0} size={200} x="10%" y="20%" />
-        <FloatingOrb delay={2} size={150} x="60%" y="40%" />
-        <FloatingOrb delay={4} size={100} x="30%" y="60%" />
       </div>
 
       {/* Right — auth form */}
       <div className="w-full lg:w-[45%] relative flex flex-col justify-center items-center px-6 sm:px-12 py-12 bg-[#0B0907]">
+        {/* Ambient glow */}
         <div className="absolute inset-0 overflow-hidden pointer-events-none">
           <div className="absolute -top-40 -right-40 w-80 h-80 rounded-full bg-[#D4AF37]/[0.03] blur-3xl" />
           <div className="absolute -bottom-40 -left-40 w-80 h-80 rounded-full bg-[#8B1E1E]/[0.05] blur-3xl" />
@@ -270,7 +291,7 @@ export default function AuthPage() {
             <div className="flex-1 h-px bg-gradient-to-l from-transparent to-[#D4AF37]/20" />
           </div>
 
-          {/* Skip / Guest */}
+          {/* Guest */}
           <button
             onClick={() => nav("/store")}
             className="w-full rounded-lg border border-[#D4AF37]/15 bg-[#14110E]/50 backdrop-blur py-3 text-xs uppercase tracking-[0.2em] text-[#A89F91] hover:border-[#D4AF37]/30 hover:text-[#F3E5AB] transition-all flex items-center justify-center gap-2"
@@ -283,23 +304,12 @@ export default function AuthPage() {
           {/* Bottom text */}
           <p className="text-center text-xs text-[#6E6558] mt-8">
             {isSignUp ? (
-              <>
-                Already have an account?{" "}
-                <button onClick={() => setMode("signin")} className="text-[#D4AF37] hover:text-[#F3E5AB] transition-colors" data-testid="register-login-link">
-                  Sign in
-                </button>
-              </>
+              <>Already have an account?{" "}<button onClick={() => setMode("signin")} className="text-[#D4AF37] hover:text-[#F3E5AB] transition-colors" data-testid="register-login-link">Sign in</button></>
             ) : (
-              <>
-                Don't have an account?{" "}
-                <button onClick={() => setMode("signup")} className="text-[#D4AF37] hover:text-[#F3E5AB] transition-colors" data-testid="login-register-link">
-                  Create one
-                </button>
-              </>
+              <>Don't have an account?{" "}<button onClick={() => setMode("signup")} className="text-[#D4AF37] hover:text-[#F3E5AB] transition-colors" data-testid="login-register-link">Create one</button></>
             )}
           </p>
 
-          {/* Portal link */}
           <p className="text-center text-[10px] text-[#6E6558]/60 mt-4">
             Admin or Manufacturer?{" "}
             <button onClick={() => nav("/login")} className="text-[#6E6558] hover:text-[#A89F91] transition-colors underline underline-offset-2">
