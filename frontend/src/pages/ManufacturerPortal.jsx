@@ -10,7 +10,7 @@ import { api } from "@/lib/api";
 
 export default function ManufacturerPortal() {
   const { user } = useAuth();
-  const isAdmin = !user || user.role === "admin";
+  const isAdmin = user.role === "admin";
   const [actAs, setActAs] = useState(() => localStorage.getItem("ao_act_as"));
   if (isAdmin && !actAs) return <ActAsPicker onPick={setActAs} />;
   return <MfrPortal key={actAs || "self"} isAdmin={isAdmin} reset={() => { localStorage.removeItem("ao_act_as"); setActAs(null); }} />;

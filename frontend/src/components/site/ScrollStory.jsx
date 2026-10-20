@@ -97,7 +97,7 @@ export function ScrollStory() {
             Tales of Indian <span className="italic font-medium gold-text">heritage,</span><br /> redefined.
           </h1>
           <p className="font-serif-it text-xl sm:text-2xl text-[#F5EFE6]/80 mt-6" data-testid="hero-subtitle">Sarees that speak for their own.</p>
-          <Link to="/store" className="btn-glow mt-10 inline-flex items-center gap-3 rounded-full bg-[#D4AF37] px-8 py-4 text-sm font-semibold uppercase tracking-[0.2em] text-[#0B0907] hover:bg-[#F3E5AB]" data-testid="explore-store-button">
+          <Link to="/welcome" className="btn-glow mt-10 inline-flex items-center gap-3 rounded-full bg-[#D4AF37] px-8 py-4 text-sm font-semibold uppercase tracking-[0.2em] text-[#0B0907] hover:bg-[#F3E5AB]" data-testid="explore-store-button">
             Explore our store <ArrowRight className="h-4 w-4" />
           </Link>
         </motion.div>

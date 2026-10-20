@@ -122,7 +122,7 @@ export default function Landing() {
       <Origins />
       <section className="mx-auto max-w-6xl px-6 py-20 text-center">
         <p className="font-serif-it text-3xl sm:text-4xl text-[#F5EFE6]">Every thread carries a village.</p>
-        <Link to="/store" className="btn-glow mt-8 inline-flex items-center gap-3 rounded-full border border-[#D4AF37]/50 px-8 py-3.5 text-xs uppercase tracking-[0.25em] text-[#F3E5AB] hover:bg-[#D4AF37] hover:text-[#0B0907]" data-testid="explore-store-button-bottom">
+        <Link to="/welcome" className="btn-glow mt-8 inline-flex items-center gap-3 rounded-full border border-[#D4AF37]/50 px-8 py-3.5 text-xs uppercase tracking-[0.25em] text-[#F3E5AB] hover:bg-[#D4AF37] hover:text-[#0B0907]" data-testid="explore-store-button-bottom">
           Explore our store <ArrowRight className="h-4 w-4" />
         </Link>
       </section>

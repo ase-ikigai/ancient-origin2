@@ -85,6 +85,23 @@ body {
 @keyframes fade-up { from { opacity: 0; transform: translateY(18px); } to { opacity: 1; transform: none; } }
 .fade-up { animation: fade-up 0.8s ease both; }
 
+@keyframes liquid {
+    0%, 100% { border-radius: 42% 58% 70% 30% / 45% 45% 55% 55%; }
+    33% { border-radius: 70% 30% 46% 54% / 30% 29% 71% 70%; }
+    66% { border-radius: 28% 72% 39% 61% / 60% 38% 62% 40%; }
+}
+@keyframes drift { 0%, 100% { transform: translate3d(0, 0, 0); } 50% { transform: translate3d(0, -14px, 0); } }
+.liquid { animation: liquid 16s ease-in-out infinite; }
+.liquid.drift { animation: liquid 16s ease-in-out infinite, drift 12s ease-in-out infinite; }
+.liquid-glow {
+    border-radius: 9999px 9999px 40% 40%;
+    background: radial-gradient(ellipse at 50% 40%, rgba(224, 109, 59, 0.35), transparent 70%);
+    filter: blur(40px);
+}
+@media (prefers-reduced-motion: reduce) {
+    .liquid, .liquid.drift, .ember { animation: none; }
+}
+
 .scrollbar-thin::-webkit-scrollbar { width: 6px; height: 6px; }
 .scrollbar-thin::-webkit-scrollbar-thumb { background: rgba(212, 175, 55, 0.25); border-radius: 9999px; }
 

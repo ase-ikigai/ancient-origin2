@@ -24,13 +24,23 @@ export function AuthProvider({ children }) {
     return data.user;
   };
 
+  const register = async (name, email, password) => {
+    const { data } = await api.post("/auth/register", { name, email, password });
+    localStorage.setItem("ao_token", data.token);
+    setUser(data.user);
+    return data.user;
+  };
+
   const logout = () => {
     localStorage.removeItem("ao_token");
     localStorage.removeItem("ao_act_as");
     setUser(false);
   };
 
-  return <AuthCtx.Provider value={{ user, login, logout }}>{children}</AuthCtx.Provider>;
+  return <AuthCtx.Provider value={{ user, login, register, logout }}>{children}</AuthCtx.Provider>;
 }
+
+// Anyone who has signed in, or chosen to browse as a guest, skips the intro and lands in the store
+export const isReturning = (user) => Boolean(user) || localStorage.getItem("ao_guest") === "1";
 
 export const useAuth = () => useContext(AuthCtx);

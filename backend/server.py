@@ -10,6 +10,7 @@ import asyncio
 import uuid
 import logging
 import random
+import re
 from datetime import datetime, timezone, timedelta
 from typing import List, Optional
 
@@ -53,27 +54,6 @@ UPLOAD_DIR = ROOT_DIR / "uploads"
 UPLOAD_DIR.mkdir(exist_ok=True)
 ALLOWED_EXT = {".jpg", ".jpeg", ".png", ".webp", ".gif"}
 MAX_SIZE = 5 * 1024 * 1024
-
-
-@api.post("/upload")
-async def upload_image(file: UploadFile = File(...)):
-    ext = Path(file.filename).suffix.lower()
-    if ext not in ALLOWED_EXT:
-        raise HTTPException(400, f"File type {ext} not allowed. Use jpg, png, webp or gif.")
-    data = await file.read()
-    if len(data) > MAX_SIZE:
-        raise HTTPException(400, "File too large. Max 5 MB.")
-    name = f"{uuid.uuid4().hex}{ext}"
-    (UPLOAD_DIR / name).write_bytes(data)
-    return {"url": f"/api/uploads/{name}"}
-
-
-@api.get("/uploads/{name}")
-async def serve_upload(name: str):
-    path = UPLOAD_DIR / name
-    if not path.exists() or not path.is_file():
-        raise HTTPException(404, "File not found")
-    return FileResponse(path)
 
 
 PAID_FILTER = {"payment_status": {"$ne": "pending"}}
@@ -132,27 +112,9 @@ async def admin_only(user=Depends(current_user)):
     return user
 
 
-async def optional_user(request: Request) -> dict:
-    auth = request.headers.get("Authorization", "")
-    if auth.startswith("Bearer "):
-        try:
-            payload = jwt.decode(auth[7:], os.environ["JWT_SECRET"], algorithms=[JWT_ALG])
-            user = await db.users.find_one({"id": payload["sub"]}, {"_id": 0, "password_hash": 0})
-            if user:
-                act_as = request.headers.get("X-Act-As-Manufacturer")
-                if act_as and user["role"] == "admin":
-                    m = await db.users.find_one({"id": act_as, "role": "manufacturer"}, {"_id": 0, "password_hash": 0})
-                    if m:
-                        await db.audit.insert_one({"at": now_iso(), "admin_id": user["id"], "act_as": act_as, "path": request.url.path, "method": request.method})
-                        return {**m, "acting_admin": user["name"]}
-                return user
-        except Exception:
-            pass
-    admin = await db.users.find_one({"role": "admin"}, {"_id": 0, "password_hash": 0})
-    return admin or {"id": "system", "name": "Admin", "role": "admin"}
-
-
-async def optional_admin(user=Depends(optional_user)):
+async def staff_only(user=Depends(current_user)):
+    if user["role"] not in ("admin", "manufacturer"):
+        raise HTTPException(403, "Portal access only")
     return user
 
 
@@ -160,6 +122,25 @@ class LoginIn(BaseModel):
     email: str
     password: str
     role: str
+
+
+class RegisterIn(BaseModel):
+    name: str = Field(min_length=2, max_length=100)
+    email: str = Field(max_length=200)
+    password: str = Field(min_length=8, max_length=200)
+
+
+@api.post("/auth/register")
+async def register(body: RegisterIn):
+    email = body.email.strip().lower()
+    if not re.fullmatch(r"[^@\s]+@[^@\s]+\.[^@\s]+", email):
+        raise HTTPException(422, "Enter a valid email address")
+    if await db.users.find_one({"email": email}):
+        raise HTTPException(409, "An account with this email already exists")
+    user = {"id": str(uuid.uuid4()), "email": email, "name": body.name.strip(), "role": "customer", "password_hash": hash_password(body.password), "created_at": now_iso()}
+    await db.users.insert_one(user)
+    user = {k: v for k, v in user.items() if k not in ("_id", "password_hash")}
+    return {"token": make_token(user), "user": user}
 
 
 @api.post("/auth/login")
@@ -182,6 +163,28 @@ async def login(body: LoginIn, request: Request):
 @api.get("/auth/me")
 async def me(user=Depends(current_user)):
     return user
+
+
+# ---------- uploads ----------
+@api.post("/upload")
+async def upload_image(file: UploadFile = File(...), _=Depends(staff_only)):
+    ext = Path(file.filename).suffix.lower()
+    if ext not in ALLOWED_EXT:
+        raise HTTPException(400, f"File type {ext} not allowed. Use jpg, png, webp or gif.")
+    data = await file.read()
+    if len(data) > MAX_SIZE:
+        raise HTTPException(400, "File too large. Max 5 MB.")
+    name = f"{uuid.uuid4().hex}{ext}"
+    (UPLOAD_DIR / name).write_bytes(data)
+    return {"url": f"/api/uploads/{name}"}
+
+
+@api.get("/uploads/{name}")
+async def serve_upload(name: str):
+    path = UPLOAD_DIR / name
+    if not path.exists() or not path.is_file():
+        raise HTTPException(404, "File not found")
+    return FileResponse(path)
 
 
 # ---------- products ----------
@@ -256,13 +259,13 @@ async def get_product(pid: str):
 
 
 @api.get("/portal/products")
-async def portal_products(user=Depends(optional_user)):
+async def portal_products(user=Depends(staff_only)):
     q = {} if user["role"] == "admin" else {"created_by": user["id"]}
     return await db.products.find(q, NO_ID).sort("created_at", -1).to_list(1000)
 
 
 @api.post("/portal/products")
-async def create_product(body: ProductIn, user=Depends(optional_user)):
+async def create_product(body: ProductIn, user=Depends(staff_only)):
     doc = body.model_dump()
     doc.update({
         "id": str(uuid.uuid4()), "created_at": now_iso(), "created_by": user["id"], "created_by_name": user["name"],
@@ -274,7 +277,7 @@ async def create_product(body: ProductIn, user=Depends(optional_user)):
 
 
 @api.patch("/portal/products/{pid}")
-async def update_product(pid: str, body: ProductPatch, user=Depends(optional_user)):
+async def update_product(pid: str, body: ProductPatch, user=Depends(staff_only)):
     p = await db.products.find_one({"id": pid}, NO_ID)
     if not p:
         raise HTTPException(404, "Not found")
@@ -293,7 +296,7 @@ async def update_product(pid: str, body: ProductPatch, user=Depends(optional_use
 
 
 @api.delete("/portal/products/{pid}")
-async def delete_product(pid: str, user=Depends(optional_user)):
+async def delete_product(pid: str, user=Depends(staff_only)):
     p = await db.products.find_one({"id": pid}, NO_ID)
     if not p:
         raise HTTPException(404, "Not found")
@@ -311,7 +314,7 @@ class ApproveIn(BaseModel):
 
 
 @api.post("/admin/products/{pid}/approve")
-async def approve_product(pid: str, body: ApproveIn, _=Depends(optional_admin)):
+async def approve_product(pid: str, body: ApproveIn, _=Depends(admin_only)):
     r = await db.products.update_one({"id": pid}, {"$set": {"status": "approved" if body.approve else "rejected", "created_at": now_iso()}})
     if not r.matched_count:
         raise HTTPException(404, "Not found")
@@ -327,12 +330,12 @@ class ManufacturerIn(BaseModel):
 
 
 @api.get("/admin/manufacturers")
-async def list_manufacturers(_=Depends(optional_admin)):
+async def list_manufacturers(_=Depends(admin_only)):
     return await db.users.find({"role": "manufacturer"}, {"_id": 0, "password_hash": 0}).to_list(500)
 
 
 @api.post("/admin/manufacturers")
-async def create_manufacturer(body: ManufacturerIn, _=Depends(optional_admin)):
+async def create_manufacturer(body: ManufacturerIn, _=Depends(admin_only)):
     email = body.email.strip().lower()
     if await db.users.find_one({"email": email}):
         raise HTTPException(400, "Email already exists")
@@ -342,7 +345,7 @@ async def create_manufacturer(body: ManufacturerIn, _=Depends(optional_admin)):
 
 
 @api.delete("/admin/manufacturers/{uid}")
-async def delete_manufacturer(uid: str, user=Depends(optional_admin)):
+async def delete_manufacturer(uid: str, user=Depends(admin_only)):
     await db.users.delete_one({"id": uid, "role": "manufacturer"})
     entry = tl("admin", user["name"], "Unassigned", "Manufacturer removed - order needs reassignment", True)
     await db.orders.update_many({"manufacturer_id": uid, "status": {"$nin": ["Delivered", "Cancelled"]}},
@@ -441,13 +444,13 @@ async def get_order_for(oid: str, user: dict) -> dict:
 
 
 @api.get("/orders")
-async def list_orders(user=Depends(optional_user)):
+async def list_orders(user=Depends(staff_only)):
     q = dict(PAID_FILTER) if user["role"] == "admin" else {"manufacturer_id": user["id"]}
     return await db.orders.find(q, NO_ID).sort("created_at", -1).to_list(1000)
 
 
 @api.get("/activity")
-async def activity(user=Depends(optional_user)):
+async def activity(user=Depends(staff_only)):
     match = dict(PAID_FILTER) if user["role"] == "admin" else {"manufacturer_id": user["id"]}
     pipe = [{"$match": match}, {"$unwind": "$timeline"}, {"$sort": {"timeline.at": -1}}, {"$limit": 15},
             {"$project": {"_id": 0, "order_id": "$id", "order_number": 1, "entry": "$timeline"}}]
@@ -455,7 +458,7 @@ async def activity(user=Depends(optional_user)):
 
 
 @api.get("/orders/unread")
-async def unread(user=Depends(optional_user)):
+async def unread(user=Depends(staff_only)):
     if user["role"] == "admin":
         n = await db.orders.count_documents({"unread_admin": True})
     else:
@@ -464,7 +467,7 @@ async def unread(user=Depends(optional_user)):
 
 
 @api.post("/orders/{oid}/read")
-async def mark_read(oid: str, user=Depends(optional_user)):
+async def mark_read(oid: str, user=Depends(staff_only)):
     await get_order_for(oid, user)
     await db.orders.update_one({"id": oid}, {"$set": {"unread_admin" if user["role"] == "admin" else "unread_manufacturer": False}})
     return {"ok": True}
@@ -476,7 +479,7 @@ class AssignIn(BaseModel):
 
 
 @api.post("/orders/{oid}/assign")
-async def assign_order(oid: str, body: AssignIn, user=Depends(optional_admin)):
+async def assign_order(oid: str, body: AssignIn, user=Depends(admin_only)):
     await get_order_for(oid, user)
     m = await db.users.find_one({"id": body.manufacturer_id, "role": "manufacturer"}, NO_ID)
     if not m:
@@ -492,7 +495,7 @@ class UpdateIn(BaseModel):
 
 
 @api.post("/orders/{oid}/updates")
-async def post_update(oid: str, body: UpdateIn, user=Depends(optional_user)):
+async def post_update(oid: str, body: UpdateIn, user=Depends(staff_only)):
     o = await get_order_for(oid, user)
     is_admin = user["role"] == "admin"
     allowed = ORDER_STATUSES if is_admin else MFR_STATUSES
@@ -514,7 +517,7 @@ async def post_update(oid: str, body: UpdateIn, user=Depends(optional_user)):
 
 
 @api.post("/orders/{oid}/confirm/{eid}")
-async def confirm_update(oid: str, eid: str, user=Depends(optional_admin)):
+async def confirm_update(oid: str, eid: str, user=Depends(admin_only)):
     o = await get_order_for(oid, user)
     idx = next((i for i, e in enumerate(o["timeline"]) if e["id"] == eid), None)
     if idx is None:
@@ -539,7 +542,7 @@ async def track(order_number: str):
 
 
 @api.get("/admin/stats")
-async def stats(_=Depends(optional_admin)):
+async def stats(_=Depends(admin_only)):
     return {
         "new_orders": await db.orders.count_documents({"status": {"$in": ["Placed", "Declined"]}}),
         "pending_approvals": await db.products.count_documents({"status": "pending"}),
