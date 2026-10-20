@@ -1,17 +1,17 @@
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { toast } from "sonner";
-import { CreditCard, Minus, Plus, ShieldCheck } from "lucide-react";
+import { ArrowRight, CreditCard, Minus, Plus, ShieldCheck } from "lucide-react";
 import { Header } from "@/components/site/Header";
 import { LiveTracker } from "@/components/site/LiveTracker";
-import { Input } from "@/components/ui/input";
-import { Textarea } from "@/components/ui/textarea";
 import { useCart } from "@/context/CartContext";
+import { useAuth } from "@/context/AuthContext";
 import { api, errMsg, img, inr } from "@/lib/api";
 
 const STEPS = ["Bag", "Delivery", "Payment", "Confirmed"];
-const field = "bg-[#14110E] border-[#D4AF37]/20 h-11";
-const gold = "btn-glow w-full rounded-full bg-[#D4AF37] py-4 font-semibold uppercase tracking-[0.2em] text-sm text-[#0B0907] hover:bg-[#F3E5AB] disabled:opacity-40";
+const gold = "btn-primary w-full";
+const subtle = "w-full text-sm text-[#A8A196] hover:text-[#F2EDE4]";
+const Arrow = () => <ArrowRight className="h-5 w-5" strokeWidth={1.6} />;
 
 const loadRzp = () =>
   new Promise((res) => {
@@ -28,9 +28,9 @@ function Stepper({ step }) {
     <ol className="flex items-center justify-center md:justify-start gap-2 sm:gap-4 mb-10" data-testid="checkout-stepper">
       {STEPS.map((s, i) => (
         <li key={s} className="flex items-center gap-2 sm:gap-4">
-          <span className={`h-7 w-7 rounded-full grid place-items-center text-xs border ${i <= step ? "bg-[#D4AF37] text-[#0B0907] border-[#D4AF37]" : "border-[#D4AF37]/25 text-[#6E6558]"}`}>{i + 1}</span>
-          <span className={`hidden sm:inline text-xs uppercase tracking-[0.2em] ${i <= step ? "text-[#F3E5AB]" : "text-[#6E6558]"}`}>{s}</span>
-          {i < STEPS.length - 1 && <span className="w-6 sm:w-10 h-px bg-[#D4AF37]/25" />}
+          <span className={`h-8 w-8 rounded-full grid place-items-center text-sm border ${i <= step ? "bg-[#C4A574] text-[#14110D] border-[#C4A574]" : "border-[#35312B] text-[#6F685E]"}`}>{i + 1}</span>
+          <span className={`hidden sm:inline text-[15px] ${i <= step ? "text-[#F2EDE4]" : "text-[#6F685E]"}`}>{s}</span>
+          {i < STEPS.length - 1 && <span className="w-6 sm:w-12 h-px bg-[#35312B]" />}
         </li>
       ))}
     </ol>
@@ -39,21 +39,21 @@ function Stepper({ step }) {
 
 function BagStep({ next }) {
   const { items, setQty } = useCart();
-  if (!items.length) return <p className="font-serif-it text-2xl text-[#A89F91]" data-testid="checkout-empty">Your bag is empty. <Link to="/store" className="text-[#F3E5AB] underline">Explore the store</Link></p>;
+  if (!items.length) return <p className="font-display text-3xl text-[#A8A196]" data-testid="checkout-empty">Your bag is empty. <Link to="/store" className="link-gold">Explore the collection</Link></p>;
   return (
     <div className="space-y-4" data-testid="step-bag">
       {items.map((i) => (
-        <div key={i.id} className="flex items-center gap-4 border-b border-[#D4AF37]/10 pb-4">
+        <div key={i.id} className="flex items-center gap-4 border-b border-[#2A2723] pb-4">
           <img src={img(i.image_url)} alt="" className="h-20 w-16 object-cover rounded" />
-          <div className="flex-1 min-w-0"><p className="font-display truncate">{i.name}</p><p className="font-serif-it text-[#A89F91]">{i.origin}</p></div>
+          <div className="flex-1 min-w-0"><p className="font-display text-xl truncate">{i.name}</p><p className="text-sm text-[#A8A196]">{i.origin}</p></div>
           <div className="flex items-center gap-2">
-            <button onClick={() => setQty(i.id, i.qty - 1)} className="p-1 border border-[#D4AF37]/30 rounded-full" data-testid={`bag-dec-${i.id}`}><Minus className="h-3 w-3" /></button>
+            <button onClick={() => setQty(i.id, i.qty - 1)} className="p-1 border border-[#C4A574]/30 rounded-full" data-testid={`bag-dec-${i.id}`}><Minus className="h-3 w-3" /></button>
             <span className="w-5 text-center text-sm">{i.qty}</span>
-            <button onClick={() => setQty(i.id, i.qty + 1)} className="p-1 border border-[#D4AF37]/30 rounded-full" data-testid={`bag-inc-${i.id}`}><Plus className="h-3 w-3" /></button>
+            <button onClick={() => setQty(i.id, i.qty + 1)} className="p-1 border border-[#C4A574]/30 rounded-full" data-testid={`bag-inc-${i.id}`}><Plus className="h-3 w-3" /></button>
           </div>
         </div>
       ))}
-      <button onClick={next} className={gold} data-testid="bag-continue-button">Continue to delivery</button>
+      <button onClick={next} className={gold} data-testid="bag-continue-button">Continue to delivery <Arrow /></button>
     </div>
   );
 }
@@ -62,13 +62,13 @@ function DeliveryStep({ f, setF, next, back }) {
   const ch = (k) => (e) => setF({ ...f, [k]: e.target.value });
   const submit = (e) => { e.preventDefault(); next(); };
   return (
-    <form onSubmit={submit} className="space-y-4" data-testid="checkout-form">
-      <Input required minLength={2} placeholder="Full name" value={f.name} onChange={ch("name")} className={field} data-testid="checkout-name" />
-      <Input required minLength={6} placeholder="Phone number" value={f.phone} onChange={ch("phone")} className={field} data-testid="checkout-phone" />
-      <Input type="email" placeholder="Email (optional)" value={f.email} onChange={ch("email")} className={field} data-testid="checkout-email" />
-      <Textarea required minLength={5} placeholder="Delivery address" value={f.address} onChange={ch("address")} className="bg-[#14110E] border-[#D4AF37]/20 min-h-28" data-testid="checkout-address" />
-      <button className={gold} data-testid="delivery-continue-button">Continue to payment</button>
-      <button type="button" onClick={back} className="w-full text-xs uppercase tracking-[0.2em] text-[#6E6558] hover:text-[#A89F91]" data-testid="delivery-back-button">Back to bag</button>
+    <form onSubmit={submit} className="space-y-6" data-testid="checkout-form">
+      <div><label htmlFor="c-name" className="field-label">Full name</label><input id="c-name" required minLength={2} placeholder="Enter your full name" autoComplete="name" value={f.name} onChange={ch("name")} className="field" data-testid="checkout-name" /></div>
+      <div><label htmlFor="c-phone" className="field-label">Phone number</label><input id="c-phone" required minLength={6} placeholder="+91 98765 43210" autoComplete="tel" value={f.phone} onChange={ch("phone")} className="field" data-testid="checkout-phone" /></div>
+      <div><label htmlFor="c-email" className="field-label">Email address <span className="text-[#A8A196] font-normal">(optional)</span></label><input id="c-email" type="email" placeholder="you@example.com" autoComplete="email" value={f.email} onChange={ch("email")} className="field" data-testid="checkout-email" /></div>
+      <div><label htmlFor="c-addr" className="field-label">Delivery address</label><textarea id="c-addr" required minLength={5} placeholder="House, street, city, PIN code" autoComplete="street-address" value={f.address} onChange={ch("address")} className="field" data-testid="checkout-address" /></div>
+      <button className={gold} data-testid="delivery-continue-button">Continue to payment <Arrow /></button>
+      <button type="button" onClick={back} className={subtle} data-testid="delivery-back-button">Back to bag</button>
     </form>
   );
 }
@@ -95,7 +95,7 @@ function PaymentStep({ f, done, back }) {
         key: data.key_id, amount: data.amount, currency: "INR", order_id: data.razorpay_order_id,
         name: "Ancient Origin", description: data.order_number,
         prefill: { name: f.name, email: f.email, contact: f.phone },
-        theme: { color: "#D4AF37" },
+        theme: { color: "#C4A574" },
         handler: async (r) => {
           try {
             const v = await api.post("/payments/verify", { order_id: data.order_id, ...r });
@@ -115,19 +115,19 @@ function PaymentStep({ f, done, back }) {
 
   return (
     <div className="space-y-5" data-testid="step-payment">
-      <div className="rounded-sm border border-[#D4AF37]/20 bg-[#14110E] p-5 flex gap-4">
-        <CreditCard className="h-6 w-6 text-[#D4AF37] shrink-0" />
+      <div className="rounded border border-[#35312B] bg-[#1A1816] p-5 flex gap-4">
+        <CreditCard className="h-6 w-6 text-[#C4A574] shrink-0" />
         {cfg?.enabled ? (
-          <div><p className="font-display">Pay securely with Razorpay</p><p className="text-sm text-[#A89F91] mt-1">UPI, cards, net banking and wallets.</p></div>
+          <div><p className="font-display text-xl">Pay securely with Razorpay</p><p className="text-sm text-[#A8A196] mt-1">UPI, cards, net banking and wallets.</p></div>
         ) : (
-          <div data-testid="payment-pending-setup"><p className="font-display">Pay on confirmation</p><p className="text-sm text-[#A89F91] mt-1">Online payment (Razorpay) switches on once the store adds its keys. For now, our team will call you to collect payment.</p></div>
+          <div data-testid="payment-pending-setup"><p className="font-display text-xl">Pay on confirmation</p><p className="text-sm text-[#A8A196] mt-1">Online payment (Razorpay) switches on once the store adds its keys. For now, our team will call you to collect payment.</p></div>
         )}
       </div>
-      <p className="flex items-center gap-2 text-xs text-[#6E6558]"><ShieldCheck className="h-4 w-4" /> Delivering to {f.name}, {f.phone}</p>
+      <p className="flex items-center gap-2 text-[13px] text-[#A8A196]"><ShieldCheck className="h-4 w-4" /> Delivering to {f.name}, {f.phone}</p>
       <button disabled={busy || !cfg} onClick={pay} className={gold} data-testid="pay-button">
-        {busy ? "Processing…" : cfg?.enabled ? `Pay ${inr(total)}` : `Place order · ${inr(total)}`}
+        {busy ? "Processing…" : cfg?.enabled ? `Pay ${inr(total)}` : `Place order · ${inr(total)}`} <Arrow />
       </button>
-      <button onClick={back} className="w-full text-xs uppercase tracking-[0.2em] text-[#6E6558] hover:text-[#A89F91]" data-testid="payment-back-button">Back to delivery</button>
+      <button onClick={back} className={subtle} data-testid="payment-back-button">Back to delivery</button>
     </div>
   );
 }
@@ -135,42 +135,43 @@ function PaymentStep({ f, done, back }) {
 function Summary() {
   const { items, total } = useCart();
   return (
-    <aside className="md:col-span-2 border border-[#D4AF37]/15 bg-[#14110E] rounded-sm p-6 h-fit" data-testid="checkout-summary">
-      <p className="font-display tracking-[0.15em] text-[#F3E5AB] text-sm">SUMMARY</p>
+    <aside className="md:col-span-2 border border-[#35312B] bg-[#181614] rounded p-7 h-fit" data-testid="checkout-summary">
+      <p className="eyebrow">Order summary</p>
       <div className="mt-5 space-y-3">
         {items.map((i) => (
-          <div key={i.id} className="flex justify-between gap-3 text-sm"><span className="truncate">{i.name} × {i.qty}</span><span className="text-[#F3E5AB]">{inr(i.price * i.qty)}</span></div>
+          <div key={i.id} className="flex justify-between gap-3 text-sm"><span className="truncate">{i.name} × {i.qty}</span><span className="text-[#E8D5AE]">{inr(i.price * i.qty)}</span></div>
         ))}
       </div>
       <div className="zari-divider my-6" />
-      <div className="flex justify-between font-display"><span>Total</span><span className="text-[#F3E5AB]" data-testid="checkout-total">{inr(total)}</span></div>
+      <div className="flex justify-between font-display text-2xl"><span>Total</span><span className="text-[#E8D5AE]" data-testid="checkout-total">{inr(total)}</span></div>
     </aside>
   );
 }
 
 export default function Checkout() {
   const [step, setStep] = useState(0);
-  const [f, setF] = useState({ name: "", phone: "", email: "", address: "" });
+  const { user } = useAuth();
+  const [f, setF] = useState({ name: user?.role === "customer" ? user.name : "", phone: "", email: user?.role === "customer" ? user.email : "", address: "" });
   const [done, setDone] = useState(null);
   const finish = (d) => { setDone(d); setStep(3); };
 
   return (
     <div className="min-h-screen" data-testid="checkout-page">
       <Header />
-      <div className="mx-auto max-w-5xl px-6 pt-32 pb-20">
+      <div className="mx-auto max-w-6xl px-4 sm:px-8 pt-36 sm:pt-40 pb-20">
         <Stepper step={step} />
         {done ? (
           <div className="text-center fade-up" data-testid="order-success">
-            <p className="text-[11px] uppercase tracking-[0.5em] text-[#D4AF37]">Order placed</p>
-            <h1 className="font-display text-4xl sm:text-6xl mt-4">Your story begins.</h1>
-            <p className="font-serif-it text-2xl text-[#A89F91] mt-4">Order number <span className="text-[#F3E5AB] not-italic font-display" data-testid="order-number">{done.order_number}</span> · {inr(done.total)}</p>
+            <p className="eyebrow">Order placed</p>
+            <h1 className="font-display text-5xl sm:text-7xl mt-4">Your story begins.</h1>
+            <p className="font-display text-2xl text-[#A8A196] mt-4">Order number <span className="text-[#E8D5AE] not-italic font-display" data-testid="order-number">{done.order_number}</span> · {inr(done.total)}</p>
             <LiveTracker orderNumber={done.order_number} />
-            <Link to="/store" className="btn-glow inline-block mt-10 rounded-full border border-[#D4AF37]/50 px-8 py-3 text-xs uppercase tracking-[0.25em] text-[#F3E5AB] hover:bg-[#D4AF37] hover:text-[#0B0907]" data-testid="continue-shopping">Continue shopping</Link>
+            <Link to="/store" className="btn-outline mt-10 min-w-[260px]" data-testid="continue-shopping">Continue shopping</Link>
           </div>
         ) : (
           <div className="grid md:grid-cols-5 gap-12">
             <div className="md:col-span-3">
-              <h1 className="font-display text-3xl sm:text-4xl mb-6">{["Your bag", "Delivery details", "Payment"][step]}</h1>
+              <h1 className="font-display text-5xl sm:text-6xl mb-8">{["Your bag.", "Delivery details.", "Payment."][step]}</h1>
               {step === 0 && <BagStep next={() => setStep(1)} />}
               {step === 1 && <DeliveryStep f={f} setF={setF} next={() => setStep(2)} back={() => setStep(0)} />}
               {step === 2 && <PaymentStep f={f} done={finish} back={() => setStep(1)} />}

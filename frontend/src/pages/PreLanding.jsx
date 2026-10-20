@@ -11,10 +11,10 @@ function Mandala() {
   return (
     <svg viewBox="0 0 400 400" className="absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 h-[120vh] w-[120vh] opacity-[0.08] animate-[spin_120s_linear_infinite]" aria-hidden>
       {[190, 160, 130, 100].map((r, i) => (
-        <circle key={r} cx="200" cy="200" r={r} fill="none" stroke="#D4AF37" strokeWidth={i % 2 ? 0.6 : 1} strokeDasharray={i % 2 ? "2 6" : "14 4"} />
+        <circle key={r} cx="200" cy="200" r={r} fill="none" stroke="#C4A574" strokeWidth={i % 2 ? 0.6 : 1} strokeDasharray={i % 2 ? "2 6" : "14 4"} />
       ))}
       {Array.from({ length: 24 }, (_, i) => (
-        <ellipse key={i} cx="200" cy="55" rx="7" ry="22" fill="none" stroke="#E06D3B" strokeWidth="0.7" transform={`rotate(${i * 15} 200 200)`} />
+        <ellipse key={i} cx="200" cy="55" rx="7" ry="22" fill="none" stroke="#C9915F" strokeWidth="0.7" transform={`rotate(${i * 15} 200 200)`} />
       ))}
     </svg>
   );
@@ -32,7 +32,7 @@ export default function PreLanding() {
   return (
     <AnimatePresence>
       <motion.div
-        className="relative h-screen overflow-hidden bg-[#0B0907]"
+        className="relative h-screen overflow-hidden bg-[#100F0D]"
         data-testid="pre-landing"
         animate={exiting ? { opacity: 0, scale: 1.05 } : { opacity: 1, scale: 1 }}
         transition={{ duration: 1.2, ease: [0.4, 0, 0.2, 1] }}
@@ -45,7 +45,7 @@ export default function PreLanding() {
             animate={exiting ? { scale: 1.15, opacity: 0 } : {}}
             transition={{ duration: 1.3, ease: "easeInOut" }}
           />
-          <div className="absolute inset-0 bg-[radial-gradient(ellipse_at_50%_50%,#5a1414_0%,#2a0d0a_35%,#0B0907_75%)] opacity-90" />
+          <div className="absolute inset-0 bg-[radial-gradient(ellipse_at_50%_50%,#5a1414_0%,#2a0d0a_35%,#100F0D_75%)] opacity-90" />
         </div>
 
         <Mandala />
@@ -56,7 +56,7 @@ export default function PreLanding() {
             initial={{ opacity: 0, y: 20 }}
             animate={exiting ? { opacity: 0, y: -20 } : { opacity: 1, y: 0 }}
             transition={{ duration: exiting ? 0.5 : 1, delay: exiting ? 0 : 0.3 }}
-            className="text-[10px] sm:text-[11px] uppercase tracking-[0.6em] sm:tracking-[0.8em] text-[#D4AF37]"
+            className="text-[10px] sm:text-[11px] uppercase tracking-[0.6em] sm:tracking-[0.8em] text-[#C4A574]"
           >
             Ancient Origin
           </motion.p>
@@ -65,7 +65,7 @@ export default function PreLanding() {
             initial={{ opacity: 0, y: 30 }}
             animate={exiting ? { opacity: 0, y: -30 } : { opacity: 1, y: 0 }}
             transition={{ duration: exiting ? 0.6 : 1, delay: exiting ? 0.05 : 0.6 }}
-            className="font-display font-bold text-4xl sm:text-6xl lg:text-8xl leading-[0.95] tracking-tight max-w-5xl mt-8 drop-shadow-[0_6px_30px_rgba(0,0,0,0.9)]"
+            className="font-display font-medium text-4xl sm:text-6xl lg:text-8xl leading-[0.95] tracking-tight max-w-5xl mt-8 drop-shadow-[0_6px_30px_rgba(0,0,0,0.9)]"
           >
             Experience culture and design{" "}
             <span className="italic font-medium gold-text">like never before.</span>
@@ -79,7 +79,7 @@ export default function PreLanding() {
           >
             <button
               onClick={handleEnter}
-              className="btn-glow group inline-flex items-center gap-3 rounded-full bg-[#D4AF37] px-10 py-4 text-sm font-semibold uppercase tracking-[0.2em] text-[#0B0907] hover:bg-[#F3E5AB] transition-colors"
+              className="btn-primary group min-w-[260px]"
               data-testid="enter-button"
             >
               Explore the tale
@@ -91,7 +91,7 @@ export default function PreLanding() {
             initial={{ opacity: 0 }}
             animate={exiting ? { opacity: 0 } : { opacity: 1 }}
             transition={{ duration: exiting ? 0.3 : 1, delay: exiting ? 0 : 2 }}
-            className="absolute bottom-8 text-[10px] uppercase tracking-[0.5em] text-[#A89F91]/60"
+            className="absolute bottom-8 text-[10px] uppercase tracking-[0.5em] text-[#A8A196]/60"
           >
             Handwoven silk sarees from across India
           </motion.p>

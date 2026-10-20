@@ -1,11 +1,11 @@
 import { useState } from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
+import { ArrowRight } from "lucide-react";
 import { Header } from "@/components/site/Header";
-import { Input } from "@/components/ui/input";
+import { FooterBar } from "@/components/site/Footer";
+import { ArchPanel } from "@/pages/AuthPage";
 import { useAuth } from "@/context/AuthContext";
 import { errMsg } from "@/lib/api";
-
-const STATUE = "https://static.prod-images.emergentagent.com/jobs/55e8a073-484f-45a0-9ce0-724193ee87a9/images/f3a1cf0ddc46deb2c12db4959544af4be179fab967318b2e99a19945022ed054.jpeg";
 
 export default function Login() {
   const { login } = useAuth();
@@ -32,30 +32,41 @@ export default function Login() {
   };
 
   return (
-    <div className="min-h-screen relative grid place-items-center px-6" data-testid="login-page">
+    <div className="min-h-screen flex flex-col bg-[#121110]" data-testid="login-page">
       <Header />
-      <img src={STATUE} alt="" className="absolute inset-0 h-full w-full object-cover opacity-25" />
-      <div className="absolute inset-0 bg-[radial-gradient(ellipse_at_center,transparent_10%,#0B0907_75%)]" />
-      <form onSubmit={submit} className="relative w-full max-w-md rounded-sm border border-[#D4AF37]/25 bg-[#14110E]/80 backdrop-blur-xl p-8 fade-up" data-testid="login-form">
-        <p className="text-[11px] uppercase tracking-[0.5em] text-[#D4AF37] text-center">Portal</p>
-        <h1 className="font-display text-3xl text-center mt-3">Enter the sanctum</h1>
-        <div className="grid grid-cols-2 gap-2 mt-8 rounded-full border border-[#D4AF37]/20 p-1">
-          {["admin", "manufacturer"].map((r) => (
-            <button type="button" key={r} onClick={() => setRole(r)} className={`rounded-full py-2 text-xs uppercase tracking-[0.2em] transition-colors ${role === r ? "bg-[#D4AF37] text-[#0B0907]" : "text-[#A89F91]"}`} data-testid={`login-role-${r}`}>
-              {r === "admin" ? "Admin" : "Manufacturer"}
-            </button>
-          ))}
-        </div>
-        <div className="space-y-4 mt-6">
-          <Input required type="email" placeholder="Email" value={email} onChange={(e) => setEmail(e.target.value)} className="bg-[#0B0907] border-[#D4AF37]/20 h-11" data-testid="login-email" />
-          <Input required type="password" placeholder="Password" value={password} onChange={(e) => setPassword(e.target.value)} className="bg-[#0B0907] border-[#D4AF37]/20 h-11" data-testid="login-password" />
-        </div>
-        {err && <p className="text-sm text-[#E06D3B] mt-4" data-testid="login-error">{err}</p>}
-        <button disabled={busy} className="btn-glow w-full mt-6 rounded-full bg-[#D4AF37] py-3.5 font-semibold uppercase tracking-[0.2em] text-sm text-[#0B0907] hover:bg-[#F3E5AB] disabled:opacity-50" data-testid="login-submit-button">
-          {busy ? "Signing in…" : "Sign in"}
-        </button>
-        <p className="text-xs text-[#6E6558] text-center mt-5">Manufacturer accounts are created by the admin.</p>
-      </form>
+      <main className="flex-1 grid lg:grid-cols-2 pt-20 sm:pt-24">
+        <ArchPanel scene="nataraja" />
+        <section className="flex items-center justify-center px-4 sm:px-10 py-12 lg:py-16">
+          <form onSubmit={submit} className="w-full max-w-[570px] fade-up" data-testid="login-form">
+            <p className="eyebrow">Admin &amp; weaver portal</p>
+            <h1 className="font-display text-[clamp(2.8rem,5vw,4.4rem)] leading-[1.05] text-[#F2EDE4] mt-4">Enter the sanctum.</h1>
+            <p className="text-[17px] text-[#BDB5A8] mt-4">For the Ancient Origin team and our weaving partners.</p>
+            <div className="grid grid-cols-2 mt-9 border-b border-[#35312B]">
+              {["admin", "manufacturer"].map((r) => (
+                <button type="button" key={r} onClick={() => setRole(r)} className={`pb-3.5 text-[15px] -mb-px border-b-2 transition-colors ${role === r ? "border-[#C4A574] text-[#F2EDE4]" : "border-transparent text-[#A8A196] hover:text-[#F2EDE4]"}`} data-testid={`login-role-${r}`}>
+                  {r === "admin" ? "Admin" : "Manufacturer"}
+                </button>
+              ))}
+            </div>
+            <div className="space-y-6 mt-8">
+              <div>
+                <label htmlFor="pemail" className="field-label">Email address</label>
+                <input id="pemail" required type="email" placeholder="you@example.com" value={email} onChange={(e) => setEmail(e.target.value)} className="field" data-testid="login-email" />
+              </div>
+              <div>
+                <label htmlFor="ppass" className="field-label">Password</label>
+                <input id="ppass" required type="password" placeholder="Enter your password" value={password} onChange={(e) => setPassword(e.target.value)} className="field" data-testid="login-password" />
+              </div>
+              {err && <p className="text-sm text-[#E58A6B]" data-testid="login-error">{err}</p>}
+              <button disabled={busy} className="btn-primary w-full" data-testid="login-submit-button">
+                {busy ? "Signing in…" : "Sign in"} <ArrowRight className="h-5 w-5" strokeWidth={1.6} />
+              </button>
+            </div>
+            <p className="text-sm text-[#A8A196] text-center mt-8">Manufacturer accounts are created by the admin.</p>
+          </form>
+        </section>
+      </main>
+      <FooterBar />
     </div>
   );
 }

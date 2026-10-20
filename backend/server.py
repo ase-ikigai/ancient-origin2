@@ -11,10 +11,15 @@ import uuid
 import logging
 import random
 import re
+import hashlib
+import secrets
+import smtplib
+from email.message import EmailMessage
 from datetime import datetime, timezone, timedelta
 from typing import List, Optional
 
 import bcrypt
+import httpx
 import razorpay
 import jwt
 from fastapi import FastAPI, APIRouter, HTTPException, Depends, Request, UploadFile, File
@@ -124,10 +129,20 @@ class LoginIn(BaseModel):
     role: str
 
 
+def check_password(p: str):
+    if len(p) < 8 or not re.search(r"\d", p):
+        raise HTTPException(422, "Use at least 8 characters, including a number.")
+
+
+def auth_response(user: dict) -> dict:
+    user = {k: v for k, v in user.items() if k not in ("_id", "password_hash")}
+    return {"token": make_token(user), "user": user}
+
+
 class RegisterIn(BaseModel):
     name: str = Field(min_length=2, max_length=100)
     email: str = Field(max_length=200)
-    password: str = Field(min_length=8, max_length=200)
+    password: str = Field(max_length=200)
 
 
 @api.post("/auth/register")
@@ -135,12 +150,12 @@ async def register(body: RegisterIn):
     email = body.email.strip().lower()
     if not re.fullmatch(r"[^@\s]+@[^@\s]+\.[^@\s]+", email):
         raise HTTPException(422, "Enter a valid email address")
+    check_password(body.password)
     if await db.users.find_one({"email": email}):
         raise HTTPException(409, "An account with this email already exists")
     user = {"id": str(uuid.uuid4()), "email": email, "name": body.name.strip(), "role": "customer", "password_hash": hash_password(body.password), "created_at": now_iso()}
     await db.users.insert_one(user)
-    user = {k: v for k, v in user.items() if k not in ("_id", "password_hash")}
-    return {"token": make_token(user), "user": user}
+    return auth_response(user)
 
 
 @api.post("/auth/login")
@@ -151,13 +166,120 @@ async def login(body: LoginIn, request: Request):
     if att and att.get("count", 0) >= 5 and att.get("locked_until", "") > now_iso():
         raise HTTPException(429, "Too many attempts. Try again in 15 minutes.")
     user = await db.users.find_one({"email": email}, NO_ID)
-    if not user or not verify_password(body.password, user["password_hash"]) or user["role"] != body.role:
+    if not user or not user.get("password_hash") or not verify_password(body.password, user["password_hash"]) or user["role"] != body.role:
         count = (att or {}).get("count", 0) + 1
         await db.login_attempts.update_one({"identifier": ident}, {"$set": {"count": count, "locked_until": (datetime.now(timezone.utc) + timedelta(minutes=15)).isoformat()}}, upsert=True)
         raise HTTPException(401, "Invalid email or password")
     await db.login_attempts.delete_one({"identifier": ident})
-    user.pop("password_hash")
-    return {"token": make_token(user), "user": user}
+    return auth_response(user)
+
+
+class GoogleIn(BaseModel):
+    access_token: str = Field(min_length=10, max_length=4096)
+
+
+@api.post("/auth/google")
+async def google_login(body: GoogleIn):
+    client_id = os.environ.get("GOOGLE_CLIENT_ID", "").strip()
+    if not client_id:
+        raise HTTPException(503, "Google sign-in isn't set up yet")
+    headers = {"Authorization": f"Bearer {body.access_token}"}
+    async with httpx.AsyncClient(timeout=10) as c:
+        info = await c.get("https://oauth2.googleapis.com/tokeninfo", params={"access_token": body.access_token})
+        profile = await c.get("https://www.googleapis.com/oauth2/v3/userinfo", headers=headers)
+    t = info.json() if info.status_code == 200 else {}
+    # The token must have been issued to our own client id, otherwise any site's Google token would work here
+    if t.get("aud") != client_id or str(t.get("email_verified")).lower() != "true" or not t.get("email"):
+        raise HTTPException(401, "Google sign-in failed. Please try again.")
+    email = t["email"].strip().lower()
+    user = await db.users.find_one({"email": email}, NO_ID)
+    if user and user["role"] != "customer":
+        raise HTTPException(403, "Staff accounts sign in through the portal")
+    created = not user
+    if created:
+        name = (profile.json().get("name") if profile.status_code == 200 else "") or email.split("@")[0]
+        user = {"id": str(uuid.uuid4()), "email": email, "name": name[:100], "role": "customer", "password_hash": None, "google": True, "created_at": now_iso()}
+        await db.users.insert_one(user)
+    return {**auth_response(user), "created": created}
+
+
+# ---------- password reset ----------
+RESET_TTL = timedelta(minutes=30)
+
+
+def frontend_url() -> str:
+    url = os.environ.get("FRONTEND_URL", "").strip()
+    if not url:
+        origins = [o.strip() for o in os.environ.get("CORS_ORIGINS", "").split(",") if o.strip() and o.strip() != "*"]
+        url = origins[0] if origins else ""
+    return url.rstrip("/")
+
+
+def send_reset_email(to: str, name: str, link: str):
+    host = os.environ.get("SMTP_HOST", "").strip()
+    if not host:
+        logger.warning("SMTP_HOST is not set, so the password reset email was not sent")
+        return
+    msg = EmailMessage()
+    msg["Subject"] = "Reset your Ancient Origin password"
+    msg["From"] = os.environ.get("MAIL_FROM") or os.environ.get("SMTP_USER", "")
+    msg["To"] = to
+    msg.set_content(f"Namaste {name},\n\nUse this link to choose a new password. It works once and expires in 30 minutes:\n\n{link}\n\nIf you didn't ask for this, you can ignore this email.\n\nAncient Origin")
+    port = int(os.environ.get("SMTP_PORT", "587"))
+    with (smtplib.SMTP_SSL(host, port, timeout=20) if port == 465 else smtplib.SMTP(host, port, timeout=20)) as s:
+        if port != 465:
+            s.starttls()
+        if os.environ.get("SMTP_USER"):
+            s.login(os.environ["SMTP_USER"], os.environ.get("SMTP_PASSWORD", ""))
+        s.send_message(msg)
+
+
+def token_hash(raw: str) -> str:
+    return hashlib.sha256(raw.encode()).hexdigest()
+
+
+class ForgotIn(BaseModel):
+    email: str = Field(max_length=200)
+
+
+@api.post("/auth/forgot")
+async def forgot_password(body: ForgotIn):
+    email = body.email.strip().lower()
+    user = await db.users.find_one({"email": email}, NO_ID)
+    hour_ago = (datetime.now(timezone.utc) - timedelta(hours=1)).isoformat()
+    # Same answer whether or not the account exists, so this can't be used to discover who has an account
+    if user and await db.password_resets.count_documents({"user_id": user["id"], "created_at": {"$gte": hour_ago}}) < 3:
+        raw = secrets.token_urlsafe(32)
+        await db.password_resets.insert_one({"token_hash": token_hash(raw), "user_id": user["id"], "created_at": now_iso(),
+                                             "expires_at": (datetime.now(timezone.utc) + RESET_TTL).isoformat(), "used": False})
+        base = frontend_url()
+        if base:
+            try:
+                await asyncio.to_thread(send_reset_email, email, user["name"], f"{base}/reset-password?token={raw}")
+            except Exception as e:
+                logger.error(f"reset email failed: {e}")
+        else:
+            logger.warning("FRONTEND_URL is not set, so the password reset email was not sent")
+    return {"ok": True}
+
+
+class ResetIn(BaseModel):
+    token: str = Field(min_length=10, max_length=200)
+    password: str = Field(max_length=200)
+
+
+@api.post("/auth/reset")
+async def reset_password(body: ResetIn):
+    check_password(body.password)
+    rec = await db.password_resets.find_one({"token_hash": token_hash(body.token), "used": False}, NO_ID)
+    if not rec or rec["expires_at"] < now_iso():
+        raise HTTPException(400, "This reset link is invalid or has expired. Please request a new one.")
+    await db.password_resets.update_one({"token_hash": rec["token_hash"]}, {"$set": {"used": True}})
+    await db.users.update_one({"id": rec["user_id"]}, {"$set": {"password_hash": hash_password(body.password)}})
+    user = await db.users.find_one({"id": rec["user_id"]}, NO_ID)
+    if not user:
+        raise HTTPException(400, "This reset link is invalid or has expired. Please request a new one.")
+    return auth_response(user)
 
 
 @api.get("/auth/me")
@@ -571,6 +693,7 @@ SEED_APPAREL = [
 async def seed():
     await db.users.create_index("email", unique=True)
     await db.login_attempts.create_index("identifier")
+    await db.password_resets.create_index("token_hash")
     email, pw = os.environ["ADMIN_EMAIL"].lower(), os.environ["ADMIN_PASSWORD"]
     existing = await db.users.find_one({"email": email})
     if not existing:

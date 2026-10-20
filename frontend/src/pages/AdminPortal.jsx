@@ -17,13 +17,13 @@ function Overview({ stats, go }) {
   ];
   return (
     <div data-testid="admin-overview">
-      <h1 className="font-display text-3xl sm:text-4xl">Namaste, <span className="font-serif-it text-[#E06D3B]">keeper</span></h1>
-      <p className="text-[#A89F91] mt-2">Everything happening across the looms today.</p>
+      <h1 className="font-display text-3xl sm:text-4xl">Namaste, <span className="font-serif-it text-[#C9915F]">keeper</span></h1>
+      <p className="text-[#A8A196] mt-2">Everything happening across the looms today.</p>
       <div className="grid grid-cols-2 md:grid-cols-5 gap-4 mt-8">
         {cards.map((c) => (
-          <button key={c.k} onClick={() => go(c.tab)} className="text-left rounded-sm border border-[#D4AF37]/15 bg-[#14110E] p-5 hover:bg-[#1D1915] transition-colors" data-testid={`stat-${c.k}`}>
-            <p className="font-display text-4xl text-[#F3E5AB]">{stats?.[c.k] ?? "–"}</p>
-            <p className="text-[11px] uppercase tracking-[0.15em] text-[#6E6558] mt-2">{c.l}</p>
+          <button key={c.k} onClick={() => go(c.tab)} className="text-left rounded-sm border border-[#C4A574]/15 bg-[#181614] p-5 hover:bg-[#201D1A] transition-colors" data-testid={`stat-${c.k}`}>
+            <p className="font-display text-4xl text-[#E8D5AE]">{stats?.[c.k] ?? "–"}</p>
+            <p className="text-[11px] uppercase tracking-[0.15em] text-[#6F685E] mt-2">{c.l}</p>
           </button>
         ))}
       </div>

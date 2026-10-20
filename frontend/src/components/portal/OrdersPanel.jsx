@@ -39,36 +39,36 @@ export function OrdersPanel({ isAdmin, manufacturers = [], onRead }) {
   return (
     <div className="grid lg:grid-cols-5 gap-6" data-testid="orders-panel">
       <div className="lg:col-span-2 space-y-2 max-h-[75vh] overflow-y-auto scrollbar-thin pr-1">
-        {orders.length === 0 && <p className="text-[#6E6558] text-sm" data-testid="orders-empty">No orders yet.</p>}
+        {orders.length === 0 && <p className="text-[#6F685E] text-sm" data-testid="orders-empty">No orders yet.</p>}
         {orders.map((o) => (
-          <button key={o.id} onClick={() => open(o)} className={`w-full text-left rounded-sm border p-4 transition-colors ${selId === o.id ? "border-[#D4AF37]/60 bg-[#1D1915]" : "border-[#D4AF37]/10 bg-[#14110E] hover:bg-[#1D1915]"}`} data-testid={`order-row-${o.order_number}`}>
+          <button key={o.id} onClick={() => open(o)} className={`w-full text-left rounded-sm border p-4 transition-colors ${selId === o.id ? "border-[#C4A574]/60 bg-[#201D1A]" : "border-[#C4A574]/10 bg-[#181614] hover:bg-[#201D1A]"}`} data-testid={`order-row-${o.order_number}`}>
             <div className="flex items-center justify-between gap-2">
-              <span className="font-display text-sm flex items-center gap-2">{o[unreadKey] && <span className="h-2 w-2 rounded-full bg-[#E06D3B]" data-testid="order-unread-dot" />}{o.order_number}</span>
-              <span className="text-[10px] uppercase tracking-[0.15em] text-[#D4AF37]">{o.status}</span>
+              <span className="font-display text-sm flex items-center gap-2">{o[unreadKey] && <span className="h-2 w-2 rounded-full bg-[#C9915F]" data-testid="order-unread-dot" />}{o.order_number}</span>
+              <span className="text-[10px] uppercase tracking-[0.15em] text-[#C4A574]">{o.status}</span>
             </div>
-            <p className="text-xs text-[#6E6558] mt-1">{o.customer.name} · {inr(o.total)} · {fmtDate(o.created_at)}</p>
-            {isAdmin && <p className="text-xs text-[#A89F91] mt-1">{o.manufacturer_name ? `→ ${o.manufacturer_name}` : "Unassigned"} · shown to customer: {o.public_status}</p>}
+            <p className="text-xs text-[#6F685E] mt-1">{o.customer.name} · {inr(o.total)} · {fmtDate(o.created_at)}</p>
+            {isAdmin && <p className="text-xs text-[#A8A196] mt-1">{o.manufacturer_name ? `→ ${o.manufacturer_name}` : "Unassigned"} · shown to customer: {o.public_status}</p>}
           </button>
         ))}
       </div>
       <div className="lg:col-span-3">
         {!sel ? (
-          <p className="font-serif-it text-xl text-[#6E6558]">Select an order to see its story.</p>
+          <p className="font-serif-it text-xl text-[#6F685E]">Select an order to see its story.</p>
         ) : (
-          <div className="rounded-sm border border-[#D4AF37]/15 bg-[#14110E] p-6 space-y-6" data-testid="order-detail">
+          <div className="rounded-sm border border-[#C4A574]/15 bg-[#181614] p-6 space-y-6" data-testid="order-detail">
             <div className="flex flex-wrap items-start justify-between gap-3">
               <div>
                 <h3 className="font-display text-2xl" data-testid="order-detail-number">{sel.order_number}</h3>
-                <p className="text-xs text-[#6E6558]">{fmtDate(sel.created_at)}</p>
+                <p className="text-xs text-[#6F685E]">{fmtDate(sel.created_at)}</p>
               </div>
               <div className="text-right text-xs">
-                <p className="uppercase tracking-[0.15em] text-[#D4AF37]" data-testid="order-detail-status">{sel.status}</p>
-                <p className="text-[#A89F91] mt-1" data-testid="order-public-status">Customer sees: {sel.public_status}</p>
+                <p className="uppercase tracking-[0.15em] text-[#C4A574]" data-testid="order-detail-status">{sel.status}</p>
+                <p className="text-[#A8A196] mt-1" data-testid="order-public-status">Customer sees: {sel.public_status}</p>
               </div>
             </div>
             {isAdmin && (
-              <div className="text-sm text-[#A89F91]" data-testid="order-customer">
-                <p className="text-[#F5EFE6]">{sel.customer.name} · {sel.customer.phone}</p>
+              <div className="text-sm text-[#A8A196]" data-testid="order-customer">
+                <p className="text-[#F2EDE4]">{sel.customer.name} · {sel.customer.phone}</p>
                 <p>{sel.customer.email}</p>
                 <p className="whitespace-pre-line">{sel.customer.address}</p>
               </div>
@@ -78,7 +78,7 @@ export function OrdersPanel({ isAdmin, manufacturers = [], onRead }) {
                 <div key={i.product_id} className="flex items-center gap-3 text-sm">
                   <img src={img(i.image_url)} alt="" className="h-12 w-10 object-cover rounded" />
                   <span className="flex-1 truncate">{i.name} × {i.qty}</span>
-                  <span className="text-[#F3E5AB]">{inr(i.price * i.qty)}</span>
+                  <span className="text-[#E8D5AE]">{inr(i.price * i.qty)}</span>
                 </div>
               ))}
             </div>

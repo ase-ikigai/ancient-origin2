@@ -1,8 +1,8 @@
-import { BACKEND } from "@/lib/api";
+import { BACKEND, getToken } from "@/lib/api";
 
 // Streams SSE from a POST endpoint; calls onText for each chunk.
 export async function streamPost(path, body, onText) {
-  const token = localStorage.getItem("ao_token");
+  const token = getToken();
   const res = await fetch(`${BACKEND}/api${path}`, {
     method: "POST",
     headers: { "Content-Type": "application/json", ...(token ? { Authorization: `Bearer ${token}` } : {}) },
