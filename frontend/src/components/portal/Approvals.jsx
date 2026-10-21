@@ -3,6 +3,7 @@ import { api, errMsg, img, inr } from "@/lib/api";
 
 export function Approvals({ products, reload }) {
   const pending = products.filter((p) => p.status === "pending");
+  const rejected = products.filter((p) => p.status === "rejected");
   const act = async (p, approve) => {
     try {
       await api.post(`/admin/products/${p.id}/approve`, { approve });
@@ -32,6 +33,24 @@ export function Approvals({ products, reload }) {
           </div>
         ))}
       </div>
+      {rejected.length > 0 && (
+        <div className="mt-12" data-testid="rejected-list">
+          <h2 className="font-display text-xl mb-2">Rejected <span className="text-[#6F685E] text-sm">({rejected.length})</span></h2>
+          <p className="text-sm text-[#A8A196] mb-5">These are hidden from the store. Publish one to put it in the catalogue and the store.</p>
+          <div className="space-y-2">
+            {rejected.map((p) => (
+              <div key={p.id} className="flex items-center gap-4 rounded-lg border border-[#35312B] bg-[#181614] p-3" data-testid={`rejected-${p.id}`}>
+                <img src={img(p.image_url)} alt="" className="h-14 w-12 object-cover rounded shrink-0 bg-[#100F0D]" />
+                <div className="flex-1 min-w-0">
+                  <p className="text-sm font-medium truncate">{p.name}</p>
+                  <p className="text-xs text-[#6F685E] truncate">{p.origin} · {inr(p.price)} · by {p.created_by_name}</p>
+                </div>
+                <button onClick={() => act(p, true)} className="rounded-lg border border-[#35312B] px-3 py-1.5 text-xs text-[#E8D5AE] hover:border-[#C4A574]/60" data-testid={`publish-${p.id}`}>Publish</button>
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
     </div>
   );
 }

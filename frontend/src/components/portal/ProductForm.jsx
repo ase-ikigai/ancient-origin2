@@ -1,4 +1,4 @@
-import { useState, useRef } from "react";
+import { useEffect, useState, useRef } from "react";
 import { toast } from "sonner";
 import { Upload } from "lucide-react";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
@@ -15,7 +15,20 @@ export function ProductForm({ open, onOpenChange, initial, isAdmin, onSaved }) {
   const [busy, setBusy] = useState(false);
   const [uploading, setUploading] = useState(false);
   const fileRef = useRef(null);
+  const [regions, setRegions] = useState([]);
+  const [newRegion, setNewRegion] = useState(false);
   const ch = (k) => (e) => setF({ ...f, [k]: e.target.value });
+
+  useEffect(() => {
+    api.get("/portal/origins").then((r) => setRegions(r.data)).catch(() => {});
+  }, []);
+
+  const pickRegion = (e) => {
+    if (e.target.value === "__new") {
+      setNewRegion(true);
+      setF({ ...f, origin: "" });
+    } else setF({ ...f, origin: e.target.value });
+  };
 
   const handleFileUpload = async (e) => {
     const file = e.target.files?.[0];
@@ -66,7 +79,20 @@ export function ProductForm({ open, onOpenChange, initial, isAdmin, onSaved }) {
               <option value="saree">Saree</option>
               <option value="apparel">Other (t-shirts etc.)</option>
             </select>
-            <Input placeholder="Origin e.g. Mysore" value={f.origin} onChange={ch("origin")} className={fc} data-testid="product-form-origin" />
+            {f.category === "apparel" ? (
+              <p className="h-9 flex items-center text-xs text-[#6F685E]">Shown under "Other" in the store</p>
+            ) : newRegion ? (
+              <div className="flex gap-2">
+                <Input required autoFocus placeholder="New region, e.g. Chanderi" value={f.origin} onChange={ch("origin")} className={fc} data-testid="product-form-origin-new" />
+                <button type="button" onClick={() => { setNewRegion(false); setF({ ...f, origin: "" }); }} className="text-xs text-[#A8A196] hover:text-[#F2EDE4] shrink-0">Cancel</button>
+              </div>
+            ) : (
+              <select required value={f.origin || ""} onChange={pickRegion} className={`h-9 rounded-md border px-3 text-sm ${fc}`} data-testid="product-form-origin">
+                <option value="" disabled>Choose a region…</option>
+                {[...new Set([...regions, ...(f.origin ? [f.origin] : [])])].sort().map((r) => <option key={r} value={r}>{r}</option>)}
+                <option value="__new">+ Add a new region…</option>
+              </select>
+            )}
           </div>
           <div className="grid grid-cols-2 gap-3">
             <Input required type="number" min="1" placeholder="Price ₹" value={f.price} onChange={ch("price")} className={fc} data-testid="product-form-price" />

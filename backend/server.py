@@ -23,7 +23,7 @@ import httpx
 import razorpay
 import jwt
 from fastapi import FastAPI, APIRouter, HTTPException, Depends, Request, UploadFile, File
-from fastapi.responses import FileResponse
+from fastapi.responses import FileResponse, Response
 from starlette.middleware.cors import CORSMiddleware
 from motor.motor_asyncio import AsyncIOMotorClient
 from pydantic import BaseModel, Field
@@ -126,7 +126,8 @@ async def staff_only(user=Depends(current_user)):
 class LoginIn(BaseModel):
     email: str
     password: str
-    role: str
+    # The portal login names a role; the shop's log-in leaves it out and accepts any account
+    role: Optional[str] = None
 
 
 def check_password(p: str):
@@ -152,7 +153,7 @@ async def register(body: RegisterIn):
         raise HTTPException(422, "Enter a valid email address")
     check_password(body.password)
     if await db.users.find_one({"email": email}):
-        raise HTTPException(409, "An account with this email already exists")
+        raise HTTPException(409, "This email already has an account. Log in instead.")
     user = {"id": str(uuid.uuid4()), "email": email, "name": body.name.strip(), "role": "customer", "password_hash": hash_password(body.password), "created_at": now_iso()}
     await db.users.insert_one(user)
     return auth_response(user)
@@ -166,7 +167,7 @@ async def login(body: LoginIn, request: Request):
     if att and att.get("count", 0) >= 5 and att.get("locked_until", "") > now_iso():
         raise HTTPException(429, "Too many attempts. Try again in 15 minutes.")
     user = await db.users.find_one({"email": email}, NO_ID)
-    if not user or not user.get("password_hash") or not verify_password(body.password, user["password_hash"]) or user["role"] != body.role:
+    if not user or not user.get("password_hash") or not verify_password(body.password, user["password_hash"]) or (body.role and body.role != "customer" and user["role"] != body.role):
         count = (att or {}).get("count", 0) + 1
         await db.login_attempts.update_one({"identifier": ident}, {"$set": {"count": count, "locked_until": (datetime.now(timezone.utc) + timedelta(minutes=15)).isoformat()}}, upsert=True)
         raise HTTPException(401, "Invalid email or password")
@@ -193,8 +194,6 @@ async def google_login(body: GoogleIn):
         raise HTTPException(401, "Google sign-in failed. Please try again.")
     email = t["email"].strip().lower()
     user = await db.users.find_one({"email": email}, NO_ID)
-    if user and user["role"] != "customer":
-        raise HTTPException(403, "Staff accounts sign in through the portal")
     created = not user
     if created:
         name = (profile.json().get("name") if profile.status_code == 200 else "") or email.split("@")[0]
@@ -287,26 +286,73 @@ async def me(user=Depends(current_user)):
     return user
 
 
+# ---------- first-run setup ----------
+# Until someone claims the store there is no admin at all, so the portal offers to create one.
+# The moment an admin exists this closes for good: it is the only unauthenticated way in.
+class SetupIn(BaseModel):
+    name: str = Field(min_length=2, max_length=100)
+    email: str = Field(max_length=200)
+    password: str = Field(max_length=200)
+
+
+async def setup_open() -> bool:
+    return await db.users.count_documents({"role": "admin"}) == 0
+
+
+@api.get("/portal/setup")
+async def setup_state():
+    return {"needed": await setup_open()}
+
+
+@api.post("/portal/setup")
+async def create_first_admin(body: SetupIn):
+    if not await setup_open():
+        raise HTTPException(409, "This store already has an admin. Log in instead.")
+    email = body.email.strip().lower()
+    if not re.fullmatch(r"[^@\s]+@[^@\s]+\.[^@\s]+", email):
+        raise HTTPException(422, "Enter a valid email address")
+    check_password(body.password)
+    # A shopper may already own this address; claiming the store promotes that same account
+    existing = await db.users.find_one({"email": email})
+    user = {"id": existing["id"] if existing else str(uuid.uuid4()), "email": email, "name": body.name.strip(),
+            "role": "admin", "password_hash": hash_password(body.password), "created_at": now_iso()}
+    await db.users.replace_one({"email": email}, user, upsert=True)
+    logger.info("store claimed by its first admin")
+    return auth_response(user)
+
+
 # ---------- uploads ----------
+# Stored in Mongo, not on disk: the app's filesystem is wiped on every restart/redeploy,
+# which is what left already-saved products showing a blank image.
+CONTENT_TYPES = {".jpg": "image/jpeg", ".jpeg": "image/jpeg", ".png": "image/png", ".webp": "image/webp", ".gif": "image/gif"}
+
+
 @api.post("/upload")
 async def upload_image(file: UploadFile = File(...), _=Depends(staff_only)):
-    ext = Path(file.filename).suffix.lower()
+    ext = Path(file.filename or "").suffix.lower()
     if ext not in ALLOWED_EXT:
         raise HTTPException(400, f"File type {ext} not allowed. Use jpg, png, webp or gif.")
     data = await file.read()
+    if not data:
+        raise HTTPException(400, "That file is empty.")
     if len(data) > MAX_SIZE:
         raise HTTPException(400, "File too large. Max 5 MB.")
     name = f"{uuid.uuid4().hex}{ext}"
-    (UPLOAD_DIR / name).write_bytes(data)
+    await db.uploads.insert_one({"name": name, "data": data, "content_type": CONTENT_TYPES[ext], "at": now_iso()})
     return {"url": f"/api/uploads/{name}"}
 
 
 @api.get("/uploads/{name}")
 async def serve_upload(name: str):
+    doc = await db.uploads.find_one({"name": name})
+    if doc:
+        return Response(content=doc["data"], media_type=doc.get("content_type", "application/octet-stream"),
+                        headers={"Cache-Control": "public, max-age=31536000, immutable"})
+    # Anything uploaded before images moved into Mongo may still be on disk
     path = UPLOAD_DIR / name
-    if not path.exists() or not path.is_file():
-        raise HTTPException(404, "File not found")
-    return FileResponse(path)
+    if path.is_file() and path.parent == UPLOAD_DIR:
+        return FileResponse(path)
+    raise HTTPException(404, "File not found")
 
 
 # ---------- products ----------
@@ -339,13 +385,30 @@ def fresh_cutoff():
     return (datetime.now(timezone.utc) - timedelta(days=30)).isoformat()
 
 
+# Anything the admin hasn't held back (pending) or turned down (rejected) is live; older items may lack a status or category
+LIVE = {"status": {"$nin": ["pending", "rejected"]}}
+
+
+DEFAULT_ORIGINS = ["Banaras", "Bishnupur", "Chanderi", "Kanchipuram", "Kerala", "Mysore", "Paithan", "Pochampally"]
+
+
+def clean_origin(o) -> str:
+    # " mysore " and "MYSORE" are the same region
+    return " ".join(str(o or "").split()).title()
+
+
+def check_saree_origin(category: str, origin: str):
+    if category != "apparel" and not origin:
+        raise HTTPException(422, "Choose a region for this saree, or add a new one")
+
+
 @api.get("/products")
 async def list_products(section: str = "all", origin: str = "", sort: str = "newest"):
-    q = {"status": "approved"}
+    q = dict(LIVE)
     if section == "other":
         q["category"] = "apparel"
     else:
-        q["category"] = "saree"
+        q["category"] = {"$ne": "apparel"}
         if section == "fresh":
             q["in_stock"] = True
             q["$or"] = [{"is_new": True}, {"created_at": {"$gte": fresh_cutoff()}}]
@@ -354,27 +417,35 @@ async def list_products(section: str = "all", origin: str = "", sort: str = "new
             q["in_stock"] = True
         elif section == "out":
             q["in_stock"] = False
-    if origin:
-        q["origin"] = origin
+    if origin.strip():
+        q["origin"] = {"$regex": rf"^\s*{re.escape(origin.strip())}\s*$", "$options": "i"}
     items = await db.products.find(q, NO_ID).to_list(1000)
-    eff = lambda p: p.get("sale_price") or p["price"]
+    eff = lambda p: p.get("sale_price") or p.get("price") or 0
     if sort == "price_desc":
         items.sort(key=eff, reverse=True)
     elif sort == "price_asc":
         items.sort(key=eff)
     else:
-        items.sort(key=lambda p: p["created_at"], reverse=True)
+        items.sort(key=lambda p: p.get("created_at") or "", reverse=True)
     return items
 
 
 @api.get("/origins")
 async def origins():
-    return sorted([o for o in await db.products.distinct("origin", {"status": "approved", "category": "saree"}) if o])
+    found = await db.products.distinct("origin", {**LIVE, "category": {"$ne": "apparel"}})
+    return sorted({clean_origin(o) for o in found if clean_origin(o)})
+
+
+@api.get("/portal/origins")
+async def portal_origins(_=Depends(staff_only)):
+    # Every region in use plus the usual weaving towns, for the product form's region picker
+    found = await db.products.distinct("origin", {"category": {"$ne": "apparel"}})
+    return sorted({clean_origin(o) for o in [*found, *DEFAULT_ORIGINS] if clean_origin(o)})
 
 
 @api.get("/products/{pid}")
 async def get_product(pid: str):
-    p = await db.products.find_one({"id": pid, "status": "approved"}, NO_ID)
+    p = await db.products.find_one({"id": pid, **LIVE}, NO_ID)
     if not p:
         raise HTTPException(404, "Not found")
     return p
@@ -389,6 +460,8 @@ async def portal_products(user=Depends(staff_only)):
 @api.post("/portal/products")
 async def create_product(body: ProductIn, user=Depends(staff_only)):
     doc = body.model_dump()
+    doc["origin"] = clean_origin(doc["origin"]) if doc["category"] != "apparel" else ""
+    check_saree_origin(doc["category"], doc["origin"])
     doc.update({
         "id": str(uuid.uuid4()), "created_at": now_iso(), "created_by": user["id"], "created_by_name": user["name"],
         "status": "approved" if user["role"] == "admin" else "pending",
@@ -412,6 +485,16 @@ async def update_product(pid: str, body: ProductPatch, user=Depends(staff_only))
         data = {k: v for k, v in data.items() if k == "in_stock"}
     if data.pop("clear_sale", None):
         data["sale_price"] = None
+    if "category" in data and data["category"] not in ("saree", "apparel"):
+        raise HTTPException(422, "Category must be saree or apparel")
+    if "origin" in data:
+        data["origin"] = clean_origin(data["origin"])
+    if "origin" in data or "category" in data:
+        category = data.get("category", p.get("category", "saree"))
+        if category == "apparel":
+            data["origin"] = ""
+        else:
+            check_saree_origin(category, data.get("origin", clean_origin(p.get("origin"))))
     if data:
         await db.products.update_one({"id": pid}, {"$set": data})
     return await db.products.find_one({"id": pid}, NO_ID)
@@ -499,7 +582,7 @@ async def place_order(body: OrderIn):
         raise HTTPException(400, "Cart is empty")
     items, total = [], 0
     for it in body.items:
-        p = await db.products.find_one({"id": it.product_id, "status": "approved"}, NO_ID)
+        p = await db.products.find_one({"id": it.product_id, **LIVE}, NO_ID)
         if not p or not p.get("in_stock"):
             raise HTTPException(400, f"Item unavailable: {p['name'] if p else it.product_id}")
         price = p.get("sale_price") or p["price"]
@@ -668,48 +751,48 @@ async def stats(_=Depends(admin_only)):
     return {
         "new_orders": await db.orders.count_documents({"status": {"$in": ["Placed", "Declined"]}}),
         "pending_approvals": await db.products.count_documents({"status": "pending"}),
-        "out_of_stock": await db.products.count_documents({"status": "approved", "in_stock": False}),
-        "live_products": await db.products.count_documents({"status": "approved"}),
+        "out_of_stock": await db.products.count_documents({**LIVE, "in_stock": False}),
+        "live_products": await db.products.count_documents(LIVE),
         "unread": await db.orders.count_documents({"unread_admin": True}),
     }
 
 
-# ---------- seed ----------
-IMG = "https://static.prod-images.emergentagent.com/jobs/55e8a073-484f-45a0-9ce0-724193ee87a9/images/"
-SEED = [
-    ("Emerald Mysore Crepe Silk", "Mysore", 18500, None, True, True, "0dce0d2fb9734988389c078574fe1290216110c699e21dbda12a7d711d19b78f.jpeg", "Pure Mysore crepe silk in deep emerald with a fine gold zari border. Light, fluid and quietly regal - woven in the tradition of the Wodeyar looms."),
-    ("Crimson Banarasi Brocade", "Banaras", 42000, 35900, False, True, "1ce0404c91c3e6df389cebfd516af16a111b0c8e44e597764487d3f14d34ea9f.jpeg", "A Banarasi katan silk in crimson, scattered with gold brocade butis and a floral jaal pallu. The bride's saree of Varanasi."),
-    ("Mustard Kanjeevaram Temple Border", "Kanchipuram", 56000, None, True, True, "dabcce0a80c1d3568f7a1a5d33fa8dc03213dd36f478d74a789b81e85f9680ce.jpeg", "Heavy mulberry silk Kanjeevaram in mustard with a contrasting magenta korvai temple border, woven with pure zari."),
-    ("Peacock Paithani", "Paithan", 48500, 41000, True, True, "2e698f8fbc956c68b5c9b055dd5534ffee4870ebaad97f0b0476791a7bc7a0c5.jpeg", "Hand-woven Paithani in peacock blue, its pallu alive with the iconic woven muniya and peacock motifs."),
-    ("Rust Baluchari Epic", "Bishnupur", 32000, None, False, False, "7a421613856a290dd64868c65af7422c5c1549d63478232c407ead17cd0b2e06.jpeg", "A Baluchari from Bishnupur in rust, its pallu narrating scenes from the epics in woven silk panels."),
-    ("Ivory Kasavu Handloom", "Kerala", 9800, 7900, False, True, "3d81d06734a58350ca14e16934c90d3957d28eb2d7d2ae266b890f973a85527f.jpeg", "Kerala kasavu in unbleached ivory with a broad gold border - the saree of Onam mornings and temple visits."),
-]
-SEED_APPAREL = [
-    ("Gopuram Line Tee - Black", 1499, "1b33af02a4859f3100ad9ead1682ec844749d4d5260fa590192d7e83b9e901d8.jpeg", "Organic cotton tee with a minimal gold line-art temple gopuram."),
-    ("Peacock Feather Tee - Maroon", 1499, "c1962fa2d9b541bfea19959be3f24d62fa974deca92280b734127f7273ab0aae.jpeg", "Organic cotton tee in maroon with an ivory peacock feather line print."),
-]
+# ---------- first run ----------
+# The demo catalogue and the env-seeded accounts are gone. This runs once, flagged in db.meta,
+# so the store empties itself on the next restart and never refills behind the owner's back.
+RESET_MARK = "reset_2026_10_21"
+
+
+async def one_time_reset():
+    # Claiming the marker first, atomically: startup runs once per worker, and only the worker
+    # that actually inserts it does the wiping, so a second one can't delete the fresh admin.
+    res = await db.meta.update_one({"_id": RESET_MARK}, {"$setOnInsert": {"at": now_iso()}}, upsert=True)
+    if res.upserted_id is None:
+        return
+    await db.products.delete_many({})
+    await db.users.delete_many({"role": {"$in": ["admin", "manufacturer"]}})
+    logger.info("one-time reset: catalogue emptied and staff accounts cleared")
 
 
 async def seed():
     await db.users.create_index("email", unique=True)
     await db.login_attempts.create_index("identifier")
     await db.password_resets.create_index("token_hash")
-    email, pw = os.environ["ADMIN_EMAIL"].lower(), os.environ["ADMIN_PASSWORD"]
-    existing = await db.users.find_one({"email": email})
-    if not existing:
-        await db.users.insert_one({"id": str(uuid.uuid4()), "email": email, "name": "Admin", "role": "admin", "password_hash": hash_password(pw), "created_at": now_iso()})
-    elif not verify_password(pw, existing["password_hash"]):
-        await db.users.update_one({"email": email}, {"$set": {"password_hash": hash_password(pw)}})
-    if await db.products.count_documents({}) == 0:
-        admin = await db.users.find_one({"email": email})
-        base = {"status": "approved", "created_by": admin["id"], "created_by_name": "Admin"}
-        docs = []
-        for i, (n, o, pr, sp, new, stock, img, d) in enumerate(SEED):
-            docs.append({**base, "id": str(uuid.uuid4()), "name": n, "origin": o, "category": "saree", "price": pr, "sale_price": sp, "is_new": new, "in_stock": stock, "image_url": IMG + img, "description": d,
-                         "created_at": (datetime.now(timezone.utc) - timedelta(days=60 + i)).isoformat()})
-        for n, pr, img, d in SEED_APPAREL:
-            docs.append({**base, "id": str(uuid.uuid4()), "name": n, "origin": "", "category": "apparel", "price": pr, "sale_price": None, "is_new": False, "in_stock": True, "image_url": IMG + img, "description": d, "created_at": now_iso()})
-        await db.products.insert_many(docs)
+    await db.uploads.create_index("name", unique=True)
+    await one_time_reset()
+    # Older items may predate the status/category fields; without them they'd never reach the store
+    async for p in db.products.find({}, {"_id": 0, "id": 1, "status": 1, "category": 1, "origin": 1, "created_at": 1}):
+        fix = {}
+        if p.get("status") not in ("approved", "pending", "rejected"):
+            fix["status"] = "approved"
+        if p.get("category") not in ("saree", "apparel"):
+            fix["category"] = "saree"
+        if clean_origin(p.get("origin")) != (p.get("origin") or ""):
+            fix["origin"] = clean_origin(p.get("origin"))
+        if not p.get("created_at"):
+            fix["created_at"] = now_iso()
+        if fix:
+            await db.products.update_one({"id": p["id"]}, {"$set": fix})
 
 
 @app.on_event("startup")

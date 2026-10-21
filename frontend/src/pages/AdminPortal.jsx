@@ -54,7 +54,7 @@ export default function AdminPortal() {
     loadStats();
   }, [unread]);
 
-  const pending = products.filter((p) => p.status === "pending").length;
+  const pending = products.filter((p) => p.status === "pending" || p.status === "rejected").length;
   const tabs = [
     { k: "overview", l: "Overview" },
     { k: "orders", l: "Orders", badge: unread },
@@ -67,7 +67,7 @@ export default function AdminPortal() {
     <PortalShell title="Admin portal" tabs={tabs} active={tab} setActive={setTab} unread={unread}>
       {tab === "overview" && <Overview stats={stats} go={setTab} />}
       {tab === "orders" && <OrdersPanel isAdmin manufacturers={mfrs} onRead={refreshUnread} />}
-      {tab === "catalogue" && <ProductsTable products={products.filter((p) => p.status !== "pending")} isAdmin reload={reloadAll} />}
+      {tab === "catalogue" && <ProductsTable products={products.filter((p) => p.status === "approved")} isAdmin reload={reloadAll} />}
       {tab === "approvals" && <Approvals products={products} reload={reloadAll} />}
       {tab === "manufacturers" && <Manufacturers list={mfrs} reload={loadMfrs} />}
     </PortalShell>

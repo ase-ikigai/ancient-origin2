@@ -6,7 +6,8 @@ import requests
 
 BASE_URL = os.environ.get("REACT_APP_BACKEND_URL").rstrip("/")
 API = f"{BASE_URL}/api"
-ADMIN = {"email": "vachhi3@gmail.com", "password": "Origin@2026", "role": "admin"}
+# No seeded admin any more (see test_ancient_origin.py); set these to the claimed account or skip.
+ADMIN = {"email": os.environ.get("ADMIN_EMAIL", ""), "password": os.environ.get("ADMIN_PASSWORD", ""), "role": "admin"}
 
 
 def H(tok):
@@ -36,7 +37,8 @@ def mfr(admin_token):
 @pytest.fixture(scope="module")
 def product():
     ps = [p for p in requests.get(f"{API}/products").json() if p.get("in_stock")]
-    assert ps
+    if not ps:
+        pytest.skip("no in-stock sarees in the store yet")
     return ps[0]
 
 

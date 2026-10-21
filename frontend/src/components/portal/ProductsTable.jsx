@@ -5,7 +5,11 @@ import { Switch } from "@/components/ui/switch";
 import { ProductForm } from "@/components/portal/ProductForm";
 import { api, errMsg, img, inr } from "@/lib/api";
 
-const STATUS_CLS = { approved: "text-emerald-400", pending: "text-[#C4A574]", rejected: "text-[#C9915F]" };
+const STATUS = {
+  approved: ["In store", "text-emerald-400"],
+  pending: ["Awaiting approval", "text-[#C4A574]"],
+  rejected: ["Not approved", "text-[#C9915F]"],
+};
 
 export function ProductsTable({ products, isAdmin, reload }) {
   const [form, setForm] = useState(null);
@@ -49,7 +53,9 @@ export function ProductsTable({ products, isAdmin, reload }) {
                 {isAdmin && p.created_by_name ? ` · by ${p.created_by_name}` : ""}
               </p>
             </div>
-            <span className={`hidden sm:inline text-[10px] uppercase tracking-[0.15em] ${STATUS_CLS[p.status]}`} data-testid={`product-status-${p.id}`}>{p.status}</span>
+            <span className={`hidden sm:inline text-[10px] uppercase tracking-[0.15em] ${(STATUS[p.status] || STATUS.approved)[1]}`} data-testid={`product-status-${p.id}`}>
+              {(STATUS[p.status] || STATUS.approved)[0]}{p.status === "approved" && p.category === "apparel" ? " · Other" : ""}
+            </span>
             <label className="flex items-center gap-2 text-[10px] uppercase tracking-[0.12em] text-[#A8A196]">
               <Switch checked={p.in_stock} onCheckedChange={(v) => toggleStock(p, v)} data-testid={`stock-toggle-${p.id}`} />
               <span className="hidden md:inline w-16">{p.in_stock ? "In stock" : "Out"}</span>

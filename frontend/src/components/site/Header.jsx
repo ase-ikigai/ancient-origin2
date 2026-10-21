@@ -36,11 +36,13 @@ export function Header() {
             Explore the collection <ArrowUpRight className="h-4 w-4" />
           </Link>
           <Link to="/store" className="md:hidden text-sm text-[#CFC8BC]" data-testid="nav-store-mobile">Sarees</Link>
-          {staff && (
-            <span className="hidden xl:flex items-center gap-4 text-xs text-[#A8A196]">
+          {staff ? (
+            <span className="hidden sm:flex items-center gap-4 text-sm text-[#A8A196]">
               <Link to={adminTo} className="hover:text-[#E8D5AE]" data-testid="nav-admin-button">Admin</Link>
               <Link to={mfrTo} className="hover:text-[#E8D5AE]" data-testid="nav-manufacturer-button">Manufacturer</Link>
             </span>
+          ) : (
+            <Link to="/login" className="text-sm text-[#A8A196] hover:text-[#E8D5AE]" data-testid="nav-portal">Portal</Link>
           )}
           {user?.role === "customer" ? (
             <button onClick={signOut} className="text-[#E8D5AE] hover:text-white" title={`Signed in as ${user.name}. Sign out`} aria-label="Sign out" data-testid="nav-signout">

@@ -21,6 +21,8 @@ export default function Store() {
   const sort = sp.get("sort") || "newest";
   const [items, setItems] = useState(null);
   const [origins, setOrigins] = useState([]);
+  const [failed, setFailed] = useState(false);
+  const [attempt, setAttempt] = useState(0);
 
   const set = (k, v) => {
     const n = new URLSearchParams(sp);
@@ -29,13 +31,16 @@ export default function Store() {
   };
 
   useEffect(() => {
-    api.get("/origins").then((r) => setOrigins(r.data));
+    api.get("/origins").then((r) => setOrigins(r.data)).catch(() => {});
   }, []);
 
   useEffect(() => {
     setItems(null);
-    api.get("/products", { params: { section, origin: section === "other" ? "" : origin, sort } }).then((r) => setItems(r.data));
-  }, [section, origin, sort]);
+    setFailed(false);
+    api.get("/products", { params: { section, origin: section === "other" ? "" : origin, sort } })
+      .then((r) => setItems(r.data))
+      .catch(() => setFailed(true));
+  }, [section, origin, sort, attempt]);
 
   return (
     <div className="min-h-screen" data-testid="store-page">
@@ -81,7 +86,10 @@ export default function Store() {
       </div>
 
       <section className="mx-auto max-w-[1400px] px-4 sm:px-8 py-14">
-        {items === null && <p className="text-[#6F685E]">Unfolding the collection…</p>}
+        {failed ? (
+          <p className="text-[#A8A196]" data-testid="store-error">The collection couldn't be loaded. <button onClick={() => setAttempt((n) => n + 1)} className="link-gold">Try again</button></p>
+        ) : items === null && <p className="text-[#6F685E]">Unfolding the collection…</p>}
+        {origin && items?.length === 0 && <p className="text-[#A8A196] mt-3">Showing {origin} only. <button onClick={() => set("origin", "")} className="link-gold">See all regions</button></p>}
         {items?.length === 0 && <p className="font-display text-3xl text-[#A8A196]" data-testid="store-empty">Nothing on these looms yet. Try another section.</p>}
         <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-x-4 sm:gap-x-7 gap-y-14" data-testid="product-grid">
           {items?.map((p, i) => <ProductCard key={p.id} p={p} i={i} />)}

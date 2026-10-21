@@ -9,11 +9,22 @@ Follow-up: Add ChatGPT AI integration -> user chose BOTH (shopper stylist chat +
 ## Architecture
 - FastAPI (single server.py) + MongoDB (uuid `id` fields, `_id` excluded) + React (CRA, Tailwind, shadcn, framer-motion)
 - Auth: JWT bearer (localStorage), bcrypt, roles admin/manufacturer, lockout after 5 fails (X-Forwarded-For key)
-- Images: Emergent object storage, served via /api/files/{path}
+- Images: uploaded to `db.uploads` in Mongo, served via /api/uploads/{name} (jpg/png/webp/gif, 5 MB cap); a pasted URL is used as-is
 - AI: emergentintegrations LlmChat openai gpt-5.4-mini, SSE streaming (/api/ai/stylist, /api/ai/describe); stylist history in ai_chats, 30 msgs/day/IP
 
 ## Personas
-Shoppers (guest), Admin (store owner, vachhi3@gmail.com), Manufacturers/weavers
+Shoppers (guest), Admin (store owner, claims the store on first run), Manufacturers/weavers
+
+## Implemented (2026-10-21, iteration 4)
+- Sign-in pages share one `AuthShell`: the Nataraja/dancer photo is masked into the page background
+  (radial + edge fades, intersected) behind drifting "liquid" glows and a rounded glass card
+- No seeded admin or demo catalogue. `/portal/setup` lets the first visitor claim the store, then
+  closes permanently; a one-shot `db.meta` marker empties products and clears staff accounts once
+- Portal reachable from the header ("Portal") and the footer on every screen size
+- Product form: region chosen from a dropdown of regions in use plus the usual weaving towns, with
+  "+ Add a new region"; regions are normalised ("  mysore " -> "Mysore") and filtered case-insensitively
+- Uploaded images live in Mongo (`db.uploads`), not on the container filesystem, which was wiped on
+  every restart and left saved products showing a blank image
 
 ## Implemented (2026-10-16, iteration 3)
 - Admin stays signed in 30 days; header Admin/Manufacturer buttons go straight in when signed in; admin can open Manufacturer portal "as" any manufacturer (X-Act-As-Manufacturer header, audited in db.audit) with switch/back banner

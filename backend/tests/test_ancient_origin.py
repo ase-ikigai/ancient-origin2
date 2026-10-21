@@ -8,7 +8,10 @@ import requests
 
 BASE_URL = os.environ.get("REACT_APP_BACKEND_URL").rstrip("/")
 API = f"{BASE_URL}/api"
-ADMIN = {"email": "vachhi3@gmail.com", "password": "Origin@2026", "role": "admin"}
+# The store has no seeded admin any more: the owner claims it through /portal/setup. Point these
+# at that account with ADMIN_EMAIL/ADMIN_PASSWORD; without them the admin tests skip rather than
+# claim the store themselves, which would lock the owner out.
+ADMIN = {"email": os.environ.get("ADMIN_EMAIL", ""), "password": os.environ.get("ADMIN_PASSWORD", ""), "role": "admin"}
 STATE = {}
 
 
@@ -40,42 +43,71 @@ def mfr(admin_token):
 
 
 # --- Catalogue
+# The store ships empty now, so these check each section's filter against whatever the owner
+# has actually added rather than against demo sarees. A section with nothing in it is not a
+# failure; the assertions below only have to hold for the rows that come back.
 class TestCatalogue:
     def test_all_products(self):
         r = requests.get(f"{API}/products")
         assert r.status_code == 200
         d = r.json()
-        assert len(d) >= 6 and all("_id" not in p for p in d)
-        assert all(p["category"] == "saree" for p in d)
+        assert all("_id" not in p for p in d)
+        assert all(p["category"] != "apparel" for p in d)
 
     def test_clearance_only_sale(self):
         d = requests.get(f"{API}/products", params={"section": "clearance"}).json()
-        assert d and all(p["sale_price"] and p["in_stock"] for p in d)
+        assert all(p["sale_price"] and p["in_stock"] for p in d)
 
     def test_out_only_out(self):
         d = requests.get(f"{API}/products", params={"section": "out"}).json()
-        assert d and all(p["in_stock"] is False for p in d)
+        assert all(p["in_stock"] is False for p in d)
 
     def test_fresh(self):
         d = requests.get(f"{API}/products", params={"section": "fresh"}).json()
-        assert d and all(p["in_stock"] for p in d)
+        assert all(p["in_stock"] for p in d)
 
     def test_other_apparel(self):
         d = requests.get(f"{API}/products", params={"section": "other"}).json()
-        assert d and all(p["category"] == "apparel" for p in d)
+        assert all(p["category"] == "apparel" for p in d)
 
-    def test_sort_and_origin(self):
+    def test_sort(self):
         eff = lambda p: p.get("sale_price") or p["price"]
         desc = [eff(p) for p in requests.get(f"{API}/products", params={"sort": "price_desc"}).json()]
         asc = [eff(p) for p in requests.get(f"{API}/products", params={"sort": "price_asc"}).json()]
         assert desc == sorted(desc, reverse=True) and asc == sorted(asc)
+
+    def test_origin_filter(self):
         origins = requests.get(f"{API}/origins").json()
-        assert "Banaras" in origins
-        d = requests.get(f"{API}/products", params={"origin": "Banaras"}).json()
-        assert d and all(p["origin"] == "Banaras" for p in d)
+        assert isinstance(origins, list)
+        if not origins:
+            pytest.skip("no sarees in the store yet")
+        o = origins[0]
+        d = requests.get(f"{API}/products", params={"origin": o}).json()
+        assert d and all(p["origin"].strip().title() == o for p in d)
+
+    def test_origin_filter_is_case_insensitive(self):
+        origins = requests.get(f"{API}/origins").json()
+        if not origins:
+            pytest.skip("no sarees in the store yet")
+        o = origins[0]
+        assert requests.get(f"{API}/products", params={"origin": o.upper()}).json() \
+            == requests.get(f"{API}/products", params={"origin": o}).json()
 
     def test_product_detail_404(self):
         assert requests.get(f"{API}/products/nonexistent").status_code == 404
+
+
+# --- First-run setup
+class TestSetup:
+    def test_setup_state(self):
+        r = requests.get(f"{API}/portal/setup")
+        assert r.status_code == 200 and isinstance(r.json()["needed"], bool)
+
+    def test_setup_closed_once_an_admin_exists(self):
+        if requests.get(f"{API}/portal/setup").json()["needed"]:
+            pytest.skip("store not claimed yet")
+        r = requests.post(f"{API}/portal/setup", json={"name": "Interloper", "email": "nope@example.com", "password": "Passw0rd!"})
+        assert r.status_code == 409
 
 
 # --- Auth

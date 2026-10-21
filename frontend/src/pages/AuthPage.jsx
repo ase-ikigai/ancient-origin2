@@ -9,10 +9,18 @@ import { GoogleButton } from "@/components/site/GoogleButton";
 import { useAuth } from "@/context/AuthContext";
 import { errMsg } from "@/lib/api";
 
+// `pos` keeps each photo's subject clear of the sign-in card, and `focus` moves the vignette's
+// clear middle onto that subject. The sunset is wide enough to crop to any viewport; the Nataraja
+// is all but square, so cropping it to a landscape screen would cut off the statue and upscale it
+// past 2x — it is shown whole instead, with the black it is lit against filling the sides.
 const SCENES = {
   dancer: {
-    src: "/images/arch-dancer.jpg",
-    alt: "Bharatanatyam dancer in a silk saree in a temple courtyard",
+    src: "/images/arch-dancer-sunset.jpg",
+    alt: "Silhouette of a Bharatanatyam dancer against a sunset",
+    fit: "cover",
+    pos: "62% 50%",
+    posSm: "60% 32%",
+    focus: "58%",
     caption: "Tradition, in every movement",
     title: "Wear a story. Carry a legacy.",
     lines: ["Inspired by the art of India. Woven by its artisans.", "Treasured by you, anywhere in the world."],
@@ -20,6 +28,10 @@ const SCENES = {
   nataraja: {
     src: "/images/arch-nataraja.jpg",
     alt: "Bronze Nataraja in a lamp-lit temple sanctum",
+    fit: "contain",
+    pos: "72% 48%",
+    posSm: "50% 34%",
+    focus: "70%",
     caption: "The art of eternal grace",
     title: "Every weave, a legacy.",
     lines: ["Timeless sarees. Extraordinary craftsmanship.", "A little of India, wherever you call home."],
@@ -28,29 +40,58 @@ const SCENES = {
 
 const ease = [0.22, 1, 0.36, 1];
 
-export function ArchPanel({ scene }) {
+// Full-screen layout shared by the shop's sign-in pages and the staff portal login.
+// The photo is the page: it fills the viewport and its edges are burnt down to the page's
+// own black, so the glass card and the verse read as things laid over the scene.
+export function AuthShell({ scene, children }) {
   const s = SCENES[scene];
   return (
-    <aside className="relative overflow-hidden bg-[radial-gradient(ellipse_at_30%_20%,#33261C_0%,#1D1712_45%,#141210_80%)] px-6 sm:px-12 pt-10 pb-12 lg:py-14 flex flex-col items-center justify-center" data-testid="arch-panel">
-      <AnimatePresence mode="wait">
-        <motion.div key={scene} initial={{ opacity: 0, y: 16 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -10 }} transition={{ duration: 0.7, ease }} className="w-full flex flex-col items-center">
-          <div className="relative w-full max-w-[300px] lg:max-w-[540px] rounded-t-full border border-[#C4A574]/70 p-[10px] pb-[10px]">
-            <div className="relative overflow-hidden rounded-t-full aspect-[666/705]">
-              <img src={s.src} alt={s.alt} className="h-full w-full object-cover" />
-              <div className="absolute inset-x-0 bottom-0 h-1/3 bg-gradient-to-t from-black/45 to-transparent" />
-              <p className="absolute bottom-5 left-1/2 -translate-x-1/2 whitespace-nowrap flex items-center gap-3 bg-[#141210]/80 backdrop-blur px-4 py-2 text-[10px] sm:text-[11px] uppercase tracking-[0.12em] text-[#E8D5AE]">
-                <span className="h-px w-5 bg-[#C4A574]" /> {s.caption}
-              </p>
-            </div>
+    <div className="relative min-h-screen flex flex-col overflow-hidden bg-[#0E0D0B]" data-testid="auth-page">
+      <Header />
+      {/* Pinned to the viewport, not the page: a long form must not stretch and crop the scene */}
+      <div className="fixed inset-0" aria-hidden>
+        <AnimatePresence>
+          <motion.div key={scene} initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={{ duration: 1.1, ease }} className="absolute inset-0">
+            <motion.img
+              src={s.src}
+              alt=""
+              initial={{ scale: 1.08 }}
+              animate={{ scale: 1 }}
+              transition={{ duration: 2.6, ease }}
+              className="auth-photo absolute inset-0 h-full w-full"
+              style={{ "--auth-fit": s.fit, "--auth-pos": s.pos, "--auth-pos-sm": s.posSm }}
+            />
+            {/* Burnt-in edges: a soft vignette, then black poured in from each side */}
+            <div className="auth-vignette absolute inset-0" style={{ "--auth-focus": s.focus }} />
+          </motion.div>
+        </AnimatePresence>
+        <div className="liquid absolute -left-40 top-1/4 h-[560px] w-[560px] bg-[#8B1E1E]/20 blur-[120px]" />
+        <div className="liquid absolute left-[30%] -bottom-48 h-[520px] w-[520px] bg-[#C4A574]/[0.10] blur-[120px]" style={{ animationDelay: "-6s" }} />
+      </div>
+
+      <main className="relative z-10 flex-1 w-full max-w-[1500px] mx-auto flex items-center px-4 sm:px-8 lg:px-[6vw] pt-[42vh] sm:pt-[38vh] lg:pt-32 pb-14">
+        <div className="relative w-full max-w-[540px]">
+          <div className="liquid absolute -inset-8 bg-[#C4A574]/[0.06] blur-3xl" aria-hidden />
+          <div className="relative rounded-[32px] border border-white/[0.09] bg-[#17140F]/60 backdrop-blur-2xl shadow-[0_40px_120px_-30px_rgba(0,0,0,0.85)] p-6 sm:p-10">
+            <div className="absolute inset-x-12 top-0 h-px bg-gradient-to-r from-transparent via-[#C4A574]/60 to-transparent" />
+            {children}
           </div>
-          <h2 className="hidden lg:block font-display text-[clamp(2.4rem,3.6vw,3.6rem)] leading-tight text-[#F2EDE4] text-center mt-10">{s.title}</h2>
-          <div className="hidden lg:block text-center text-[17px] text-[#BDB5A8] leading-relaxed mt-4">
+        </div>
+      </main>
+
+      <AnimatePresence mode="wait">
+        <motion.div key={scene} initial={{ opacity: 0, y: 14 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0 }} transition={{ duration: 0.9, delay: 0.3, ease }} className="hidden lg:block absolute right-[6vw] bottom-28 z-10 max-w-md text-right">
+          <p className="inline-flex items-center gap-3 rounded-full border border-white/10 bg-black/30 backdrop-blur-md px-4 py-2 text-[11px] uppercase tracking-[0.14em] text-[#E8D5AE]">
+            <span className="h-px w-5 bg-[#C4A574]" /> {s.caption}
+          </p>
+          <h2 className="font-display text-[clamp(2.4rem,3.4vw,3.4rem)] leading-tight text-[#F2EDE4] mt-5 drop-shadow-[0_4px_24px_rgba(0,0,0,0.8)]">{s.title}</h2>
+          <div className="text-[16px] text-[#D8D0C3] leading-relaxed mt-3 drop-shadow-[0_2px_12px_rgba(0,0,0,0.9)]">
             {s.lines.map((l) => <p key={l}>{l}</p>)}
           </div>
-          <div className="hidden lg:flex diamond-rule mt-8 text-xs">◆</div>
         </motion.div>
       </AnimatePresence>
-    </aside>
+      <div className="relative z-10"><FooterBar /></div>
+    </div>
   );
 }
 
@@ -85,6 +126,9 @@ function OrDivider() {
     </div>
   );
 }
+
+// Staff who log in through the shop's form go straight to their portal
+const homeFor = (u) => (u?.role === "admin" ? "/admin" : u?.role === "manufacturer" ? "/manufacturer" : "/store");
 
 const strong = (p) => p.length >= 8 && /\d/.test(p);
 
@@ -129,23 +173,23 @@ export default function AuthPage({ entry = false, initialMode }) {
         await register(f.name, f.email, f.password);
         afterNew();
       } else if (mode === "login") {
-        await login(f.email, f.password, "customer", f.remember);
-        nav("/store", { replace: true });
+        const u = await login(f.email, f.password, undefined, f.remember);
+        nav(homeFor(u), { replace: true });
       } else if (mode === "forgot") {
         await requestReset(f.email);
         setSent(true);
       } else {
-        await resetPassword(resetToken, f.password);
+        const u = await resetPassword(resetToken, f.password);
         toast.success("Password updated. Welcome back.");
-        nav("/store", { replace: true });
+        nav(homeFor(u), { replace: true });
       }
     });
   };
 
   const google = (token) =>
     run(async () => {
-      const { created } = await loginWithGoogle(token);
-      created ? afterNew() : nav("/store", { replace: true });
+      const { user, created } = await loginWithGoogle(token);
+      created ? afterNew() : nav(homeFor(user), { replace: true });
     });
 
   const browseAsGuest = () => {
@@ -157,12 +201,7 @@ export default function AuthPage({ entry = false, initialMode }) {
   const submitLabel = { signup: "Create account", login: "Log in", forgot: "Send reset link", reset: "Save new password" }[mode];
 
   return (
-    <div className="min-h-screen flex flex-col bg-[#121110]" data-testid="auth-page">
-      <Header />
-      <main className="flex-1 grid lg:grid-cols-2 pt-20 sm:pt-24">
-        <ArchPanel scene={scene} />
-
-        <section className="flex items-center justify-center px-4 sm:px-10 py-12 lg:py-16">
+    <AuthShell scene={scene}>
           <AnimatePresence mode="wait">
             <motion.form
               key={mode + sent}
@@ -171,26 +210,26 @@ export default function AuthPage({ entry = false, initialMode }) {
               animate={{ opacity: 1, y: 0 }}
               exit={{ opacity: 0, y: -8 }}
               transition={{ duration: 0.45, ease }}
-              className="w-full max-w-[570px]"
+              className="w-full"
               data-testid={`auth-form-${mode}`}
             >
               {mode === "signup" && (
                 <>
                   <p className="eyebrow">A new chapter in tradition</p>
-                  <h1 className="font-display text-[clamp(2.8rem,5vw,4.4rem)] leading-[1.05] text-[#F2EDE4] mt-4">Begin your story.</h1>
+                  <h1 className="font-display text-[clamp(2.4rem,4vw,3.5rem)] leading-[1.05] text-[#F2EDE4] mt-4">Begin your story.</h1>
                   <p className="text-[17px] text-[#BDB5A8] leading-relaxed mt-4">Create an account to save the sarees you love, track your orders and discover new heirlooms.</p>
                 </>
               )}
               {mode === "login" && (
                 <>
-                  <h1 className="font-display text-[clamp(2.8rem,5vw,4.4rem)] leading-[1.05] text-[#F2EDE4]">Welcome back.</h1>
+                  <h1 className="font-display text-[clamp(2.4rem,4vw,3.5rem)] leading-[1.05] text-[#F2EDE4]">Welcome back.</h1>
                   <p className="text-[17px] text-[#BDB5A8] mt-4">Prepare yourself for the journey ahead!</p>
                 </>
               )}
               {mode === "forgot" && (
                 <>
                   <button type="button" onClick={() => setMode("login")} className="inline-flex items-center gap-2 text-sm text-[#A8A196] hover:text-[#F2EDE4] mb-8"><ArrowLeft className="h-4 w-4" /> Back to log in</button>
-                  <h1 className="font-display text-[clamp(2.6rem,4.6vw,4rem)] leading-[1.05] text-[#F2EDE4]">{sent ? "Check your inbox." : "Forgot your password?"}</h1>
+                  <h1 className="font-display text-[clamp(2.3rem,3.8vw,3.2rem)] leading-[1.05] text-[#F2EDE4]">{sent ? "Check your inbox." : "Forgot your password?"}</h1>
                   <p className="text-[17px] text-[#BDB5A8] leading-relaxed mt-4">
                     {sent ? `If an account exists for ${f.email}, a link to choose a new password is on its way. It expires in 30 minutes.` : "Enter the email you signed up with and we'll send you a link to choose a new one."}
                   </p>
@@ -198,18 +237,18 @@ export default function AuthPage({ entry = false, initialMode }) {
               )}
               {mode === "reset" && (
                 <>
-                  <h1 className="font-display text-[clamp(2.6rem,4.6vw,4rem)] leading-[1.05] text-[#F2EDE4]">Choose a new password.</h1>
+                  <h1 className="font-display text-[clamp(2.3rem,3.8vw,3.2rem)] leading-[1.05] text-[#F2EDE4]">Choose a new password.</h1>
                   <p className="text-[17px] text-[#BDB5A8] mt-4">{resetToken ? "You'll be signed in as soon as it's saved." : "This link is missing its reset code. Please request a new one."}</p>
                 </>
               )}
 
               {sent ? (
-                <div className="mt-10 flex items-center gap-4 rounded border border-[#35312B] bg-[#1A1816] p-5 text-[#CFC8BC]" data-testid="reset-sent">
+                <div className="mt-8 flex items-center gap-4 rounded-2xl border border-white/10 bg-black/20 p-5 text-[#CFC8BC]" data-testid="reset-sent">
                   <MailCheck className="h-6 w-6 text-[#C4A574] shrink-0" strokeWidth={1.5} />
                   <p className="text-sm">Didn't get it? Check spam, or <button type="button" onClick={() => setSent(false)} className="link-gold">try again</button>.</p>
                 </div>
               ) : (
-                <div className="mt-9 space-y-6">
+                <div className="mt-8 space-y-5">
                   {mode === "signup" && <Field id="name" label="Full name" placeholder="Enter your full name" autoComplete="name" required minLength={2} value={f.name} onChange={ch("name")} data-testid="auth-name" />}
                   {mode !== "reset" && <Field id="email" label="Email address" type="email" placeholder="you@example.com" autoComplete="email" required value={f.email} onChange={ch("email")} data-testid="auth-email" />}
                   {mode !== "forgot" && (
@@ -244,7 +283,14 @@ export default function AuthPage({ entry = false, initialMode }) {
                     </div>
                   )}
 
-                  {err && <p className="text-sm text-[#E58A6B]" role="alert" data-testid="auth-error">{err}</p>}
+                  {err && (
+                    <p className="text-sm text-[#E58A6B]" role="alert" data-testid="auth-error">
+                      {err}
+                      {mode === "signup" && /already has an account/i.test(err) && (
+                        <> <button type="button" onClick={() => setMode("login")} className="link-gold ml-1" data-testid="auth-error-login">Log in</button></>
+                      )}
+                    </p>
+                  )}
 
                   <button disabled={busy || (mode === "reset" && !resetToken)} className="btn-primary w-full" data-testid="auth-submit">
                     {busy ? "One moment…" : submitLabel} <ArrowRight className="h-5 w-5" strokeWidth={1.6} />
@@ -274,9 +320,6 @@ export default function AuthPage({ entry = false, initialMode }) {
               )}
             </motion.form>
           </AnimatePresence>
-        </section>
-      </main>
-      <FooterBar />
-    </div>
+    </AuthShell>
   );
 }

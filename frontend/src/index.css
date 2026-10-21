@@ -87,8 +87,55 @@ body {
 @keyframes fade-up { from { opacity: 0; transform: translateY(18px); } to { opacity: 1; transform: none; } }
 .fade-up { animation: fade-up 0.8s ease both; }
 
+@keyframes liquid {
+    0%, 100% { border-radius: 42% 58% 70% 30% / 45% 45% 55% 55%; transform: translate3d(0, 0, 0) rotate(0deg); }
+    33% { border-radius: 70% 30% 46% 54% / 30% 29% 71% 70%; transform: translate3d(30px, -20px, 0) rotate(40deg); }
+    66% { border-radius: 28% 72% 39% 61% / 60% 38% 62% 40%; transform: translate3d(-20px, 25px, 0) rotate(-30deg); }
+}
+.liquid { animation: liquid 18s ease-in-out infinite; }
+
+/* Phones crop both photos to the band of scene left above the card; wide screens use each
+   scene's own framing, and the near-square Nataraja is shown whole rather than cropped. */
+.auth-photo {
+    object-fit: cover;
+    object-position: var(--auth-pos-sm, 50% 35%);
+    /* A band above the card, so the subject is not simply hidden behind it. `inset-0` also sets
+       bottom, but an explicit height wins over it, which is what crops the band here. */
+    height: 56vh;
+}
+@media (min-width: 1024px) {
+    .auth-photo {
+        object-fit: var(--auth-fit, cover);
+        object-position: var(--auth-pos, 50% 50%);
+        height: 100%;
+    }
+}
+
+/* Sign-in photo: the image fills the page and these layers burn its edges down to the page's own
+   black, so there is no visible frame anywhere — only the lit middle of the scene survives.
+   Stacked front-to-back: an all-round vignette, then black poured in from each of the four sides.
+   The left side is carried furthest because the sign-in card sits over it. */
+.auth-vignette {
+    --auth-focus: 56%;
+    background:
+        radial-gradient(ellipse 78% 68% at var(--auth-focus) 46%, transparent 30%, rgba(14, 13, 11, 0.55) 72%, #0E0D0B 100%),
+        linear-gradient(to right, #0E0D0B 0%, rgba(14, 13, 11, 0.72) 26%, transparent 58%),
+        linear-gradient(to left, #0E0D0B 0%, transparent 26%),
+        linear-gradient(to top, #0E0D0B 0%, transparent 30%),
+        linear-gradient(to bottom, #0E0D0B 0%, transparent 22%);
+}
+
+/* On phones the card covers nearly everything, so the scene is held back to a glow behind it */
+@media (max-width: 1023px) {
+    .auth-vignette {
+        background:
+            radial-gradient(ellipse 125% 38% at 50% 22%, transparent 0%, rgba(14, 13, 11, 0.42) 62%, #0E0D0B 100%),
+            linear-gradient(to bottom, rgba(14, 13, 11, 0.12) 0%, rgba(14, 13, 11, 0.5) 32%, #0E0D0B 54%);
+    }
+}
+
 @media (prefers-reduced-motion: reduce) {
-    .ember { animation: none; }
+    .ember, .liquid { animation: none; }
 }
 
 /* ---------- shared UI (labels above fields, flat gold actions) ---------- */
@@ -98,7 +145,7 @@ body {
     width: 100%;
     height: 56px;
     padding: 0 20px;
-    border-radius: 4px;
+    border-radius: 16px;
     border: 1px solid var(--ao-line);
     background: var(--ao-input);
     color: var(--ao-ivory);
@@ -116,7 +163,7 @@ textarea.field { height: auto; min-height: 112px; padding: 16px 20px; }
     gap: 16px;
     height: 56px;
     padding: 0 26px;
-    border-radius: 4px;
+    border-radius: 9999px;
     background: var(--ao-gold);
     color: #14110D;
     font-weight: 600;
@@ -133,7 +180,7 @@ textarea.field { height: auto; min-height: 112px; padding: 16px 20px; }
     gap: 12px;
     height: 56px;
     padding: 0 26px;
-    border-radius: 4px;
+    border-radius: 9999px;
     border: 1px solid var(--ao-line);
     color: var(--ao-ivory);
     font-weight: 500;
