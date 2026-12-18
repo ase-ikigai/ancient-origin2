@@ -94,48 +94,70 @@ body {
 }
 .liquid { animation: liquid 18s ease-in-out infinite; }
 
-/* Phones crop both photos to the band of scene left above the card; wide screens use each
-   scene's own framing, and the near-square Nataraja is shown whole rather than cropped. */
-.auth-photo {
-    object-fit: cover;
-    object-position: var(--auth-pos-sm, 50% 35%);
-    /* A band above the card, so the subject is not simply hidden behind it. `inset-0` also sets
-       bottom, but an explicit height wins over it, which is what crops the band here. */
+/* ---------- sign-in scene ----------
+   Each scene is original SVG art (components/site/AuthArt.jsx). `.auth-ambient` is a CSS wash
+   in the scene's own colours: it covers any screen shape, so nothing the drawing is laid over
+   can read as a background it was pasted onto. `.auth-subject` holds the drawing, sized from
+   the viewport's height at its own aspect ratio, and alpha-masked so it holds no edge of its
+   own and dissolves into the wash. The vignette then only has to settle the screen's own edges. */
+.auth-ambient {
+    overflow: hidden;
+    filter: brightness(0.6);
+}
+
+/* The sun's rays and the fire's halo breathe; lamp flames flicker */
+@keyframes auth-art-pulse { 0%, 100% { opacity: 0.85; transform: scale(1); } 50% { opacity: 1; transform: scale(1.04); } }
+@keyframes auth-art-flicker {
+    0%, 100% { opacity: 1; transform: scale(1, 1); }
+    30% { opacity: 0.85; transform: scale(0.96, 1.05); }
+    60% { opacity: 0.95; transform: scale(1.03, 0.97); }
+}
+.auth-art-pulse { animation: auth-art-pulse 7s ease-in-out infinite; }
+.auth-art-flicker { animation: auth-art-flicker 2.6s ease-in-out infinite; }
+
+.auth-subject {
+    position: absolute;
+    top: 0;
     height: 56vh;
+    left: var(--auth-x-sm, 50%);
+    /* The standalone `translate` property, not `transform`: framer-motion animates this element's
+       `transform` to scale it, which would overwrite a translate written there and fling the
+       photo off to the right. The two properties compose instead of fighting. */
+    translate: -50% 0;
+    /* Soft all-round alpha fade, in its own box, so every edge of the photo disappears */
+    -webkit-mask-image: radial-gradient(ellipse 62% 64% at 50% 48%, #000 44%, rgba(0, 0, 0, 0.62) 72%, transparent 93%);
+    mask-image: radial-gradient(ellipse 62% 64% at 50% 48%, #000 44%, rgba(0, 0, 0, 0.62) 72%, transparent 93%);
+    -webkit-mask-repeat: no-repeat;
+    mask-repeat: no-repeat;
 }
 @media (min-width: 1024px) {
-    .auth-photo {
-        object-fit: var(--auth-fit, cover);
-        object-position: var(--auth-pos, 50% 50%);
+    .auth-subject {
         height: 100%;
+        left: var(--auth-x, 56%);
     }
 }
 
-/* Sign-in photo: the image fills the page and these layers burn its edges down to the page's own
-   black, so there is no visible frame anywhere — only the lit middle of the scene survives.
-   Stacked front-to-back: an all-round vignette, then black poured in from each of the four sides.
-   The left side is carried furthest because the sign-in card sits over it. */
+/* Only the screen's own edges, and the left side where the card sits */
 .auth-vignette {
-    --auth-focus: 56%;
     background:
-        radial-gradient(ellipse 78% 68% at var(--auth-focus) 46%, transparent 30%, rgba(14, 13, 11, 0.55) 72%, #0E0D0B 100%),
-        linear-gradient(to right, #0E0D0B 0%, rgba(14, 13, 11, 0.72) 26%, transparent 58%),
-        linear-gradient(to left, #0E0D0B 0%, transparent 26%),
-        linear-gradient(to top, #0E0D0B 0%, transparent 30%),
-        linear-gradient(to bottom, #0E0D0B 0%, transparent 22%);
+        linear-gradient(to right, rgba(14, 13, 11, 0.9) 0%, rgba(14, 13, 11, 0.4) 22%, transparent 46%),
+        linear-gradient(to left, #0E0D0B 0%, transparent 20%),
+        linear-gradient(to top, #0E0D0B 0%, transparent 26%),
+        linear-gradient(to bottom, rgba(14, 13, 11, 0.9) 0%, transparent 18%);
 }
 
-/* On phones the card covers nearly everything, so the scene is held back to a glow behind it */
+/* On phones the card covers most of the screen, so the scene is a lit band above it */
 @media (max-width: 1023px) {
     .auth-vignette {
         background:
-            radial-gradient(ellipse 125% 38% at 50% 22%, transparent 0%, rgba(14, 13, 11, 0.42) 62%, #0E0D0B 100%),
-            linear-gradient(to bottom, rgba(14, 13, 11, 0.12) 0%, rgba(14, 13, 11, 0.5) 32%, #0E0D0B 54%);
+            linear-gradient(to bottom, rgba(14, 13, 11, 0.5) 0%, transparent 16%, transparent 30%, #0E0D0B 62%),
+            linear-gradient(to right, rgba(14, 13, 11, 0.6) 0%, transparent 22%),
+            linear-gradient(to left, rgba(14, 13, 11, 0.6) 0%, transparent 22%);
     }
 }
 
 @media (prefers-reduced-motion: reduce) {
-    .ember, .liquid { animation: none; }
+    .ember, .liquid, .auth-art-pulse, .auth-art-flicker { animation: none; }
 }
 
 /* ---------- shared UI (labels above fields, flat gold actions) ---------- */
