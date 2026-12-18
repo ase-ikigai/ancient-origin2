@@ -381,8 +381,8 @@ async def place_order(body: OrderIn):
         price = p.get("sale_price") or p["price"]
         items.append({"product_id": p["id"], "name": p["name"], "price": price, "qty": it.qty, "image_url": p.get("image_url", ""), "origin": p.get("origin", "")})
         total += price * it.qty
-    online = get_rzp()[0] is not None
     rzp, rzp_id = get_rzp()
+    online = rzp is not None
     order = {
         "id": str(uuid.uuid4()), "order_number": f"AO-{random.randint(100000, 999999)}", "created_at": now_iso(),
         "customer": {"name": body.name, "phone": body.phone, "email": body.email, "address": body.address},
@@ -395,7 +395,15 @@ async def place_order(body: OrderIn):
     }
     res = {"order_id": order["id"], "order_number": order["order_number"], "total": total, "payment": "razorpay" if online else "pay_later"}
     if online:
-        ro = await asyncio.to_thread(rzp.order.create, {"amount": int(round(total * 100)), "currency": "INR", "receipt": order["order_number"], "payment_capture": 1})
+        try:
+            ro = await asyncio.to_thread(rzp.order.create, {"amount": int(round(total * 100)), "currency": "INR", "receipt": order["order_number"], "payment_capture": 1})
+        except Exception as e:
+            # An uncaught error here becomes a bare 500 without CORS headers, which the browser reports as "Network Error".
+            logger.exception("Razorpay order creation failed")
+            msg = "Online payment is unavailable right now. Please try again shortly."
+            if isinstance(e, razorpay.errors.BadRequestError) and "auth" in str(e).lower():
+                msg = "Online payment is misconfigured (Razorpay rejected the store's API keys)."
+            raise HTTPException(502, msg)
         order["razorpay_order_id"] = ro["id"]
         res.update({"razorpay_order_id": ro["id"], "key_id": rzp_id, "amount": ro["amount"]})
     await db.orders.insert_one(order)
@@ -429,6 +437,9 @@ async def verify_payment(body: VerifyIn):
         rzp.utility.verify_payment_signature({"razorpay_order_id": body.razorpay_order_id, "razorpay_payment_id": body.razorpay_payment_id, "razorpay_signature": body.razorpay_signature})
     except razorpay.errors.SignatureVerificationError:
         raise HTTPException(400, "Payment verification failed")
+    except Exception:
+        logger.exception("Razorpay signature check failed")
+        raise HTTPException(502, "Could not verify the payment. If money was taken, contact us with your order number.")
     entry = tl("customer", o["customer"]["name"], "Placed", f"Paid online via Razorpay ({body.razorpay_payment_id})", True)
     await db.orders.update_one({"id": o["id"]}, {"$set": {"payment_status": "paid", "razorpay_payment_id": body.razorpay_payment_id, "status": "Placed", "public_status": "Placed", "unread_admin": True}, "$push": {"timeline": entry}})
     return {"order_number": o["order_number"], "total": o["total"]}
@@ -690,4 +701,7 @@ async def shutdown():
 
 
 app.include_router(api)
-app.add_middleware(CORSMiddleware, allow_credentials=False, allow_origins=os.environ['CORS_ORIGINS'].split(','), allow_methods=["*"], allow_headers=["*"])
+# Browsers send Origin with no trailing slash, so "https://site.com/" or " https://site.com" would never match.
+CORS_ORIGINS = [o.strip().rstrip('/') for o in os.environ.get('CORS_ORIGINS', '*').split(',') if o.strip()] or ['*']
+logger.info("CORS allowed origins: %s", CORS_ORIGINS)
+app.add_middleware(CORSMiddleware, allow_credentials=False, allow_origins=CORS_ORIGINS, allow_methods=["*"], allow_headers=["*"])
