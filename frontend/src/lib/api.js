@@ -1,6 +1,7 @@
 import axios from "axios";
 
-export const BACKEND = process.env.REACT_APP_BACKEND_URL;
+// Trailing slash removed so "https://api.example.com/" does not produce "//api" URLs
+export const BACKEND = (process.env.REACT_APP_BACKEND_URL || "").trim().replace(/\/+$/, "");
 export const api = axios.create({ baseURL: `${BACKEND}/api` });
 
 // "Remember me" keeps the token in localStorage; otherwise it lives only until the browser closes
@@ -15,8 +16,6 @@ export function setToken(token, remember = true) {
 api.interceptors.request.use((c) => {
   const t = getToken();
   if (t) c.headers.Authorization = `Bearer ${t}`;
-  const actAs = localStorage.getItem("ao_act_as");
-  if (actAs && window.location.pathname.startsWith("/manufacturer")) c.headers["X-Act-As-Manufacturer"] = actAs;
   return c;
 });
 
@@ -25,6 +24,7 @@ export const inr = (n) => "₹" + Number(n || 0).toLocaleString("en-IN");
 export const fmtDate = (s) => new Date(s).toLocaleString("en-IN", { dateStyle: "medium", timeStyle: "short" });
 
 export function errMsg(e) {
+  if (e && !e.response && e.request) return "Can't reach the server. It may be waking up, so please try again in a minute.";
   const d = e?.response?.data?.detail;
   if (!d) return e?.message || "Something went wrong";
   if (typeof d === "string") return d;

@@ -4,7 +4,7 @@ import { OrderTimeline } from "@/components/portal/OrderTimeline";
 import { OrderActions } from "@/components/portal/OrderActions";
 import { api, errMsg, fmtDate, img, inr } from "@/lib/api";
 
-export function OrdersPanel({ isAdmin, manufacturers = [], onRead }) {
+export function OrdersPanel({ isAdmin = true, onRead }) {
   const [orders, setOrders] = useState([]);
   const [selId, setSelId] = useState(null);
   const unreadKey = isAdmin ? "unread_admin" : "unread_manufacturer";
@@ -25,15 +25,6 @@ export function OrdersPanel({ isAdmin, manufacturers = [], onRead }) {
     }
   };
   const replace = (o) => setOrders((list) => list.map((x) => (x.id === o.id ? o : x)));
-  const confirm = async (eid) => {
-    try {
-      const { data } = await api.post(`/orders/${selId}/confirm/${eid}`);
-      replace(data);
-      toast.success("Update confirmed - customer status changed");
-    } catch (e) {
-      toast.error(errMsg(e));
-    }
-  };
   const sel = orders.find((o) => o.id === selId);
 
   return (
@@ -47,7 +38,7 @@ export function OrdersPanel({ isAdmin, manufacturers = [], onRead }) {
               <span className="text-[10px] uppercase tracking-[0.15em] text-[#C4A574]">{o.status}</span>
             </div>
             <p className="text-xs text-[#6F685E] mt-1">{o.customer.name} · {inr(o.total)} · {fmtDate(o.created_at)}</p>
-            {isAdmin && <p className="text-xs text-[#A8A196] mt-1">{o.manufacturer_name ? `→ ${o.manufacturer_name}` : "Unassigned"} · shown to customer: {o.public_status}</p>}
+            <p className="text-xs text-[#A8A196] mt-1">Customer sees: {o.public_status}</p>
           </button>
         ))}
       </div>
@@ -83,9 +74,9 @@ export function OrdersPanel({ isAdmin, manufacturers = [], onRead }) {
               ))}
             </div>
             <div className="zari-divider" />
-            <OrderTimeline timeline={sel.timeline} onConfirm={isAdmin ? confirm : null} />
+            <OrderTimeline timeline={sel.timeline} />
             <div className="zari-divider" />
-            <OrderActions key={sel.id} order={sel} isAdmin={isAdmin} manufacturers={manufacturers} onChange={replace} />
+            <OrderActions key={sel.id} order={sel} onChange={replace} />
           </div>
         )}
       </div>

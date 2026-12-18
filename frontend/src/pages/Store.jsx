@@ -5,9 +5,10 @@ import { Footer } from "@/components/site/Footer";
 import { ProductCard } from "@/components/site/ProductCard";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { api } from "@/lib/api";
+import { CRAFT_COLORS, useCrafts } from "@/lib/crafts";
 
 const SECTIONS = [
-  { k: "all", l: "All Sarees" },
+  { k: "all", l: "Everything" },
   { k: "fresh", l: "Fresh Arrivals" },
   { k: "clearance", l: "Clearance Sale" },
   { k: "out", l: "Out of Stock" },
@@ -19,6 +20,15 @@ export default function Store() {
   const section = sp.get("section") || "all";
   const origin = sp.get("origin") || "";
   const sort = sp.get("sort") || "newest";
+  const craft = sp.get("craft") || "";
+  const crafts = useCrafts();
+  const pickCraft = (slug) => {
+    const n = new URLSearchParams(sp);
+    slug ? n.set("craft", slug) : n.delete("craft");
+    n.delete("origin");
+    if (section === "other") n.delete("section");
+    setSp(n);
+  };
   const [items, setItems] = useState(null);
   const [origins, setOrigins] = useState([]);
   const [failed, setFailed] = useState(false);
@@ -31,16 +41,17 @@ export default function Store() {
   };
 
   useEffect(() => {
-    api.get("/origins").then((r) => setOrigins(r.data)).catch(() => {});
-  }, []);
+    api.get("/origins", { params: { category: craft } }).then((r) => setOrigins(r.data)).catch(() => {});
+  }, [craft]);
 
   useEffect(() => {
     setItems(null);
     setFailed(false);
-    api.get("/products", { params: { section, origin: section === "other" ? "" : origin, sort } })
+    const other = section === "other";
+    api.get("/products", { params: { section, origin: other ? "" : origin, sort, category: other ? "" : craft } })
       .then((r) => setItems(r.data))
       .catch(() => setFailed(true));
-  }, [section, origin, sort, attempt]);
+  }, [section, origin, sort, craft, attempt]);
 
   return (
     <div className="min-h-screen" data-testid="store-page">
@@ -48,8 +59,19 @@ export default function Store() {
       <div className="bg-[radial-gradient(ellipse_at_10%_0%,rgba(51,38,28,0.6),transparent_60%)]">
       <section className="relative pt-40 sm:pt-44 pb-12 px-4 sm:px-8 mx-auto max-w-[1400px]">
         <p className="eyebrow">The collection</p>
-        <h1 className="font-display text-[clamp(3rem,6vw,5rem)] leading-[1.02] text-[#F2EDE4] mt-4">Sarees that speak.</h1>
-        <p className="text-[17px] text-[#BDB5A8] leading-relaxed mt-4 max-w-xl">Handwoven silk from every corner of India. Choose by region, by season of the sale, or by what just left the loom.</p>
+        <h1 className="font-display text-[clamp(3rem,6vw,5rem)] leading-[1.02] text-[#F2EDE4] mt-4">Made by hand, across India.</h1>
+        <p className="text-[17px] text-[#BDB5A8] leading-relaxed mt-4 max-w-xl">Sarees, handlooms, leather, jackets and blue pottery, straight from the towns that made them famous. Choose a craft, a region, or what just arrived.</p>
+        {crafts?.length > 0 && (
+          <div className="mt-8 flex flex-wrap gap-2" data-testid="craft-filter">
+            <button onClick={() => pickCraft("")} className={`rounded px-4 py-2 text-[15px] border transition-colors ${!craft ? "border-[#C4A574] bg-[#C4A574] text-[#14110D]" : "border-[#35312B] text-[#A8A196] hover:text-[#F2EDE4]"}`} data-testid="craft-filter-all">All crafts</button>
+            {crafts.map((c) => (
+              <button key={c.slug} onClick={() => pickCraft(c.slug)} className={`rounded px-4 py-2 text-[15px] border transition-colors ${craft === c.slug ? "text-[#F2EDE4]" : "text-[#A8A196] hover:text-[#F2EDE4]"}`} style={{ borderColor: CRAFT_COLORS[c.slug], background: craft === c.slug ? CRAFT_COLORS[c.slug] : "transparent" }} data-testid={`craft-filter-${c.slug}`}>
+                {c.name}
+              </button>
+            ))}
+          </div>
+        )}
+        {craft && <a href={`/crafts/${craft}`} className="link-gold mt-5 inline-block text-[15px]" data-testid="craft-story-link">Read the story behind this craft</a>}
       </section>
       </div>
 

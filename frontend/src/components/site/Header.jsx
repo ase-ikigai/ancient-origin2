@@ -10,9 +10,6 @@ export function Header() {
   const { count, setOpen } = useCart();
   const { user, logout } = useAuth();
   const nav = useNavigate();
-  const staff = user && user.role !== "customer";
-  const adminTo = user?.role === "admin" ? "/admin" : "/login?role=admin";
-  const mfrTo = staff ? "/manufacturer" : "/login?role=manufacturer";
   const signOut = () => {
     logout();
     localStorage.removeItem("ao_guest");
@@ -26,24 +23,17 @@ export function Header() {
         <span className="sm:hidden"><Logo compact /></span>
 
         <div className="hidden md:flex items-center gap-10 lg:gap-12">
-          <Link to="/store" className={navLink} data-testid="nav-store">Sarees</Link>
+          <Link to="/store" className={navLink} data-testid="nav-store">Store</Link>
           <a href="/home#about" className={navLink} data-testid="nav-about">Our story</a>
-          <a href="/home#origins" className={navLink} data-testid="nav-origins">The craft</a>
+          <a href="/home#crafts" className={navLink} data-testid="nav-crafts">The crafts</a>
         </div>
 
         <div className="flex items-center gap-4 sm:gap-6">
           <Link to="/store" className="hidden lg:inline-flex items-center gap-2 text-[15px] text-[#E8D5AE] hover:text-white transition-colors" data-testid="nav-explore">
             Explore the collection <ArrowUpRight className="h-4 w-4" />
           </Link>
-          <Link to="/store" className="md:hidden text-sm text-[#CFC8BC]" data-testid="nav-store-mobile">Sarees</Link>
-          {staff ? (
-            <span className="hidden sm:flex items-center gap-4 text-sm text-[#A8A196]">
-              <Link to={adminTo} className="hover:text-[#E8D5AE]" data-testid="nav-admin-button">Admin</Link>
-              <Link to={mfrTo} className="hover:text-[#E8D5AE]" data-testid="nav-manufacturer-button">Manufacturer</Link>
-            </span>
-          ) : (
-            <Link to="/login" className="text-sm text-[#A8A196] hover:text-[#E8D5AE]" data-testid="nav-portal">Portal</Link>
-          )}
+          <Link to="/store" className="md:hidden text-sm text-[#CFC8BC]" data-testid="nav-store-mobile">Store</Link>
+          {user?.role === "admin" && <Link to="/admin" className="hidden sm:inline text-sm text-[#A8A196] hover:text-[#E8D5AE]" data-testid="nav-admin-button">Admin</Link>}
           {user?.role === "customer" ? (
             <button onClick={signOut} className="text-[#E8D5AE] hover:text-white" title={`Signed in as ${user.name}. Sign out`} aria-label="Sign out" data-testid="nav-signout">
               <LogOut className="h-5 w-5" strokeWidth={1.4} />

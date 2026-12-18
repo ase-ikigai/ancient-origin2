@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { Link, useNavigate } from "react-router-dom";
+import { useNavigate } from "react-router-dom";
 import { Bell, LogOut } from "lucide-react";
 import { useAuth } from "@/context/AuthContext";
 import { Logo } from "@/components/site/Logo";
@@ -26,11 +26,6 @@ export function PortalShell({ title, tabs, active, setActive, unread, children }
           <div className="flex items-center gap-4 min-w-0">
             <Logo to="/store" compact />
             <span className="hidden sm:inline font-display text-xl text-[#A8A196] truncate">{title}</span>
-            {user?.role === "admin" && (
-              <Link to={title === "Admin portal" ? "/manufacturer" : "/admin"} className="rounded border border-[#35312B] px-3 py-1.5 text-xs text-[#E8D5AE] hover:border-[#C4A574]/60" data-testid="portal-switch-button">
-                {title === "Admin portal" ? "Manufacturer view" : "Admin view"}
-              </Link>
-            )}
           </div>
           <div className="flex items-center gap-4">
             <button onClick={() => setActive("orders")} className="relative text-[#E8D5AE]" data-testid="notification-bell" aria-label="Order updates">

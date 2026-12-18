@@ -4,6 +4,7 @@ import { Pencil, Plus, Trash2 } from "lucide-react";
 import { Switch } from "@/components/ui/switch";
 import { ProductForm } from "@/components/portal/ProductForm";
 import { api, errMsg, img, inr } from "@/lib/api";
+import { CATEGORY_LABELS } from "@/lib/crafts";
 
 const STATUS = {
   approved: ["In store", "text-emerald-400"],
@@ -11,7 +12,7 @@ const STATUS = {
   rejected: ["Not approved", "text-[#C9915F]"],
 };
 
-export function ProductsTable({ products, isAdmin, reload }) {
+export function ProductsTable({ products, reload }) {
   const [form, setForm] = useState(null);
 
   const toggleStock = async (p, v) => {
@@ -23,11 +24,10 @@ export function ProductsTable({ products, isAdmin, reload }) {
     }
   };
   const remove = async (p) => {
-    const msg = isAdmin ? `Permanently delete "${p.name}"?` : `Mark "${p.name}" as out of stock?`;
-    if (!window.confirm(msg)) return;
+    if (!window.confirm(`Permanently delete "${p.name}"?`)) return;
     try {
       await api.delete(`/portal/products/${p.id}`);
-      toast.success(isAdmin ? "Deleted" : "Marked out of stock");
+      toast.success("Deleted");
       reload();
     } catch (e) {
       toast.error(errMsg(e));
@@ -37,7 +37,7 @@ export function ProductsTable({ products, isAdmin, reload }) {
   return (
     <div data-testid="products-table">
       <div className="flex items-center justify-between mb-6">
-        <h2 className="font-display text-xl">{isAdmin ? "Catalogue" : "My sarees"} <span className="text-[#6F685E] text-sm">({products.length})</span></h2>
+        <h2 className="font-display text-xl">Catalogue <span className="text-[#6F685E] text-sm">({products.length})</span></h2>
         <button onClick={() => setForm({})} className="btn-glow inline-flex items-center gap-2 rounded-full bg-[#C4A574] px-5 py-2.5 text-xs font-semibold uppercase tracking-[0.15em] text-[#100F0D]" data-testid="add-product-button">
           <Plus className="h-4 w-4" /> Add item
         </button>
@@ -49,24 +49,23 @@ export function ProductsTable({ products, isAdmin, reload }) {
             <div className="flex-1 min-w-0">
               <p className="text-sm font-medium truncate">{p.name}</p>
               <p className="text-xs text-[#6F685E] truncate">
-                {p.category === "apparel" ? "Other" : p.origin} · {p.sale_price ? <span className="text-[#C9915F]">{inr(p.sale_price)} sale</span> : inr(p.price)}
-                {isAdmin && p.created_by_name ? ` · by ${p.created_by_name}` : ""}
+                {CATEGORY_LABELS[p.category] || "Saree"}{p.origin ? `, ${p.origin}` : ""} · {p.sale_price ? <span className="text-[#C9915F]">{inr(p.sale_price)} sale</span> : inr(p.price)}
               </p>
             </div>
             <span className={`hidden sm:inline text-[10px] uppercase tracking-[0.15em] ${(STATUS[p.status] || STATUS.approved)[1]}`} data-testid={`product-status-${p.id}`}>
-              {(STATUS[p.status] || STATUS.approved)[0]}{p.status === "approved" && p.category === "apparel" ? " · Other" : ""}
+              {(STATUS[p.status] || STATUS.approved)[0]}
             </span>
             <label className="flex items-center gap-2 text-[10px] uppercase tracking-[0.12em] text-[#A8A196]">
               <Switch checked={p.in_stock} onCheckedChange={(v) => toggleStock(p, v)} data-testid={`stock-toggle-${p.id}`} />
               <span className="hidden md:inline w-16">{p.in_stock ? "In stock" : "Out"}</span>
             </label>
-            {isAdmin && <button onClick={() => setForm(p)} className="p-2 text-[#A8A196] hover:text-[#E8D5AE]" data-testid={`edit-product-${p.id}`} aria-label="Edit"><Pencil className="h-4 w-4" /></button>}
+            <button onClick={() => setForm(p)} className="p-2 text-[#A8A196] hover:text-[#E8D5AE]" data-testid={`edit-product-${p.id}`} aria-label="Edit"><Pencil className="h-4 w-4" /></button>
             <button onClick={() => remove(p)} className="p-2 text-[#A8A196] hover:text-[#C9915F]" data-testid={`delete-product-${p.id}`} aria-label="Delete"><Trash2 className="h-4 w-4" /></button>
           </div>
         ))}
         {products.length === 0 && <p className="text-[#6F685E] text-sm">No items yet.</p>}
       </div>
-      {form && <ProductForm open onOpenChange={(o) => !o && setForm(null)} initial={form.id ? form : null} isAdmin={isAdmin} onSaved={reload} />}
+      {form && <ProductForm open onOpenChange={(o) => !o && setForm(null)} initial={form.id ? form : null} onSaved={reload} />}
     </div>
   );
 }

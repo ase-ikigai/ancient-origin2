@@ -33,12 +33,6 @@ export function AuthProvider({ children }) {
     return signedIn(data).user;
   };
 
-  // First run only: creates the store's one admin and signs them straight in
-  const claimStore = async (name, email, password) => {
-    const { data } = await api.post("/portal/setup", { name, email, password });
-    return signedIn(data).user;
-  };
-
   // Resolves to { user, created } so callers can send brand-new accounts through the intro
   const loginWithGoogle = async (accessToken) => {
     const { data } = await api.post("/auth/google", { access_token: accessToken });
@@ -54,11 +48,10 @@ export function AuthProvider({ children }) {
 
   const logout = () => {
     setToken(null);
-    localStorage.removeItem("ao_act_as");
     setUser(false);
   };
 
-  return <AuthCtx.Provider value={{ user, login, register, claimStore, loginWithGoogle, requestReset, resetPassword, logout }}>{children}</AuthCtx.Provider>;
+  return <AuthCtx.Provider value={{ user, login, register, loginWithGoogle, requestReset, resetPassword, logout }}>{children}</AuthCtx.Provider>;
 }
 
 // Anyone who has signed in, or chosen to browse as a guest, skips the intro and lands in the store

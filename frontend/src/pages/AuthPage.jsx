@@ -168,7 +168,7 @@ function OrDivider() {
 }
 
 // Staff who log in through the shop's form go straight to their portal
-const homeFor = (u) => (u?.role === "admin" ? "/admin" : u?.role === "manufacturer" ? "/manufacturer" : "/store");
+const homeFor = (u) => (u?.role === "admin" ? "/admin" : "/store");
 
 const strong = (p) => p.length >= 8 && /\d/.test(p);
 

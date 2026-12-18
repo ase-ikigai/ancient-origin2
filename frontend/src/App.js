@@ -1,6 +1,6 @@
 import "@/App.css";
 import { useRef } from "react";
-import { BrowserRouter, Routes, Route, Navigate } from "react-router-dom";
+import { BrowserRouter, Routes, Route, Navigate, useParams } from "react-router-dom";
 import { Toaster } from "sonner";
 import { AuthProvider, useAuth, isReturning } from "@/context/AuthContext";
 import { CartProvider } from "@/context/CartContext";
@@ -13,8 +13,14 @@ import Login from "@/pages/Login";
 import AuthPage from "@/pages/AuthPage";
 import Legal from "@/pages/Legal";
 import AdminPortal from "@/pages/AdminPortal";
-import ManufacturerPortal from "@/pages/ManufacturerPortal";
+import CraftPage from "@/pages/CraftPage";
 import { CartDrawer } from "@/components/site/CartDrawer";
+
+// Old /saree/:id links keep working.
+function LegacyProduct() {
+  const { id } = useParams();
+  return <Navigate to={`/product/${id}`} replace />;
+}
 
 function Protected({ roles, children }) {
   const { user } = useAuth();
@@ -44,7 +50,9 @@ function App() {
               <Route path="/intro" element={<PreLanding />} />
               <Route path="/home" element={<Landing />} />
               <Route path="/store" element={<Store />} />
-              <Route path="/saree/:id" element={<ProductDetail />} />
+              <Route path="/crafts/:slug" element={<CraftPage />} />
+              <Route path="/product/:id" element={<ProductDetail />} />
+              <Route path="/saree/:id" element={<LegacyProduct />} />
               <Route path="/checkout" element={<Checkout />} />
               <Route path="/login" element={<Login />} />
               <Route path="/account" element={<Entry signedInOnly><AuthPage /></Entry>} />
@@ -54,7 +62,6 @@ function App() {
               <Route path="/privacy" element={<Legal page="privacy" />} />
               <Route path="/help" element={<Legal page="help" />} />
               <Route path="/admin" element={<Protected roles={["admin"]}><AdminPortal /></Protected>} />
-              <Route path="/manufacturer" element={<Protected roles={["manufacturer", "admin"]}><ManufacturerPortal /></Protected>} />
               <Route path="*" element={<Navigate to="/" replace />} />
             </Routes>
             <CartDrawer />

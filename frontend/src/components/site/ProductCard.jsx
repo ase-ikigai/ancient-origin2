@@ -12,9 +12,9 @@ export function ProductCard({ p, i = 0 }) {
       animate={{ opacity: 1, y: 0 }}
       transition={{ duration: 0.6, delay: i * 0.06 }}
       className="group"
-      data-testid="saree-card"
+      data-testid="product-card"
     >
-      <Link to={`/saree/${p.id}`} className="block relative overflow-hidden rounded-t-full bg-[#181614]" data-testid={`saree-card-link-${p.id}`}>
+      <Link to={`/product/${p.id}`} className="block relative overflow-hidden rounded-t-full bg-[#181614]" data-testid={`product-card-link-${p.id}`}>
         <img src={img(p.image_url)} alt={p.name} className={`aspect-[3/4] w-full object-cover transition-transform duration-[1.2s] group-hover:scale-105 ${p.in_stock ? "" : "grayscale opacity-60"}`} />
         <div className="absolute inset-0 bg-gradient-to-t from-[#100F0D]/70 via-transparent to-transparent" />
         <div className="absolute bottom-3 left-1/2 -translate-x-1/2 flex gap-2">
@@ -31,11 +31,11 @@ export function ProductCard({ p, i = 0 }) {
         <div className="text-right shrink-0">
           {onSale ? (
             <>
-              <p className="text-[#E8D5AE] text-[15px]" data-testid="saree-card-price">{inr(p.sale_price)}</p>
+              <p className="text-[#E8D5AE] text-[15px]" data-testid="product-card-price">{inr(p.sale_price)}</p>
               <p className="text-xs text-[#6F685E] line-through">{inr(p.price)}</p>
             </>
           ) : (
-            <p className="text-[#E8D5AE] text-[15px]" data-testid="saree-card-price">{inr(p.price)}</p>
+            <p className="text-[#E8D5AE] text-[15px]" data-testid="product-card-price">{inr(p.price)}</p>
           )}
         </div>
       </div>

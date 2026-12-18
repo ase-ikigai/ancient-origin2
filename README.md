@@ -2,16 +2,14 @@
 
 ## Getting into the admin portal
 
-The store ships empty and with no accounts. The first time you open **Portal** in the site header
-(or "Admin & weaver portal" in the footer), `/login` offers **Claim this store**: pick your own
-email and password there and you become the admin. That form disappears as soon as an admin
-exists, so claim the store before you share the address with anyone.
+The admin is the account named by `ADMIN_EMAIL` and `ADMIN_PASSWORD` in the backend's environment
+(on Render: the backend service's Environment tab). Every time the backend starts it creates that
+account if it is missing, or resets its password to `ADMIN_PASSWORD`, and clears earlier failed
+sign-in attempts for it. No other account can open the portal: anyone who was made admin before
+becomes a normal shopper. Sign in at `/login`.
 
-From the admin portal you then create your weavers' accounts under **Manufacturers**; they sign in
-at the same `/login` page on the Manufacturer tab.
-
-`ADMIN_EMAIL`/`ADMIN_PASSWORD` are no longer used to create an account — only the backend test
-suites read them, to log in as the admin you claimed the store with.
+After changing either value on Render, let the service redeploy (Render does this on save), then
+sign in with the new values.
 
 ## Sign-in settings
 

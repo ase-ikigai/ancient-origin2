@@ -32,22 +32,21 @@ export function Footer() {
           </div>
           <div className={col}>
             <p className="eyebrow mb-5">Shop</p>
-            <Link to="/store" className={a}>All sarees</Link>
+            <Link to="/store" className={a}>All crafts</Link>
             <Link to="/store?section=fresh" className={a}>Fresh arrivals</Link>
             <Link to="/store?section=clearance" className={a}>Clearance sale</Link>
-            <Link to="/store?section=other" className={a}>Heritage apparel</Link>
+            <a href="/home#crafts" className={a}>The five crafts</a>
           </div>
           <div className={col}>
             <p className="eyebrow mb-5">About</p>
             <a href="/home#about" className={a}>Our story</a>
-            <a href="/home#origins" className={a}>The craft</a>
+            <a href="/home#origins" className={a}>Saree origins</a>
             <Link to="/intro" className={a}>Watch the intro</Link>
           </div>
           <div className={col}>
             <p className="eyebrow mb-5">Contact</p>
             <p>[placeholder: contact email / phone]</p>
             <p>[placeholder: studio address]</p>
-            <Link to="/login" className={a} data-testid="footer-portal-link">Admin &amp; weaver portal</Link>
           </div>
         </div>
       </div>
