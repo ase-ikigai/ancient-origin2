@@ -79,7 +79,10 @@ function PaymentStep({ f, done, back }) {
   const [busy, setBusy] = useState(false);
 
   useEffect(() => {
-    api.get("/payments/config").then((r) => setCfg(r.data));
+    api.get("/payments/config").then((r) => setCfg(r.data)).catch((e) => {
+      toast.error(errMsg(e));
+      setCfg({ enabled: false });
+    });
   }, []);
 
   const pay = async () => {
