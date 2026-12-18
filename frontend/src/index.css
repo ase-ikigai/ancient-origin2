@@ -104,6 +104,16 @@ body {
     overflow: hidden;
     filter: brightness(0.6);
 }
+/* The owner's own photo (config/authBackgrounds.js): its wash is the photo itself, blown past
+   the viewport and blurred until it is only colour; the sharp copy keeps the photo's own shape
+   at the scene's height, whatever that shape is. */
+.auth-ambient--photo { filter: none; }
+.auth-ambient--photo img {
+    transform: scale(1.35);
+    filter: blur(72px) saturate(135%) brightness(0.52);
+}
+.auth-subject--photo { width: max-content; }
+.auth-subject--photo img { display: block; height: 100%; width: auto; max-width: none; }
 
 /* The sun's rays and the fire's halo breathe; lamp flames flicker */
 @keyframes auth-art-pulse { 0%, 100% { opacity: 0.85; transform: scale(1); } 50% { opacity: 1; transform: scale(1.04); } }

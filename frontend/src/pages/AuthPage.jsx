@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import { motion, AnimatePresence } from "framer-motion";
 import { ArrowLeft, ArrowRight, Eye, EyeOff, Lock, MailCheck } from "lucide-react";
@@ -9,14 +9,17 @@ import { GoogleButton } from "@/components/site/GoogleButton";
 import { useAuth } from "@/context/AuthContext";
 import { errMsg } from "@/lib/api";
 import { DancerSunsetArt, NatarajaArt, AMBIENT } from "@/components/site/AuthArt";
+import authBackgrounds from "@/config/authBackgrounds";
 
 // Each scene is original SVG art (components/site/AuthArt), drawn twice over. A soft CSS wash
 // in the scene's own colours (`ambient`) fills the viewport whatever its shape, so there is never
 // a letterbox or an edge to see; the drawing is laid over it at its own `ratio`, scaled to the
 // viewport's height, and alpha-masked so it has no edges of its own — it dissolves into the wash.
 // `x` is where its middle sits across the screen, clear of the sign-in card.
+// The owner can swap either drawing for a picture of their own: see config/authBackgrounds.js.
 const SCENES = {
   dancer: {
+    photo: authBackgrounds.createAccount,
     Art: DancerSunsetArt,
     ambient: AMBIENT.dancer,
     ratio: "16 / 9",
@@ -27,6 +30,7 @@ const SCENES = {
     lines: ["Inspired by the art of India. Woven by its artisans.", "Treasured by you, anywhere in the world."],
   },
   nataraja: {
+    photo: authBackgrounds.logIn,
     Art: NatarajaArt,
     ambient: AMBIENT.nataraja,
     ratio: "1000 / 1056",
@@ -40,31 +44,64 @@ const SCENES = {
 
 const ease = [0.22, 1, 0.36, 1];
 
+// Whether the owner's picture for a scene is there: "checking" until we know, then "ok" or
+// "missing". Nothing is drawn while checking, so the drawn art never flashes before a photo.
+function usePhoto(src) {
+  const [state, setState] = useState(src ? "checking" : "missing");
+  useEffect(() => {
+    if (!src) return setState("missing");
+    setState("checking");
+    let live = true;
+    const img = new Image();
+    img.onload = () => live && setState("ok");
+    img.onerror = () => live && setState("missing");
+    img.src = src;
+    return () => {
+      live = false;
+    };
+  }, [src]);
+  return state;
+}
+
 // Full-screen layout shared by the shop's sign-in pages and the staff portal login.
 // The scene is the page: its colour wash fills the whole viewport, the drawing dissolves into
 // that, and the card and verse lie over the scene.
 export function AuthShell({ scene, children }) {
   const s = SCENES[scene];
-  const vars = { "--auth-x": s.x, "--auth-x-sm": s.xSm, aspectRatio: s.ratio };
+  const src = s.photo?.image || null;
+  const photo = usePhoto(src);
+  const usePic = photo === "ok";
+  const vars = usePic
+    ? { "--auth-x": s.photo.x || "62%", "--auth-x-sm": s.photo.xSm || "50%" }
+    : { "--auth-x": s.x, "--auth-x-sm": s.xSm, aspectRatio: s.ratio };
   return (
     <div className="relative min-h-screen flex flex-col overflow-hidden bg-[#0E0D0B]" data-testid="auth-page">
       <Header />
       {/* Pinned to the viewport, not the page: a long form must not stretch and crop the scene */}
       <div className="fixed inset-0" aria-hidden>
         <AnimatePresence>
-          <motion.div key={scene} initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={{ duration: 1.1, ease }} className="absolute inset-0">
-            {/* The scene's own colours as a wash: fills any viewport shape, so the drawing
-                never has a background it can look pasted onto. */}
-            <div className="auth-ambient absolute inset-0" style={{ background: s.ambient }} />
-            <motion.div
-              initial={{ scale: 1.07, opacity: 0 }}
-              animate={{ scale: 1, opacity: 1 }}
-              transition={{ duration: 2.4, ease }}
-              className="auth-subject"
-              style={vars}
-            >
-              <s.Art />
-            </motion.div>
+          <motion.div key={scene + photo} initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={{ duration: 1.1, ease }} className="absolute inset-0">
+            {/* The scene's own colours as a wash: fills any viewport shape, so the picture
+                never has a background it can look pasted onto. For a photo, the wash is the
+                same photo blurred until it is only colour. */}
+            {usePic ? (
+              <div className="auth-ambient auth-ambient--photo absolute inset-0">
+                <img src={src} alt="" className="h-full w-full object-cover" />
+              </div>
+            ) : (
+              <div className="auth-ambient absolute inset-0" style={{ background: s.ambient }} />
+            )}
+            {photo !== "checking" && (
+              <motion.div
+                initial={{ scale: 1.07, opacity: 0 }}
+                animate={{ scale: 1, opacity: 1 }}
+                transition={{ duration: 2.4, ease }}
+                className={usePic ? "auth-subject auth-subject--photo" : "auth-subject"}
+                style={vars}
+              >
+                {usePic ? <img src={src} alt="" /> : <s.Art />}
+              </motion.div>
+            )}
             <div className="auth-vignette absolute inset-0" />
           </motion.div>
         </AnimatePresence>
