@@ -8,30 +8,30 @@ import { FooterBar } from "@/components/site/Footer";
 import { GoogleButton } from "@/components/site/GoogleButton";
 import { useAuth } from "@/context/AuthContext";
 import { errMsg } from "@/lib/api";
+import { DancerSunsetArt, NatarajaArt, AMBIENT } from "@/components/site/AuthArt";
 
-// `pos` keeps each photo's subject clear of the sign-in card, and `focus` moves the vignette's
-// clear middle onto that subject. The sunset is wide enough to crop to any viewport; the Nataraja
-// is all but square, so cropping it to a landscape screen would cut off the statue and upscale it
-// past 2x — it is shown whole instead, with the black it is lit against filling the sides.
+// Each scene is original SVG art (components/site/AuthArt), drawn twice over. A soft CSS wash
+// in the scene's own colours (`ambient`) fills the viewport whatever its shape, so there is never
+// a letterbox or an edge to see; the drawing is laid over it at its own `ratio`, scaled to the
+// viewport's height, and alpha-masked so it has no edges of its own — it dissolves into the wash.
+// `x` is where its middle sits across the screen, clear of the sign-in card.
 const SCENES = {
   dancer: {
-    src: "/images/arch-dancer-sunset.jpg",
-    alt: "Silhouette of a Bharatanatyam dancer against a sunset",
-    fit: "cover",
-    pos: "62% 50%",
-    posSm: "60% 32%",
-    focus: "58%",
+    Art: DancerSunsetArt,
+    ambient: AMBIENT.dancer,
+    ratio: "16 / 9",
+    x: "60%",
+    xSm: "26%",
     caption: "Tradition, in every movement",
     title: "Wear a story. Carry a legacy.",
     lines: ["Inspired by the art of India. Woven by its artisans.", "Treasured by you, anywhere in the world."],
   },
   nataraja: {
-    src: "/images/arch-nataraja.jpg",
-    alt: "Bronze Nataraja in a lamp-lit temple sanctum",
-    fit: "contain",
-    pos: "72% 48%",
-    posSm: "50% 34%",
-    focus: "70%",
+    Art: NatarajaArt,
+    ambient: AMBIENT.nataraja,
+    ratio: "1000 / 1056",
+    x: "66%",
+    xSm: "50%",
     caption: "The art of eternal grace",
     title: "Every weave, a legacy.",
     lines: ["Timeless sarees. Extraordinary craftsmanship.", "A little of India, wherever you call home."],
@@ -41,10 +41,11 @@ const SCENES = {
 const ease = [0.22, 1, 0.36, 1];
 
 // Full-screen layout shared by the shop's sign-in pages and the staff portal login.
-// The photo is the page: it fills the viewport and its edges are burnt down to the page's
-// own black, so the glass card and the verse read as things laid over the scene.
+// The scene is the page: its colour wash fills the whole viewport, the drawing dissolves into
+// that, and the card and verse lie over the scene.
 export function AuthShell({ scene, children }) {
   const s = SCENES[scene];
+  const vars = { "--auth-x": s.x, "--auth-x-sm": s.xSm, aspectRatio: s.ratio };
   return (
     <div className="relative min-h-screen flex flex-col overflow-hidden bg-[#0E0D0B]" data-testid="auth-page">
       <Header />
@@ -52,17 +53,19 @@ export function AuthShell({ scene, children }) {
       <div className="fixed inset-0" aria-hidden>
         <AnimatePresence>
           <motion.div key={scene} initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={{ duration: 1.1, ease }} className="absolute inset-0">
-            <motion.img
-              src={s.src}
-              alt=""
-              initial={{ scale: 1.08 }}
-              animate={{ scale: 1 }}
-              transition={{ duration: 2.6, ease }}
-              className="auth-photo absolute inset-0 h-full w-full"
-              style={{ "--auth-fit": s.fit, "--auth-pos": s.pos, "--auth-pos-sm": s.posSm }}
-            />
-            {/* Burnt-in edges: a soft vignette, then black poured in from each side */}
-            <div className="auth-vignette absolute inset-0" style={{ "--auth-focus": s.focus }} />
+            {/* The scene's own colours as a wash: fills any viewport shape, so the drawing
+                never has a background it can look pasted onto. */}
+            <div className="auth-ambient absolute inset-0" style={{ background: s.ambient }} />
+            <motion.div
+              initial={{ scale: 1.07, opacity: 0 }}
+              animate={{ scale: 1, opacity: 1 }}
+              transition={{ duration: 2.4, ease }}
+              className="auth-subject"
+              style={vars}
+            >
+              <s.Art />
+            </motion.div>
+            <div className="auth-vignette absolute inset-0" />
           </motion.div>
         </AnimatePresence>
         <div className="liquid absolute -left-40 top-1/4 h-[560px] w-[560px] bg-[#8B1E1E]/20 blur-[120px]" />
