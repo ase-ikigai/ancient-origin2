@@ -17,8 +17,8 @@ export function AuthProvider({ children }) {
     });
   }, []);
 
-  const login = async (email, password, role) => {
-    const { data } = await api.post("/auth/login", { email, password, role });
+  const login = async (email, password) => {
+    const { data } = await api.post("/auth/login", { email, password });
     localStorage.setItem("ao_token", data.token);
     setUser(data.user);
     return data.user;
@@ -26,7 +26,6 @@ export function AuthProvider({ children }) {
 
   const logout = () => {
     localStorage.removeItem("ao_token");
-    localStorage.removeItem("ao_act_as");
     setUser(false);
   };
 

@@ -39,7 +39,7 @@
   ],
   "updated_files": ["/app/backend/tests/test_ancient_origin.py"],
   "success_rate": {"backend": "95% (20/21)", "frontend": "100% of requested flows"},
-  "test_credentials": "Admin vachhi3@gmail.com / Origin@2026 (role admin) - works",
+  "test_credentials": "Admin vachhi3@gmail.com / [redacted] (role admin) - works",
   "seed_data_creation": "None kept. Created TEST_ manufacturers, products and orders plus AI chat sessions during the run and deleted them all afterwards. Seeded 8 products verified unchanged.",
   "retest_needed": true,
   "should_main_agent_self_test": true,

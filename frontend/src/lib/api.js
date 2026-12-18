@@ -7,8 +7,6 @@ export const api = axios.create({ baseURL: `${BACKEND}/api` });
 api.interceptors.request.use((c) => {
   const t = localStorage.getItem("ao_token");
   if (t) c.headers.Authorization = `Bearer ${t}`;
-  const actAs = localStorage.getItem("ao_act_as");
-  if (actAs && window.location.pathname.startsWith("/manufacturer")) c.headers["X-Act-As-Manufacturer"] = actAs;
   return c;
 });
 

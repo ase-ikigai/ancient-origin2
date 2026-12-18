@@ -5,9 +5,10 @@ import { Footer } from "@/components/site/Footer";
 import { ProductCard } from "@/components/site/ProductCard";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { api } from "@/lib/api";
+import { CRAFT_COLORS, useCrafts } from "@/lib/crafts";
 
 const SECTIONS = [
-  { k: "all", l: "All Sarees" },
+  { k: "all", l: "Everything" },
   { k: "fresh", l: "Fresh Arrivals" },
   { k: "clearance", l: "Clearance Sale" },
   { k: "out", l: "Out of Stock" },
@@ -19,6 +20,8 @@ export default function Store() {
   const section = sp.get("section") || "all";
   const origin = sp.get("origin") || "";
   const sort = sp.get("sort") || "newest";
+  const craft = sp.get("craft") || "";
+  const crafts = useCrafts();
   const [items, setItems] = useState(null);
   const [origins, setOrigins] = useState([]);
 
@@ -29,21 +32,33 @@ export default function Store() {
   };
 
   useEffect(() => {
-    api.get("/origins").then((r) => setOrigins(r.data));
-  }, []);
+    api.get("/origins", { params: { category: craft } }).then((r) => setOrigins(r.data));
+  }, [craft]);
 
   useEffect(() => {
     setItems(null);
-    api.get("/products", { params: { section, origin: section === "other" ? "" : origin, sort } }).then((r) => setItems(r.data));
-  }, [section, origin, sort]);
+    const other = section === "other";
+    api.get("/products", { params: { section, origin: other ? "" : origin, sort, category: other ? "" : craft } }).then((r) => setItems(r.data));
+  }, [section, origin, sort, craft]);
 
   return (
     <div className="min-h-screen" data-testid="store-page">
       <Header />
       <section className="relative pt-36 pb-12 px-6 mx-auto max-w-6xl">
         <p className="text-[11px] uppercase tracking-[0.5em] text-[#D4AF37]">The store</p>
-        <h1 className="font-display text-4xl sm:text-5xl lg:text-6xl mt-4">Sarees that <span className="font-serif-it text-[#E06D3B]">speak</span></h1>
-        <p className="text-[#A89F91] mt-4 max-w-xl">Handwoven silk from every corner of India. Choose by region, by season of the sale, or by what just left the loom.</p>
+        <h1 className="font-display text-4xl sm:text-5xl lg:text-6xl mt-4">Made by hand, across India</h1>
+        <p className="text-[#A89F91] mt-4 max-w-xl">Sarees, handlooms, leather, jackets and blue pottery, straight from the towns that made them famous. Choose a craft, a region, or what just arrived.</p>
+        {crafts?.length > 0 && (
+          <div className="mt-8 flex flex-wrap gap-2" data-testid="craft-filter">
+            <button onClick={() => { const n = new URLSearchParams(sp); n.delete("craft"); n.delete("origin"); setSp(n); }} className={`rounded-full border px-4 py-2 text-sm ${!craft ? "bg-[#F3E5AB] text-[#0B0907] border-[#F3E5AB]" : "border-[#D4AF37]/30 text-[#A89F91] hover:text-[#F3E5AB]"}`} data-testid="craft-filter-all">All crafts</button>
+            {crafts.map((c) => (
+              <button key={c.slug} onClick={() => { const n = new URLSearchParams(sp); n.set("craft", c.slug); n.delete("origin"); if (section === "other") n.delete("section"); setSp(n); }} className={`rounded-full border px-4 py-2 text-sm ${craft === c.slug ? "text-[#F5EFE6]" : "text-[#A89F91] hover:text-[#F3E5AB]"}`} style={{ borderColor: CRAFT_COLORS[c.slug], background: craft === c.slug ? CRAFT_COLORS[c.slug] : "transparent" }} data-testid={`craft-filter-${c.slug}`}>
+                {c.name}
+              </button>
+            ))}
+          </div>
+        )}
+        {craft && <a href={`/crafts/${craft}`} className="mt-4 inline-block text-sm text-[#F3E5AB] underline underline-offset-4" data-testid="craft-story-link">Read the story behind this craft</a>}
       </section>
 
       <div className="sticky top-20 z-40 bg-[#0B0907]/85 backdrop-blur-xl border-y border-[#D4AF37]/10">

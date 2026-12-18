@@ -25,11 +25,6 @@ export function PortalShell({ title, tabs, active, setActive, unread, children }
           <div className="flex items-center gap-4 min-w-0">
             <Link to="/" className="font-display tracking-[0.3em] text-sm text-[#F3E5AB] shrink-0">ANCIENT ORIGIN</Link>
             <span className="hidden sm:inline font-serif-it text-[#A89F91] truncate">{title}</span>
-            {user?.role === "admin" && (
-              <Link to={title === "Admin portal" ? "/manufacturer" : "/admin"} className="rounded-full border border-[#D4AF37]/40 px-3 py-1 text-[10px] uppercase tracking-[0.15em] text-[#F3E5AB] hover:bg-[#D4AF37] hover:text-[#0B0907]" data-testid="portal-switch-button">
-                {title === "Admin portal" ? "Manufacturer view" : "Admin view"}
-              </Link>
-            )}
           </div>
           <div className="flex items-center gap-4">
             <button onClick={() => setActive("orders")} className="relative text-[#F3E5AB]" data-testid="notification-bell" aria-label="Order updates">

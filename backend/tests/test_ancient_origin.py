@@ -1,4 +1,4 @@
-# Ancient Origin backend regression tests: catalogue, auth, manufacturers, products, approvals, orders, uploads, AI
+# Ancient Origin backend regression tests: catalogue, crafts, admin-only auth, products, orders, uploads, AI
 import os
 import io
 import json
@@ -8,7 +8,8 @@ import requests
 
 BASE_URL = os.environ.get("REACT_APP_BACKEND_URL").rstrip("/")
 API = f"{BASE_URL}/api"
-ADMIN = {"email": "vachhi3@gmail.com", "password": "Origin@2026", "role": "admin"}
+# Set ADMIN_EMAIL and ADMIN_PASSWORD to the values the server was started with.
+ADMIN = {"email": os.environ.get("ADMIN_EMAIL", ""), "password": os.environ.get("ADMIN_PASSWORD", "")}
 STATE = {}
 
 
@@ -24,21 +25,6 @@ def admin_token():
     return r.json()["token"]
 
 
-@pytest.fixture(scope="module")
-def mfr(admin_token):
-    email = f"test_mfr_{uuid.uuid4().hex[:6]}@example.com"
-    r = requests.post(f"{API}/admin/manufacturers", headers=H(admin_token),
-                      json={"name": "TEST_Weaver", "email": email, "password": "weave123", "region": "Banaras"})
-    assert r.status_code == 200, r.text
-    m = r.json()
-    lr = requests.post(f"{API}/auth/login", json={"email": email, "password": "weave123", "role": "manufacturer"})
-    assert lr.status_code == 200, lr.text
-    m["token"] = lr.json()["token"]
-    m["email"] = email
-    yield m
-    requests.delete(f"{API}/admin/manufacturers/{m['id']}", headers=H(admin_token))
-
-
 # --- Catalogue
 class TestCatalogue:
     def test_all_products(self):
@@ -46,7 +32,7 @@ class TestCatalogue:
         assert r.status_code == 200
         d = r.json()
         assert len(d) >= 6 and all("_id" not in p for p in d)
-        assert all(p["category"] == "saree" for p in d)
+        assert all(p["category"] in ("saree", "handloom", "leather", "jacket", "blue-pottery") for p in d)
 
     def test_clearance_only_sale(self):
         d = requests.get(f"{API}/products", params={"section": "clearance"}).json()
@@ -74,8 +60,32 @@ class TestCatalogue:
         d = requests.get(f"{API}/products", params={"origin": "Banaras"}).json()
         assert d and all(p["origin"] == "Banaras" for p in d)
 
+    def test_category_filter(self):
+        d = requests.get(f"{API}/products", params={"category": "saree"}).json()
+        assert d and all(p["category"] == "saree" for p in d)
+        assert requests.get(f"{API}/products", params={"category": "blue-pottery"}).status_code == 200
+
     def test_product_detail_404(self):
         assert requests.get(f"{API}/products/nonexistent").status_code == 404
+
+
+# --- Crafts
+class TestCrafts:
+    def test_list(self):
+        d = requests.get(f"{API}/categories").json()
+        assert [c["slug"] for c in d] == ["saree", "handloom", "leather", "jacket", "blue-pottery"]
+        assert all(c["intro"] and c["steps"] and c["care"] for c in d)
+
+    def test_detail_and_404(self):
+        assert requests.get(f"{API}/categories/leather").json()["name"] == "Leather goods"
+        assert requests.get(f"{API}/categories/nope").status_code == 404
+
+    def test_edit_admin_only(self, admin_token):
+        assert requests.patch(f"{API}/admin/categories/jacket", json={"tagline": "x"}).status_code == 401
+        old = requests.get(f"{API}/categories/jacket").json()["tagline"]
+        r = requests.patch(f"{API}/admin/categories/jacket", headers=H(admin_token), json={"tagline": "TEST tagline"})
+        assert r.status_code == 200 and r.json()["tagline"] == "TEST tagline"
+        requests.patch(f"{API}/admin/categories/jacket", headers=H(admin_token), json={"tagline": old})
 
 
 # --- Auth
@@ -84,9 +94,12 @@ class TestAuth:
         r = requests.get(f"{API}/auth/me", headers=H(admin_token))
         assert r.status_code == 200 and r.json()["role"] == "admin" and "password_hash" not in r.json()
 
-    def test_wrong_role_rejected(self):
-        r = requests.post(f"{API}/auth/login", json={**ADMIN, "role": "manufacturer"})
+    def test_wrong_password_rejected(self):
+        r = requests.post(f"{API}/auth/login", json={**ADMIN, "password": ADMIN["password"] + "x"})
         assert r.status_code == 401
+
+    def test_manufacturer_routes_gone(self, admin_token):
+        assert requests.get(f"{API}/admin/manufacturers", headers=H(admin_token)).status_code == 404
 
     def test_no_token(self):
         assert requests.get(f"{API}/auth/me").status_code == 401
@@ -94,18 +107,19 @@ class TestAuth:
 
     def test_lockout(self):
         email = f"test_lock_{uuid.uuid4().hex[:6]}@example.com"
-        codes = [requests.post(f"{API}/auth/login", json={"email": email, "password": "x", "role": "admin"}).status_code for _ in range(6)]
+        codes = [requests.post(f"{API}/auth/login", json={"email": email, "password": "x"}).status_code for _ in range(6)]
         # NOTE: behind k8s ingress request.client.host varies per proxy pod, so lockout may never trigger
         assert codes[:5] == [401] * 5 and codes[5] == 429, codes
 
 
-# --- Products + manufacturer + approvals
+# --- Products
 class TestProducts:
     def test_admin_crud(self, admin_token):
         r = requests.post(f"{API}/portal/products", headers=H(admin_token),
-                          json={"name": "TEST_Admin Saree", "origin": "Kanchipuram", "price": 12345, "is_new": True})
-        assert r.status_code == 200 and r.json()["status"] == "approved"
+                          json={"name": "TEST_Admin Mojari", "category": "leather", "origin": "Jaipur", "materials": "Camel leather", "size": "UK 6-10", "price": 12345, "is_new": True})
+        assert r.status_code == 200 and r.json()["status"] == "approved" and r.json()["materials"] == "Camel leather"
         pid = r.json()["id"]
+        assert any(p["id"] == pid for p in requests.get(f"{API}/products", params={"category": "leather"}).json())
         assert requests.get(f"{API}/products/{pid}").status_code == 200
         r = requests.patch(f"{API}/portal/products/{pid}", headers=H(admin_token), json={"sale_price": 9999})
         assert r.json()["sale_price"] == 9999
@@ -120,41 +134,12 @@ class TestProducts:
         assert requests.delete(f"{API}/portal/products/{pid}", headers=H(admin_token)).json()["deleted"] is True
         assert requests.get(f"{API}/products/{pid}").status_code == 404
 
-    def test_manufacturer_flow(self, admin_token, mfr):
-        r = requests.post(f"{API}/portal/products", headers=H(mfr["token"]),
-                          json={"name": "TEST_Mfr Saree", "origin": "Banaras", "price": 22000})
-        assert r.status_code == 200 and r.json()["status"] == "pending"
-        pid = r.json()["id"]
-        assert requests.get(f"{API}/products/{pid}").status_code == 404
-        # manufacturer cannot approve
-        assert requests.post(f"{API}/admin/products/{pid}/approve", headers=H(mfr["token"]), json={"approve": True}).status_code == 403
-        st = requests.get(f"{API}/admin/stats", headers=H(admin_token)).json()
-        assert st["pending_approvals"] >= 1
-        assert requests.post(f"{API}/admin/products/{pid}/approve", headers=H(admin_token), json={"approve": True}).status_code == 200
-        assert requests.get(f"{API}/products/{pid}").status_code == 200
-        # manufacturer only sees own
-        mine = requests.get(f"{API}/portal/products", headers=H(mfr["token"])).json()
-        assert [p["id"] for p in mine] == [pid]
-        # manufacturer can't change price
-        r = requests.patch(f"{API}/portal/products/{pid}", headers=H(mfr["token"]), json={"price": 1})
-        assert r.json()["price"] == 22000
-        # manufacturer delete -> out of stock
-        r = requests.delete(f"{API}/portal/products/{pid}", headers=H(mfr["token"]))
-        assert r.json() == {"deleted": False, "in_stock": False}
-        assert requests.get(f"{API}/products/{pid}").json()["in_stock"] is False
-        STATE["mfr_pid"] = pid
-        # manufacturer cannot delete others' product
-        other = next(x["id"] for x in requests.get(f"{API}/products").json() if x["created_by"] != mfr["id"])
-        assert requests.delete(f"{API}/portal/products/{other}", headers=H(mfr["token"])).status_code == 403
-        requests.delete(f"{API}/portal/products/{pid}", headers=H(admin_token))
+    def test_bad_category_rejected(self, admin_token):
+        r = requests.post(f"{API}/portal/products", headers=H(admin_token), json={"name": "TEST_bad", "category": "spices", "price": 10})
+        assert r.status_code == 422
 
-    def test_manufacturers_admin_only(self, mfr):
-        assert requests.get(f"{API}/admin/manufacturers", headers=H(mfr["token"])).status_code == 403
-
-    def test_duplicate_manufacturer(self, admin_token, mfr):
-        r = requests.post(f"{API}/admin/manufacturers", headers=H(admin_token),
-                          json={"name": "TEST_dup", "email": mfr["email"], "password": "weave123"})
-        assert r.status_code == 400
+    def test_portal_requires_admin(self):
+        assert requests.get(f"{API}/portal/products").status_code == 401
 
     def test_upload(self, admin_token):
         png = bytes.fromhex("89504e470d0a1a0a0000000d49484452000000010000000108060000001f15c4890000000d49444154789c63f8cfc0f01f0005000201a5f6a1a90000000049454e44ae426082")
@@ -169,7 +154,7 @@ class TestProducts:
 
 # --- Orders
 class TestOrders:
-    def test_order_flow(self, admin_token, mfr):
+    def test_order_flow(self, admin_token):
         prods = requests.get(f"{API}/products", params={"section": "clearance"}).json()
         p = prods[0]
         r = requests.post(f"{API}/orders", json={"name": "TEST_Buyer", "phone": "9999999999", "address": "1 Test St",
@@ -182,24 +167,13 @@ class TestOrders:
         o = next(x for x in orders if x["order_number"] == on)
         oid = o["id"]
         assert o["unread_admin"] is True
-        # mfr can't see before assign
-        assert requests.post(f"{API}/orders/{oid}/read", headers=H(mfr["token"])).status_code == 404
-        r = requests.post(f"{API}/orders/{oid}/assign", headers=H(admin_token), json={"manufacturer_id": mfr["id"]})
-        assert r.status_code == 200 and r.json()["status"] == "Assigned"
-        assert requests.get(f"{API}/orders/unread", headers=H(mfr["token"])).json()["count"] >= 1
-        r = requests.post(f"{API}/orders/{oid}/updates", headers=H(mfr["token"]), json={"status": "Accepted", "note": "ok"})
-        assert r.status_code == 200
-        r = requests.post(f"{API}/orders/{oid}/updates", headers=H(mfr["token"]), json={"status": "Weaving", "note": "on loom"})
-        o = r.json()
-        assert o["public_status"] == "Placed" and o["unread_admin"] is True
-        eid = o["timeline"][-1]["id"]
-        assert o["timeline"][-1]["confirmed"] is False
-        assert requests.post(f"{API}/orders/{oid}/confirm/{eid}", headers=H(mfr["token"])).status_code == 403
-        r = requests.post(f"{API}/orders/{oid}/confirm/{eid}", headers=H(admin_token))
-        assert r.json()["public_status"] == "Weaving"
-        assert requests.get(f"{API}/track/{on}").json()["public_status"] == "Weaving"
-        bad = requests.post(f"{API}/orders/{oid}/updates", headers=H(mfr["token"]), json={"status": "Bogus"})
+        for status in ("Confirmed", "Making", "Dispatched"):
+            r = requests.post(f"{API}/orders/{oid}/updates", headers=H(admin_token), json={"status": status, "note": "TEST"})
+            assert r.status_code == 200 and r.json()["public_status"] == status
+        assert requests.get(f"{API}/track/{on}").json()["public_status"] == "Dispatched"
+        bad = requests.post(f"{API}/orders/{oid}/updates", headers=H(admin_token), json={"status": "Bogus"})
         assert bad.status_code == 400
+        assert requests.post(f"{API}/orders/{oid}/assign", headers=H(admin_token), json={"manufacturer_id": "x"}).status_code in (404, 405)
 
     def test_order_validation(self):
         out = requests.get(f"{API}/products", params={"section": "out"}).json()[0]
@@ -239,6 +213,6 @@ class TestAI:
         assert r.status_code == 200
         text, err = self._collect(r)
         print("STYLIST:", text[:300])
-        assert not err and "/saree/" in text
+        assert not err and "/product/" in text
         hist = requests.get(f"{API}/ai/stylist/{sid}").json()
         assert [m["role"] for m in hist] == ["user", "assistant"]

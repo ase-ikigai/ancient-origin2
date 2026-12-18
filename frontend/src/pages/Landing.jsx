@@ -4,6 +4,7 @@ import { ArrowRight } from "lucide-react";
 import { Header } from "@/components/site/Header";
 import { Footer } from "@/components/site/Footer";
 import { ScrollStory } from "@/components/site/ScrollStory";
+import { CraftsStrip } from "@/components/site/CraftsStrip";
 
 const IMG = "https://static.prod-images.emergentagent.com/jobs/55e8a073-484f-45a0-9ce0-724193ee87a9/images/";
 
@@ -17,9 +18,9 @@ const ORIGINS = [
 ];
 
 const INFO = [
-  { k: "01", t: "What we do", d: "We bring handwoven silk sarees from India's great weaving towns into one place - Mysore crepe, Banarasi brocade, Kanjeevaram temple borders, Paithani peacocks and more - sourced directly from the looms that made them famous." },
+  { k: "01", t: "What we do", d: "We bring five of India's living crafts into one place - handwoven sarees and handlooms, hand-stitched leather, heritage jackets and Jaipur's blue pottery - sourced directly from the towns and families that made them famous." },
   { k: "02", t: "About us", d: "[placeholder: a short paragraph about the founders, the team and the weaver families Ancient Origin works with.]" },
-  { k: "03", t: "Who it's for", d: "For brides and their mothers, for collectors of craft, for the diaspora longing for home, and for anyone who believes a saree should carry a story - not just a pattern." },
+  { k: "03", t: "Who it's for", d: "For brides and their mothers, for collectors of craft, for the diaspora longing for home, and for anyone who believes what they wear and keep should carry a story - not just a pattern." },
   { k: "04", t: "Our history", d: "[placeholder: how Ancient Origin started - the first loom visited, the first saree sold, and the idea of connecting every corner of India through cloth.]" },
 ];
 
@@ -55,11 +56,11 @@ function Origins() {
           <p className="text-[11px] uppercase tracking-[0.5em] text-[#D4AF37]">The origins</p>
           <h2 className="font-display text-3xl sm:text-4xl mt-4">From Mysore to <span className="font-serif-it text-[#E06D3B]">Banaras</span></h2>
         </div>
-        <Link to="/store" className="hidden sm:inline text-xs uppercase tracking-[0.3em] text-[#A89F91] hover:text-[#F3E5AB]">All sarees →</Link>
+        <Link to="/store?craft=saree" className="hidden sm:inline text-xs uppercase tracking-[0.3em] text-[#A89F91] hover:text-[#F3E5AB]">All sarees →</Link>
       </div>
       <div className="mt-12 flex gap-5 overflow-x-auto scrollbar-thin px-6 pb-4 snap-x">
         {ORIGINS.map((o) => (
-          <Link key={o.name} to={`/store?origin=${o.name}`} className="group relative shrink-0 snap-start w-60 sm:w-72 overflow-hidden rounded-sm" data-testid={`origin-${o.name.toLowerCase()}`}>
+          <Link key={o.name} to={`/store?craft=saree&origin=${o.name}`} className="group relative shrink-0 snap-start w-60 sm:w-72 overflow-hidden rounded-sm" data-testid={`origin-${o.name.toLowerCase()}`}>
             <img src={IMG + o.img} alt={o.name} className="aspect-[3/4] w-full object-cover transition-transform duration-[1.2s] group-hover:scale-110" />
             <div className="absolute inset-0 bg-gradient-to-t from-[#0B0907] via-[#0B0907]/20 to-transparent" />
             <div className="absolute bottom-5 left-5">
@@ -78,6 +79,8 @@ export default function Landing() {
     <div className="bg-[#0B0907]" data-testid="landing-page">
       <Header />
       <ScrollStory />
+      <div className="zari-divider mx-auto max-w-4xl" />
+      <CraftsStrip />
       <div className="zari-divider mx-auto max-w-4xl" />
       <Info />
       <div className="zari-divider mx-auto max-w-4xl" />

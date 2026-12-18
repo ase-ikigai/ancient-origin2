@@ -14,9 +14,9 @@ const sid = () => {
 };
 
 function Rich({ text }) {
-  const parts = text.replace(/\*\*/g, "").split(/(\[[^\]]+\]\(\/saree\/[^)]+\))/g);
+  const parts = text.replace(/\*\*/g, "").split(/(\[[^\]]+\]\(\/(?:saree|product)\/[^)]+\))/g);
   return parts.map((p, i) => {
-    const m = p.match(/^\[([^\]]+)\]\((\/saree\/[^)]+)\)$/);
+    const m = p.match(/^\[([^\]]+)\]\((\/(?:saree|product)\/[^)]+)\)$/);
     return m ? <Link key={i} to={m[2]} className="text-[#F3E5AB] underline underline-offset-2">{m[1]}</Link> : <span key={i}>{p}</span>;
   });
 }
@@ -36,7 +36,7 @@ export function StylistChat() {
     end.current?.scrollIntoView({ behavior: "smooth" });
   }, [msgs]);
 
-  if (pathname.startsWith("/admin") || pathname.startsWith("/manufacturer") || pathname === "/login") return null;
+  if (pathname.startsWith("/admin") || pathname === "/login") return null;
 
   const send = async (e) => {
     e.preventDefault();
@@ -81,7 +81,7 @@ export function StylistChat() {
             <div ref={end} />
           </div>
           <form onSubmit={send} className="flex gap-2 p-3 border-t border-[#D4AF37]/15">
-            <input value={input} onChange={(e) => setInput(e.target.value)} maxLength={600} placeholder="Ask about sarees…" className="flex-1 rounded-full bg-[#14110E] border border-[#D4AF37]/20 px-4 py-2 text-sm outline-none focus:border-[#D4AF37]/60" data-testid="stylist-input" />
+            <input value={input} onChange={(e) => setInput(e.target.value)} maxLength={600} placeholder="Ask about our crafts…" className="flex-1 rounded-full bg-[#14110E] border border-[#D4AF37]/20 px-4 py-2 text-sm outline-none focus:border-[#D4AF37]/60" data-testid="stylist-input" />
             <button disabled={busy} className="rounded-full bg-[#D4AF37] p-2.5 text-[#0B0907] disabled:opacity-40" data-testid="stylist-send-button" aria-label="Send"><Send className="h-4 w-4" /></button>
           </form>
         </div>

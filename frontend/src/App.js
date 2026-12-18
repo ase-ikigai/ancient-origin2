@@ -1,5 +1,5 @@
 import "@/App.css";
-import { BrowserRouter, Routes, Route, Navigate } from "react-router-dom";
+import { BrowserRouter, Routes, Route, Navigate, useParams } from "react-router-dom";
 import { Toaster } from "sonner";
 import { AuthProvider, useAuth } from "@/context/AuthContext";
 import { CartProvider } from "@/context/CartContext";
@@ -9,9 +9,15 @@ import ProductDetail from "@/pages/ProductDetail";
 import Checkout from "@/pages/Checkout";
 import Login from "@/pages/Login";
 import AdminPortal from "@/pages/AdminPortal";
-import ManufacturerPortal from "@/pages/ManufacturerPortal";
+import CraftPage from "@/pages/CraftPage";
 import { CartDrawer } from "@/components/site/CartDrawer";
 import { StylistChat } from "@/components/site/StylistChat";
+
+// Old /saree/:id links keep working.
+function LegacyProduct() {
+  const { id } = useParams();
+  return <Navigate to={`/product/${id}`} replace />;
+}
 
 function Protected({ roles, children }) {
   const { user } = useAuth();
@@ -29,11 +35,12 @@ function App() {
             <Routes>
               <Route path="/" element={<Landing />} />
               <Route path="/store" element={<Store />} />
-              <Route path="/saree/:id" element={<ProductDetail />} />
+              <Route path="/crafts/:slug" element={<CraftPage />} />
+              <Route path="/product/:id" element={<ProductDetail />} />
+              <Route path="/saree/:id" element={<LegacyProduct />} />
               <Route path="/checkout" element={<Checkout />} />
               <Route path="/login" element={<Login />} />
               <Route path="/admin" element={<Protected roles={["admin"]}><AdminPortal /></Protected>} />
-              <Route path="/manufacturer" element={<Protected roles={["manufacturer", "admin"]}><ManufacturerPortal /></Protected>} />
               <Route path="*" element={<Navigate to="/" replace />} />
             </Routes>
             <CartDrawer />

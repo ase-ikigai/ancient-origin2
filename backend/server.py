@@ -55,9 +55,8 @@ def get_rzp():
 
 
 PAID_FILTER = {"payment_status": {"$ne": "pending"}}
-PAID_FILTER = {"payment_status": {"$ne": "pending"}}
-MFR_STATUSES = ["Accepted", "Declined", "Weaving", "Ready", "Dispatched"]
-ORDER_STATUSES = ["Placed", "Assigned", "Accepted", "Declined", "Weaving", "Ready", "Dispatched", "Delivered", "Cancelled"]
+# The admin is the only account; it moves every order through these statuses.
+ORDER_STATUSES = ["Placed", "Confirmed", "Making", "Dispatched", "Delivered", "Cancelled"]
 
 
 def now_iso():
@@ -116,28 +115,23 @@ async def current_user(request: Request) -> dict:
     except jwt.InvalidTokenError:
         raise HTTPException(401, "Invalid token")
     user = await db.users.find_one({"id": payload["sub"]}, {"_id": 0, "password_hash": 0})
-    if not user:
+    # Only the single admin account set by ADMIN_EMAIL / ADMIN_PASSWORD can use the portal.
+    if not user or user.get("role") != "admin" or user.get("email") != admin_email():
         raise HTTPException(401, "User not found")
-    act_as = request.headers.get("X-Act-As-Manufacturer")
-    if act_as and user["role"] == "admin":
-        m = await db.users.find_one({"id": act_as, "role": "manufacturer"}, {"_id": 0, "password_hash": 0})
-        if not m:
-            raise HTTPException(404, "Manufacturer not found")
-        await db.audit.insert_one({"at": now_iso(), "admin_id": user["id"], "act_as": act_as, "path": request.url.path, "method": request.method})
-        return {**m, "acting_admin": user["name"]}
     return user
 
 
-async def admin_only(user=Depends(current_user)):
-    if user["role"] != "admin":
-        raise HTTPException(403, "Admin only")
-    return user
+# Every portal route is admin-only now; kept as an alias so routes read clearly.
+admin_only = current_user
+
+
+def admin_email() -> str:
+    return os.environ["ADMIN_EMAIL"].strip().lower()
 
 
 class LoginIn(BaseModel):
     email: str
     password: str
-    role: str
 
 
 @api.post("/auth/login")
@@ -148,7 +142,7 @@ async def login(body: LoginIn, request: Request):
     if att and att.get("count", 0) >= 5 and att.get("locked_until", "") > now_iso():
         raise HTTPException(429, "Too many attempts. Try again in 15 minutes.")
     user = await db.users.find_one({"email": email}, NO_ID)
-    if not user or not verify_password(body.password, user["password_hash"]) or user["role"] != body.role:
+    if email != admin_email() or not user or user.get("role") != "admin" or not verify_password(body.password, user["password_hash"]):
         count = (att or {}).get("count", 0) + 1
         await db.login_attempts.update_one({"identifier": ident}, {"$set": {"count": count, "locked_until": (datetime.now(timezone.utc) + timedelta(minutes=15)).isoformat()}}, upsert=True)
         raise HTTPException(401, "Invalid email or password")
@@ -162,12 +156,93 @@ async def me(user=Depends(current_user)):
     return user
 
 
+# ---------- crafts ----------
+CRAFT_SLUGS = ["saree", "handloom", "leather", "jacket", "blue-pottery"]
+CATEGORY_PATTERN = "^(" + "|".join(CRAFT_SLUGS + ["apparel"]) + ")$"
+# Default story for each craft. The admin can edit any of these fields; edits are stored in db.categories.
+CRAFTS = [
+    {"slug": "saree", "name": "Sarees", "tagline": "Six yards of a living tradition",
+     "region": "Varanasi, Kanchipuram, Mysore, Paithan",
+     "intro": "Handwoven silk sarees from India's great weaving towns, each carrying the motifs and techniques of the place it was born.",
+     "steps": ["Silk is reeled, twisted and dyed by hand", "The design is set on the loom, often with punched cards for the jacquard", "Weavers work the body, border and pallu, sometimes for weeks", "The finished saree is washed, inspected and folded"],
+     "motifs": "Temple borders of Kanchipuram, the woven peacocks of Paithan, the gold brocade butis of Banaras.",
+     "care": "Dry clean the first few times. Store folded in muslin and refold every few months so the zari does not crease."},
+    {"slug": "handloom", "name": "Handlooms", "tagline": "Cloth woven one thread at a time",
+     "region": "Pochampally, Odisha, Gujarat, Assam",
+     "intro": "Ikat, khadi and handwoven cottons and silks for stoles, dupattas and the home, made on looms worked by hand and foot.",
+     "steps": ["Yarn is hand-spun or sourced from local mills", "For ikat, threads are tied and dyed before weaving so the pattern is in the yarn", "The warp is set on a pit or frame loom", "Each row is woven by hand, leaving the slight irregularity that marks real handloom"],
+     "motifs": "The blurred diamonds and parrots of ikat, the plain dignity of khadi, the golden muga silk of Assam.",
+     "care": "Hand wash cold with mild soap and dry in the shade. Natural dyes soften with each wash."},
+    {"slug": "leather", "name": "Leather goods", "tagline": "Stitched, tooled and made to last",
+     "region": "Kolhapur, Jaipur, Jodhpur, Punjab",
+     "intro": "Kolhapuri chappals, mojaris, juttis and leather bags, cut, stitched and finished by hand.",
+     "steps": ["Hides are tanned, often with vegetable tannins", "Pieces are cut by hand from paper patterns", "Soles and uppers are hand-stitched with leather thread", "Embroidery, braiding or punched patterns are added and the piece is polished"],
+     "motifs": "The braided toe strap of the Kolhapuri, the zari and thread embroidery of Rajasthani mojaris, the curled toe of the Punjabi jutti.",
+     "care": "Keep dry, wipe with a soft cloth and condition the leather now and then. New footwear softens to the foot within a few wears."},
+    {"slug": "jacket", "name": "Jackets", "tagline": "Heritage, tailored",
+     "region": "Across India; kantha from Bengal",
+     "intro": "Nehru and bandhgala jackets, kantha-stitched layers and jackets cut from handwoven ikat and khadi.",
+     "steps": ["Handwoven or hand-printed fabric is chosen", "For kantha, layers are joined with fine running stitches by hand", "The jacket is cut and tailored to a classic Indian silhouette", "Buttons, lining and finishing are added by hand"],
+     "motifs": "The mandarin collar of the bandhgala, the rippling running stitch of kantha, the woven geometry of ikat.",
+     "care": "Dry clean or hand wash cold depending on the fabric. Hang on a broad hanger to keep the shoulders."},
+    {"slug": "blue-pottery", "name": "Blue pottery", "tagline": "The blue of Jaipur",
+     "region": "Jaipur",
+     "intro": "Jaipur's blue pottery: tableware, tiles and vases hand-painted in cobalt and turquoise.",
+     "steps": ["A paste of quartz powder, glass and gum is pressed into moulds", "Pieces are dried and smoothed by hand", "Designs are painted freehand with cobalt and copper oxides", "A clear glaze is applied and the piece is fired at a low temperature"],
+     "motifs": "Persian and Mughal florals, birds and arabesques in cobalt blue and turquoise.",
+     "care": "Wash gently by hand. Avoid sudden heat; blue pottery is for serving and display, not the oven or microwave."},
+]
+STORY_FIELDS = ["name", "tagline", "region", "intro", "steps", "motifs", "care", "hero_image"]
+
+
+async def get_crafts():
+    saved = {c["slug"]: c async for c in db.categories.find({}, NO_ID)}
+    return [{**c, "hero_image": "", **saved.get(c["slug"], {})} for c in CRAFTS]
+
+
+@api.get("/categories")
+async def list_categories():
+    return await get_crafts()
+
+
+@api.get("/categories/{slug}")
+async def get_category(slug: str):
+    c = next((c for c in await get_crafts() if c["slug"] == slug), None)
+    if not c:
+        raise HTTPException(404, "Not found")
+    return c
+
+
+class CategoryPatch(BaseModel):
+    name: Optional[str] = None
+    tagline: Optional[str] = None
+    region: Optional[str] = None
+    intro: Optional[str] = None
+    steps: Optional[List[str]] = None
+    motifs: Optional[str] = None
+    care: Optional[str] = None
+    hero_image: Optional[str] = None
+
+
+@api.patch("/admin/categories/{slug}")
+async def update_category(slug: str, body: CategoryPatch, _=Depends(admin_only)):
+    if slug not in CRAFT_SLUGS:
+        raise HTTPException(404, "Not found")
+    data = body.model_dump(exclude_none=True)
+    if data:
+        await db.categories.update_one({"slug": slug}, {"$set": {**data, "slug": slug}}, upsert=True)
+    return await get_category(slug)
+
+
 # ---------- products ----------
 class ProductIn(BaseModel):
     name: str = Field(min_length=2, max_length=120)
     description: str = ""
     origin: str = ""
-    category: str = Field("saree", pattern="^(saree|apparel)$")
+    category: str = Field("saree", pattern=CATEGORY_PATTERN)
+    materials: str = ""
+    size: str = ""
+    care: str = ""
     price: float = Field(gt=0)
     sale_price: Optional[float] = Field(None, gt=0)
     image_url: str = ""
@@ -179,7 +254,10 @@ class ProductPatch(BaseModel):
     name: Optional[str] = None
     description: Optional[str] = None
     origin: Optional[str] = None
-    category: Optional[str] = None
+    category: Optional[str] = Field(None, pattern=CATEGORY_PATTERN)
+    materials: Optional[str] = None
+    size: Optional[str] = None
+    care: Optional[str] = None
     price: Optional[float] = None
     sale_price: Optional[float] = None
     clear_sale: Optional[bool] = None
@@ -193,12 +271,12 @@ def fresh_cutoff():
 
 
 @api.get("/products")
-async def list_products(section: str = "all", origin: str = "", sort: str = "newest"):
+async def list_products(section: str = "all", origin: str = "", sort: str = "newest", category: str = ""):
     q = {"status": "approved"}
     if section == "other":
         q["category"] = "apparel"
     else:
-        q["category"] = "saree"
+        q["category"] = category if category in CRAFT_SLUGS else {"$in": CRAFT_SLUGS}
         if section == "fresh":
             q["in_stock"] = True
             q["$or"] = [{"is_new": True}, {"created_at": {"$gte": fresh_cutoff()}}]
@@ -221,8 +299,9 @@ async def list_products(section: str = "all", origin: str = "", sort: str = "new
 
 
 @api.get("/origins")
-async def origins():
-    return sorted([o for o in await db.products.distinct("origin", {"status": "approved", "category": "saree"}) if o])
+async def origins(category: str = ""):
+    cat = category if category in CRAFT_SLUGS else {"$in": CRAFT_SLUGS}
+    return sorted([o for o in await db.products.distinct("origin", {"status": "approved", "category": cat}) if o])
 
 
 @api.get("/products/{pid}")
@@ -234,71 +313,48 @@ async def get_product(pid: str):
 
 
 @api.get("/portal/products")
-async def portal_products(user=Depends(current_user)):
-    q = {} if user["role"] == "admin" else {"created_by": user["id"]}
-    return await db.products.find(q, NO_ID).sort("created_at", -1).to_list(1000)
+async def portal_products(_=Depends(admin_only)):
+    return await db.products.find({}, NO_ID).sort("created_at", -1).to_list(1000)
 
 
 @api.post("/portal/products")
-async def create_product(body: ProductIn, user=Depends(current_user)):
+async def create_product(body: ProductIn, user=Depends(admin_only)):
     doc = body.model_dump()
-    doc.update({
-        "id": str(uuid.uuid4()), "created_at": now_iso(), "created_by": user["id"], "created_by_name": user["name"],
-        "status": "approved" if user["role"] == "admin" else "pending",
-    })
+    doc.update({"id": str(uuid.uuid4()), "created_at": now_iso(), "created_by": user["id"], "created_by_name": user["name"], "status": "approved"})
     await db.products.insert_one(doc)
     doc.pop("_id", None)
     return doc
 
 
 @api.patch("/portal/products/{pid}")
-async def update_product(pid: str, body: ProductPatch, user=Depends(current_user)):
+async def update_product(pid: str, body: ProductPatch, _=Depends(admin_only)):
     p = await db.products.find_one({"id": pid}, NO_ID)
     if not p:
         raise HTTPException(404, "Not found")
     data = body.model_dump(exclude_none=True)
     if data.get("price") is not None and data["price"] <= 0:
         raise HTTPException(400, "Price must be positive")
-    if user["role"] != "admin":
-        if p["created_by"] != user["id"]:
-            raise HTTPException(403, "Not your item")
-        data = {k: v for k, v in data.items() if k == "in_stock"}
     if data.pop("clear_sale", None):
         data["sale_price"] = None
+    # Items a manufacturer once submitted are published when the admin edits them.
+    if p.get("status") != "approved":
+        data["status"] = "approved"
     if data:
         await db.products.update_one({"id": pid}, {"$set": data})
     return await db.products.find_one({"id": pid}, NO_ID)
 
 
 @api.delete("/portal/products/{pid}")
-async def delete_product(pid: str, user=Depends(current_user)):
-    p = await db.products.find_one({"id": pid}, NO_ID)
-    if not p:
+async def delete_product(pid: str, _=Depends(admin_only)):
+    r = await db.products.delete_one({"id": pid})
+    if not r.deleted_count:
         raise HTTPException(404, "Not found")
-    if user["role"] == "admin":
-        await db.products.delete_one({"id": pid})
-        return {"deleted": True}
-    if p["created_by"] != user["id"]:
-        raise HTTPException(403, "Not your item")
-    await db.products.update_one({"id": pid}, {"$set": {"in_stock": False}})
-    return {"deleted": False, "in_stock": False}
-
-
-class ApproveIn(BaseModel):
-    approve: bool
-
-
-@api.post("/admin/products/{pid}/approve")
-async def approve_product(pid: str, body: ApproveIn, _=Depends(admin_only)):
-    r = await db.products.update_one({"id": pid}, {"$set": {"status": "approved" if body.approve else "rejected", "created_at": now_iso()}})
-    if not r.matched_count:
-        raise HTTPException(404, "Not found")
-    return {"ok": True}
+    return {"deleted": True}
 
 
 # ---------- uploads ----------
 @api.post("/upload")
-async def upload(file: UploadFile = File(...), user=Depends(current_user)):
+async def upload(file: UploadFile = File(...), user=Depends(admin_only)):
     if not (file.content_type or "").startswith("image/"):
         raise HTTPException(400, "Only images allowed")
     data = await file.read()
@@ -317,38 +373,6 @@ async def serve_file(path: str):
         raise HTTPException(404, "File not found")
     data, ct = await asyncio.to_thread(get_object, path)
     return Response(content=data, media_type=rec.get("content_type", ct), headers={"Cache-Control": "public, max-age=86400"})
-
-
-# ---------- manufacturers ----------
-class ManufacturerIn(BaseModel):
-    name: str
-    email: str
-    password: str = Field(min_length=6)
-    region: str = ""
-
-
-@api.get("/admin/manufacturers")
-async def list_manufacturers(_=Depends(admin_only)):
-    return await db.users.find({"role": "manufacturer"}, {"_id": 0, "password_hash": 0}).to_list(500)
-
-
-@api.post("/admin/manufacturers")
-async def create_manufacturer(body: ManufacturerIn, _=Depends(admin_only)):
-    email = body.email.strip().lower()
-    if await db.users.find_one({"email": email}):
-        raise HTTPException(400, "Email already exists")
-    doc = {"id": str(uuid.uuid4()), "email": email, "name": body.name, "region": body.region, "role": "manufacturer", "password_hash": hash_password(body.password), "created_at": now_iso()}
-    await db.users.insert_one(doc)
-    return {k: v for k, v in doc.items() if k not in ("_id", "password_hash")}
-
-
-@api.delete("/admin/manufacturers/{uid}")
-async def delete_manufacturer(uid: str, user=Depends(admin_only)):
-    await db.users.delete_one({"id": uid, "role": "manufacturer"})
-    entry = tl("admin", user["name"], "Unassigned", "Manufacturer removed - order needs reassignment", True)
-    await db.orders.update_many({"manufacturer_id": uid, "status": {"$nin": ["Delivered", "Cancelled"]}},
-                                {"$set": {"manufacturer_id": None, "manufacturer_name": None, "status": "Placed", "unread_admin": True}, "$push": {"timeline": entry}})
-    return {"ok": True}
 
 
 # ---------- orders ----------
@@ -389,9 +413,8 @@ async def place_order(body: OrderIn):
         "items": items, "total": total, "status": "Awaiting payment" if online else "Placed",
         "public_status": "Awaiting payment" if online else "Placed",
         "payment_status": "pending" if online else "pay_later",
-        "manufacturer_id": None, "manufacturer_name": None,
         "timeline": [] if online else [tl("customer", body.name, "Placed", "Order placed - payment on confirmation", True)],
-        "unread_admin": not online, "unread_manufacturer": False,
+        "unread_admin": not online,
     }
     res = {"order_id": order["id"], "order_number": order["order_number"], "total": total, "payment": "razorpay" if online else "pay_later"}
     if online:
@@ -445,57 +468,35 @@ async def verify_payment(body: VerifyIn):
     return {"order_number": o["order_number"], "total": o["total"]}
 
 
-async def get_order_for(oid: str, user: dict) -> dict:
+async def get_order_for(oid: str) -> dict:
     o = await db.orders.find_one({"id": oid}, NO_ID)
-    if not o or (user["role"] == "manufacturer" and o.get("manufacturer_id") != user["id"]):
+    if not o:
         raise HTTPException(404, "Order not found")
     return o
 
 
 @api.get("/orders")
-async def list_orders(user=Depends(current_user)):
-    q = dict(PAID_FILTER) if user["role"] == "admin" else {"manufacturer_id": user["id"]}
-    return await db.orders.find(q, NO_ID).sort("created_at", -1).to_list(1000)
+async def list_orders(_=Depends(admin_only)):
+    return await db.orders.find(dict(PAID_FILTER), NO_ID).sort("created_at", -1).to_list(1000)
 
 
 @api.get("/activity")
-async def activity(user=Depends(current_user)):
-    match = dict(PAID_FILTER) if user["role"] == "admin" else {"manufacturer_id": user["id"]}
-    pipe = [{"$match": match}, {"$unwind": "$timeline"}, {"$sort": {"timeline.at": -1}}, {"$limit": 15},
+async def activity(_=Depends(admin_only)):
+    pipe = [{"$match": dict(PAID_FILTER)}, {"$unwind": "$timeline"}, {"$sort": {"timeline.at": -1}}, {"$limit": 15},
             {"$project": {"_id": 0, "order_id": "$id", "order_number": 1, "entry": "$timeline"}}]
     return await db.orders.aggregate(pipe).to_list(15)
 
 
 @api.get("/orders/unread")
-async def unread(user=Depends(current_user)):
-    if user["role"] == "admin":
-        n = await db.orders.count_documents({"unread_admin": True})
-    else:
-        n = await db.orders.count_documents({"manufacturer_id": user["id"], "unread_manufacturer": True})
-    return {"count": n}
+async def unread(_=Depends(admin_only)):
+    return {"count": await db.orders.count_documents({"unread_admin": True})}
 
 
 @api.post("/orders/{oid}/read")
-async def mark_read(oid: str, user=Depends(current_user)):
-    await get_order_for(oid, user)
-    await db.orders.update_one({"id": oid}, {"$set": {"unread_admin" if user["role"] == "admin" else "unread_manufacturer": False}})
+async def mark_read(oid: str, _=Depends(admin_only)):
+    await get_order_for(oid)
+    await db.orders.update_one({"id": oid}, {"$set": {"unread_admin": False}})
     return {"ok": True}
-
-
-class AssignIn(BaseModel):
-    manufacturer_id: str
-    note: str = ""
-
-
-@api.post("/orders/{oid}/assign")
-async def assign_order(oid: str, body: AssignIn, user=Depends(admin_only)):
-    await get_order_for(oid, user)
-    m = await db.users.find_one({"id": body.manufacturer_id, "role": "manufacturer"}, NO_ID)
-    if not m:
-        raise HTTPException(404, "Manufacturer not found")
-    entry = tl("admin", user["name"], "Assigned", body.note or f"Assigned to {m['name']}", True)
-    await db.orders.update_one({"id": oid}, {"$set": {"manufacturer_id": m["id"], "manufacturer_name": m["name"], "status": "Assigned", "unread_manufacturer": True}, "$push": {"timeline": entry}})
-    return await db.orders.find_one({"id": oid}, NO_ID)
 
 
 class UpdateIn(BaseModel):
@@ -504,40 +505,12 @@ class UpdateIn(BaseModel):
 
 
 @api.post("/orders/{oid}/updates")
-async def post_update(oid: str, body: UpdateIn, user=Depends(current_user)):
-    o = await get_order_for(oid, user)
-    is_admin = user["role"] == "admin"
-    allowed = ORDER_STATUSES if is_admin else MFR_STATUSES
-    if body.status not in allowed:
+async def post_update(oid: str, body: UpdateIn, user=Depends(admin_only)):
+    await get_order_for(oid)
+    if body.status not in ORDER_STATUSES:
         raise HTTPException(400, "Invalid status")
-    if not is_admin and (o["status"] == "Assigned") != (body.status in ("Accepted", "Declined")):
-        raise HTTPException(400, "Accept or decline the order first" if o["status"] == "Assigned" else "Order already responded")
-    entry = tl(user["role"], user["name"], body.status, body.note, confirmed=is_admin)
-    upd = {"status": body.status}
-    if is_admin:
-        upd["public_status"] = body.status
-        upd["unread_manufacturer"] = bool(o.get("manufacturer_id"))
-    else:
-        upd["unread_admin"] = True
-    if not is_admin and body.status == "Declined":
-        upd.update({"manufacturer_id": None, "manufacturer_name": None, "status": "Declined"})
-    await db.orders.update_one({"id": oid}, {"$set": upd, "$push": {"timeline": entry}})
-    return await db.orders.find_one({"id": oid}, NO_ID)
-
-
-@api.post("/orders/{oid}/confirm/{eid}")
-async def confirm_update(oid: str, eid: str, user=Depends(admin_only)):
-    o = await get_order_for(oid, user)
-    idx = next((i for i, e in enumerate(o["timeline"]) if e["id"] == eid), None)
-    if idx is None:
-        raise HTTPException(404, "Update not found")
-    tlist = o["timeline"]
-    for e in tlist[: idx + 1]:
-        e["confirmed"] = True
-    upd = {"timeline": tlist, "unread_manufacturer": bool(o.get("manufacturer_id"))}
-    if tlist[idx]["status"] != "Declined" and not any(e["confirmed"] and e["by_role"] != "customer" for e in tlist[idx + 1:]):
-        upd["public_status"] = tlist[idx]["status"]
-    await db.orders.update_one({"id": oid}, {"$set": upd})
+    entry = tl("admin", user["name"], body.status, body.note, confirmed=True)
+    await db.orders.update_one({"id": oid}, {"$set": {"status": body.status, "public_status": body.status}, "$push": {"timeline": entry}})
     return await db.orders.find_one({"id": oid}, NO_ID)
 
 
@@ -553,8 +526,7 @@ async def track(order_number: str):
 @api.get("/admin/stats")
 async def stats(_=Depends(admin_only)):
     return {
-        "new_orders": await db.orders.count_documents({"status": {"$in": ["Placed", "Declined"]}}),
-        "pending_approvals": await db.products.count_documents({"status": "pending"}),
+        "new_orders": await db.orders.count_documents({**PAID_FILTER, "status": "Placed"}),
         "out_of_stock": await db.products.count_documents({"status": "approved", "in_stock": False}),
         "live_products": await db.products.count_documents({"status": "approved"}),
         "unread": await db.orders.count_documents({"unread_admin": True}),
@@ -592,11 +564,11 @@ async def stylist(body: StylistIn, request: Request):
         raise HTTPException(429, "Our stylist is resting for today. Please come back tomorrow.")
     items = await db.products.find({"status": "approved"}, NO_ID).to_list(300)
     catalogue = "\n".join(
-        f"- id={p['id']} | {p['name']} | {p.get('origin') or 'apparel'} | Rs {p.get('sale_price') or p['price']}{' (on sale)' if p.get('sale_price') else ''} | {'in stock' if p.get('in_stock') else 'OUT OF STOCK'} | {p.get('description', '')[:140]}"
+        f"- id={p['id']} | {p['name']} | {p.get('category', 'saree')} | {p.get('origin') or '-'} | Rs {p.get('sale_price') or p['price']}{' (on sale)' if p.get('sale_price') else ''} | {'in stock' if p.get('in_stock') else 'OUT OF STOCK'} | {p.get('description', '')[:140]}"
         for p in items)
-    system = ("You are the saree stylist of Ancient Origin, an Indian handwoven silk saree store. Be warm, concise (max 120 words) and elegant. "
+    system = ("You are the stylist of Ancient Origin, an Indian heritage store selling sarees, handlooms, leather goods, jackets and Jaipur blue pottery. Be warm, concise (max 120 words) and elegant. "
               "Recommend ONLY items from this catalogue, prefer in-stock items, mention name, origin and price in Rs. "
-              "When you recommend an item, add its link as [Name](/saree/<id>). Politely decline unrelated topics.\nCatalogue:\n" + catalogue)
+              "When you recommend an item, add its link as [Name](/product/<id>). Politely decline unrelated topics.\nCatalogue:\n" + catalogue)
     past = await db.ai_chats.find({"session_id": body.session_id}, NO_ID).sort("at", -1).to_list(8)
     transcript = "\n".join(f"{m['role']}: {m['text']}" for m in reversed(past))
     prompt = (f"Conversation so far:\n{transcript}\n\n" if transcript else "") + f"user: {body.message}"
@@ -628,9 +600,9 @@ class DescribeIn(BaseModel):
 
 
 @api.post("/ai/describe")
-async def describe(body: DescribeIn, user=Depends(current_user)):
-    system = ("You write product descriptions for Ancient Origin, a luxury Indian handwoven heritage store. "
-              "Write 2 short paragraphs (max 90 words total): evocative but factual, mention the weaving tradition of the origin. "
+async def describe(body: DescribeIn, user=Depends(admin_only)):
+    system = ("You write product descriptions for Ancient Origin, a luxury Indian heritage craft store. "
+              "Write 2 short paragraphs (max 90 words total): evocative but factual, mention the craft tradition of the origin. "
               "Do not invent certifications, prices or specific weaver names. Plain text only.")
     prompt = f"Item: {body.name}\nType: {body.category}\nOrigin: {body.origin or 'not specified'}\nNotes: {body.notes or 'none'}"
 
@@ -668,7 +640,7 @@ async def seed():
     await db.users.create_index("email", unique=True)
     await db.login_attempts.create_index("identifier")
     await db.ai_chats.create_index([("session_id", 1), ("at", 1)])
-    email, pw = os.environ["ADMIN_EMAIL"].lower(), os.environ["ADMIN_PASSWORD"]
+    email, pw = admin_email(), os.environ["ADMIN_PASSWORD"]
     existing = await db.users.find_one({"email": email})
     if not existing:
         await db.users.insert_one({"id": str(uuid.uuid4()), "email": email, "name": "Admin", "role": "admin", "password_hash": hash_password(pw), "created_at": now_iso()})

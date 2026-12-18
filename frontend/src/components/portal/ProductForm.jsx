@@ -7,12 +7,14 @@ import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { Switch } from "@/components/ui/switch";
 import { api, errMsg, img } from "@/lib/api";
+import { CATEGORY_LABELS } from "@/lib/crafts";
 
-const EMPTY = { name: "", origin: "", category: "saree", price: "", sale_price: "", description: "", image_url: "", is_new: true };
+const EMPTY = { name: "", origin: "", category: "saree", materials: "", size: "", care: "", price: "", sale_price: "", description: "", image_url: "", is_new: true };
+const SIZE_HINT = { leather: "Sizes, e.g. UK 6-10", jacket: "Sizes, e.g. S, M, L, XL", "blue-pottery": "Dimensions, e.g. 25 cm across", apparel: "Sizes" };
 const fc = "bg-[#0B0907] border-[#D4AF37]/20";
 
-export function ProductForm({ open, onOpenChange, initial, isAdmin, onSaved }) {
-  const [f, setF] = useState(initial ? { ...initial, sale_price: initial.sale_price ?? "" } : EMPTY);
+export function ProductForm({ open, onOpenChange, initial, onSaved }) {
+  const [f, setF] = useState(initial ? { ...EMPTY, ...initial, sale_price: initial.sale_price ?? "" } : EMPTY);
   const [busy, setBusy] = useState(false);
   const ch = (k) => (e) => setF({ ...f, [k]: e.target.value });
 
@@ -57,7 +59,7 @@ export function ProductForm({ open, onOpenChange, initial, isAdmin, onSaved }) {
       } else {
         await api.post("/portal/products", body);
       }
-      toast.success(initial ? "Saved" : isAdmin ? "Saree added to the store" : "Sent to admin for approval");
+      toast.success(initial ? "Saved" : "Added to the store");
       onSaved();
       onOpenChange(false);
     } catch (err) {
@@ -75,14 +77,18 @@ export function ProductForm({ open, onOpenChange, initial, isAdmin, onSaved }) {
           <Input required placeholder="Name" value={f.name} onChange={ch("name")} className={fc} data-testid="product-form-name" />
           <div className="grid grid-cols-2 gap-3">
             <select value={f.category} onChange={ch("category")} className={`h-9 rounded-md border px-3 text-sm ${fc}`} data-testid="product-form-category">
-              <option value="saree">Saree</option>
-              <option value="apparel">Other (t-shirts etc.)</option>
+              {Object.entries(CATEGORY_LABELS).map(([k, l]) => <option key={k} value={k}>{l}</option>)}
             </select>
             <Input placeholder="Origin e.g. Mysore" value={f.origin} onChange={ch("origin")} className={fc} data-testid="product-form-origin" />
           </div>
           <div className="grid grid-cols-2 gap-3">
+            <Input placeholder="Materials, e.g. mulberry silk" value={f.materials} onChange={ch("materials")} className={fc} data-testid="product-form-materials" />
+            <Input placeholder={SIZE_HINT[f.category] || "Size or length, e.g. 6.3 m with blouse"} value={f.size} onChange={ch("size")} className={fc} data-testid="product-form-size" />
+          </div>
+          <Input placeholder="Care, e.g. dry clean only" value={f.care} onChange={ch("care")} className={fc} data-testid="product-form-care" />
+          <div className="grid grid-cols-2 gap-3">
             <Input required type="number" min="1" placeholder="Price ₹" value={f.price} onChange={ch("price")} className={fc} data-testid="product-form-price" />
-            {isAdmin && <Input type="number" min="1" placeholder="Sale price ₹ (clearance)" value={f.sale_price} onChange={ch("sale_price")} className={fc} data-testid="product-form-sale-price" />}
+            <Input type="number" min="1" placeholder="Sale price ₹ (clearance)" value={f.sale_price} onChange={ch("sale_price")} className={fc} data-testid="product-form-sale-price" />
           </div>
           <button type="button" onClick={writeAI} disabled={writing} className="inline-flex items-center gap-2 text-xs uppercase tracking-[0.15em] text-[#F3E5AB] hover:text-[#D4AF37] disabled:opacity-50" data-testid="product-form-ai-write">
             <Sparkles className="h-3.5 w-3.5" /> {writing ? "Writing…" : "Write description with AI"}
@@ -100,7 +106,7 @@ export function ProductForm({ open, onOpenChange, initial, isAdmin, onSaved }) {
             <Switch checked={f.is_new} onCheckedChange={(v) => setF({ ...f, is_new: v })} data-testid="product-form-is-new" /> Mark as fresh arrival
           </label>
           <button disabled={busy} className="btn-glow w-full rounded-full bg-[#D4AF37] py-3 font-semibold text-sm text-[#0B0907] hover:bg-[#F3E5AB] disabled:opacity-50" data-testid="product-form-submit">
-            {initial ? "Save changes" : isAdmin ? "Add to store" : "Submit for approval"}
+            {initial ? "Save changes" : "Add to store"}
           </button>
         </form>
       </DialogContent>

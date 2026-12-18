@@ -11,12 +11,11 @@ export function Footer() {
         <div className="text-sm text-[#A89F91] space-y-2">
           <Link to="/store" className="block hover:text-[#F3E5AB]">Explore the store</Link>
           <Link to="/store?section=clearance" className="block hover:text-[#F3E5AB]">Clearance sale</Link>
-          <Link to="/store?section=other" className="block hover:text-[#F3E5AB]">Heritage apparel</Link>
+          <a href="/#crafts" className="block hover:text-[#F3E5AB]">The five crafts</a>
         </div>
         <div className="text-sm text-[#6E6558] space-y-2">
           <p>[placeholder: contact email / phone]</p>
           <p>[placeholder: studio address]</p>
-          <Link to="/login" className="block hover:text-[#F3E5AB]" data-testid="footer-portal-link">Admin &amp; weaver portal</Link>
         </div>
       </div>
     </footer>
