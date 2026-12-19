@@ -10,23 +10,27 @@ import asyncio
 import uuid
 import logging
 import random
+import re
+import hashlib
+import secrets
+import smtplib
+from email.message import EmailMessage
 from datetime import datetime, timezone, timedelta
 from typing import List, Optional
 
 import bcrypt
+import httpx
 import razorpay
 import jwt
-import requests
 from fastapi import FastAPI, APIRouter, HTTPException, Depends, Request, UploadFile, File
-from fastapi.responses import Response, StreamingResponse
-import json
-from emergentintegrations.llm.chat import LlmChat, UserMessage, TextDelta, StreamDone
+from fastapi.responses import FileResponse, Response
 from starlette.middleware.cors import CORSMiddleware
 from motor.motor_asyncio import AsyncIOMotorClient
 from pydantic import BaseModel, Field
 
-client = AsyncIOMotorClient(os.environ['MONGO_URL'])
-db = client[os.environ['DB_NAME']]
+MONGO_URL = os.environ['MONGO_URL']
+client = AsyncIOMotorClient(MONGO_URL)
+db = client[os.environ.get('DB_NAME') or MONGO_URL.rsplit('/', 1)[-1].split('?')[0] or 'ancient-origin']
 
 app = FastAPI()
 api = APIRouter(prefix="/api")
@@ -34,10 +38,7 @@ logging.basicConfig(level=logging.INFO, format='%(asctime)s - %(name)s - %(level
 logger = logging.getLogger(__name__)
 
 JWT_ALG = "HS256"
-APP_NAME = os.environ["APP_NAME"]
-STORAGE_BASE = (os.environ.get("INTEGRATION_PROXY_URL") or "").strip() or "https://integrations.emergentagent.com"
-STORAGE_URL = STORAGE_BASE.rstrip("/") + "/objstore/api/v1/storage"
-storage_key = None
+APP_NAME = os.environ.get("APP_NAME", "ancient-origin")
 NO_ID = {"_id": 0}
 
 
@@ -54,36 +55,19 @@ def get_rzp():
     return (razorpay.Client(auth=(kid, sec)), kid) if kid and sec else (None, None)
 
 
+UPLOAD_DIR = ROOT_DIR / "uploads"
+UPLOAD_DIR.mkdir(exist_ok=True)
+ALLOWED_EXT = {".jpg", ".jpeg", ".png", ".webp", ".gif"}
+MAX_SIZE = 5 * 1024 * 1024
+
+
 PAID_FILTER = {"payment_status": {"$ne": "pending"}}
-# The admin is the only account; it moves every order through these statuses.
-ORDER_STATUSES = ["Placed", "Confirmed", "Making", "Dispatched", "Delivered", "Cancelled"]
+MFR_STATUSES = ["Accepted", "Declined", "Weaving", "Ready", "Dispatched"]
+ORDER_STATUSES = ["Placed", "Assigned", "Accepted", "Declined", "Weaving", "Ready", "Dispatched", "Delivered", "Cancelled"]
 
 
 def now_iso():
     return datetime.now(timezone.utc).isoformat()
-
-
-# ---------- storage ----------
-def init_storage(force: bool = False):
-    global storage_key
-    if storage_key and not force:
-        return storage_key
-    resp = requests.post(f"{STORAGE_URL}/init", json={"emergent_key": os.environ["EMERGENT_LLM_KEY"]}, timeout=30)
-    resp.raise_for_status()
-    storage_key = resp.json()["storage_key"]
-    return storage_key
-
-
-def put_object(path: str, data: bytes, content_type: str) -> dict:
-    resp = requests.put(f"{STORAGE_URL}/objects/{path}", headers={"X-Storage-Key": init_storage(), "Content-Type": content_type}, data=data, timeout=120)
-    resp.raise_for_status()
-    return resp.json()
-
-
-def get_object(path: str):
-    resp = requests.get(f"{STORAGE_URL}/objects/{path}", headers={"X-Storage-Key": init_storage()}, timeout=60)
-    resp.raise_for_status()
-    return resp.content, resp.headers.get("Content-Type", "application/octet-stream")
 
 
 # ---------- auth ----------
@@ -115,23 +99,64 @@ async def current_user(request: Request) -> dict:
     except jwt.InvalidTokenError:
         raise HTTPException(401, "Invalid token")
     user = await db.users.find_one({"id": payload["sub"]}, {"_id": 0, "password_hash": 0})
-    # Only the single admin account set by ADMIN_EMAIL / ADMIN_PASSWORD can use the portal.
-    if not user or user.get("role") != "admin" or user.get("email") != admin_email():
+    if not user:
         raise HTTPException(401, "User not found")
+    act_as = request.headers.get("X-Act-As-Manufacturer")
+    if act_as and user["role"] == "admin":
+        m = await db.users.find_one({"id": act_as, "role": "manufacturer"}, {"_id": 0, "password_hash": 0})
+        if not m:
+            raise HTTPException(404, "Manufacturer not found")
+        await db.audit.insert_one({"at": now_iso(), "admin_id": user["id"], "act_as": act_as, "path": request.url.path, "method": request.method})
+        return {**m, "acting_admin": user["name"]}
     return user
 
 
-# Every portal route is admin-only now; kept as an alias so routes read clearly.
-admin_only = current_user
+async def admin_only(user=Depends(current_user)):
+    if user["role"] != "admin":
+        raise HTTPException(403, "Admin only")
+    return user
 
 
-def admin_email() -> str:
-    return os.environ["ADMIN_EMAIL"].strip().lower()
+async def staff_only(user=Depends(current_user)):
+    if user["role"] not in ("admin", "manufacturer"):
+        raise HTTPException(403, "Portal access only")
+    return user
 
 
 class LoginIn(BaseModel):
     email: str
     password: str
+    # The portal login names a role; the shop's log-in leaves it out and accepts any account
+    role: Optional[str] = None
+
+
+def check_password(p: str):
+    if len(p) < 8 or not re.search(r"\d", p):
+        raise HTTPException(422, "Use at least 8 characters, including a number.")
+
+
+def auth_response(user: dict) -> dict:
+    user = {k: v for k, v in user.items() if k not in ("_id", "password_hash")}
+    return {"token": make_token(user), "user": user}
+
+
+class RegisterIn(BaseModel):
+    name: str = Field(min_length=2, max_length=100)
+    email: str = Field(max_length=200)
+    password: str = Field(max_length=200)
+
+
+@api.post("/auth/register")
+async def register(body: RegisterIn):
+    email = body.email.strip().lower()
+    if not re.fullmatch(r"[^@\s]+@[^@\s]+\.[^@\s]+", email):
+        raise HTTPException(422, "Enter a valid email address")
+    check_password(body.password)
+    if await db.users.find_one({"email": email}):
+        raise HTTPException(409, "This email already has an account. Log in instead.")
+    user = {"id": str(uuid.uuid4()), "email": email, "name": body.name.strip(), "role": "customer", "password_hash": hash_password(body.password), "created_at": now_iso()}
+    await db.users.insert_one(user)
+    return auth_response(user)
 
 
 @api.post("/auth/login")
@@ -142,13 +167,118 @@ async def login(body: LoginIn, request: Request):
     if att and att.get("count", 0) >= 5 and att.get("locked_until", "") > now_iso():
         raise HTTPException(429, "Too many attempts. Try again in 15 minutes.")
     user = await db.users.find_one({"email": email}, NO_ID)
-    if email != admin_email() or not user or user.get("role") != "admin" or not verify_password(body.password, user["password_hash"]):
+    if not user or not user.get("password_hash") or not verify_password(body.password, user["password_hash"]) or (body.role and body.role != "customer" and user["role"] != body.role):
         count = (att or {}).get("count", 0) + 1
         await db.login_attempts.update_one({"identifier": ident}, {"$set": {"count": count, "locked_until": (datetime.now(timezone.utc) + timedelta(minutes=15)).isoformat()}}, upsert=True)
         raise HTTPException(401, "Invalid email or password")
     await db.login_attempts.delete_one({"identifier": ident})
-    user.pop("password_hash")
-    return {"token": make_token(user), "user": user}
+    return auth_response(user)
+
+
+class GoogleIn(BaseModel):
+    access_token: str = Field(min_length=10, max_length=4096)
+
+
+@api.post("/auth/google")
+async def google_login(body: GoogleIn):
+    client_id = os.environ.get("GOOGLE_CLIENT_ID", "").strip()
+    if not client_id:
+        raise HTTPException(503, "Google sign-in isn't set up yet")
+    headers = {"Authorization": f"Bearer {body.access_token}"}
+    async with httpx.AsyncClient(timeout=10) as c:
+        info = await c.get("https://oauth2.googleapis.com/tokeninfo", params={"access_token": body.access_token})
+        profile = await c.get("https://www.googleapis.com/oauth2/v3/userinfo", headers=headers)
+    t = info.json() if info.status_code == 200 else {}
+    # The token must have been issued to our own client id, otherwise any site's Google token would work here
+    if t.get("aud") != client_id or str(t.get("email_verified")).lower() != "true" or not t.get("email"):
+        raise HTTPException(401, "Google sign-in failed. Please try again.")
+    email = t["email"].strip().lower()
+    user = await db.users.find_one({"email": email}, NO_ID)
+    created = not user
+    if created:
+        name = (profile.json().get("name") if profile.status_code == 200 else "") or email.split("@")[0]
+        user = {"id": str(uuid.uuid4()), "email": email, "name": name[:100], "role": "customer", "password_hash": None, "google": True, "created_at": now_iso()}
+        await db.users.insert_one(user)
+    return {**auth_response(user), "created": created}
+
+
+# ---------- password reset ----------
+RESET_TTL = timedelta(minutes=30)
+
+
+def frontend_url() -> str:
+    url = os.environ.get("FRONTEND_URL", "").strip()
+    if not url:
+        origins = [o.strip() for o in os.environ.get("CORS_ORIGINS", "").split(",") if o.strip() and o.strip() != "*"]
+        url = origins[0] if origins else ""
+    return url.rstrip("/")
+
+
+def send_reset_email(to: str, name: str, link: str):
+    host = os.environ.get("SMTP_HOST", "").strip()
+    if not host:
+        logger.warning("SMTP_HOST is not set, so the password reset email was not sent")
+        return
+    msg = EmailMessage()
+    msg["Subject"] = "Reset your Ancient Origin password"
+    msg["From"] = os.environ.get("MAIL_FROM") or os.environ.get("SMTP_USER", "")
+    msg["To"] = to
+    msg.set_content(f"Namaste {name},\n\nUse this link to choose a new password. It works once and expires in 30 minutes:\n\n{link}\n\nIf you didn't ask for this, you can ignore this email.\n\nAncient Origin")
+    port = int(os.environ.get("SMTP_PORT", "587"))
+    with (smtplib.SMTP_SSL(host, port, timeout=20) if port == 465 else smtplib.SMTP(host, port, timeout=20)) as s:
+        if port != 465:
+            s.starttls()
+        if os.environ.get("SMTP_USER"):
+            s.login(os.environ["SMTP_USER"], os.environ.get("SMTP_PASSWORD", ""))
+        s.send_message(msg)
+
+
+def token_hash(raw: str) -> str:
+    return hashlib.sha256(raw.encode()).hexdigest()
+
+
+class ForgotIn(BaseModel):
+    email: str = Field(max_length=200)
+
+
+@api.post("/auth/forgot")
+async def forgot_password(body: ForgotIn):
+    email = body.email.strip().lower()
+    user = await db.users.find_one({"email": email}, NO_ID)
+    hour_ago = (datetime.now(timezone.utc) - timedelta(hours=1)).isoformat()
+    # Same answer whether or not the account exists, so this can't be used to discover who has an account
+    if user and await db.password_resets.count_documents({"user_id": user["id"], "created_at": {"$gte": hour_ago}}) < 3:
+        raw = secrets.token_urlsafe(32)
+        await db.password_resets.insert_one({"token_hash": token_hash(raw), "user_id": user["id"], "created_at": now_iso(),
+                                             "expires_at": (datetime.now(timezone.utc) + RESET_TTL).isoformat(), "used": False})
+        base = frontend_url()
+        if base:
+            try:
+                await asyncio.to_thread(send_reset_email, email, user["name"], f"{base}/reset-password?token={raw}")
+            except Exception as e:
+                logger.error(f"reset email failed: {e}")
+        else:
+            logger.warning("FRONTEND_URL is not set, so the password reset email was not sent")
+    return {"ok": True}
+
+
+class ResetIn(BaseModel):
+    token: str = Field(min_length=10, max_length=200)
+    password: str = Field(max_length=200)
+
+
+@api.post("/auth/reset")
+async def reset_password(body: ResetIn):
+    check_password(body.password)
+    rec = await db.password_resets.find_one({"token_hash": token_hash(body.token), "used": False}, NO_ID)
+    if not rec or rec["expires_at"] < now_iso():
+        raise HTTPException(400, "This reset link is invalid or has expired. Please request a new one.")
+    await db.password_resets.update_one({"token_hash": rec["token_hash"]}, {"$set": {"used": True}})
+    await db.users.update_one({"id": rec["user_id"]}, {"$set": {"password_hash": hash_password(body.password)}})
+    user = await db.users.find_one({"id": rec["user_id"]}, NO_ID)
+    if not user:
+        raise HTTPException(400, "This reset link is invalid or has expired. Please request a new one.")
+    return auth_response(user)
 
 
 @api.get("/auth/me")
@@ -156,82 +286,73 @@ async def me(user=Depends(current_user)):
     return user
 
 
-# ---------- crafts ----------
-CRAFT_SLUGS = ["saree", "handloom", "leather", "jacket", "blue-pottery"]
-CATEGORY_PATTERN = "^(" + "|".join(CRAFT_SLUGS + ["apparel"]) + ")$"
-# Default story for each craft. The admin can edit any of these fields; edits are stored in db.categories.
-CRAFTS = [
-    {"slug": "saree", "name": "Sarees", "tagline": "Six yards of a living tradition",
-     "region": "Varanasi, Kanchipuram, Mysore, Paithan",
-     "intro": "Handwoven silk sarees from India's great weaving towns, each carrying the motifs and techniques of the place it was born.",
-     "steps": ["Silk is reeled, twisted and dyed by hand", "The design is set on the loom, often with punched cards for the jacquard", "Weavers work the body, border and pallu, sometimes for weeks", "The finished saree is washed, inspected and folded"],
-     "motifs": "Temple borders of Kanchipuram, the woven peacocks of Paithan, the gold brocade butis of Banaras.",
-     "care": "Dry clean the first few times. Store folded in muslin and refold every few months so the zari does not crease."},
-    {"slug": "handloom", "name": "Handlooms", "tagline": "Cloth woven one thread at a time",
-     "region": "Pochampally, Odisha, Gujarat, Assam",
-     "intro": "Ikat, khadi and handwoven cottons and silks for stoles, dupattas and the home, made on looms worked by hand and foot.",
-     "steps": ["Yarn is hand-spun or sourced from local mills", "For ikat, threads are tied and dyed before weaving so the pattern is in the yarn", "The warp is set on a pit or frame loom", "Each row is woven by hand, leaving the slight irregularity that marks real handloom"],
-     "motifs": "The blurred diamonds and parrots of ikat, the plain dignity of khadi, the golden muga silk of Assam.",
-     "care": "Hand wash cold with mild soap and dry in the shade. Natural dyes soften with each wash."},
-    {"slug": "leather", "name": "Leather goods", "tagline": "Stitched, tooled and made to last",
-     "region": "Kolhapur, Jaipur, Jodhpur, Punjab",
-     "intro": "Kolhapuri chappals, mojaris, juttis and leather bags, cut, stitched and finished by hand.",
-     "steps": ["Hides are tanned, often with vegetable tannins", "Pieces are cut by hand from paper patterns", "Soles and uppers are hand-stitched with leather thread", "Embroidery, braiding or punched patterns are added and the piece is polished"],
-     "motifs": "The braided toe strap of the Kolhapuri, the zari and thread embroidery of Rajasthani mojaris, the curled toe of the Punjabi jutti.",
-     "care": "Keep dry, wipe with a soft cloth and condition the leather now and then. New footwear softens to the foot within a few wears."},
-    {"slug": "jacket", "name": "Jackets", "tagline": "Heritage, tailored",
-     "region": "Across India; kantha from Bengal",
-     "intro": "Nehru and bandhgala jackets, kantha-stitched layers and jackets cut from handwoven ikat and khadi.",
-     "steps": ["Handwoven or hand-printed fabric is chosen", "For kantha, layers are joined with fine running stitches by hand", "The jacket is cut and tailored to a classic Indian silhouette", "Buttons, lining and finishing are added by hand"],
-     "motifs": "The mandarin collar of the bandhgala, the rippling running stitch of kantha, the woven geometry of ikat.",
-     "care": "Dry clean or hand wash cold depending on the fabric. Hang on a broad hanger to keep the shoulders."},
-    {"slug": "blue-pottery", "name": "Blue pottery", "tagline": "The blue of Jaipur",
-     "region": "Jaipur",
-     "intro": "Jaipur's blue pottery: tableware, tiles and vases hand-painted in cobalt and turquoise.",
-     "steps": ["A paste of quartz powder, glass and gum is pressed into moulds", "Pieces are dried and smoothed by hand", "Designs are painted freehand with cobalt and copper oxides", "A clear glaze is applied and the piece is fired at a low temperature"],
-     "motifs": "Persian and Mughal florals, birds and arabesques in cobalt blue and turquoise.",
-     "care": "Wash gently by hand. Avoid sudden heat; blue pottery is for serving and display, not the oven or microwave."},
-]
-STORY_FIELDS = ["name", "tagline", "region", "intro", "steps", "motifs", "care", "hero_image"]
+# ---------- first-run setup ----------
+# Until someone claims the store there is no admin at all, so the portal offers to create one.
+# The moment an admin exists this closes for good: it is the only unauthenticated way in.
+class SetupIn(BaseModel):
+    name: str = Field(min_length=2, max_length=100)
+    email: str = Field(max_length=200)
+    password: str = Field(max_length=200)
 
 
-async def get_crafts():
-    saved = {c["slug"]: c async for c in db.categories.find({}, NO_ID)}
-    return [{**c, "hero_image": "", **saved.get(c["slug"], {})} for c in CRAFTS]
+async def setup_open() -> bool:
+    return await db.users.count_documents({"role": "admin"}) == 0
 
 
-@api.get("/categories")
-async def list_categories():
-    return await get_crafts()
+@api.get("/portal/setup")
+async def setup_state():
+    return {"needed": await setup_open()}
 
 
-@api.get("/categories/{slug}")
-async def get_category(slug: str):
-    c = next((c for c in await get_crafts() if c["slug"] == slug), None)
-    if not c:
-        raise HTTPException(404, "Not found")
-    return c
+@api.post("/portal/setup")
+async def create_first_admin(body: SetupIn):
+    if not await setup_open():
+        raise HTTPException(409, "This store already has an admin. Log in instead.")
+    email = body.email.strip().lower()
+    if not re.fullmatch(r"[^@\s]+@[^@\s]+\.[^@\s]+", email):
+        raise HTTPException(422, "Enter a valid email address")
+    check_password(body.password)
+    # A shopper may already own this address; claiming the store promotes that same account
+    existing = await db.users.find_one({"email": email})
+    user = {"id": existing["id"] if existing else str(uuid.uuid4()), "email": email, "name": body.name.strip(),
+            "role": "admin", "password_hash": hash_password(body.password), "created_at": now_iso()}
+    await db.users.replace_one({"email": email}, user, upsert=True)
+    logger.info("store claimed by its first admin")
+    return auth_response(user)
 
 
-class CategoryPatch(BaseModel):
-    name: Optional[str] = None
-    tagline: Optional[str] = None
-    region: Optional[str] = None
-    intro: Optional[str] = None
-    steps: Optional[List[str]] = None
-    motifs: Optional[str] = None
-    care: Optional[str] = None
-    hero_image: Optional[str] = None
+# ---------- uploads ----------
+# Stored in Mongo, not on disk: the app's filesystem is wiped on every restart/redeploy,
+# which is what left already-saved products showing a blank image.
+CONTENT_TYPES = {".jpg": "image/jpeg", ".jpeg": "image/jpeg", ".png": "image/png", ".webp": "image/webp", ".gif": "image/gif"}
 
 
-@api.patch("/admin/categories/{slug}")
-async def update_category(slug: str, body: CategoryPatch, _=Depends(admin_only)):
-    if slug not in CRAFT_SLUGS:
-        raise HTTPException(404, "Not found")
-    data = body.model_dump(exclude_none=True)
-    if data:
-        await db.categories.update_one({"slug": slug}, {"$set": {**data, "slug": slug}}, upsert=True)
-    return await get_category(slug)
+@api.post("/upload")
+async def upload_image(file: UploadFile = File(...), _=Depends(staff_only)):
+    ext = Path(file.filename or "").suffix.lower()
+    if ext not in ALLOWED_EXT:
+        raise HTTPException(400, f"File type {ext} not allowed. Use jpg, png, webp or gif.")
+    data = await file.read()
+    if not data:
+        raise HTTPException(400, "That file is empty.")
+    if len(data) > MAX_SIZE:
+        raise HTTPException(400, "File too large. Max 5 MB.")
+    name = f"{uuid.uuid4().hex}{ext}"
+    await db.uploads.insert_one({"name": name, "data": data, "content_type": CONTENT_TYPES[ext], "at": now_iso()})
+    return {"url": f"/api/uploads/{name}"}
+
+
+@api.get("/uploads/{name}")
+async def serve_upload(name: str):
+    doc = await db.uploads.find_one({"name": name})
+    if doc:
+        return Response(content=doc["data"], media_type=doc.get("content_type", "application/octet-stream"),
+                        headers={"Cache-Control": "public, max-age=31536000, immutable"})
+    # Anything uploaded before images moved into Mongo may still be on disk
+    path = UPLOAD_DIR / name
+    if path.is_file() and path.parent == UPLOAD_DIR:
+        return FileResponse(path)
+    raise HTTPException(404, "File not found")
 
 
 # ---------- products ----------
@@ -239,10 +360,7 @@ class ProductIn(BaseModel):
     name: str = Field(min_length=2, max_length=120)
     description: str = ""
     origin: str = ""
-    category: str = Field("saree", pattern=CATEGORY_PATTERN)
-    materials: str = ""
-    size: str = ""
-    care: str = ""
+    category: str = Field("saree", pattern="^(saree|apparel)$")
     price: float = Field(gt=0)
     sale_price: Optional[float] = Field(None, gt=0)
     image_url: str = ""
@@ -254,10 +372,7 @@ class ProductPatch(BaseModel):
     name: Optional[str] = None
     description: Optional[str] = None
     origin: Optional[str] = None
-    category: Optional[str] = Field(None, pattern=CATEGORY_PATTERN)
-    materials: Optional[str] = None
-    size: Optional[str] = None
-    care: Optional[str] = None
+    category: Optional[str] = None
     price: Optional[float] = None
     sale_price: Optional[float] = None
     clear_sale: Optional[bool] = None
@@ -270,13 +385,30 @@ def fresh_cutoff():
     return (datetime.now(timezone.utc) - timedelta(days=30)).isoformat()
 
 
+# Anything the admin hasn't held back (pending) or turned down (rejected) is live; older items may lack a status or category
+LIVE = {"status": {"$nin": ["pending", "rejected"]}}
+
+
+DEFAULT_ORIGINS = ["Banaras", "Bishnupur", "Chanderi", "Kanchipuram", "Kerala", "Mysore", "Paithan", "Pochampally"]
+
+
+def clean_origin(o) -> str:
+    # " mysore " and "MYSORE" are the same region
+    return " ".join(str(o or "").split()).title()
+
+
+def check_saree_origin(category: str, origin: str):
+    if category != "apparel" and not origin:
+        raise HTTPException(422, "Choose a region for this saree, or add a new one")
+
+
 @api.get("/products")
-async def list_products(section: str = "all", origin: str = "", sort: str = "newest", category: str = ""):
-    q = {"status": "approved"}
+async def list_products(section: str = "all", origin: str = "", sort: str = "newest"):
+    q = dict(LIVE)
     if section == "other":
         q["category"] = "apparel"
     else:
-        q["category"] = category if category in CRAFT_SLUGS else {"$in": CRAFT_SLUGS}
+        q["category"] = {"$ne": "apparel"}
         if section == "fresh":
             q["in_stock"] = True
             q["$or"] = [{"is_new": True}, {"created_at": {"$gte": fresh_cutoff()}}]
@@ -285,94 +417,145 @@ async def list_products(section: str = "all", origin: str = "", sort: str = "new
             q["in_stock"] = True
         elif section == "out":
             q["in_stock"] = False
-    if origin:
-        q["origin"] = origin
+    if origin.strip():
+        q["origin"] = {"$regex": rf"^\s*{re.escape(origin.strip())}\s*$", "$options": "i"}
     items = await db.products.find(q, NO_ID).to_list(1000)
-    eff = lambda p: p.get("sale_price") or p["price"]
+    eff = lambda p: p.get("sale_price") or p.get("price") or 0
     if sort == "price_desc":
         items.sort(key=eff, reverse=True)
     elif sort == "price_asc":
         items.sort(key=eff)
     else:
-        items.sort(key=lambda p: p["created_at"], reverse=True)
+        items.sort(key=lambda p: p.get("created_at") or "", reverse=True)
     return items
 
 
 @api.get("/origins")
-async def origins(category: str = ""):
-    cat = category if category in CRAFT_SLUGS else {"$in": CRAFT_SLUGS}
-    return sorted([o for o in await db.products.distinct("origin", {"status": "approved", "category": cat}) if o])
+async def origins():
+    found = await db.products.distinct("origin", {**LIVE, "category": {"$ne": "apparel"}})
+    return sorted({clean_origin(o) for o in found if clean_origin(o)})
+
+
+@api.get("/portal/origins")
+async def portal_origins(_=Depends(staff_only)):
+    # Every region in use plus the usual weaving towns, for the product form's region picker
+    found = await db.products.distinct("origin", {"category": {"$ne": "apparel"}})
+    return sorted({clean_origin(o) for o in [*found, *DEFAULT_ORIGINS] if clean_origin(o)})
 
 
 @api.get("/products/{pid}")
 async def get_product(pid: str):
-    p = await db.products.find_one({"id": pid, "status": "approved"}, NO_ID)
+    p = await db.products.find_one({"id": pid, **LIVE}, NO_ID)
     if not p:
         raise HTTPException(404, "Not found")
     return p
 
 
 @api.get("/portal/products")
-async def portal_products(_=Depends(admin_only)):
-    return await db.products.find({}, NO_ID).sort("created_at", -1).to_list(1000)
+async def portal_products(user=Depends(staff_only)):
+    q = {} if user["role"] == "admin" else {"created_by": user["id"]}
+    return await db.products.find(q, NO_ID).sort("created_at", -1).to_list(1000)
 
 
 @api.post("/portal/products")
-async def create_product(body: ProductIn, user=Depends(admin_only)):
+async def create_product(body: ProductIn, user=Depends(staff_only)):
     doc = body.model_dump()
-    doc.update({"id": str(uuid.uuid4()), "created_at": now_iso(), "created_by": user["id"], "created_by_name": user["name"], "status": "approved"})
+    doc["origin"] = clean_origin(doc["origin"]) if doc["category"] != "apparel" else ""
+    check_saree_origin(doc["category"], doc["origin"])
+    doc.update({
+        "id": str(uuid.uuid4()), "created_at": now_iso(), "created_by": user["id"], "created_by_name": user["name"],
+        "status": "approved" if user["role"] == "admin" else "pending",
+    })
     await db.products.insert_one(doc)
     doc.pop("_id", None)
     return doc
 
 
 @api.patch("/portal/products/{pid}")
-async def update_product(pid: str, body: ProductPatch, _=Depends(admin_only)):
+async def update_product(pid: str, body: ProductPatch, user=Depends(staff_only)):
     p = await db.products.find_one({"id": pid}, NO_ID)
     if not p:
         raise HTTPException(404, "Not found")
     data = body.model_dump(exclude_none=True)
     if data.get("price") is not None and data["price"] <= 0:
         raise HTTPException(400, "Price must be positive")
+    if user["role"] != "admin":
+        if p["created_by"] != user["id"]:
+            raise HTTPException(403, "Not your item")
+        data = {k: v for k, v in data.items() if k == "in_stock"}
     if data.pop("clear_sale", None):
         data["sale_price"] = None
-    # Items a manufacturer once submitted are published when the admin edits them.
-    if p.get("status") != "approved":
-        data["status"] = "approved"
+    if "category" in data and data["category"] not in ("saree", "apparel"):
+        raise HTTPException(422, "Category must be saree or apparel")
+    if "origin" in data:
+        data["origin"] = clean_origin(data["origin"])
+    if "origin" in data or "category" in data:
+        category = data.get("category", p.get("category", "saree"))
+        if category == "apparel":
+            data["origin"] = ""
+        else:
+            check_saree_origin(category, data.get("origin", clean_origin(p.get("origin"))))
     if data:
         await db.products.update_one({"id": pid}, {"$set": data})
     return await db.products.find_one({"id": pid}, NO_ID)
 
 
 @api.delete("/portal/products/{pid}")
-async def delete_product(pid: str, _=Depends(admin_only)):
-    r = await db.products.delete_one({"id": pid})
-    if not r.deleted_count:
+async def delete_product(pid: str, user=Depends(staff_only)):
+    p = await db.products.find_one({"id": pid}, NO_ID)
+    if not p:
         raise HTTPException(404, "Not found")
-    return {"deleted": True}
+    if user["role"] == "admin":
+        await db.products.delete_one({"id": pid})
+        return {"deleted": True}
+    if p["created_by"] != user["id"]:
+        raise HTTPException(403, "Not your item")
+    await db.products.update_one({"id": pid}, {"$set": {"in_stock": False}})
+    return {"deleted": False, "in_stock": False}
 
 
-# ---------- uploads ----------
-@api.post("/upload")
-async def upload(file: UploadFile = File(...), user=Depends(admin_only)):
-    if not (file.content_type or "").startswith("image/"):
-        raise HTTPException(400, "Only images allowed")
-    data = await file.read()
-    if len(data) > 8 * 1024 * 1024:
-        raise HTTPException(400, "Image too large (max 8MB)")
-    ext = file.filename.rsplit(".", 1)[-1].lower() if "." in file.filename else "jpg"
-    result = await asyncio.to_thread(put_object, f"{APP_NAME}/uploads/{user['id']}/{uuid.uuid4()}.{ext}", data, file.content_type)
-    await db.files.insert_one({"id": str(uuid.uuid4()), "storage_path": result["path"], "content_type": file.content_type, "is_deleted": False, "created_at": now_iso()})
-    return {"url": f"/api/files/{result['path']}"}
+class ApproveIn(BaseModel):
+    approve: bool
 
 
-@api.get("/files/{path:path}")
-async def serve_file(path: str):
-    rec = await db.files.find_one({"storage_path": path, "is_deleted": False}, NO_ID)
-    if not rec:
-        raise HTTPException(404, "File not found")
-    data, ct = await asyncio.to_thread(get_object, path)
-    return Response(content=data, media_type=rec.get("content_type", ct), headers={"Cache-Control": "public, max-age=86400"})
+@api.post("/admin/products/{pid}/approve")
+async def approve_product(pid: str, body: ApproveIn, _=Depends(admin_only)):
+    r = await db.products.update_one({"id": pid}, {"$set": {"status": "approved" if body.approve else "rejected", "created_at": now_iso()}})
+    if not r.matched_count:
+        raise HTTPException(404, "Not found")
+    return {"ok": True}
+
+
+# ---------- manufacturers ----------
+class ManufacturerIn(BaseModel):
+    name: str
+    email: str
+    password: str = Field(min_length=6)
+    region: str = ""
+
+
+@api.get("/admin/manufacturers")
+async def list_manufacturers(_=Depends(admin_only)):
+    return await db.users.find({"role": "manufacturer"}, {"_id": 0, "password_hash": 0}).to_list(500)
+
+
+@api.post("/admin/manufacturers")
+async def create_manufacturer(body: ManufacturerIn, _=Depends(admin_only)):
+    email = body.email.strip().lower()
+    if await db.users.find_one({"email": email}):
+        raise HTTPException(400, "Email already exists")
+    doc = {"id": str(uuid.uuid4()), "email": email, "name": body.name, "region": body.region, "role": "manufacturer", "password_hash": hash_password(body.password), "created_at": now_iso()}
+    await db.users.insert_one(doc)
+    return {k: v for k, v in doc.items() if k not in ("_id", "password_hash")}
+
+
+@api.delete("/admin/manufacturers/{uid}")
+async def delete_manufacturer(uid: str, user=Depends(admin_only)):
+    await db.users.delete_one({"id": uid, "role": "manufacturer"})
+    entry = tl("admin", user["name"], "Unassigned", "Manufacturer removed - order needs reassignment", True)
+    await db.orders.update_many({"manufacturer_id": uid, "status": {"$nin": ["Delivered", "Cancelled"]}},
+                                {"$set": {"manufacturer_id": None, "manufacturer_name": None, "status": "Placed", "unread_admin": True}, "$push": {"timeline": entry}})
+    return {"ok": True}
 
 
 # ---------- orders ----------
@@ -399,34 +582,27 @@ async def place_order(body: OrderIn):
         raise HTTPException(400, "Cart is empty")
     items, total = [], 0
     for it in body.items:
-        p = await db.products.find_one({"id": it.product_id, "status": "approved"}, NO_ID)
+        p = await db.products.find_one({"id": it.product_id, **LIVE}, NO_ID)
         if not p or not p.get("in_stock"):
             raise HTTPException(400, f"Item unavailable: {p['name'] if p else it.product_id}")
         price = p.get("sale_price") or p["price"]
         items.append({"product_id": p["id"], "name": p["name"], "price": price, "qty": it.qty, "image_url": p.get("image_url", ""), "origin": p.get("origin", "")})
         total += price * it.qty
+    online = get_rzp()[0] is not None
     rzp, rzp_id = get_rzp()
-    online = rzp is not None
     order = {
         "id": str(uuid.uuid4()), "order_number": f"AO-{random.randint(100000, 999999)}", "created_at": now_iso(),
         "customer": {"name": body.name, "phone": body.phone, "email": body.email, "address": body.address},
         "items": items, "total": total, "status": "Awaiting payment" if online else "Placed",
         "public_status": "Awaiting payment" if online else "Placed",
         "payment_status": "pending" if online else "pay_later",
+        "manufacturer_id": None, "manufacturer_name": None,
         "timeline": [] if online else [tl("customer", body.name, "Placed", "Order placed - payment on confirmation", True)],
-        "unread_admin": not online,
+        "unread_admin": not online, "unread_manufacturer": False,
     }
     res = {"order_id": order["id"], "order_number": order["order_number"], "total": total, "payment": "razorpay" if online else "pay_later"}
     if online:
-        try:
-            ro = await asyncio.to_thread(rzp.order.create, {"amount": int(round(total * 100)), "currency": "INR", "receipt": order["order_number"], "payment_capture": 1})
-        except Exception as e:
-            # An uncaught error here becomes a bare 500 without CORS headers, which the browser reports as "Network Error".
-            logger.exception("Razorpay order creation failed")
-            msg = "Online payment is unavailable right now. Please try again shortly."
-            if isinstance(e, razorpay.errors.BadRequestError) and "auth" in str(e).lower():
-                msg = "Online payment is misconfigured (Razorpay rejected the store's API keys)."
-            raise HTTPException(502, msg)
+        ro = await asyncio.to_thread(rzp.order.create, {"amount": int(round(total * 100)), "currency": "INR", "receipt": order["order_number"], "payment_capture": 1})
         order["razorpay_order_id"] = ro["id"]
         res.update({"razorpay_order_id": ro["id"], "key_id": rzp_id, "amount": ro["amount"]})
     await db.orders.insert_one(order)
@@ -460,43 +636,62 @@ async def verify_payment(body: VerifyIn):
         rzp.utility.verify_payment_signature({"razorpay_order_id": body.razorpay_order_id, "razorpay_payment_id": body.razorpay_payment_id, "razorpay_signature": body.razorpay_signature})
     except razorpay.errors.SignatureVerificationError:
         raise HTTPException(400, "Payment verification failed")
-    except Exception:
-        logger.exception("Razorpay signature check failed")
-        raise HTTPException(502, "Could not verify the payment. If money was taken, contact us with your order number.")
     entry = tl("customer", o["customer"]["name"], "Placed", f"Paid online via Razorpay ({body.razorpay_payment_id})", True)
     await db.orders.update_one({"id": o["id"]}, {"$set": {"payment_status": "paid", "razorpay_payment_id": body.razorpay_payment_id, "status": "Placed", "public_status": "Placed", "unread_admin": True}, "$push": {"timeline": entry}})
     return {"order_number": o["order_number"], "total": o["total"]}
 
 
-async def get_order_for(oid: str) -> dict:
+async def get_order_for(oid: str, user: dict) -> dict:
     o = await db.orders.find_one({"id": oid}, NO_ID)
-    if not o:
+    if not o or (user["role"] == "manufacturer" and o.get("manufacturer_id") != user["id"]):
         raise HTTPException(404, "Order not found")
     return o
 
 
 @api.get("/orders")
-async def list_orders(_=Depends(admin_only)):
-    return await db.orders.find(dict(PAID_FILTER), NO_ID).sort("created_at", -1).to_list(1000)
+async def list_orders(user=Depends(staff_only)):
+    q = dict(PAID_FILTER) if user["role"] == "admin" else {"manufacturer_id": user["id"]}
+    return await db.orders.find(q, NO_ID).sort("created_at", -1).to_list(1000)
 
 
 @api.get("/activity")
-async def activity(_=Depends(admin_only)):
-    pipe = [{"$match": dict(PAID_FILTER)}, {"$unwind": "$timeline"}, {"$sort": {"timeline.at": -1}}, {"$limit": 15},
+async def activity(user=Depends(staff_only)):
+    match = dict(PAID_FILTER) if user["role"] == "admin" else {"manufacturer_id": user["id"]}
+    pipe = [{"$match": match}, {"$unwind": "$timeline"}, {"$sort": {"timeline.at": -1}}, {"$limit": 15},
             {"$project": {"_id": 0, "order_id": "$id", "order_number": 1, "entry": "$timeline"}}]
     return await db.orders.aggregate(pipe).to_list(15)
 
 
 @api.get("/orders/unread")
-async def unread(_=Depends(admin_only)):
-    return {"count": await db.orders.count_documents({"unread_admin": True})}
+async def unread(user=Depends(staff_only)):
+    if user["role"] == "admin":
+        n = await db.orders.count_documents({"unread_admin": True})
+    else:
+        n = await db.orders.count_documents({"manufacturer_id": user["id"], "unread_manufacturer": True})
+    return {"count": n}
 
 
 @api.post("/orders/{oid}/read")
-async def mark_read(oid: str, _=Depends(admin_only)):
-    await get_order_for(oid)
-    await db.orders.update_one({"id": oid}, {"$set": {"unread_admin": False}})
+async def mark_read(oid: str, user=Depends(staff_only)):
+    await get_order_for(oid, user)
+    await db.orders.update_one({"id": oid}, {"$set": {"unread_admin" if user["role"] == "admin" else "unread_manufacturer": False}})
     return {"ok": True}
+
+
+class AssignIn(BaseModel):
+    manufacturer_id: str
+    note: str = ""
+
+
+@api.post("/orders/{oid}/assign")
+async def assign_order(oid: str, body: AssignIn, user=Depends(admin_only)):
+    await get_order_for(oid, user)
+    m = await db.users.find_one({"id": body.manufacturer_id, "role": "manufacturer"}, NO_ID)
+    if not m:
+        raise HTTPException(404, "Manufacturer not found")
+    entry = tl("admin", user["name"], "Assigned", body.note or f"Assigned to {m['name']}", True)
+    await db.orders.update_one({"id": oid}, {"$set": {"manufacturer_id": m["id"], "manufacturer_name": m["name"], "status": "Assigned", "unread_manufacturer": True}, "$push": {"timeline": entry}})
+    return await db.orders.find_one({"id": oid}, NO_ID)
 
 
 class UpdateIn(BaseModel):
@@ -505,12 +700,40 @@ class UpdateIn(BaseModel):
 
 
 @api.post("/orders/{oid}/updates")
-async def post_update(oid: str, body: UpdateIn, user=Depends(admin_only)):
-    await get_order_for(oid)
-    if body.status not in ORDER_STATUSES:
+async def post_update(oid: str, body: UpdateIn, user=Depends(staff_only)):
+    o = await get_order_for(oid, user)
+    is_admin = user["role"] == "admin"
+    allowed = ORDER_STATUSES if is_admin else MFR_STATUSES
+    if body.status not in allowed:
         raise HTTPException(400, "Invalid status")
-    entry = tl("admin", user["name"], body.status, body.note, confirmed=True)
-    await db.orders.update_one({"id": oid}, {"$set": {"status": body.status, "public_status": body.status}, "$push": {"timeline": entry}})
+    if not is_admin and (o["status"] == "Assigned") != (body.status in ("Accepted", "Declined")):
+        raise HTTPException(400, "Accept or decline the order first" if o["status"] == "Assigned" else "Order already responded")
+    entry = tl(user["role"], user["name"], body.status, body.note, confirmed=is_admin)
+    upd = {"status": body.status}
+    if is_admin:
+        upd["public_status"] = body.status
+        upd["unread_manufacturer"] = bool(o.get("manufacturer_id"))
+    else:
+        upd["unread_admin"] = True
+    if not is_admin and body.status == "Declined":
+        upd.update({"manufacturer_id": None, "manufacturer_name": None, "status": "Declined"})
+    await db.orders.update_one({"id": oid}, {"$set": upd, "$push": {"timeline": entry}})
+    return await db.orders.find_one({"id": oid}, NO_ID)
+
+
+@api.post("/orders/{oid}/confirm/{eid}")
+async def confirm_update(oid: str, eid: str, user=Depends(admin_only)):
+    o = await get_order_for(oid, user)
+    idx = next((i for i, e in enumerate(o["timeline"]) if e["id"] == eid), None)
+    if idx is None:
+        raise HTTPException(404, "Update not found")
+    tlist = o["timeline"]
+    for e in tlist[: idx + 1]:
+        e["confirmed"] = True
+    upd = {"timeline": tlist, "unread_manufacturer": bool(o.get("manufacturer_id"))}
+    if tlist[idx]["status"] != "Declined" and not any(e["confirmed"] and e["by_role"] != "customer" for e in tlist[idx + 1:]):
+        upd["public_status"] = tlist[idx]["status"]
+    await db.orders.update_one({"id": oid}, {"$set": upd})
     return await db.orders.find_one({"id": oid}, NO_ID)
 
 
@@ -526,145 +749,55 @@ async def track(order_number: str):
 @api.get("/admin/stats")
 async def stats(_=Depends(admin_only)):
     return {
-        "new_orders": await db.orders.count_documents({**PAID_FILTER, "status": "Placed"}),
-        "out_of_stock": await db.products.count_documents({"status": "approved", "in_stock": False}),
-        "live_products": await db.products.count_documents({"status": "approved"}),
+        "new_orders": await db.orders.count_documents({"status": {"$in": ["Placed", "Declined"]}}),
+        "pending_approvals": await db.products.count_documents({"status": "pending"}),
+        "out_of_stock": await db.products.count_documents({**LIVE, "in_stock": False}),
+        "live_products": await db.products.count_documents(LIVE),
         "unread": await db.orders.count_documents({"unread_admin": True}),
     }
 
 
-# ---------- AI (ChatGPT) ----------
-AI_MODEL = "gpt-5.4-mini"
-AI_DAILY_LIMIT = 30
+# ---------- first run ----------
+# The demo catalogue and the env-seeded accounts are gone. This runs once, flagged in db.meta,
+# so the store empties itself on the next restart and never refills behind the owner's back.
+RESET_MARK = "reset_2026_10_21"
 
 
-def ai_chat(session_id: str, system: str):
-    return LlmChat(api_key=os.environ["EMERGENT_LLM_KEY"], session_id=session_id, system_message=system).with_model("openai", AI_MODEL)
-
-
-def sse(gen):
-    return StreamingResponse(gen, media_type="text/event-stream", headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no"})
-
-
-class StylistIn(BaseModel):
-    session_id: str = Field(min_length=8, max_length=64)
-    message: str = Field(min_length=1, max_length=600)
-
-
-@api.get("/ai/stylist/{session_id}")
-async def stylist_history(session_id: str):
-    return await db.ai_chats.find({"session_id": session_id}, {"_id": 0, "ip": 0}).sort("at", 1).to_list(100)
-
-
-@api.post("/ai/stylist")
-async def stylist(body: StylistIn, request: Request):
-    ip = client_ip(request)
-    since = (datetime.now(timezone.utc) - timedelta(days=1)).isoformat()
-    if await db.ai_chats.count_documents({"ip": ip, "role": "user", "at": {"$gte": since}}) >= AI_DAILY_LIMIT:
-        raise HTTPException(429, "Our stylist is resting for today. Please come back tomorrow.")
-    items = await db.products.find({"status": "approved"}, NO_ID).to_list(300)
-    catalogue = "\n".join(
-        f"- id={p['id']} | {p['name']} | {p.get('category', 'saree')} | {p.get('origin') or '-'} | Rs {p.get('sale_price') or p['price']}{' (on sale)' if p.get('sale_price') else ''} | {'in stock' if p.get('in_stock') else 'OUT OF STOCK'} | {p.get('description', '')[:140]}"
-        for p in items)
-    system = ("You are the stylist of Ancient Origin, an Indian heritage store selling sarees, handlooms, leather goods, jackets and Jaipur blue pottery. Be warm, concise (max 120 words) and elegant. "
-              "Recommend ONLY items from this catalogue, prefer in-stock items, mention name, origin and price in Rs. "
-              "When you recommend an item, add its link as [Name](/product/<id>). Politely decline unrelated topics.\nCatalogue:\n" + catalogue)
-    past = await db.ai_chats.find({"session_id": body.session_id}, NO_ID).sort("at", -1).to_list(8)
-    transcript = "\n".join(f"{m['role']}: {m['text']}" for m in reversed(past))
-    prompt = (f"Conversation so far:\n{transcript}\n\n" if transcript else "") + f"user: {body.message}"
-    await db.ai_chats.insert_one({"session_id": body.session_id, "ip": ip, "role": "user", "text": body.message, "at": now_iso()})
-
-    async def gen():
-        out = []
-        try:
-            async for ev in ai_chat(f"stylist-{body.session_id}-{uuid.uuid4()}", system).stream_message(UserMessage(text=prompt)):
-                if isinstance(ev, TextDelta):
-                    out.append(ev.content)
-                    yield f"data: {json.dumps({'t': ev.content})}\n\n"
-                elif isinstance(ev, StreamDone):
-                    break
-        except Exception as e:
-            logger.error(f"stylist error: {e}")
-            yield f"data: {json.dumps({'error': 'The stylist is unavailable right now.'})}\n\n"
-        if out:
-            await db.ai_chats.insert_one({"session_id": body.session_id, "ip": ip, "role": "assistant", "text": "".join(out), "at": now_iso()})
-        yield "data: [DONE]\n\n"
-    return sse(gen())
-
-
-class DescribeIn(BaseModel):
-    name: str = Field(min_length=2, max_length=120)
-    origin: str = ""
-    category: str = "saree"
-    notes: str = Field("", max_length=500)
-
-
-@api.post("/ai/describe")
-async def describe(body: DescribeIn, user=Depends(admin_only)):
-    system = ("You write product descriptions for Ancient Origin, a luxury Indian heritage craft store. "
-              "Write 2 short paragraphs (max 90 words total): evocative but factual, mention the craft tradition of the origin. "
-              "Do not invent certifications, prices or specific weaver names. Plain text only.")
-    prompt = f"Item: {body.name}\nType: {body.category}\nOrigin: {body.origin or 'not specified'}\nNotes: {body.notes or 'none'}"
-
-    async def gen():
-        try:
-            async for ev in ai_chat(f"describe-{user['id']}-{uuid.uuid4()}", system).stream_message(UserMessage(text=prompt)):
-                if isinstance(ev, TextDelta):
-                    yield f"data: {json.dumps({'t': ev.content})}\n\n"
-                elif isinstance(ev, StreamDone):
-                    break
-        except Exception as e:
-            logger.error(f"describe error: {e}")
-            yield f"data: {json.dumps({'error': 'AI writer is unavailable right now.'})}\n\n"
-        yield "data: [DONE]\n\n"
-    return sse(gen())
-
-
-# ---------- seed ----------
-IMG = "https://static.prod-images.emergentagent.com/jobs/55e8a073-484f-45a0-9ce0-724193ee87a9/images/"
-SEED = [
-    ("Emerald Mysore Crepe Silk", "Mysore", 18500, None, True, True, "0dce0d2fb9734988389c078574fe1290216110c699e21dbda12a7d711d19b78f.jpeg", "Pure Mysore crepe silk in deep emerald with a fine gold zari border. Light, fluid and quietly regal - woven in the tradition of the Wodeyar looms."),
-    ("Crimson Banarasi Brocade", "Banaras", 42000, 35900, False, True, "1ce0404c91c3e6df389cebfd516af16a111b0c8e44e597764487d3f14d34ea9f.jpeg", "A Banarasi katan silk in crimson, scattered with gold brocade butis and a floral jaal pallu. The bride's saree of Varanasi."),
-    ("Mustard Kanjeevaram Temple Border", "Kanchipuram", 56000, None, True, True, "dabcce0a80c1d3568f7a1a5d33fa8dc03213dd36f478d74a789b81e85f9680ce.jpeg", "Heavy mulberry silk Kanjeevaram in mustard with a contrasting magenta korvai temple border, woven with pure zari."),
-    ("Peacock Paithani", "Paithan", 48500, 41000, True, True, "2e698f8fbc956c68b5c9b055dd5534ffee4870ebaad97f0b0476791a7bc7a0c5.jpeg", "Hand-woven Paithani in peacock blue, its pallu alive with the iconic woven muniya and peacock motifs."),
-    ("Rust Baluchari Epic", "Bishnupur", 32000, None, False, False, "7a421613856a290dd64868c65af7422c5c1549d63478232c407ead17cd0b2e06.jpeg", "A Baluchari from Bishnupur in rust, its pallu narrating scenes from the epics in woven silk panels."),
-    ("Ivory Kasavu Handloom", "Kerala", 9800, 7900, False, True, "3d81d06734a58350ca14e16934c90d3957d28eb2d7d2ae266b890f973a85527f.jpeg", "Kerala kasavu in unbleached ivory with a broad gold border - the saree of Onam mornings and temple visits."),
-]
-SEED_APPAREL = [
-    ("Gopuram Line Tee - Black", 1499, "1b33af02a4859f3100ad9ead1682ec844749d4d5260fa590192d7e83b9e901d8.jpeg", "Organic cotton tee with a minimal gold line-art temple gopuram."),
-    ("Peacock Feather Tee - Maroon", 1499, "c1962fa2d9b541bfea19959be3f24d62fa974deca92280b734127f7273ab0aae.jpeg", "Organic cotton tee in maroon with an ivory peacock feather line print."),
-]
+async def one_time_reset():
+    # Claiming the marker first, atomically: startup runs once per worker, and only the worker
+    # that actually inserts it does the wiping, so a second one can't delete the fresh admin.
+    res = await db.meta.update_one({"_id": RESET_MARK}, {"$setOnInsert": {"at": now_iso()}}, upsert=True)
+    if res.upserted_id is None:
+        return
+    await db.products.delete_many({})
+    await db.users.delete_many({"role": {"$in": ["admin", "manufacturer"]}})
+    logger.info("one-time reset: catalogue emptied and staff accounts cleared")
 
 
 async def seed():
     await db.users.create_index("email", unique=True)
     await db.login_attempts.create_index("identifier")
-    await db.ai_chats.create_index([("session_id", 1), ("at", 1)])
-    email, pw = admin_email(), os.environ["ADMIN_PASSWORD"]
-    existing = await db.users.find_one({"email": email})
-    if not existing:
-        await db.users.insert_one({"id": str(uuid.uuid4()), "email": email, "name": "Admin", "role": "admin", "password_hash": hash_password(pw), "created_at": now_iso()})
-    elif not verify_password(pw, existing["password_hash"]):
-        await db.users.update_one({"email": email}, {"$set": {"password_hash": hash_password(pw)}})
-    if await db.products.count_documents({}) == 0:
-        admin = await db.users.find_one({"email": email})
-        base = {"status": "approved", "created_by": admin["id"], "created_by_name": "Admin"}
-        docs = []
-        for i, (n, o, pr, sp, new, stock, img, d) in enumerate(SEED):
-            docs.append({**base, "id": str(uuid.uuid4()), "name": n, "origin": o, "category": "saree", "price": pr, "sale_price": sp, "is_new": new, "in_stock": stock, "image_url": IMG + img, "description": d,
-                         "created_at": (datetime.now(timezone.utc) - timedelta(days=60 + i)).isoformat()})
-        for n, pr, img, d in SEED_APPAREL:
-            docs.append({**base, "id": str(uuid.uuid4()), "name": n, "origin": "", "category": "apparel", "price": pr, "sale_price": None, "is_new": False, "in_stock": True, "image_url": IMG + img, "description": d, "created_at": now_iso()})
-        await db.products.insert_many(docs)
+    await db.password_resets.create_index("token_hash")
+    await db.uploads.create_index("name", unique=True)
+    await one_time_reset()
+    # Older items may predate the status/category fields; without them they'd never reach the store
+    async for p in db.products.find({}, {"_id": 0, "id": 1, "status": 1, "category": 1, "origin": 1, "created_at": 1}):
+        fix = {}
+        if p.get("status") not in ("approved", "pending", "rejected"):
+            fix["status"] = "approved"
+        if p.get("category") not in ("saree", "apparel"):
+            fix["category"] = "saree"
+        if clean_origin(p.get("origin")) != (p.get("origin") or ""):
+            fix["origin"] = clean_origin(p.get("origin"))
+        if not p.get("created_at"):
+            fix["created_at"] = now_iso()
+        if fix:
+            await db.products.update_one({"id": p["id"]}, {"$set": fix})
 
 
 @app.on_event("startup")
 async def startup():
     await seed()
-    try:
-        init_storage()
-    except Exception as e:
-        logger.error(f"Storage init failed: {e}")
 
 
 @app.on_event("shutdown")
@@ -673,7 +806,4 @@ async def shutdown():
 
 
 app.include_router(api)
-# Browsers send Origin with no trailing slash, so "https://site.com/" or " https://site.com" would never match.
-CORS_ORIGINS = [o.strip().rstrip('/') for o in os.environ.get('CORS_ORIGINS', '*').split(',') if o.strip()] or ['*']
-logger.info("CORS allowed origins: %s", CORS_ORIGINS)
-app.add_middleware(CORSMiddleware, allow_credentials=False, allow_origins=CORS_ORIGINS, allow_methods=["*"], allow_headers=["*"])
+app.add_middleware(CORSMiddleware, allow_credentials=False, allow_origins=os.environ.get('CORS_ORIGINS', '*').split(','), allow_methods=["*"], allow_headers=["*"])

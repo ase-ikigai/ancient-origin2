@@ -1,33 +1,35 @@
-@import url('https://fonts.googleapis.com/css2?family=Bodoni+Moda:ital,opsz,wght@0,6..96,400..900;1,6..96,400..900&family=Cormorant+Garamond:ital,wght@0,400;0,500;0,600;1,400;1,500&family=Manrope:wght@300;400;500;600;700&display=swap');
+@import url('https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,400;0,500;0,600;1,400;1,500&family=Inter:wght@300;400;500;600&display=swap');
 
 @tailwind base;
 @tailwind components;
 @tailwind utilities;
 
 :root {
-    --ao-bg: #0B0907;
-    --ao-card: #14110E;
-    --ao-card-hover: #1D1915;
-    --ao-gold: #D4AF37;
-    --ao-gold-soft: #F3E5AB;
+    --ao-bg: #100F0D;
+    --ao-card: #181614;
+    --ao-card-hover: #201D1A;
+    --ao-gold: #C4A574;
+    --ao-gold-soft: #E8D5AE;
     --ao-crimson: #8B1E1E;
-    --ao-ember: #E06D3B;
-    --ao-ivory: #F5EFE6;
-    --ao-muted: #A89F91;
-    --ao-faint: #6E6558;
+    --ao-ember: #C9915F;
+    --ao-ivory: #F2EDE4;
+    --ao-muted: #A8A196;
+    --ao-faint: #6F685E;
+    --ao-line: #35312B;
+    --ao-input: #1A1816;
 }
 
 body {
     margin: 0;
     background: var(--ao-bg);
     color: var(--ao-ivory);
-    font-family: 'Manrope', sans-serif;
+    font-family: 'Inter', sans-serif;
     -webkit-font-smoothing: antialiased;
 }
 
-::selection { background: rgba(212, 175, 55, 0.35); color: #fff; }
+::selection { background: rgba(196, 165, 116, 0.35); color: #fff; }
 
-.font-display { font-family: 'Bodoni Moda', serif; font-optical-sizing: auto; letter-spacing: -0.01em; }
+.font-display { font-family: 'Cormorant Garamond', serif; font-weight: 500; letter-spacing: -0.005em; }
 .font-serif-it { font-family: 'Cormorant Garamond', serif; font-style: italic; }
 .font-serif { font-family: 'Cormorant Garamond', serif; }
 
@@ -43,7 +45,7 @@ body {
 
 .zari-divider {
     height: 1px;
-    background: linear-gradient(90deg, transparent, rgba(212, 175, 55, 0.6), transparent);
+    background: linear-gradient(90deg, transparent, rgba(196, 165, 116, 0.6), transparent);
     position: relative;
 }
 .zari-divider::after {
@@ -59,14 +61,14 @@ body {
 }
 
 .gold-text {
-    background: linear-gradient(180deg, #F3E5AB 0%, #D4AF37 55%, #9C7A22 100%);
+    background: linear-gradient(180deg, #E8D5AE 0%, #C4A574 55%, #9C7A22 100%);
     -webkit-background-clip: text;
     background-clip: text;
     color: transparent;
 }
 
 .btn-glow { transition: box-shadow 0.4s ease, background-color 0.3s ease, color 0.3s ease, transform 0.2s ease; }
-.btn-glow:hover { box-shadow: 0 0 28px -4px rgba(212, 175, 55, 0.55); }
+.btn-glow:hover { box-shadow: 0 0 28px -4px rgba(196, 165, 116, 0.55); }
 
 @keyframes ember-rise {
     0% { transform: translate3d(0, 0, 0) scale(1); opacity: 0; }
@@ -77,7 +79,7 @@ body {
     position: absolute;
     bottom: -10px;
     border-radius: 9999px;
-    background: radial-gradient(circle, #F3E5AB 0%, #E06D3B 60%, transparent 70%);
+    background: radial-gradient(circle, #E8D5AE 0%, #C9915F 60%, transparent 70%);
     animation: ember-rise linear infinite;
     filter: blur(0.5px);
 }
@@ -85,18 +87,146 @@ body {
 @keyframes fade-up { from { opacity: 0; transform: translateY(18px); } to { opacity: 1; transform: none; } }
 .fade-up { animation: fade-up 0.8s ease both; }
 
+@keyframes liquid {
+    0%, 100% { border-radius: 42% 58% 70% 30% / 45% 45% 55% 55%; transform: translate3d(0, 0, 0) rotate(0deg); }
+    33% { border-radius: 70% 30% 46% 54% / 30% 29% 71% 70%; transform: translate3d(30px, -20px, 0) rotate(40deg); }
+    66% { border-radius: 28% 72% 39% 61% / 60% 38% 62% 40%; transform: translate3d(-20px, 25px, 0) rotate(-30deg); }
+}
+.liquid { animation: liquid 18s ease-in-out infinite; }
+
+/* ---------- sign-in scene ----------
+   Each scene is original SVG art (components/site/AuthArt.jsx). `.auth-ambient` is a CSS wash
+   in the scene's own colours: it covers any screen shape, so nothing the drawing is laid over
+   can read as a background it was pasted onto. `.auth-subject` holds the drawing, sized from
+   the viewport's height at its own aspect ratio, and alpha-masked so it holds no edge of its
+   own and dissolves into the wash. The vignette then only has to settle the screen's own edges. */
+.auth-ambient {
+    overflow: hidden;
+    filter: brightness(0.6);
+}
+
+/* The sun's rays and the fire's halo breathe; lamp flames flicker */
+@keyframes auth-art-pulse { 0%, 100% { opacity: 0.85; transform: scale(1); } 50% { opacity: 1; transform: scale(1.04); } }
+@keyframes auth-art-flicker {
+    0%, 100% { opacity: 1; transform: scale(1, 1); }
+    30% { opacity: 0.85; transform: scale(0.96, 1.05); }
+    60% { opacity: 0.95; transform: scale(1.03, 0.97); }
+}
+.auth-art-pulse { animation: auth-art-pulse 7s ease-in-out infinite; }
+.auth-art-flicker { animation: auth-art-flicker 2.6s ease-in-out infinite; }
+
+.auth-subject {
+    position: absolute;
+    top: 0;
+    height: 56vh;
+    left: var(--auth-x-sm, 50%);
+    /* The standalone `translate` property, not `transform`: framer-motion animates this element's
+       `transform` to scale it, which would overwrite a translate written there and fling the
+       photo off to the right. The two properties compose instead of fighting. */
+    translate: -50% 0;
+    /* Soft all-round alpha fade, in its own box, so every edge of the photo disappears */
+    -webkit-mask-image: radial-gradient(ellipse 62% 64% at 50% 48%, #000 44%, rgba(0, 0, 0, 0.62) 72%, transparent 93%);
+    mask-image: radial-gradient(ellipse 62% 64% at 50% 48%, #000 44%, rgba(0, 0, 0, 0.62) 72%, transparent 93%);
+    -webkit-mask-repeat: no-repeat;
+    mask-repeat: no-repeat;
+}
+@media (min-width: 1024px) {
+    .auth-subject {
+        height: 100%;
+        left: var(--auth-x, 56%);
+    }
+}
+
+/* Only the screen's own edges, and the left side where the card sits */
+.auth-vignette {
+    background:
+        linear-gradient(to right, rgba(14, 13, 11, 0.9) 0%, rgba(14, 13, 11, 0.4) 22%, transparent 46%),
+        linear-gradient(to left, #0E0D0B 0%, transparent 20%),
+        linear-gradient(to top, #0E0D0B 0%, transparent 26%),
+        linear-gradient(to bottom, rgba(14, 13, 11, 0.9) 0%, transparent 18%);
+}
+
+/* On phones the card covers most of the screen, so the scene is a lit band above it */
+@media (max-width: 1023px) {
+    .auth-vignette {
+        background:
+            linear-gradient(to bottom, rgba(14, 13, 11, 0.5) 0%, transparent 16%, transparent 30%, #0E0D0B 62%),
+            linear-gradient(to right, rgba(14, 13, 11, 0.6) 0%, transparent 22%),
+            linear-gradient(to left, rgba(14, 13, 11, 0.6) 0%, transparent 22%);
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .ember, .liquid, .auth-art-pulse, .auth-art-flicker { animation: none; }
+}
+
+/* ---------- shared UI (labels above fields, flat gold actions) ---------- */
+.eyebrow { font-size: 12px; letter-spacing: 0.14em; text-transform: uppercase; color: var(--ao-gold); }
+.field-label { display: block; font-size: 15px; font-weight: 500; color: var(--ao-ivory); margin-bottom: 10px; }
+.field {
+    width: 100%;
+    height: 56px;
+    padding: 0 20px;
+    border-radius: 16px;
+    border: 1px solid var(--ao-line);
+    background: var(--ao-input);
+    color: var(--ao-ivory);
+    font-size: 16px;
+    outline: none;
+    transition: border-color 0.2s ease, background-color 0.2s ease;
+}
+textarea.field { height: auto; min-height: 112px; padding: 16px 20px; }
+.field::placeholder { color: #6F685E; }
+.field:focus { border-color: rgba(196, 165, 116, 0.7); background: #1E1C19; }
+.btn-primary {
+    display: inline-flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+    height: 56px;
+    padding: 0 26px;
+    border-radius: 9999px;
+    background: var(--ao-gold);
+    color: #14110D;
+    font-weight: 600;
+    font-size: 17px;
+    transition: background-color 0.25s ease, transform 0.15s ease;
+}
+.btn-primary:hover { background: #D4B98C; }
+.btn-primary:active { transform: translateY(1px); }
+.btn-primary:disabled { opacity: 0.5; pointer-events: none; }
+.btn-outline {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 12px;
+    height: 56px;
+    padding: 0 26px;
+    border-radius: 9999px;
+    border: 1px solid var(--ao-line);
+    color: var(--ao-ivory);
+    font-weight: 500;
+    font-size: 16px;
+    transition: border-color 0.25s ease, background-color 0.25s ease;
+}
+.btn-outline:hover { border-color: rgba(196, 165, 116, 0.6); background: rgba(196, 165, 116, 0.05); }
+.link-gold { color: var(--ao-gold-soft); text-decoration: underline; text-underline-offset: 4px; text-decoration-thickness: 1px; }
+.link-gold:hover { color: #fff; }
+.diamond-rule { display: flex; align-items: center; justify-content: center; gap: 14px; color: var(--ao-gold); }
+.diamond-rule::before, .diamond-rule::after { content: ""; width: 64px; height: 1px; background: rgba(196, 165, 116, 0.35); }
+
 .scrollbar-thin::-webkit-scrollbar { width: 6px; height: 6px; }
-.scrollbar-thin::-webkit-scrollbar-thumb { background: rgba(212, 175, 55, 0.25); border-radius: 9999px; }
+.scrollbar-thin::-webkit-scrollbar-thumb { background: rgba(196, 165, 116, 0.25); border-radius: 9999px; }
 
 @layer base {
     :root {
-        --background: 30 22% 4%;
+        --background: 40 10% 6%;
         --foreground: 36 45% 93%;
         --card: 30 18% 7%;
         --card-foreground: 36 45% 93%;
         --popover: 30 18% 7%;
         --popover-foreground: 36 45% 93%;
-        --primary: 46 65% 52%;
+        --primary: 37 40% 61%;
         --primary-foreground: 30 22% 4%;
         --secondary: 30 12% 12%;
         --secondary-foreground: 36 45% 93%;
@@ -108,7 +238,7 @@ body {
         --destructive-foreground: 0 0% 98%;
         --border: 40 30% 18%;
         --input: 40 30% 20%;
-        --ring: 46 65% 52%;
+        --ring: 37 40% 61%;
         --radius: 0.5rem;
     }
 }

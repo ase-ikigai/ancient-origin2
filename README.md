@@ -1,1 +1,27 @@
 # Here are your Instructions
+
+## Getting into the admin portal
+
+The store ships empty and with no accounts. The first time you open **Portal** in the site header
+(or "Admin & weaver portal" in the footer), `/login` offers **Claim this store**: pick your own
+email and password there and you become the admin. That form disappears as soon as an admin
+exists, so claim the store before you share the address with anyone.
+
+From the admin portal you then create your weavers' accounts under **Manufacturers**; they sign in
+at the same `/login` page on the Manufacturer tab.
+
+`ADMIN_EMAIL`/`ADMIN_PASSWORD` are no longer used to create an account — only the backend test
+suites read them, to log in as the admin you claimed the store with.
+
+## Sign-in settings
+
+Google sign-in (create an OAuth "Web application" client at https://console.cloud.google.com/apis/credentials and add your site address under "Authorised JavaScript origins"):
+
+- `backend/.env`: `GOOGLE_CLIENT_ID=<client id>`
+- `frontend/.env`: `REACT_APP_GOOGLE_CLIENT_ID=<same client id>`
+
+Forgot-password emails (any SMTP provider; for Gmail use an App Password):
+
+- `backend/.env`: `FRONTEND_URL=https://your-site`, `SMTP_HOST`, `SMTP_PORT` (587 or 465), `SMTP_USER`, `SMTP_PASSWORD`, `MAIL_FROM`
+
+Without these, the Google button says sign-in isn't set up yet, and reset emails are skipped (a warning is logged).

@@ -14,10 +14,10 @@ const sid = () => {
 };
 
 function Rich({ text }) {
-  const parts = text.replace(/\*\*/g, "").split(/(\[[^\]]+\]\(\/(?:saree|product)\/[^)]+\))/g);
+  const parts = text.replace(/\*\*/g, "").split(/(\[[^\]]+\]\(\/saree\/[^)]+\))/g);
   return parts.map((p, i) => {
-    const m = p.match(/^\[([^\]]+)\]\((\/(?:saree|product)\/[^)]+)\)$/);
-    return m ? <Link key={i} to={m[2]} className="text-[#F3E5AB] underline underline-offset-2">{m[1]}</Link> : <span key={i}>{p}</span>;
+    const m = p.match(/^\[([^\]]+)\]\((\/saree\/[^)]+)\)$/);
+    return m ? <Link key={i} to={m[2]} className="text-[#E8D5AE] underline underline-offset-2">{m[1]}</Link> : <span key={i}>{p}</span>;
   });
 }
 
@@ -36,7 +36,7 @@ export function StylistChat() {
     end.current?.scrollIntoView({ behavior: "smooth" });
   }, [msgs]);
 
-  if (pathname.startsWith("/admin") || pathname === "/login") return null;
+  if (pathname.startsWith("/admin") || pathname.startsWith("/manufacturer") || pathname === "/login") return null;
 
   const send = async (e) => {
     e.preventDefault();
@@ -58,31 +58,31 @@ export function StylistChat() {
   return (
     <>
       {!open && (
-        <button onClick={() => setOpen(true)} className="btn-glow fixed bottom-5 right-5 z-50 inline-flex items-center gap-2 rounded-full border border-[#D4AF37]/50 bg-[#14110E]/90 backdrop-blur-xl px-5 py-3 text-xs uppercase tracking-[0.2em] text-[#F3E5AB]" data-testid="stylist-open-button">
+        <button onClick={() => setOpen(true)} className="btn-glow fixed bottom-5 right-5 z-50 inline-flex items-center gap-2 rounded-full border border-[#C4A574]/50 bg-[#181614]/90 backdrop-blur-xl px-5 py-3 text-xs uppercase tracking-[0.2em] text-[#E8D5AE]" data-testid="stylist-open-button">
           <Sparkles className="h-4 w-4" /> Ask our stylist
         </button>
       )}
       {open && (
-        <div className="fixed bottom-4 right-4 left-4 sm:left-auto z-50 sm:w-[380px] h-[70vh] max-h-[560px] flex flex-col rounded-sm border border-[#D4AF37]/30 bg-[#0B0907]/95 backdrop-blur-xl fade-up" data-testid="stylist-panel">
-          <div className="flex items-center justify-between px-5 py-4 border-b border-[#D4AF37]/15">
+        <div className="fixed bottom-4 right-4 left-4 sm:left-auto z-50 sm:w-[380px] h-[70vh] max-h-[560px] flex flex-col rounded-sm border border-[#C4A574]/30 bg-[#100F0D]/95 backdrop-blur-xl fade-up" data-testid="stylist-panel">
+          <div className="flex items-center justify-between px-5 py-4 border-b border-[#C4A574]/15">
             <div>
-              <p className="font-display text-sm tracking-[0.2em] text-[#F3E5AB]">SAREE STYLIST</p>
-              <p className="font-serif-it text-[#A89F91] text-sm">Tell me the occasion, region or budget.</p>
+              <p className="font-display text-sm tracking-[0.2em] text-[#E8D5AE]">SAREE STYLIST</p>
+              <p className="font-serif-it text-[#A8A196] text-sm">Tell me the occasion, region or budget.</p>
             </div>
-            <button onClick={() => setOpen(false)} className="text-[#A89F91] hover:text-[#F3E5AB]" data-testid="stylist-close-button" aria-label="Close"><X className="h-4 w-4" /></button>
+            <button onClick={() => setOpen(false)} className="text-[#A8A196] hover:text-[#E8D5AE]" data-testid="stylist-close-button" aria-label="Close"><X className="h-4 w-4" /></button>
           </div>
           <div className="flex-1 overflow-y-auto scrollbar-thin px-5 py-4 space-y-3" data-testid="stylist-messages">
-            {msgs.length === 0 && <p className="font-serif-it text-lg text-[#6E6558]">"A Kanjeevaram for my sister's wedding under ₹60,000?"</p>}
+            {msgs.length === 0 && <p className="font-serif-it text-lg text-[#6F685E]">"A Kanjeevaram for my sister's wedding under ₹60,000?"</p>}
             {msgs.map((m, i) => (
-              <div key={i} className={`text-sm leading-relaxed whitespace-pre-line ${m.role === "user" ? "ml-8 rounded-sm bg-[#1D1915] px-3 py-2 text-[#F5EFE6]" : "mr-4 text-[#A89F91]"}`} data-testid={`stylist-msg-${m.role}`}>
+              <div key={i} className={`text-sm leading-relaxed whitespace-pre-line ${m.role === "user" ? "ml-8 rounded-sm bg-[#201D1A] px-3 py-2 text-[#F2EDE4]" : "mr-4 text-[#A8A196]"}`} data-testid={`stylist-msg-${m.role}`}>
                 {m.text ? <Rich text={m.text} /> : <span className="animate-pulse">…</span>}
               </div>
             ))}
             <div ref={end} />
           </div>
-          <form onSubmit={send} className="flex gap-2 p-3 border-t border-[#D4AF37]/15">
-            <input value={input} onChange={(e) => setInput(e.target.value)} maxLength={600} placeholder="Ask about our crafts…" className="flex-1 rounded-full bg-[#14110E] border border-[#D4AF37]/20 px-4 py-2 text-sm outline-none focus:border-[#D4AF37]/60" data-testid="stylist-input" />
-            <button disabled={busy} className="rounded-full bg-[#D4AF37] p-2.5 text-[#0B0907] disabled:opacity-40" data-testid="stylist-send-button" aria-label="Send"><Send className="h-4 w-4" /></button>
+          <form onSubmit={send} className="flex gap-2 p-3 border-t border-[#C4A574]/15">
+            <input value={input} onChange={(e) => setInput(e.target.value)} maxLength={600} placeholder="Ask about sarees…" className="flex-1 rounded-full bg-[#181614] border border-[#C4A574]/20 px-4 py-2 text-sm outline-none focus:border-[#C4A574]/60" data-testid="stylist-input" />
+            <button disabled={busy} className="rounded-full bg-[#C4A574] p-2.5 text-[#100F0D] disabled:opacity-40" data-testid="stylist-send-button" aria-label="Send"><Send className="h-4 w-4" /></button>
           </form>
         </div>
       )}

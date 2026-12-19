@@ -34,7 +34,7 @@
   ],
   "updated_files": ["/app/backend/tests/test_iter2_payments_activity.py (new)", "/app/backend/tests/test_ancient_origin.py (test_order_validation now uses a valid phone/address; the 422 from the stricter OrderIn is correct)"],
   "success_rate": {"backend": "100% (25/25)", "frontend": "100% of requested flows"},
-  "test_credentials": "Admin vachhi3@gmail.com / [redacted] works. A TEST_ manufacturer was created and deleted during the run.",
+  "test_credentials": "Admin <ADMIN_EMAIL> / <ADMIN_PASSWORD> works. A TEST_ manufacturer was created and deleted during the run.",
   "seed_data_creation": "None kept. Deleted 10 TEST_ orders, the TEST_ manufacturers (via the API) and the stylist chat session. login_attempts collection cleared.",
   "retest_needed": false,
   "should_main_agent_self_test": true,
