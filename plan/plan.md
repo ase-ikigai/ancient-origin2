@@ -81,3 +81,18 @@ An online store for handwoven Indian silk sarees from across India, from Mysore 
 - Clearance Sale shows sarees with a sale price. Fresh Arrivals shows sarees flagged as new or added in the last 30 days.
 - "About us" and "History" use clearly marked [placeholder] text until real content is provided.
 - A few sample sarees will be shown so the shop isn't empty at launch.
+
+**Phase 4**
+
+create a qr code that works like this:
+- When scanned, the qr code directs the user to a "special" page which contains the about page and then a button
+saying, "Want to Explore? Take your time."
+- to access the qr code, create a seperate link here in cursor i can PRINT so that when im setting up a stall, i can attach that sticker to the bag/saree,etc.
+- here's the about page(you can make your own changes in font, text, sizing, paragraphing, designing, etc.):
+   he Ancient Origins - Just another company?!
+
+About 4 months ago, an idea sparked in my Dad's mind that gave birth to this app - "What if, and only if, we could sell Indian traditions to people all over the world, and not limit it only to the common people?" It looked like just another random thought that most people get at 4pm every day. But not this time. We immediately got to work. And after months of hard work, an app came to life that is not just an app, but a tradition, a lifestyle, an emotion(in bold).
+
+Hear the voice of Indian makers, that are not heard until now. The Ancient Origins brings sarees, blue pottery, earrings, woodwork, leather, handmade textiles and even a chess board! So, why wait any longer? Get ready to immerse yourself in a world that you've never seen before, and that includes you, everyday shoppers!
+
+- Chiku, editor

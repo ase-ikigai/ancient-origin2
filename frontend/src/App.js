@@ -8,6 +8,8 @@ import Store from "@/pages/Store";
 import ProductDetail from "@/pages/ProductDetail";
 import Checkout from "@/pages/Checkout";
 import Login from "@/pages/Login";
+import Special from "@/pages/Special";
+import QrSticker from "@/pages/QrSticker";
 import AdminPortal from "@/pages/AdminPortal";
 import CraftPage from "@/pages/CraftPage";
 import { CartDrawer } from "@/components/site/CartDrawer";
@@ -40,6 +42,8 @@ function App() {
               <Route path="/saree/:id" element={<LegacyProduct />} />
               <Route path="/checkout" element={<Checkout />} />
               <Route path="/login" element={<Login />} />
+              <Route path="/special" element={<Special />} />
+              <Route path="/qr" element={<QrSticker />} />
               <Route path="/admin" element={<Protected roles={["admin"]}><AdminPortal /></Protected>} />
               <Route path="*" element={<Navigate to="/" replace />} />
             </Routes>

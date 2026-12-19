@@ -116,3 +116,25 @@ body {
 @layer base {
     * { @apply border-border; }
 }
+
+/* ---------- printable QR stickers (/qr) ----------
+   On paper only the sticker sheet survives: the dark page chrome, the grain overlay and the
+   controls are dropped, the page turns white, and each sticker keeps its own cut border so a
+   sheet of plain label paper can be cut by hand. */
+@media print {
+    @page { margin: 10mm; }
+    body { background: #fff !important; }
+    .grain::after { display: none !important; }
+    .no-print { display: none !important; }
+    .print-sheet {
+        display: flex !important;
+        flex-wrap: wrap;
+        gap: 6mm;
+        justify-content: flex-start;
+    }
+    .print-sticker {
+        break-inside: avoid;
+        page-break-inside: avoid;
+        box-shadow: none !important;
+    }
+}
