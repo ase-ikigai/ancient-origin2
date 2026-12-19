@@ -12,6 +12,8 @@ import Checkout from "@/pages/Checkout";
 import Login from "@/pages/Login";
 import AuthPage from "@/pages/AuthPage";
 import Legal from "@/pages/Legal";
+import Special from "@/pages/Special";
+import QrSticker from "@/pages/QrSticker";
 import AdminPortal from "@/pages/AdminPortal";
 import ManufacturerPortal from "@/pages/ManufacturerPortal";
 import { CartDrawer } from "@/components/site/CartDrawer";
@@ -50,6 +52,8 @@ function App() {
               <Route path="/account" element={<Entry signedInOnly><AuthPage /></Entry>} />
               <Route path="/reset-password" element={<AuthPage initialMode="reset" />} />
               <Route path="/welcome" element={<Navigate to="/account" replace />} />
+              <Route path="/special" element={<Special />} />
+              <Route path="/qr" element={<QrSticker />} />
               <Route path="/terms" element={<Legal page="terms" />} />
               <Route path="/privacy" element={<Legal page="privacy" />} />
               <Route path="/help" element={<Legal page="help" />} />
