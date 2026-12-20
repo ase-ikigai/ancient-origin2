@@ -29,6 +29,33 @@ docker compose up -d --build
 docker image prune -f        # old images are kept otherwise and fill the disk
 ```
 
+## Automatic redeploys
+
+`.github/workflows/deploy.yml` runs the redeploy above on every push to `main`, then checks
+`/healthz` and `/api/health`. It does nothing until these repository secrets exist
+(GitHub > Settings > Secrets and variables > Actions):
+
+| Secret        | Value                                                        |
+|---------------|--------------------------------------------------------------|
+| `VPS_HOST`    | the VPS's IP address                                         |
+| `VPS_USER`    | the SSH user that owns `/opt/ancient-origin` (often `root`)  |
+| `VPS_SSH_KEY` | the private half of a key made just for deploys (below)      |
+| `VPS_PORT`    | optional; only if SSH isn't on 22                            |
+
+Make the deploy key on your own machine, not the VPS:
+
+```bash
+ssh-keygen -t ed25519 -f ~/.ssh/ancient_origin_deploy -N "" -C "github-actions-deploy"
+ssh-copy-id -i ~/.ssh/ancient_origin_deploy.pub root@<VPS_IP>   # authorises it on the VPS
+cat ~/.ssh/ancient_origin_deploy                                # paste this into VPS_SSH_KEY
+```
+
+The VPS pulls from GitHub itself, so if the repository is private, the clone in
+`/opt/ancient-origin` needs read access too (a read-only deploy key under the repo's
+Settings > Deploy keys). Rerun a deploy by hand from the Actions tab: **Deploy > Run workflow**.
+The pull is `--ff-only`, so a file edited on the server stops the deploy instead of being
+merged; undo the edit there with `git checkout -- <file>` and rerun.
+
 ## Checks
 
 ```bash

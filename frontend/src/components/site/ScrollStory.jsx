@@ -3,8 +3,6 @@ import { Link } from "react-router-dom";
 import { motion, useScroll, useTransform } from "framer-motion";
 import { ArrowRight } from "lucide-react";
 import { Embers } from "@/components/site/Embers";
-import { DancerSunsetArt, NatarajaArt } from "@/components/site/AuthArt";
-import { KaranaReliefArt } from "@/components/site/StoryArt";
 
 function Mandala() {
   return (
@@ -27,17 +25,26 @@ function SideScript({ side, text }) {
   );
 }
 
-function Arch({ o, s, origin = "50% 50%", testid, children }) {
+// The three tales are paintings in public/story, served as AVIF with a JPEG for older browsers.
+function Still({ name, alt = "", className }) {
   return (
-    <motion.div style={{ opacity: o }} className="absolute inset-0 grid place-items-center" data-testid={testid}>
-      <div className="relative h-[78vh] max-w-[86vw] aspect-[2/3]">
-        <div className="absolute -inset-3 rounded-t-full border border-[#C4A574]/40" />
-        <div className="absolute -inset-6 rounded-t-full border border-[#C4A574]/15" />
-        <div className="relative h-full w-full overflow-hidden rounded-t-full shadow-[0_0_120px_-10px_rgba(224,109,59,0.45)]">
-          <motion.div style={{ scale: s, transformOrigin: origin }} className="h-full w-full">{children}</motion.div>
-          <div className="absolute inset-0 shadow-[inset_0_0_80px_20px_#100F0D]" />
-        </div>
-      </div>
+    <picture>
+      <source srcSet={`/story/${name}.avif`} type="image/avif" />
+      <img src={`/story/${name}.jpg`} alt={alt} className={className} decoding="async" draggable={false} />
+    </picture>
+  );
+}
+
+// A tale fills the screen with no frame or corner of its own. Behind it, the same painting is
+// blurred out to cover whatever the viewport leaves around a portrait image; the painting itself
+// is feathered at every edge (.story-feather), so it dissolves into its own colours.
+function Scene({ o, s, origin = "50% 50%", name, alt, testid }) {
+  return (
+    <motion.div style={{ opacity: o }} className="absolute inset-0" data-testid={testid}>
+      <Still name={name} className="absolute inset-0 h-full w-full object-cover scale-125 blur-3xl opacity-70" />
+      <motion.div style={{ scale: s, transformOrigin: origin }} className="absolute inset-0">
+        <Still name={name} alt={alt} className="story-feather absolute left-1/2 top-0 h-full w-auto max-w-none -translate-x-1/2" />
+      </motion.div>
     </motion.div>
   );
 }
@@ -74,9 +81,9 @@ export function ScrollStory() {
         <Mandala />
         <SideScript side="left" text="Tandava · Abhinaya · Nritta" />
         <SideScript side="right" text="Mysore · Banaras · Kanchipuram" />
-        <Arch o={natO} s={natS} origin="50% 45%" testid="story-nataraja"><NatarajaArt /></Arch>
-        <Arch o={eyeO} s={eyeS} origin="50% 60%" testid="story-creation"><KaranaReliefArt /></Arch>
-        <Arch o={danO} s={danS} origin="52% 20%" testid="story-dancer"><DancerSunsetArt /></Arch>
+        <Scene o={natO} s={natS} origin="50% 45%" name="nataraja" alt="Shiva as Nataraja, dancing in a ring of fire above a mountain river" testid="story-nataraja" />
+        <Scene o={eyeO} s={eyeS} origin="50% 62%" name="temple" alt="A carved temple doorway opening onto the Ganga at sunrise, a Shiva lingam within" testid="story-creation" />
+        <Scene o={danO} s={danS} origin="52% 33%" name="dancer" alt="A Bharatanatyam dancer holding a pose beneath the setting sun" testid="story-dancer" />
         <div className="absolute inset-0 bg-[radial-gradient(ellipse_at_center,transparent_45%,#100F0D_100%)]" />
         <div className="absolute inset-x-0 bottom-0 h-1/3 bg-gradient-to-t from-[#100F0D] to-transparent" />
         <Embers />

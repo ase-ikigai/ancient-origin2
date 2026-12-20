@@ -1,0 +1,49 @@
+# Redeploys the VPS on every push to main: SSHes in, pulls, rebuilds the containers, and then
+# checks the live site answers. Needs three repository secrets (Settings > Secrets and
+# variables > Actions): VPS_HOST, VPS_USER and VPS_SSH_KEY. Until they exist this job only
+# prints a notice, so pushes never fail for want of them. See DEPLOY.md.
+name: Deploy
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+# One deploy at a time; a newer push waits rather than racing an older build
+concurrency:
+  group: deploy-vps
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      HAS_SECRETS: ${{ secrets.VPS_HOST != '' && secrets.VPS_SSH_KEY != '' }}
+    steps:
+      - name: Skip without secrets
+        if: env.HAS_SECRETS != 'true'
+        run: echo "::notice::VPS_HOST / VPS_USER / VPS_SSH_KEY are not set, so nothing was deployed. See DEPLOY.md."
+
+      - name: Pull and rebuild on the VPS
+        if: env.HAS_SECRETS == 'true'
+        uses: appleboy/ssh-action@v1.2.0
+        with:
+          host: ${{ secrets.VPS_HOST }}
+          username: ${{ secrets.VPS_USER }}
+          key: ${{ secrets.VPS_SSH_KEY }}
+          port: ${{ secrets.VPS_PORT || 22 }}
+          command_timeout: 25m
+          script: |
+            set -euo pipefail
+            cd /opt/ancient-origin
+            # --ff-only: refuse rather than merge if someone edited files on the server
+            git pull --ff-only origin main
+            docker compose up -d --build
+            docker image prune -f
+
+      - name: Check the site is up
+        if: env.HAS_SECRETS == 'true'
+        run: |
+          curl -fsS --retry 12 --retry-delay 5 --retry-all-errors https://theancientorigins.com/healthz
+          curl -fsS --retry 12 --retry-delay 5 --retry-all-errors https://theancientorigins.com/api/health
