@@ -9,3 +9,10 @@
 	encode gzip
 	reverse_proxy frontend:80
 }
+
+# www resolves here too, so without this it reaches Caddy, gets redirected to https, and then
+# fails the handshake for want of a certificate. Caddy issues one for this name as well and
+# sends visitors on to the bare domain, keeping one canonical address.
+www.{$SITE_DOMAIN:theancientorigins.com} {
+	redir https://{$SITE_DOMAIN:theancientorigins.com}{uri} permanent
+}
