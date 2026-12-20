@@ -88,6 +88,8 @@ android-sdk/
 .env
 .env.*
 *.env
+# The template carries no secrets and must travel with the repo
+!.env.example
 credentials.json
 *.key
 .credentials

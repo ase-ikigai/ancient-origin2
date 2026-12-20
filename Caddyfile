@@ -1,0 +1,11 @@
+# Caddy terminates TLS and hands plain HTTP to the nginx container behind it.
+# Certificates are fetched from Let's Encrypt on first boot and renewed automatically;
+# they live in the caddy_data volume, so a redeploy reuses them instead of asking again
+# (Let's Encrypt allows only 5 identical certificates per week).
+#
+# SITE_DOMAIN comes from .env. List extra hostnames comma-separated, but only ones whose
+# DNS already points here -- Caddy cannot get a certificate for a name that doesn't resolve.
+{$SITE_DOMAIN:theancientorigins.com} {
+	encode gzip
+	reverse_proxy frontend:80
+}

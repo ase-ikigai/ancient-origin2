@@ -1,0 +1,50 @@
+# Deploying
+
+The app runs as three containers on the VPS: `backend` (FastAPI), `frontend` (the built
+React bundle served by nginx), and `caddy` (TLS termination).
+
+Hostinger's Docker Manager panel **cannot deploy this project**: it only pulls images and
+never runs `docker compose build`, so it fails with `No such image`. Deploy over SSH.
+
+## First time
+
+```bash
+git clone https://github.com/ase-ikigai/ancient-origin2.git /opt/ancient-origin
+cd /opt/ancient-origin
+cp .env.example .env     # then fill it in
+chmod 600 .env
+docker compose up -d --build
+```
+
+Ports 80 and 443 must be open in Hostinger's firewall, and the domain's A record must
+already point at the VPS before the first start — Caddy cannot obtain a certificate for a
+name that doesn't resolve to it.
+
+## Redeploying
+
+```bash
+cd /opt/ancient-origin
+git pull
+docker compose up -d --build
+docker image prune -f        # old images are kept otherwise and fill the disk
+```
+
+## Checks
+
+```bash
+curl -s https://theancientorigins.com/api/health   # {"ok":true,"db":"up"}
+curl -s https://theancientorigins.com/healthz      # ok
+docker compose ps                                  # all three healthy
+docker compose logs -f caddy                       # certificate issuance
+```
+
+## Things that bite
+
+- **`REACT_APP_GOOGLE_CLIENT_ID` is compiled into the bundle.** Changing it needs
+  `docker compose up -d --build frontend`; a restart alone does nothing.
+- **Don't delete the `caddy_data` volume.** It holds the certificates. Let's Encrypt
+  rate-limits identical certificates to 5 per week, so losing it repeatedly locks you out
+  of HTTPS for days.
+- **Mongo must reachable from the VPS.** On Atlas, add the VPS IP under Network Access.
+  The backend no longer crashes when it isn't, but `/api/health` will report `db: down`.
+- **`FRONTEND_URL` must be set** or password reset emails are silently skipped.
