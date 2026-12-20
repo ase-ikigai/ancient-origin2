@@ -72,10 +72,10 @@ export function AuthShell({ scene, children }) {
         <div className="liquid absolute left-[30%] -bottom-48 h-[520px] w-[520px] bg-[#C4A574]/[0.10] blur-[120px]" style={{ animationDelay: "-6s" }} />
       </div>
 
-      <main className="relative z-10 flex-1 w-full max-w-[1500px] mx-auto flex items-center px-4 sm:px-8 lg:px-[6vw] pt-[42vh] sm:pt-[38vh] lg:pt-32 pb-14">
-        <div className="relative w-full max-w-[540px]">
+      <main className="relative z-10 flex-1 w-full max-w-[1500px] mx-auto flex items-center px-4 sm:px-8 lg:px-[6vw] pt-[36vh] sm:pt-[34vh] lg:pt-32 pb-16">
+        <div className="relative w-full max-w-[560px]">
           <div className="liquid absolute -inset-8 bg-[#C4A574]/[0.06] blur-3xl" aria-hidden />
-          <div className="relative rounded-[32px] border border-white/[0.09] bg-[#17140F]/60 backdrop-blur-2xl shadow-[0_40px_120px_-30px_rgba(0,0,0,0.85)] p-6 sm:p-10">
+          <div className="relative rounded-[32px] border border-white/[0.09] bg-[#17140F]/60 backdrop-blur-2xl shadow-[0_40px_120px_-30px_rgba(0,0,0,0.85)] p-7 sm:p-11 lg:p-12">
             <div className="absolute inset-x-12 top-0 h-px bg-gradient-to-r from-transparent via-[#C4A574]/60 to-transparent" />
             {children}
           </div>
@@ -83,12 +83,12 @@ export function AuthShell({ scene, children }) {
       </main>
 
       <AnimatePresence mode="wait">
-        <motion.div key={scene} initial={{ opacity: 0, y: 14 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0 }} transition={{ duration: 0.9, delay: 0.3, ease }} className="hidden lg:block absolute right-[6vw] bottom-28 z-10 max-w-md text-right">
+        <motion.div key={scene} initial={{ opacity: 0, y: 14 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0 }} transition={{ duration: 0.9, delay: 0.3, ease }} className="hidden lg:block absolute right-[6vw] bottom-36 z-10 max-w-[25rem] text-right">
           <p className="inline-flex items-center gap-3 rounded-full border border-white/10 bg-black/30 backdrop-blur-md px-4 py-2 text-[11px] uppercase tracking-[0.14em] text-[#E8D5AE]">
             <span className="h-px w-5 bg-[#C4A574]" /> {s.caption}
           </p>
-          <h2 className="font-display text-[clamp(2.4rem,3.4vw,3.4rem)] leading-tight text-[#F2EDE4] mt-5 drop-shadow-[0_4px_24px_rgba(0,0,0,0.8)]">{s.title}</h2>
-          <div className="text-[16px] text-[#D8D0C3] leading-relaxed mt-3 drop-shadow-[0_2px_12px_rgba(0,0,0,0.9)]">
+          <h2 className="font-display text-[clamp(2.1rem,2.8vw,2.9rem)] leading-[1.12] text-[#F2EDE4] mt-6 drop-shadow-[0_4px_24px_rgba(0,0,0,0.8)]">{s.title}</h2>
+          <div className="text-[16px] text-[#D8D0C3] leading-[1.8] mt-5 space-y-1 drop-shadow-[0_2px_12px_rgba(0,0,0,0.9)]">
             {s.lines.map((l) => <p key={l}>{l}</p>)}
           </div>
         </motion.div>
@@ -106,7 +106,7 @@ function Field({ label, id, type = "text", hint, children, ...rest }) {
         <input id={id} type={type} className={`field ${children ? "pr-14" : ""}`} {...rest} />
         {children}
       </div>
-      {hint && <p className="text-[13px] text-[#A8A196] mt-2.5">{hint}</p>}
+      {hint && <p className="text-[13px] text-[#A8A196] leading-relaxed mt-3">{hint}</p>}
     </div>
   );
 }
@@ -218,40 +218,39 @@ export default function AuthPage({ entry = false, initialMode }) {
             >
               {mode === "signup" && (
                 <>
-                  <p className="eyebrow">A new chapter in tradition</p>
-                  <h1 className="font-display text-[clamp(2.4rem,4vw,3.5rem)] leading-[1.05] text-[#F2EDE4] mt-4">Begin your story.</h1>
-                  <p className="text-[17px] text-[#BDB5A8] leading-relaxed mt-4">Create an account to save the sarees you love, track your orders and discover new heirlooms.</p>
+                  <h1 className="font-display text-[clamp(2.3rem,3.4vw,3.1rem)] leading-[1.1] tracking-[-0.015em] text-[#F2EDE4]">Begin your story.</h1>
+                  <p className="max-w-[44ch] text-[17px] text-[#BDB5A8] leading-[1.8] mt-6">Create an account to save the sarees you love, track your orders and discover new heirlooms.</p>
                 </>
               )}
               {mode === "login" && (
                 <>
-                  <h1 className="font-display text-[clamp(2.4rem,4vw,3.5rem)] leading-[1.05] text-[#F2EDE4]">Welcome back.</h1>
-                  <p className="text-[17px] text-[#BDB5A8] mt-4">Prepare yourself for the journey ahead!</p>
+                  <h1 className="font-display text-[clamp(2.3rem,3.4vw,3.1rem)] leading-[1.1] tracking-[-0.015em] text-[#F2EDE4]">Welcome back.</h1>
+                  <p className="max-w-[44ch] text-[17px] text-[#BDB5A8] leading-[1.8] mt-6">Prepare yourself for the journey ahead!</p>
                 </>
               )}
               {mode === "forgot" && (
                 <>
-                  <button type="button" onClick={() => setMode("login")} className="inline-flex items-center gap-2 text-sm text-[#A8A196] hover:text-[#F2EDE4] mb-8"><ArrowLeft className="h-4 w-4" /> Back to log in</button>
-                  <h1 className="font-display text-[clamp(2.3rem,3.8vw,3.2rem)] leading-[1.05] text-[#F2EDE4]">{sent ? "Check your inbox." : "Forgot your password?"}</h1>
-                  <p className="text-[17px] text-[#BDB5A8] leading-relaxed mt-4">
+                  <button type="button" onClick={() => setMode("login")} className="inline-flex items-center gap-2 text-sm text-[#A8A196] hover:text-[#F2EDE4] mb-10"><ArrowLeft className="h-4 w-4" /> Back to log in</button>
+                  <h1 className="font-display text-[clamp(2.2rem,3.2vw,2.9rem)] leading-[1.1] tracking-[-0.015em] text-[#F2EDE4]">{sent ? "Check your inbox." : "Forgot your password?"}</h1>
+                  <p className="max-w-[44ch] text-[17px] text-[#BDB5A8] leading-[1.8] mt-6">
                     {sent ? `If an account exists for ${f.email}, a link to choose a new password is on its way. It expires in 30 minutes.` : "Enter the email you signed up with and we'll send you a link to choose a new one."}
                   </p>
                 </>
               )}
               {mode === "reset" && (
                 <>
-                  <h1 className="font-display text-[clamp(2.3rem,3.8vw,3.2rem)] leading-[1.05] text-[#F2EDE4]">Choose a new password.</h1>
-                  <p className="text-[17px] text-[#BDB5A8] mt-4">{resetToken ? "You'll be signed in as soon as it's saved." : "This link is missing its reset code. Please request a new one."}</p>
+                  <h1 className="font-display text-[clamp(2.2rem,3.2vw,2.9rem)] leading-[1.1] tracking-[-0.015em] text-[#F2EDE4]">Choose a new password.</h1>
+                  <p className="max-w-[44ch] text-[17px] text-[#BDB5A8] leading-[1.8] mt-6">{resetToken ? "You'll be signed in as soon as it's saved." : "This link is missing its reset code. Please request a new one."}</p>
                 </>
               )}
 
               {sent ? (
-                <div className="mt-8 flex items-center gap-4 rounded-2xl border border-white/10 bg-black/20 p-5 text-[#CFC8BC]" data-testid="reset-sent">
+                <div className="mt-11 flex items-center gap-4 rounded-2xl border border-white/10 bg-black/20 p-5 text-[#CFC8BC]" data-testid="reset-sent">
                   <MailCheck className="h-6 w-6 text-[#C4A574] shrink-0" strokeWidth={1.5} />
                   <p className="text-sm">Didn't get it? Check spam, or <button type="button" onClick={() => setSent(false)} className="link-gold">try again</button>.</p>
                 </div>
               ) : (
-                <div className="mt-8 space-y-5">
+                <div className="auth-zone mt-11 space-y-7">
                   {mode === "signup" && <Field id="name" label="Full name" placeholder="Enter your full name" autoComplete="name" required minLength={2} value={f.name} onChange={ch("name")} data-testid="auth-name" />}
                   {mode !== "reset" && <Field id="email" label="Email address" type="email" placeholder="you@example.com" autoComplete="email" required value={f.email} onChange={ch("email")} data-testid="auth-email" />}
                   {mode !== "forgot" && (
@@ -303,9 +302,9 @@ export default function AuthPage({ entry = false, initialMode }) {
 
               {(mode === "signup" || mode === "login") && (
                 <>
-                  <div className="mt-8"><OrDivider /></div>
-                  <div className="mt-6"><GoogleButton onToken={google} disabled={busy} /></div>
-                  <p className="text-center text-[16px] text-[#CFC8BC] mt-8">
+                  <div className="mt-11"><OrDivider /></div>
+                  <div className="mt-7"><GoogleButton onToken={google} disabled={busy} /></div>
+                  <p className="text-center text-[16px] text-[#CFC8BC] mt-10">
                     {mode === "signup" ? "Already part of our story?" : "New to Ancient Origin?"}{" "}
                     <button type="button" onClick={() => setMode(mode === "signup" ? "login" : "signup")} className="link-gold ml-1" data-testid="auth-switch">
                       {mode === "signup" ? "Log in" : "Create an account"}
@@ -314,10 +313,10 @@ export default function AuthPage({ entry = false, initialMode }) {
                 </>
               )}
               {mode === "login" && (
-                <p className="flex items-center justify-center gap-2 text-[13px] text-[#A8A196] mt-6"><Lock className="h-3.5 w-3.5" strokeWidth={1.6} /> Your details, always held with care.</p>
+                <p className="flex items-center justify-center gap-2 text-[13px] text-[#A8A196] mt-7"><Lock className="h-3.5 w-3.5" strokeWidth={1.6} /> Your details, always held with care.</p>
               )}
               {entry && (mode === "signup" || mode === "login") && (
-                <p className="text-center mt-6">
+                <p className="text-center mt-7">
                   <button type="button" onClick={browseAsGuest} className="text-sm text-[#A8A196] hover:text-[#F2EDE4] underline-offset-4 hover:underline" data-testid="auth-guest">Just looking? Browse as a guest</button>
                 </p>
               )}

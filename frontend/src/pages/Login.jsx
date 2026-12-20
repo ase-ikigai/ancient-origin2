@@ -31,12 +31,11 @@ function ClaimStore({ onDone }) {
 
   return (
     <form onSubmit={submit} className="w-full fade-up" data-testid="setup-form">
-      <p className="eyebrow">First run</p>
-      <h1 className="font-display text-[clamp(2.4rem,4vw,3.5rem)] leading-[1.05] text-[#F2EDE4] mt-4">Claim this store.</h1>
-      <p className="text-[17px] text-[#BDB5A8] mt-4">
+      <h1 className="font-display text-[clamp(2.3rem,3.4vw,3.1rem)] leading-[1.1] tracking-[-0.015em] text-[#F2EDE4]">Claim this store.</h1>
+      <p className="max-w-[44ch] text-[17px] text-[#BDB5A8] leading-[1.8] mt-6">
         Nobody owns Ancient Origin yet. Choose the email and password you'll use as the store owner — you'll add your weavers from the portal afterwards.
       </p>
-      <div className="space-y-6 mt-8">
+      <div className="auth-zone space-y-7 mt-11">
         <div>
           <label htmlFor="sname" className="field-label">Your name</label>
           <input id="sname" required minLength={2} placeholder="Enter your full name" autoComplete="name" value={f.name} onChange={ch("name")} className="field" data-testid="setup-name" />
@@ -58,7 +57,7 @@ function ClaimStore({ onDone }) {
           {busy ? "Setting up…" : "Create the admin account"} <ArrowRight className="h-5 w-5" strokeWidth={1.6} />
         </button>
       </div>
-      <p className="text-sm text-[#A8A196] text-center mt-8">This only appears until the store has an owner.</p>
+      <p className="text-sm text-[#A8A196] text-center mt-9">This only appears until the store has an owner.</p>
     </form>
   );
 }
@@ -104,17 +103,16 @@ export default function Login() {
   return (
     <AuthShell scene="nataraja">
       <form onSubmit={submit} className="w-full fade-up" data-testid="login-form">
-        <p className="eyebrow">Admin &amp; weaver portal</p>
-        <h1 className="font-display text-[clamp(2.4rem,4vw,3.5rem)] leading-[1.05] text-[#F2EDE4] mt-4">Enter the sanctum.</h1>
-        <p className="text-[17px] text-[#BDB5A8] mt-4">For the Ancient Origin team and our weaving partners.</p>
-        <div className="grid grid-cols-2 mt-9 border-b border-[#35312B]">
+        <h1 className="font-display text-[clamp(2.3rem,3.4vw,3.1rem)] leading-[1.1] tracking-[-0.015em] text-[#F2EDE4]">Enter the sanctum.</h1>
+        <p className="max-w-[44ch] text-[17px] text-[#BDB5A8] leading-[1.8] mt-6">For the Ancient Origin team and our weaving partners.</p>
+        <div className="grid grid-cols-2 mt-11 border-b border-[#35312B]">
           {["admin", "manufacturer"].map((r) => (
             <button type="button" key={r} onClick={() => setRole(r)} className={`pb-3.5 text-[15px] -mb-px border-b-2 transition-colors ${role === r ? "border-[#C4A574] text-[#F2EDE4]" : "border-transparent text-[#A8A196] hover:text-[#F2EDE4]"}`} data-testid={`login-role-${r}`}>
               {r === "admin" ? "Admin" : "Manufacturer"}
             </button>
           ))}
         </div>
-        <div className="space-y-6 mt-8">
+        <div className="space-y-7 mt-9">
           <div>
             <label htmlFor="pemail" className="field-label">Email address</label>
             <input id="pemail" required type="email" placeholder="you@example.com" value={email} onChange={(e) => setEmail(e.target.value)} className="field" data-testid="login-email" />
@@ -128,7 +126,7 @@ export default function Login() {
             {busy ? "Signing in…" : "Sign in"} <ArrowRight className="h-5 w-5" strokeWidth={1.6} />
           </button>
         </div>
-        <p className="text-sm text-[#A8A196] text-center mt-8">Manufacturer accounts are created by the admin.</p>
+        <p className="text-sm text-[#A8A196] text-center mt-9">Manufacturer accounts are created by the admin.</p>
       </form>
     </AuthShell>
   );

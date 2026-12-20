@@ -162,7 +162,20 @@ body {
 
 /* ---------- shared UI (labels above fields, flat gold actions) ---------- */
 .eyebrow { font-size: 12px; letter-spacing: 0.14em; text-transform: uppercase; color: var(--ao-gold); }
-.field-label { display: block; font-size: 15px; font-weight: 500; color: var(--ao-ivory); margin-bottom: 10px; }
+.field-label { display: block; font-size: 14px; font-weight: 500; letter-spacing: 0.01em; color: var(--ao-ivory); margin-bottom: 12px; }
+/* A zari thread in the gap above a block: the pause between what the page says and what it
+   asks for. The gap is set in the markup (mt-11); the rule sits in the middle of it. */
+.auth-zone { position: relative; }
+.auth-zone::before {
+    content: "";
+    position: absolute;
+    left: 0;
+    right: 0;
+    top: -22px;
+    height: 1px;
+    background: linear-gradient(90deg, transparent, rgba(196, 165, 116, 0.28) 25%, rgba(196, 165, 116, 0.28) 75%, transparent);
+}
+
 .field {
     width: 100%;
     height: 56px;
