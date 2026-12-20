@@ -3,22 +3,7 @@ import { useNavigate } from "react-router-dom";
 import { motion, AnimatePresence } from "framer-motion";
 import { ArrowRight } from "lucide-react";
 import { Embers } from "@/components/site/Embers";
-
-const IMG = "https://static.prod-images.emergentagent.com/jobs/55e8a073-484f-45a0-9ce0-724193ee87a9/images/";
-const BG = IMG + "57f12d36b81074e7c92028ed57169c05a2784e9357f7cfca51140a26eab8dc0f.jpeg";
-
-function Mandala() {
-  return (
-    <svg viewBox="0 0 400 400" className="absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 h-[120vh] w-[120vh] opacity-[0.08] animate-[spin_120s_linear_infinite]" aria-hidden>
-      {[190, 160, 130, 100].map((r, i) => (
-        <circle key={r} cx="200" cy="200" r={r} fill="none" stroke="#C4A574" strokeWidth={i % 2 ? 0.6 : 1} strokeDasharray={i % 2 ? "2 6" : "14 4"} />
-      ))}
-      {Array.from({ length: 24 }, (_, i) => (
-        <ellipse key={i} cx="200" cy="55" rx="7" ry="22" fill="none" stroke="#C9915F" strokeWidth="0.7" transform={`rotate(${i * 15} 200 200)`} />
-      ))}
-    </svg>
-  );
-}
+import { LoomBackdrop } from "@/components/site/LoomBackdrop";
 
 export default function PreLanding() {
   const [exiting, setExiting] = useState(false);
@@ -38,17 +23,19 @@ export default function PreLanding() {
         transition={{ duration: 1.2, ease: [0.4, 0, 0.2, 1] }}
       >
         <div className="absolute inset-0">
-          <motion.img
-            src={BG}
-            alt=""
-            className="h-full w-full object-cover opacity-20 blur-[2px]"
+          <div className="absolute inset-0 bg-[radial-gradient(ellipse_at_50%_50%,#5a1414_0%,#2a0d0a_35%,#100F0D_75%)] opacity-90" />
+          <motion.div
+            className="absolute inset-0"
             animate={exiting ? { scale: 1.15, opacity: 0 } : {}}
             transition={{ duration: 1.3, ease: "easeInOut" }}
-          />
-          <div className="absolute inset-0 bg-[radial-gradient(ellipse_at_50%_50%,#5a1414_0%,#2a0d0a_35%,#100F0D_75%)] opacity-90" />
+          >
+            <LoomBackdrop />
+          </motion.div>
+          {/* The fell line falls right behind the headline, so the cloth is dimmed where the
+              type sits and left bright at the edges */}
+          <div className="absolute inset-0 bg-[radial-gradient(ellipse_at_50%_50%,rgba(16,15,13,0.82)_0%,rgba(16,15,13,0.5)_45%,transparent_72%)]" />
         </div>
 
-        <Mandala />
         <Embers />
 
         <div className="relative z-10 flex flex-col items-center justify-center h-full px-6 text-center">

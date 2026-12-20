@@ -3,15 +3,12 @@ import { Link } from "react-router-dom";
 import { motion, useScroll, useTransform } from "framer-motion";
 import { ArrowRight } from "lucide-react";
 import { Embers } from "@/components/site/Embers";
-
-const IMG = "https://static.prod-images.emergentagent.com/jobs/55e8a073-484f-45a0-9ce0-724193ee87a9/images/";
-const NATARAJA = IMG + "57f12d36b81074e7c92028ed57169c05a2784e9357f7cfca51140a26eab8dc0f.jpeg";
-const CREATION = IMG + "3734763d436ea761c974faeb73838c5395d4e6cef5b936ae4140fba52b37fc2d.jpeg";
-const DANCER = IMG + "50224b2b7050c9b5b7f64171c4cf786da7ab46cefb77efae40ccb4bb05349139.jpeg";
+import { DancerSunsetArt, NatarajaArt } from "@/components/site/AuthArt";
+import { KaranaReliefArt } from "@/components/site/StoryArt";
 
 function Mandala() {
   return (
-    <svg viewBox="0 0 400 400" className="absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 h-[120vh] w-[120vh] opacity-[0.16] animate-[spin_120s_linear_infinite]" aria-hidden>
+    <svg viewBox="0 0 400 400" className="absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 h-[120vh] w-[120vh] opacity-[0.10] animate-[spin_120s_linear_infinite]" aria-hidden>
       {[190, 160, 130, 100].map((r, i) => (
         <circle key={r} cx="200" cy="200" r={r} fill="none" stroke="#C4A574" strokeWidth={i % 2 ? 0.6 : 1} strokeDasharray={i % 2 ? "2 6" : "14 4"} />
       ))}
@@ -30,14 +27,14 @@ function SideScript({ side, text }) {
   );
 }
 
-function Arch({ src, alt, o, s, origin = "50% 50%", testid }) {
+function Arch({ o, s, origin = "50% 50%", testid, children }) {
   return (
     <motion.div style={{ opacity: o }} className="absolute inset-0 grid place-items-center" data-testid={testid}>
       <div className="relative h-[78vh] max-w-[86vw] aspect-[2/3]">
         <div className="absolute -inset-3 rounded-t-full border border-[#C4A574]/40" />
         <div className="absolute -inset-6 rounded-t-full border border-[#C4A574]/15" />
         <div className="relative h-full w-full overflow-hidden rounded-t-full shadow-[0_0_120px_-10px_rgba(224,109,59,0.45)]">
-          <motion.img src={src} alt={alt} style={{ scale: s, transformOrigin: origin }} className="h-full w-full object-cover" />
+          <motion.div style={{ scale: s, transformOrigin: origin }} className="h-full w-full">{children}</motion.div>
           <div className="absolute inset-0 shadow-[inset_0_0_80px_20px_#100F0D]" />
         </div>
       </div>
@@ -77,9 +74,9 @@ export function ScrollStory() {
         <Mandala />
         <SideScript side="left" text="Tandava · Abhinaya · Nritta" />
         <SideScript side="right" text="Mysore · Banaras · Kanchipuram" />
-        <Arch src={NATARAJA} alt="Nataraja in the cosmic tandava" o={natO} s={natS} origin="50% 45%" testid="story-nataraja" />
-        <Arch src={CREATION} alt="Ancient temple reliefs of the karana dance poses" o={eyeO} s={eyeS} origin="50% 60%" testid="story-creation" />
-        <Arch src={DANCER} alt="Classical dancer in full pose" o={danO} s={danS} origin="52% 20%" testid="story-dancer" />
+        <Arch o={natO} s={natS} origin="50% 45%" testid="story-nataraja"><NatarajaArt /></Arch>
+        <Arch o={eyeO} s={eyeS} origin="50% 60%" testid="story-creation"><KaranaReliefArt /></Arch>
+        <Arch o={danO} s={danS} origin="52% 20%" testid="story-dancer"><DancerSunsetArt /></Arch>
         <div className="absolute inset-0 bg-[radial-gradient(ellipse_at_center,transparent_45%,#100F0D_100%)]" />
         <div className="absolute inset-x-0 bottom-0 h-1/3 bg-gradient-to-t from-[#100F0D] to-transparent" />
         <Embers />

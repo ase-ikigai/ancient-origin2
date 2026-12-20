@@ -156,8 +156,16 @@ body {
     }
 }
 
+/* The loom's one rhythm: the weft travels exactly one pick-spacing per cycle, so it loops
+   without a seam, and it eases like a beater rather than sliding at a constant speed. */
+@keyframes loom-weft {
+    from { transform: translateY(0); }
+    to { transform: translateY(-30px); }
+}
+.loom-weft { animation: loom-weft 5.5s cubic-bezier(0.55, 0, 0.3, 1) infinite; }
+
 @media (prefers-reduced-motion: reduce) {
-    .ember, .liquid, .auth-art-pulse, .auth-art-flicker { animation: none; }
+    .ember, .liquid, .auth-art-pulse, .auth-art-flicker, .loom-weft { animation: none; }
 }
 
 /* ---------- shared UI (labels above fields, flat gold actions) ---------- */
