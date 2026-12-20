@@ -25,6 +25,11 @@ services:
       - backend_uploads:/app/uploads
     expose:
       - "8000"
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
 
   frontend:
     build:
@@ -38,6 +43,11 @@ services:
       - backend
     ports:
       - "${WEB_PORT:-80}:80"
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
 
 volumes:
   backend_uploads:

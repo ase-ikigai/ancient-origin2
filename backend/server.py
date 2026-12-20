@@ -23,13 +23,15 @@ import httpx
 import razorpay
 import jwt
 from fastapi import FastAPI, APIRouter, HTTPException, Depends, Request, UploadFile, File
-from fastapi.responses import FileResponse, Response
+from fastapi.responses import FileResponse, JSONResponse, Response
 from starlette.middleware.cors import CORSMiddleware
 from motor.motor_asyncio import AsyncIOMotorClient
+from pymongo.errors import PyMongoError
 from pydantic import BaseModel, Field
 
 MONGO_URL = os.environ['MONGO_URL']
-client = AsyncIOMotorClient(MONGO_URL)
+# Without these, an unreachable database makes every request hang for 30s before erroring
+client = AsyncIOMotorClient(MONGO_URL, serverSelectionTimeoutMS=10000, connectTimeoutMS=10000)
 db = client[os.environ.get('DB_NAME') or MONGO_URL.rsplit('/', 1)[-1].split('?')[0] or 'ancient-origin']
 
 app = FastAPI()
@@ -806,14 +808,59 @@ async def seed():
             await db.products.update_one({"id": p["id"]}, {"$set": fix})
 
 
+@api.get("/health")
+async def health():
+    """Liveness for the container healthcheck and any uptime monitor."""
+    try:
+        await client.admin.command("ping")
+        return {"ok": True, "db": "up"}
+    except Exception as e:
+        logger.warning("health check: database unreachable: %s", e)
+        return JSONResponse({"ok": False, "db": "down"}, status_code=503)
+
+
+async def seed_with_retry():
+    # A redeploy can outrun the database: a cold Atlas cluster, an IP allow-list that hasn't
+    # caught up, or a Mongo container still booting. seed() only creates indexes and backfills
+    # fields, so retrying is safe.
+    for attempt in range(1, 6):
+        try:
+            await seed()
+            logger.info("database ready: indexes and migrations applied")
+            return
+        except Exception as e:
+            logger.warning("startup seed attempt %d/5 failed: %s", attempt, e)
+            if attempt < 5:
+                await asyncio.sleep(min(2 ** attempt, 15))
+    logger.error("gave up preparing the database; indexes not applied, restart once it is reachable")
+
+
 @app.on_event("startup")
 async def startup():
-    await seed()
+    # Kept off the critical path: raising here would kill the process and put the container in
+    # a restart loop, and simply awaiting the retries would leave the port dead for over a
+    # minute. Held briefly so a healthy database finishes first and the unique indexes are in
+    # place before the first request, then handed to the background either way.
+    app.state.seed_task = asyncio.create_task(seed_with_retry())
+    done, _ = await asyncio.wait({app.state.seed_task}, timeout=15)
+    if not done:
+        logger.warning("database slow to answer; serving now and finishing setup in the background")
 
 
 @app.on_event("shutdown")
 async def shutdown():
     client.close()
+
+
+@app.exception_handler(PyMongoError)
+async def database_unavailable(request: Request, exc: PyMongoError):
+    # A database blip would otherwise surface as a bare 500 with no body and no CORS headers,
+    # which the browser reports as "Network Error" and the user reads as the site being broken.
+    logger.error("database error on %s %s: %s", request.method, request.url.path, exc)
+    return JSONResponse(
+        {"detail": "The store is briefly unavailable. Please try again in a moment."},
+        status_code=503,
+    )
 
 
 app.include_router(api)
