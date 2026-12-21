@@ -317,6 +317,17 @@ body {
     .ao-burst { animation: none; opacity: 0.9; }
 }
 
+/* The shop's opening picture (HeroScene.jsx): the drawer's velvet wears the look's colour.
+   Default lines it in the vase's cobalt; Christmas in green; Festive in rani pink; Fun in pink. */
+:root,
+[data-mode="default"] { --hs-velvet: #1F3FA6; --hs-velvet-deep: #14237A; }
+[data-mode="christmas"] { --hs-velvet: #1F6B3A; --hs-velvet-deep: #174D2E; }
+[data-mode="festive"] { --hs-velvet: #A61E52; --hs-velvet-deep: #7A1240; }
+[data-mode="fun"] { --hs-velvet: #E6378A; --hs-velvet-deep: #B81F6B; }
+.hs-velvet { fill: var(--hs-velvet); }
+.hs-velvet-deep { fill: var(--hs-velvet-deep); }
+.hs-ground { fill: rgb(var(--ao-ink) / 0.06); }
+
 /* Fun: the hero headline is a sticker, tilted and outlined in yellow */
 [data-mode="fun"] .ao-hero-title {
     transform: rotate(-3deg);
@@ -585,18 +596,6 @@ textarea.field { height: auto; min-height: 112px; padding: 16px 20px; }
 .boutique .bq-ghost:hover { border-color: rgb(var(--ao-accent) / 0.55); background: rgb(var(--ao-accent) / 0.06); }
 .boutique :focus-visible { outline: 2px solid rgb(var(--ao-pop)); outline-offset: 3px; border-radius: 4px; }
 .bq-place { font-size: 12px; color: rgb(var(--ao-muted)); letter-spacing: 0.01em; }
-
-/* Window light: a soft pool that follows the pointer across the still life */
-.bq-light {
-    position: absolute;
-    inset: 0;
-    pointer-events: none;
-    mix-blend-mode: soft-light;
-    background: radial-gradient(520px circle at var(--lx, 62%) var(--ly, 35%), rgba(255, 255, 255, 0.7), rgba(255, 255, 255, 0.15) 40%, transparent 70%);
-}
-@media (prefers-reduced-motion: reduce) {
-    .bq-light { background: radial-gradient(520px circle at 62% 35%, rgba(255, 255, 255, 0.45), transparent 70%); }
-}
 
 /* Export PDF prints the report alone, in the workspace's own colours */
 @media print {

@@ -1,11 +1,11 @@
 import { useEffect, useRef, useState } from "react";
 import { useLocation, useSearchParams } from "react-router-dom";
-import { motion, useMotionValue, useReducedMotion, useSpring, useTransform } from "framer-motion";
+import { motion, useReducedMotion } from "framer-motion";
 import { Check, X } from "lucide-react";
 import { BoutiqueHeader } from "@/components/site/BoutiqueHeader";
 import { BoutiqueFooter } from "@/components/site/BoutiqueFooter";
 import { ProductCard } from "@/components/site/ProductCard";
-import { BlendedPhoto } from "@/components/site/BlendedPhoto";
+import { HeroScene } from "@/components/site/HeroScene";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { useCategories } from "@/context/CategoriesContext";
 import { useMode } from "@/context/ModeContext";
@@ -21,50 +21,16 @@ const SECTIONS = [
 
 const ease = [0.22, 1, 0.36, 1];
 
-// The page's one staged moment: the still life settles into place as the words arrive, then a
-// cool pool of light follows the pointer. The photo has no edge; it dissolves into the page.
-function StillLifeHero({ onShop }) {
-  const ref = useRef(null);
+// The page's opening: the words on one side and, on the other, the picture of an open jewellery
+// drawer that slides out and fills itself once as the page opens (HeroScene.jsx).
+function SceneHero({ onShop }) {
   const still = useReducedMotion();
-  const mx = useMotionValue(0.62);
-  const my = useMotionValue(0.35);
-  const sx = useSpring(mx, { stiffness: 60, damping: 18 });
-  const sy = useSpring(my, { stiffness: 60, damping: 18 });
-  const lx = useTransform(sx, (v) => `${v * 100}%`);
-  const ly = useTransform(sy, (v) => `${v * 100}%`);
-  const px = useTransform(sx, [0, 1], [10, -10]);
-  const py = useTransform(sy, [0, 1], [6, -6]);
-
-  const move = (e) => {
-    if (still || e.pointerType === "touch") return;
-    const r = ref.current.getBoundingClientRect();
-    mx.set((e.clientX - r.left) / r.width);
-    my.set((e.clientY - r.top) / r.height);
-  };
-
   const line = (d) => ({ initial: still ? false : { opacity: 0, y: 22 }, animate: { opacity: 1, y: 0 }, transition: { duration: 0.9, delay: d, ease } });
 
   return (
-    <section ref={ref} onPointerMove={move} className="relative overflow-hidden flex flex-col md:block md:h-[clamp(460px,64vh,660px)]" data-testid="store-hero">
-      <div className="relative md:absolute md:inset-0 order-2">
-        <div className="relative h-full aspect-[4/3] md:aspect-auto overflow-hidden">
-          <motion.div
-            className="absolute -inset-4"
-            style={still ? undefined : { x: px, y: py }}
-            initial={still ? false : { scale: 1.08, opacity: 0 }}
-            animate={{ scale: 1, opacity: 1 }}
-            transition={{ duration: 2.2, ease }}
-          >
-            <BlendedPhoto
-              src="/store/still-life.jpg"
-              alt="A blue-and-white floral vase, a brass urli of marigolds and folded block-print quilts on a carved table, in late sun"
-              fit="object-[72%_50%] md:object-[70%_50%]"
-              priority
-              className="h-full w-full [--by:48%] [--ry:46%] [--oy:58%] md:[--bx:70%] md:[--by:46%] md:[--rx:42%] md:[--ry:44%] md:[--ox:58%] md:[--oy:56%]"
-            />
-          </motion.div>
-          <motion.div className="bq-light" style={{ "--lx": lx, "--ly": ly }} initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ duration: 2, delay: 1 }} />
-        </div>
+    <section className="relative overflow-hidden flex flex-col md:block md:h-[clamp(460px,64vh,660px)]" data-testid="store-hero">
+      <div className="relative order-2 md:absolute md:inset-y-0 md:right-0 md:w-[58%] lg:w-[56%] flex items-end md:items-center justify-center px-4 md:px-0 md:pr-[max(2rem,calc((100vw-1240px)/2))]">
+        <HeroScene className="w-full max-w-[640px] h-auto" />
       </div>
 
       <div className="order-1 relative z-10 w-full mx-auto max-w-[1240px] md:h-full px-5 sm:px-8 pt-10 pb-6 md:py-0 flex flex-col justify-center items-center text-center md:items-start md:text-left">
@@ -259,7 +225,7 @@ export default function Store() {
   return (
     <div className="boutique min-h-screen" data-testid="store-page">
       <BoutiqueHeader />
-      {mode === "christmas" ? <ChristmasHero onShop={toCollection} /> : mode === "festive" ? <FestiveHero onShop={toCollection} /> : <StillLifeHero onShop={toCollection} />}
+      {mode === "christmas" ? <ChristmasHero onShop={toCollection} /> : mode === "festive" ? <FestiveHero onShop={toCollection} /> : <SceneHero onShop={toCollection} />}
       <Categories active={category} onPick={pickCategory} covers={covers} />
 
       <section id="collection" ref={collection} className="mx-auto max-w-[1240px] px-4 sm:px-8 pt-16 scroll-mt-32">

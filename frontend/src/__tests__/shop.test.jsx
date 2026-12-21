@@ -113,12 +113,10 @@ describe("Store", () => {
     expect(screen.queryByTestId("show-more")).toBeNull();
   });
 
-  test("the hero light follows a mouse but not a finger", async () => {
+  test("the hero shows the open jewellery drawer beside the words", async () => {
     stock();
     renderAt(<Store />, { route: "/store" });
-    const hero = screen.getByTestId("store-hero");
-    fireEvent.pointerMove(hero, { clientX: 10, clientY: 10, pointerType: "mouse" });
-    fireEvent.pointerMove(hero, { clientX: 10, clientY: 10, pointerType: "touch" });
+    expect(within(screen.getByTestId("store-hero")).getByRole("img", { name: /open jewellery drawer/ })).toBeInTheDocument();
     await screen.findByText("Neel Floral Vase");
   });
 });
