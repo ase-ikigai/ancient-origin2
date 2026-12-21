@@ -358,13 +358,22 @@ async def serve_upload(name: str):
 
 
 # ---------- products ----------
+# Every category but apparel is a handmade craft that must name the town it comes from
+CATEGORIES = ["saree", "jewellery", "pottery", "decor", "textiles", "leather", "apparel"]
+CATEGORY_PATTERN = "^(" + "|".join(CATEGORIES) + ")$"
+
+# Owner-only fields: what an item cost to source, and its barcode. Never sent to shoppers or makers.
+PRIVATE = {"_id": 0, "cost_price": 0}
+
 class ProductIn(BaseModel):
     name: str = Field(min_length=2, max_length=120)
     description: str = ""
     origin: str = ""
-    category: str = Field("saree", pattern="^(saree|apparel)$")
+    category: str = Field("saree", pattern=CATEGORY_PATTERN)
     price: float = Field(gt=0)
     sale_price: Optional[float] = Field(None, gt=0)
+    cost_price: Optional[float] = Field(None, ge=0)
+    sku: str = Field("", max_length=40)
     image_url: str = ""
     is_new: bool = False
     in_stock: bool = True
@@ -378,6 +387,9 @@ class ProductPatch(BaseModel):
     price: Optional[float] = None
     sale_price: Optional[float] = None
     clear_sale: Optional[bool] = None
+    cost_price: Optional[float] = None
+    clear_cost: Optional[bool] = None
+    sku: Optional[str] = None
     image_url: Optional[str] = None
     is_new: Optional[bool] = None
     in_stock: Optional[bool] = None
@@ -405,7 +417,7 @@ def check_saree_origin(category: str, origin: str):
 
 
 @api.get("/products")
-async def list_products(section: str = "all", origin: str = "", sort: str = "newest"):
+async def list_products(section: str = "all", origin: str = "", sort: str = "newest", category: str = ""):
     q = dict(LIVE)
     if section == "other":
         q["category"] = "apparel"
@@ -419,9 +431,11 @@ async def list_products(section: str = "all", origin: str = "", sort: str = "new
             q["in_stock"] = True
         elif section == "out":
             q["in_stock"] = False
+        if category in CATEGORIES and category != "apparel":
+            q["category"] = category
     if origin.strip():
         q["origin"] = {"$regex": rf"^\s*{re.escape(origin.strip())}\s*$", "$options": "i"}
-    items = await db.products.find(q, NO_ID).to_list(1000)
+    items = await db.products.find(q, PRIVATE).to_list(1000)
     eff = lambda p: p.get("sale_price") or p.get("price") or 0
     if sort == "price_desc":
         items.sort(key=eff, reverse=True)
@@ -447,21 +461,31 @@ async def portal_origins(_=Depends(staff_only)):
 
 @api.get("/products/{pid}")
 async def get_product(pid: str):
-    p = await db.products.find_one({"id": pid, **LIVE}, NO_ID)
+    p = await db.products.find_one({"id": pid, **LIVE}, PRIVATE)
     if not p:
         raise HTTPException(404, "Not found")
     return p
 
 
+@api.get("/categories")
+async def categories():
+    """Categories that have at least one live piece, in the store's own order."""
+    found = set(await db.products.distinct("category", {**LIVE, "category": {"$ne": "apparel"}}))
+    return [c for c in CATEGORIES if c in found]
+
+
 @api.get("/portal/products")
 async def portal_products(user=Depends(staff_only)):
     q = {} if user["role"] == "admin" else {"created_by": user["id"]}
-    return await db.products.find(q, NO_ID).sort("created_at", -1).to_list(1000)
+    return await db.products.find(q, NO_ID if user["role"] == "admin" else PRIVATE).sort("created_at", -1).to_list(1000)
 
 
 @api.post("/portal/products")
 async def create_product(body: ProductIn, user=Depends(staff_only)):
     doc = body.model_dump()
+    if user["role"] != "admin":
+        doc["cost_price"] = None
+    doc["sku"] = doc["sku"].strip()
     doc["origin"] = clean_origin(doc["origin"]) if doc["category"] != "apparel" else ""
     check_saree_origin(doc["category"], doc["origin"])
     doc.update({
@@ -470,6 +494,8 @@ async def create_product(body: ProductIn, user=Depends(staff_only)):
     })
     await db.products.insert_one(doc)
     doc.pop("_id", None)
+    if user["role"] != "admin":
+        doc.pop("cost_price", None)
     return doc
 
 
@@ -487,8 +513,14 @@ async def update_product(pid: str, body: ProductPatch, user=Depends(staff_only))
         data = {k: v for k, v in data.items() if k == "in_stock"}
     if data.pop("clear_sale", None):
         data["sale_price"] = None
-    if "category" in data and data["category"] not in ("saree", "apparel"):
-        raise HTTPException(422, "Category must be saree or apparel")
+    if data.pop("clear_cost", None):
+        data["cost_price"] = None
+    if data.get("cost_price") is not None and data["cost_price"] < 0:
+        raise HTTPException(400, "Cost can't be negative")
+    if "sku" in data:
+        data["sku"] = data["sku"].strip()[:40]
+    if "category" in data and data["category"] not in CATEGORIES:
+        raise HTTPException(422, "Unknown category")
     if "origin" in data:
         data["origin"] = clean_origin(data["origin"])
     if "origin" in data or "category" in data:
@@ -499,7 +531,7 @@ async def update_product(pid: str, body: ProductPatch, user=Depends(staff_only))
             check_saree_origin(category, data.get("origin", clean_origin(p.get("origin"))))
     if data:
         await db.products.update_one({"id": pid}, {"$set": data})
-    return await db.products.find_one({"id": pid}, NO_ID)
+    return await db.products.find_one({"id": pid}, NO_ID if user["role"] == "admin" else PRIVATE)
 
 
 @api.delete("/portal/products/{pid}")
@@ -770,6 +802,107 @@ async def stats(_=Depends(admin_only)):
     }
 
 
+# ---------- demo catalogue ----------
+# Twelve sample pieces with photographs served by the frontend from /demo. They are flagged
+# demo: True so the owner can clear them in one go from the admin portal (Inventory).
+DEMO_MARK = "demo_2026_12_21"
+DEMO = [
+    ("AO-1001", "Banarasi Silk Saree", "saree", "Banaras", 6950, 4170, "banarasi-silk-saree", "Crimson katan silk with gold zari peacocks along the pallu and a dense buti field. Six metres, with an unstitched blouse piece."),
+    ("AO-1002", "Gulab Jhumkas", "jewellery", "Jaipur", 1250, 750, "gulab-jhumkas", "Oxidised silver jhumkas with a rose-cut stud, a dome of birds and a fringe of tiny bells."),
+    ("AO-1003", "Neel Floral Vase", "pottery", "Jaipur", 1850, 1110, "neel-floral-vase", "Cobalt petals and curling leaves follow the curve of this ivory vase. The narrow neck holds a few dried stems upright."),
+    ("AO-1004", "Mayur Brass Diya", "decor", "Moradabad", 1490, 894, "mayur-brass-diya", "A hand-cast brass peacock fans its tail behind a single oil lamp. Lovely lit at dusk."),
+    ("AO-1005", "Block Print Razai", "textiles", "Jaipur", 3200, 1920, "block-print-razai", "A hand-quilted cotton razai, block printed in madder red, indigo and teal, with tasselled corners."),
+    ("AO-1006", "Floral Saddle Bag", "leather", "Jodhpur", 2750, 1650, "floral-saddle-bag", "Vegetable-tanned leather, hand-tooled with a vine of flowers. Brass buckle and an adjustable strap."),
+    ("AO-1007", "Jamdani Cotton Saree", "saree", "Bishnupur", 3950, 2370, "jamdani-cotton-saree", "Teal muslin with ivory jamdani motifs woven in on the loom, finished with a hand-knotted tassel border."),
+    ("AO-1008", "Peacock Cuff", "jewellery", "Jaipur", 1590, 954, "peacock-cuff", "A wide sterling cuff chased with two peacocks facing a lotus. Opens slightly to fit most wrists."),
+    ("AO-1009", "Neel Mug Set", "pottery", "Jaipur", 990, 590, "neel-mug-set", "Two blue pottery mugs, hand-painted in cobalt and turquoise. Glazed inside and out."),
+    ("AO-1010", "Marigold Brass Urli", "decor", "Moradabad", 2290, 1370, "marigold-brass-urli", "An engraved brass urli on three feet, made to float flowers and candles at the doorway."),
+    ("AO-1011", "Madder Cushion Cover", "textiles", "Jaipur", 790, 470, "madder-cushion-cover", "Hand block-printed cotton in madder red and ivory. 16 by 16 inches, with a hidden zip."),
+    ("AO-1012", "Embossed Journal", "leather", "Jodhpur", 1150, 690, "embossed-journal", "A tooled leather journal with a wrap tie and 200 pages of handmade cotton paper."),
+]
+
+
+def demo_doc(row, i):
+    sku, name, category, origin, price, cost, img_name, desc = row
+    return {
+        "id": str(uuid.uuid4()), "sku": sku, "name": name, "category": category, "origin": origin,
+        "price": price, "sale_price": None, "cost_price": cost, "description": desc,
+        "image_url": f"/demo/{img_name}.jpg", "is_new": i < 4, "in_stock": True, "status": "approved",
+        # Staggered so "newest first" keeps the mockup's order
+        "created_at": (datetime.now(timezone.utc) - timedelta(minutes=i)).isoformat(),
+        "created_by": "demo", "created_by_name": "Demo catalogue", "demo": True,
+    }
+
+
+async def add_demo_items() -> int:
+    have = set(await db.products.distinct("sku", {"demo": True}))
+    docs = [demo_doc(r, i) for i, r in enumerate(DEMO) if r[0] not in have]
+    if docs:
+        await db.products.insert_many(docs)
+    return len(docs)
+
+
+async def seed_demo_once():
+    res = await db.meta.update_one({"_id": DEMO_MARK}, {"$setOnInsert": {"at": now_iso()}}, upsert=True)
+    if res.upserted_id is not None:
+        n = await add_demo_items()
+        logger.info("demo catalogue: added %d sample pieces", n)
+
+
+@api.post("/admin/demo")
+async def demo_add(_=Depends(admin_only)):
+    return {"added": await add_demo_items()}
+
+
+@api.delete("/admin/demo")
+async def demo_remove(_=Depends(admin_only)):
+    res = await db.products.delete_many({"demo": True})
+    return {"removed": res.deleted_count}
+
+
+# ---------- reports ----------
+COUNTED_OUT = ["Cancelled", "Awaiting payment"]
+
+
+@api.get("/admin/reports")
+async def reports(start: str = "", end: str = "", _=Depends(admin_only)):
+    """Sales and gross profit for orders placed between start and end (ISO dates, end exclusive).
+    Profit uses each item's current cost price; items with no cost recorded are counted in sales
+    but left out of profit, and reported as uncosted so the figure is never silently overstated."""
+    q = {**PAID_FILTER, "status": {"$nin": COUNTED_OUT}}
+    if start or end:
+        q["created_at"] = {k: v for k, v in (("$gte", start), ("$lt", end)) if v}
+    orders = await db.orders.find(q, NO_ID).to_list(5000)
+    ids = {i["product_id"] for o in orders for i in o["items"]}
+    costs = {p["id"]: p.get("cost_price") async for p in db.products.find({"id": {"$in": list(ids)}}, {"_id": 0, "id": 1, "cost_price": 1})}
+
+    def bucket():
+        return {"orders": 0, "units": 0, "sales": 0.0, "profit": 0.0, "uncosted": 0}
+
+    total, by_mfr, by_cust = bucket(), {}, {}
+    for o in orders:
+        c = o["customer"]
+        rows = [total, by_mfr.setdefault(o.get("manufacturer_name") or "Unassigned", bucket()),
+                by_cust.setdefault(c.get("email") or c.get("phone") or c["name"], {**bucket(), "name": c["name"]})]
+        for b in rows:
+            b["orders"] += 1
+        for it in o["items"]:
+            line = it["price"] * it["qty"]
+            cost = costs.get(it["product_id"])
+            for b in rows:
+                b["units"] += it["qty"]
+                b["sales"] += line
+                if cost is None:
+                    b["uncosted"] += it["qty"]
+                else:
+                    b["profit"] += line - cost * it["qty"]
+
+    def rank(d):
+        return sorted(({**v, "key": k, "name": v.get("name", k)} for k, v in d.items()), key=lambda r: -r["sales"])
+
+    return {"total": total, "by_manufacturer": rank(by_mfr), "by_customer": rank(by_cust)}
+
+
 # ---------- first run ----------
 # The demo catalogue and the env-seeded accounts are gone. This runs once, flagged in db.meta,
 # so the store empties itself on the next restart and never refills behind the owner's back.
@@ -793,12 +926,13 @@ async def seed():
     await db.password_resets.create_index("token_hash")
     await db.uploads.create_index("name", unique=True)
     await one_time_reset()
+    await seed_demo_once()
     # Older items may predate the status/category fields; without them they'd never reach the store
     async for p in db.products.find({}, {"_id": 0, "id": 1, "status": 1, "category": 1, "origin": 1, "created_at": 1}):
         fix = {}
         if p.get("status") not in ("approved", "pending", "rejected"):
             fix["status"] = "approved"
-        if p.get("category") not in ("saree", "apparel"):
+        if p.get("category") not in CATEGORIES:
             fix["category"] = "saree"
         if clean_origin(p.get("origin")) != (p.get("origin") or ""):
             fix["origin"] = clean_origin(p.get("origin"))

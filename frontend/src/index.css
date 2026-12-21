@@ -364,3 +364,11 @@ textarea.field { height: auto; min-height: 112px; padding: 16px 20px; }
 @media (prefers-reduced-motion: reduce) {
     .bq-light { background: radial-gradient(520px circle at 62% 35%, rgba(255, 214, 150, 0.5), transparent 70%); }
 }
+
+/* Export PDF prints the report alone, in the workspace's own colours */
+@media print {
+    .no-print { display: none !important; }
+    .grain::after { display: none; }
+    .admin-grid { display: block !important; }
+    .boutique { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+}

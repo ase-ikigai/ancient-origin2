@@ -6,11 +6,11 @@ import { BoutiqueHeader } from "@/components/site/BoutiqueHeader";
 import { BoutiqueFooter } from "@/components/site/BoutiqueFooter";
 import { ProductCard } from "@/components/site/ProductCard";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { originImage } from "@/constants/origins";
-import { api, img } from "@/lib/api";
+import { CATEGORIES } from "@/constants/origins";
+import { api } from "@/lib/api";
 
 const SECTIONS = [
-  { k: "all", l: "All sarees" },
+  { k: "all", l: "Everything" },
   { k: "fresh", l: "New arrivals" },
   { k: "clearance", l: "Clearance sale" },
   { k: "out", l: "Out of stock" },
@@ -64,13 +64,13 @@ function StillLifeHero({ onShop }) {
       </div>
 
       <div className="order-1 relative z-10 w-full mx-auto max-w-[1240px] md:h-full px-5 sm:px-8 pt-10 pb-6 md:py-0 flex flex-col justify-center items-center text-center md:items-start md:text-left">
-        <motion.p {...line(0.5)} className="font-serif-it text-lg text-[#E9C48C]">Handwoven in India</motion.p>
+        <motion.p {...line(0.5)} className="font-serif-it text-lg text-[#E9C48C]">Handcrafted in India</motion.p>
         <motion.h1 {...line(0.7)} className="font-display text-[clamp(2.6rem,5.6vw,4.6rem)] leading-[1.02] tracking-[-0.01em] text-[#F3E6D3] mt-3" data-testid="hero-title">
           Wear a story,
           <span className="block font-serif-it text-[#E9C48C]">carry a legacy.</span>
         </motion.h1>
         <motion.p {...line(0.9)} className="hidden sm:block text-[16px] leading-[1.75] text-[#D9C6AE] mt-5 max-w-[38ch]">
-          Silk and cotton sarees, straight from the weaving towns that made them famous.
+          Sarees, jewellery and pieces for the home, straight from the towns that made them famous.
         </motion.p>
         <motion.div {...line(1.05)}>
           <button onClick={onShop} className="bq-btn mt-7" data-testid="explore-store-button">Shop the collection</button>
@@ -80,24 +80,20 @@ function StillLifeHero({ onShop }) {
   );
 }
 
-function Regions({ origins, active, onPick, covers }) {
-  if (!origins.length) return null;
+function Categories({ live, active, onPick }) {
+  const shown = CATEGORIES.filter((c) => live.includes(c.k));
+  if (!shown.length) return null;
   return (
-    <section className="mx-auto max-w-[1240px] px-4 sm:px-8 pt-14 sm:pt-20" data-testid="region-strip">
-      <h2 className="diamond-rule font-display text-[28px] sm:text-[34px] text-[#F3E6D3]">Shop by region</h2>
-      <div className="mt-9 grid grid-cols-3 md:grid-cols-6 gap-3 sm:gap-6">
-        {origins.map((o) => {
-          const on = active.toLowerCase() === o.toLowerCase();
-          const src = originImage(o) || covers[o.toLowerCase()];
+    <section className="mx-auto max-w-[1240px] px-4 sm:px-8 pt-14 sm:pt-20" data-testid="category-strip">
+      <h2 className="diamond-rule font-display text-[28px] sm:text-[34px] text-[#F3E6D3]">Shop by category</h2>
+      <div className={`mt-9 grid grid-cols-3 gap-3 sm:gap-6 ${shown.length > 3 ? "md:grid-cols-6" : ""}`}>
+        {shown.map((c) => {
+          const on = active === c.k;
           return (
-            <button key={o} onClick={() => onPick(on ? "" : o)} aria-pressed={on} className="group text-center" data-testid={`origin-filter-${o.toLowerCase()}`}>
+            <button key={c.k} onClick={() => onPick(on ? "" : c.k)} aria-pressed={on} className="group text-center" data-testid={`category-${c.k}`}>
               <span className={`relative block rounded-t-full p-1 border transition-colors duration-300 ${on ? "border-[#E9C48C]" : "border-[#7A5A3E] group-hover:border-[#B48F63]"}`}>
                 <span className="block overflow-hidden rounded-t-full bg-[#33201A] aspect-[5/6]">
-                  {src ? (
-                    <img src={src} alt="" loading="lazy" className="h-full w-full object-cover transition-transform duration-700 ease-out group-hover:scale-[1.06]" />
-                  ) : (
-                    <span className="h-full w-full grid place-items-center font-display text-4xl text-[#E9C48C]/70">{o[0]}</span>
-                  )}
+                  <img src={c.img} alt="" loading="lazy" className="h-full w-full object-cover transition-transform duration-700 ease-out group-hover:scale-[1.06]" />
                 </span>
                 {on && (
                   <motion.span initial={{ scale: 0 }} animate={{ scale: 1 }} className="absolute top-2 right-2 h-6 w-6 rounded-full bg-[#E9C48C] text-[#2A170D] grid place-items-center">
@@ -105,7 +101,7 @@ function Regions({ origins, active, onPick, covers }) {
                   </motion.span>
                 )}
               </span>
-              <span className={`block mt-2.5 font-display text-[16px] sm:text-[19px] transition-colors ${on ? "text-[#E9C48C]" : "text-[#F3E6D3]"}`}>{o}</span>
+              <span className={`block mt-2.5 font-display text-[16px] sm:text-[19px] transition-colors ${on ? "text-[#E9C48C]" : "text-[#F3E6D3]"}`}>{c.l}</span>
             </button>
           );
         })}
@@ -122,6 +118,7 @@ export default function Store() {
   const section = sp.get("section") || "all";
   const origin = sp.get("origin") || "";
   const sort = sp.get("sort") || "newest";
+  const category = sp.get("category") || "";
   const [items, setItems] = useState(null);
   const [origins, setOrigins] = useState([]);
   const [failed, setFailed] = useState(false);
@@ -136,36 +133,28 @@ export default function Store() {
   };
   const toCollection = () => collection.current?.scrollIntoView({ behavior: "smooth", block: "start" });
 
-  const [covers, setCovers] = useState({});
+  const [live, setLive] = useState([]);
 
-  // A region without a painting of its own wears the photograph of one of its pieces
   useEffect(() => {
     api.get("/origins").then((r) => setOrigins(r.data)).catch(() => {});
-    api.get("/products").then((r) => {
-      const c = {};
-      r.data.forEach((p) => {
-        const k = String(p.origin || "").trim().toLowerCase();
-        if (k && !c[k] && p.image_url) c[k] = img(p.image_url);
-      });
-      setCovers(c);
-    }).catch(() => {});
+    api.get("/categories").then((r) => setLive(r.data)).catch(() => {});
   }, []);
 
   useEffect(() => {
     setItems(null);
     setFailed(false);
     setExpanded(false);
-    api.get("/products", { params: { section, origin: section === "other" ? "" : origin, sort } })
+    api.get("/products", { params: { section, origin: section === "other" ? "" : origin, category: section === "other" ? "" : category, sort } })
       .then((r) => setItems(r.data))
       .catch(() => setFailed(true));
-  }, [section, origin, sort, attempt]);
+  }, [section, origin, category, sort, attempt]);
 
   useEffect(() => {
     if (loc.hash === "#collection") setTimeout(toCollection, 60);
   }, [loc.hash, loc.search]);
 
-  const pickRegion = (o) => {
-    set("origin", o);
+  const pickCategory = (c) => {
+    set("category", c);
     setTimeout(toCollection, 60);
   };
 
@@ -175,19 +164,28 @@ export default function Store() {
     <div className="boutique min-h-screen" data-testid="store-page">
       <BoutiqueHeader />
       <StillLifeHero onShop={toCollection} />
-      {section !== "other" && <Regions origins={origins} active={origin} onPick={pickRegion} covers={covers} />}
+      {section !== "other" && <Categories live={live} active={category} onPick={pickCategory} />}
 
       <section id="collection" ref={collection} className="mx-auto max-w-[1240px] px-4 sm:px-8 pt-16 scroll-mt-24">
         <div className="border-t border-[#4A3226] pt-10 flex flex-col sm:flex-row sm:items-end justify-between gap-5">
           <div>
             <h2 className="font-display text-[34px] sm:text-[40px] leading-none text-[#F3E6D3]">The collection</h2>
-            {origin && section !== "other" && (
-              <button onClick={() => set("origin", "")} className="mt-3 inline-flex items-center gap-2 rounded-full border border-[#E9C48C]/60 pl-3 pr-2 py-1 text-[13px] text-[#E9C48C] hover:bg-[#E9C48C]/10" data-testid="origin-filter-all">
-                Woven in {origin} <X className="h-3.5 w-3.5" aria-label="Show every region" />
+            {category && section !== "other" && (
+              <button onClick={() => set("category", "")} className="mt-3 inline-flex items-center gap-2 rounded-full border border-[#E9C48C]/60 pl-3 pr-2 py-1 text-[13px] text-[#E9C48C] hover:bg-[#E9C48C]/10" data-testid="category-clear">
+                {CATEGORIES.find((c) => c.k === category)?.l || category} <X className="h-3.5 w-3.5" aria-label="Show every category" />
               </button>
             )}
           </div>
-          <div className="grid grid-cols-2 gap-3 sm:w-[380px]">
+          <div className={`grid gap-3 ${section !== "other" && origins.length ? "grid-cols-2 sm:grid-cols-3 sm:w-[540px]" : "grid-cols-2 sm:w-[380px]"}`}>
+            {section !== "other" && origins.length > 0 && (
+              <Select value={origin || "__all"} onValueChange={(v) => set("origin", v === "__all" ? "" : v)}>
+                <SelectTrigger className={`${trigger} col-span-2 sm:col-span-1`} aria-label="Region" data-testid="origin-select"><SelectValue /></SelectTrigger>
+                <SelectContent className="bg-[#2B1912] border-[#4A3226] text-[#F3E6D3]">
+                  <SelectItem value="__all" data-testid="origin-filter-all">All regions</SelectItem>
+                  {origins.map((o) => <SelectItem key={o} value={o} data-testid={`origin-filter-${o.toLowerCase()}`}>{o}</SelectItem>)}
+                </SelectContent>
+              </Select>
+            )}
             <Select value={section} onValueChange={(v) => set("section", v === "all" ? "" : v)}>
               <SelectTrigger className={trigger} aria-label="Show" data-testid="section-select"><SelectValue /></SelectTrigger>
               <SelectContent className="bg-[#2B1912] border-[#4A3226] text-[#F3E6D3]">
@@ -212,8 +210,8 @@ export default function Store() {
           {items?.length === 0 && (
             <div className="py-16 text-center" data-testid="store-empty">
               <p className="font-display text-3xl text-[#F3E6D3]">Nothing here yet.</p>
-              <p className="text-[#BFA58A] mt-3">{origin ? `No ${SECTIONS.find((s) => s.k === section).l.toLowerCase()} from ${origin} right now.` : "This shelf is empty for now."}</p>
-              {(origin || section !== "all") && <button onClick={() => setSp({}, { replace: true, preventScrollReset: true })} className="bq-ghost mt-6">Show the whole collection</button>}
+              <p className="text-[#BFA58A] mt-3">{origin || category ? "Nothing matches these filters right now." : "This shelf is empty for now."}</p>
+              {(origin || category || section !== "all") && <button onClick={() => setSp({}, { replace: true, preventScrollReset: true })} className="bq-ghost mt-6">Show the whole collection</button>}
             </div>
           )}
           <motion.div key={`${section}-${origin}-${sort}`} initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ duration: 0.4 }} className="grid grid-cols-2 lg:grid-cols-4 gap-x-3 sm:gap-x-6 gap-y-9 sm:gap-y-12" data-testid="product-grid">

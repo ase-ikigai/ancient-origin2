@@ -1,75 +1,58 @@
 import { useEffect, useState } from "react";
-import { PortalShell, useUnread } from "@/components/portal/PortalShell";
-import { ProductsTable } from "@/components/portal/ProductsTable";
-import { OrdersPanel } from "@/components/portal/OrdersPanel";
-import { Manufacturers } from "@/components/portal/Manufacturers";
-import { Approvals } from "@/components/portal/Approvals";
-import { LiveActivity } from "@/components/portal/LiveActivity";
+import { useSearchParams } from "react-router-dom";
+import { useUnread } from "@/components/portal/PortalShell";
+import { AdminShell, VIEWS } from "@/components/admin/AdminShell";
+import { OrderDetail, OrderQueue, nextStep, useOrders } from "@/components/admin/Orders";
+import { Inventory, ItemForm } from "@/components/admin/Inventory";
+import { Approvals, Reports, UserAccess } from "@/components/admin/Workspace";
 import { api } from "@/lib/api";
 
-function Overview({ stats, go }) {
-  const cards = [
-    { k: "new_orders", l: "Orders to assign", tab: "orders" },
-    { k: "unread", l: "Unread updates", tab: "orders" },
-    { k: "pending_approvals", l: "Pending approvals", tab: "approvals" },
-    { k: "out_of_stock", l: "Out of stock", tab: "catalogue" },
-    { k: "live_products", l: "Live items", tab: "catalogue" },
-  ];
-  return (
-    <div data-testid="admin-overview">
-      <h1 className="font-display text-3xl sm:text-4xl">Namaste, <span className="font-serif-it text-[#C9915F]">keeper</span></h1>
-      <p className="text-[#A8A196] mt-2">Everything happening across the looms today.</p>
-      <div className="grid grid-cols-2 md:grid-cols-5 gap-4 mt-8">
-        {cards.map((c) => (
-          <button key={c.k} onClick={() => go(c.tab)} className="text-left rounded-sm border border-[#C4A574]/15 bg-[#181614] p-5 hover:bg-[#201D1A] transition-colors" data-testid={`stat-${c.k}`}>
-            <p className="font-display text-4xl text-[#E8D5AE]">{stats?.[c.k] ?? "–"}</p>
-            <p className="text-[11px] uppercase tracking-[0.15em] text-[#6F685E] mt-2">{c.l}</p>
-          </button>
-        ))}
-      </div>
-      <div className="mt-8 max-w-2xl"><LiveActivity onOpenOrders={() => go("orders")} /></div>
-    </div>
-  );
-}
-
+// The owner's workspace. Where you are lives in the address (?view=orders&order=…), so a
+// refresh or the back button keeps your place.
 export default function AdminPortal() {
-  const [tab, setTab] = useState("overview");
+  const [sp, setSp] = useSearchParams();
+  const view = VIEWS.some((v) => v.k === sp.get("view")) ? sp.get("view") : "orders";
+  const orderId = sp.get("order");
+  const itemId = sp.get("item");
   const [products, setProducts] = useState([]);
   const [mfrs, setMfrs] = useState([]);
-  const [stats, setStats] = useState(null);
-  const [unread, refreshUnread] = useUnread();
+  const [, refreshUnread] = useUnread();
+  const { orders, replace, markRead } = useOrders(refreshUnread);
 
   const loadProducts = () => api.get("/portal/products").then((r) => setProducts(r.data)).catch(() => {});
   const loadMfrs = () => api.get("/admin/manufacturers").then((r) => setMfrs(r.data)).catch(() => {});
-  const loadStats = () => api.get("/admin/stats").then((r) => setStats(r.data)).catch(() => {});
-  const reloadAll = () => { loadProducts(); loadStats(); };
-
   useEffect(() => {
     loadProducts();
     loadMfrs();
-    loadStats();
-  }, [tab]);
+  }, []);
 
+  const go = (v, extra = {}) => {
+    setSp({ view: v, ...extra });
+    window.scrollTo(0, 0);
+  };
+  const order = orders?.find((o) => o.id === orderId);
   useEffect(() => {
-    loadStats();
-  }, [unread]);
+    if (order) markRead(order);
+  }, [order?.id]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  const pending = products.filter((p) => p.status === "pending" || p.status === "rejected").length;
-  const tabs = [
-    { k: "overview", l: "Overview" },
-    { k: "orders", l: "Orders", badge: unread },
-    { k: "catalogue", l: "Catalogue" },
-    { k: "approvals", l: "Approvals", badge: pending },
-    { k: "manufacturers", l: "Manufacturers" },
-  ];
+  const item = itemId && itemId !== "new" ? products.find((p) => p.id === itemId) : null;
+  const counts = {
+    orders: orders ? orders.filter((o) => nextStep(o).urgent).length : 0,
+    approvals: products.filter((p) => p.status === "pending").length,
+  };
+  const crumb = view === "orders" && order ? order.order_number : view === "inventory" && itemId ? (item ? item.name : "Add an item") : null;
 
   return (
-    <PortalShell title="Admin portal" tabs={tabs} active={tab} setActive={setTab} unread={unread}>
-      {tab === "overview" && <Overview stats={stats} go={setTab} />}
-      {tab === "orders" && <OrdersPanel isAdmin manufacturers={mfrs} onRead={refreshUnread} />}
-      {tab === "catalogue" && <ProductsTable products={products.filter((p) => p.status === "approved")} isAdmin reload={reloadAll} />}
-      {tab === "approvals" && <Approvals products={products} reload={reloadAll} />}
-      {tab === "manufacturers" && <Manufacturers list={mfrs} reload={loadMfrs} />}
-    </PortalShell>
+    <AdminShell view={view} go={go} counts={counts} crumb={crumb}>
+      {view === "orders" && (orders === null ? <p className="text-[#BFA58A]">Loading orders…</p> :
+        order ? <OrderDetail order={order} manufacturers={mfrs} onChange={replace} /> :
+        <OrderQueue orders={orders} open={(o) => go("orders", { order: o.id })} />)}
+      {view === "inventory" && (itemId && (itemId === "new" || item) ?
+        <ItemForm key={itemId} initial={item} done={(saved) => { if (saved) loadProducts(); go("inventory"); }} /> :
+        <Inventory products={products} reload={loadProducts} edit={(id) => go("inventory", { item: id })} />)}
+      {view === "approvals" && <Approvals products={products} reload={loadProducts} />}
+      {view === "reports" && <Reports />}
+      {view === "users" && <UserAccess list={mfrs} reload={loadMfrs} />}
+    </AdminShell>
   );
 }

@@ -7,6 +7,7 @@ export function BoutiqueFooter() {
       <div className="mx-auto max-w-[1240px] px-4 sm:px-8 py-10 flex flex-col md:flex-row md:items-center justify-between gap-8">
         <Logo />
         <nav className="flex flex-wrap gap-x-8 gap-y-3 text-[14px] text-[#E6D6C0]">
+          <Link to="/intro" className="hover:text-[#E9C48C]" data-testid="footer-story">Watch the story</Link>
           <Link to="/home" className="hover:text-[#E9C48C]">Our story</Link>
           <Link to="/wishlist" className="hover:text-[#E9C48C]">Wishlist</Link>
           <Link to="/bag" className="hover:text-[#E9C48C]">Shopping bag</Link>

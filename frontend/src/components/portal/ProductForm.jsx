@@ -6,6 +6,7 @@ import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { Switch } from "@/components/ui/switch";
 import { api, errMsg, img } from "@/lib/api";
+import { CATEGORIES } from "@/constants/origins";
 
 const EMPTY = { name: "", origin: "", category: "saree", price: "", sale_price: "", description: "", image_url: "", is_new: true };
 const fc = "bg-[#100F0D] border-[#C4A574]/20";
@@ -76,7 +77,7 @@ export function ProductForm({ open, onOpenChange, initial, isAdmin, onSaved }) {
           <Input required placeholder="Name" value={f.name} onChange={ch("name")} className={fc} data-testid="product-form-name" />
           <div className="grid grid-cols-2 gap-3">
             <select value={f.category} onChange={ch("category")} className={`h-9 rounded-md border px-3 text-sm ${fc}`} data-testid="product-form-category">
-              <option value="saree">Saree</option>
+              {CATEGORIES.map((c) => <option key={c.k} value={c.k}>{c.l}</option>)}
               <option value="apparel">Other (t-shirts etc.)</option>
             </select>
             {f.category === "apparel" ? (

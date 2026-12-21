@@ -14,3 +14,14 @@ export const originImage = (name) => {
   const o = ORIGINS.find((x) => x.name.toLowerCase() === String(name || "").trim().toLowerCase());
   return o ? ORIGIN_IMG + o.img : null;
 };
+
+// Store categories, in shelf order, with the photograph each arch wears
+export const CATEGORIES = [
+  { k: "saree", l: "Sarees", img: "/demo/banarasi-silk-saree.jpg" },
+  { k: "jewellery", l: "Jewellery", img: "/demo/gulab-jhumkas.jpg" },
+  { k: "pottery", l: "Blue pottery", img: "/demo/neel-floral-vase.jpg" },
+  { k: "decor", l: "Home décor", img: "/demo/mayur-brass-diya.jpg" },
+  { k: "textiles", l: "Textiles", img: "/demo/block-print-razai.jpg" },
+  { k: "leather", l: "Leather", img: "/demo/floral-saddle-bag.jpg" },
+];
+export const categoryLabel = (k) => (k === "apparel" ? "Heritage apparel" : CATEGORIES.find((c) => c.k === k)?.l || "Sarees");

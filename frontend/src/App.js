@@ -2,7 +2,7 @@ import "@/App.css";
 import { useRef } from "react";
 import { BrowserRouter, Routes, Route, Navigate } from "react-router-dom";
 import { Toaster } from "sonner";
-import { AuthProvider, useAuth, isReturning } from "@/context/AuthContext";
+import { AuthProvider, useAuth, isReturning, storySeen } from "@/context/AuthContext";
 import { CartProvider } from "@/context/CartContext";
 import { WishlistProvider } from "@/context/WishlistContext";
 import PreLanding from "@/pages/PreLanding";
@@ -36,7 +36,8 @@ function Entry({ children, signedInOnly }) {
   const skip = useRef(null);
   if (user === null) return <div className="min-h-screen bg-[#100F0D]" />;
   if (skip.current === null) skip.current = signedInOnly ? Boolean(user) : isReturning(user);
-  return skip.current ? <Navigate to="/store" replace /> : children;
+  // Someone already signed in still sees the story once on this device before the store
+  return skip.current ? <Navigate to={storySeen() ? "/store" : "/intro"} replace /> : children;
 }
 
 function App() {

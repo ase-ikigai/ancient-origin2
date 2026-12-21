@@ -9,6 +9,17 @@ import { QtyStepper as Stepper } from "@/components/site/QtyStepper";
 import { ProductCard } from "@/components/site/ProductCard";
 import { useCart } from "@/context/CartContext";
 import { api, img, inr } from "@/lib/api";
+import { categoryLabel } from "@/constants/origins";
+
+const CARE = {
+  saree: ["Handwoven", "Dry clean only. Store folded in muslin, away from direct sun."],
+  textiles: ["Hand block-printed", "Wash cold and separately, by hand. Dry in shade."],
+  jewellery: ["Handcrafted", "Keep dry and store in the pouch. Polish gently with a soft cloth."],
+  pottery: ["Hand-painted", "Wipe gently with a soft cloth. Not for the dishwasher or microwave."],
+  decor: ["Hand-cast", "Wipe with a dry cloth. Polish with tamarind or lemon to restore the shine."],
+  leather: ["Hand-tooled", "Keep away from water. Condition with leather balm twice a year."],
+  apparel: ["Handmade", "Wash cold, inside out. Dry in shade."],
+};
 
 // The photograph follows the pointer like a loupe, so the weave can be read up close
 function Loupe({ p }) {
@@ -52,7 +63,7 @@ export default function ProductDetail() {
   useEffect(() => {
     if (!p) return;
     const pickFrom = (list) => list.filter((x) => x.id !== p.id && x.in_stock).slice(0, 3);
-    api.get("/products", { params: { origin: p.origin || "" } })
+    api.get("/products", p.category === "apparel" ? { params: { section: "other" } } : { params: { category: p.category || "saree" } })
       .then(async (r) => {
         let list = pickFrom(r.data);
         if (list.length < 3) {
@@ -77,7 +88,7 @@ export default function ProductDetail() {
         <nav className="text-[13px] text-[#BFA58A] flex flex-wrap gap-1.5" aria-label="Breadcrumb">
           <Link to="/store" className="hover:text-[#F3E6D3]" data-testid="back-to-store">Home</Link>/
           <Link to="/store#collection" className="hover:text-[#F3E6D3]">Shop</Link>
-          {p?.origin && <>/<Link to={`/store?origin=${encodeURIComponent(p.origin)}#collection`} className="hover:text-[#F3E6D3]">{p.origin}</Link></>}
+          {p && p.category !== "apparel" && <>/<Link to={`/store?category=${p.category || "saree"}#collection`} className="hover:text-[#F3E6D3]">{categoryLabel(p.category)}</Link></>}
           {p && <>/<span className="text-[#F3E6D3]">{p.name}</span></>}
         </nav>
 
@@ -101,7 +112,7 @@ export default function ProductDetail() {
               <Loupe p={p} />
             </motion.div>
             <div className="md:pt-4 max-w-[480px]">
-              <p className="text-[13px] text-[#E9C48C]">{p.origin || "Heritage apparel"}</p>
+              <p className="text-[13px] text-[#E9C48C]">{p.origin ? `${p.origin}, ${categoryLabel(p.category).toLowerCase()}` : "Heritage apparel"}</p>
               <h1 className="font-display text-[40px] sm:text-[48px] leading-[1.05] text-[#F3E6D3] mt-2" data-testid="product-name">{p.name}</h1>
               <div className="flex items-baseline gap-3 mt-3">
                 <span className="text-[22px] text-[#E9C48C]" data-testid="product-price">{inr(p.sale_price || p.price)}</span>
@@ -139,8 +150,8 @@ export default function ProductDetail() {
               <div className="border-b border-[#4A3226] pb-5 mt-7">
                 <p className="text-[14px] font-semibold text-[#F3E6D3]">Material &amp; care</p>
                 <p className="text-[13px] text-[#BFA58A] leading-[1.8] mt-2">
-                  Handwoven{p.origin ? ` in ${p.origin}` : ""}. Small irregularities are the mark of the loom.<br />
-                  Dry clean only. Store folded in muslin, away from direct sun.
+                  {(CARE[p.category] || CARE.saree)[0]}{p.origin ? ` in ${p.origin}` : ""}. Small irregularities are the mark of the hand that made it.<br />
+                  {(CARE[p.category] || CARE.saree)[1]}
                 </p>
               </div>
             </div>
