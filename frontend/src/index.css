@@ -199,6 +199,55 @@
     --ring: 318 64% 39%;
 }
 
+/* Handicrafts: a hand block-printing workshop. The page is harda, the ochre-yellow ground of Bagru
+   prints; text and buttons are syahi, the iron-black printing ink; accents are begar, the madder
+   red; links are indigo, the dabu dye; cards are unbleached cotton. */
+[data-mode="handicrafts"] {
+    --ao-page: 233 190 92;
+    --ao-raised: 246 236 216;
+    --ao-well: 221 174 78;
+    --ao-sunk: 255 248 234;
+    --ao-line: 201 154 58;
+    --ao-line-strong: 168 124 42;
+    --ao-ink: 43 26 16;
+    --ao-ink-2: 62 39 22;
+    --ao-muted: 92 59 30;
+    --ao-faint: 110 74 38;
+    --ao-accent: 142 42 30;
+    --ao-accent-soft: 31 63 122;
+    --ao-btn: 43 26 16;
+    --ao-btn-ink: 246 236 216;
+    --ao-btn-hover: 74 46 26;
+    --ao-pop: 31 63 122;
+    --ao-pop-fill: 142 42 30;
+    --ao-pop-ink: 246 236 216;
+    --ao-alert: 142 20 20;
+    --ao-hilite: 242 213 140;
+    --ao-chrome: 43 26 16;
+    --ao-chrome-ink: 246 236 216;
+    --ao-chrome-ink-2: 234 219 192;
+    --ao-chrome-muted: 205 184 146;
+    --ao-chrome-line: 74 51 34;
+    --ao-chrome-accent: 233 190 92;
+    --background: 41 76% 64%;
+    --foreground: 22 46% 12%;
+    --card: 38 59% 91%;
+    --card-foreground: 22 46% 12%;
+    --popover: 38 59% 91%;
+    --popover-foreground: 22 46% 12%;
+    --primary: 22 46% 12%;
+    --primary-foreground: 38 59% 91%;
+    --secondary: 41 68% 59%;
+    --secondary-foreground: 22 46% 12%;
+    --muted: 41 68% 59%;
+    --muted-foreground: 30 51% 24%;
+    --accent: 43 77% 75%;
+    --accent-foreground: 22 46% 12%;
+    --border: 40 56% 51%;
+    --input: 40 56% 51%;
+    --ring: 6 65% 34%;
+}
+
 /* Type, the same in every look: Lato for reading, Times New Roman for every heading and
    subheading (Tinos, cut to the same widths, where a device has no Times New Roman). Headings and
    subheadings are never smaller than 24px, an h2's size, so they stand out from the text. */
@@ -209,6 +258,8 @@
     --ao-font-body: 'Lato', 'Helvetica Neue', Arial, sans-serif;
 }
 h1, h2, h3, h4, h5, h6 { font-family: var(--ao-font-display); font-weight: var(--ao-display-weight); }
+/* While the bar of looks is open, every page keeps room for it at the foot */
+html[data-dock="open"] body { padding-bottom: 96px; }
 
 body {
     margin: 0;
@@ -239,6 +290,11 @@ body {
     background: #0D0A2A;
     --glow-a: transparent;
     --glow-b: transparent;
+}
+[data-mode="handicrafts"] .ao-backdrop {
+    background: radial-gradient(90vw 70vh at 80% -10%, #F3D485, transparent 70%), #E9BE5C;
+    --glow-a: rgb(255 248 234 / 0.35);
+    --glow-b: rgb(142 42 30 / 0.10);
 }
 [data-mode="fun"] .ao-backdrop {
     background: radial-gradient(90vw 70vh at 20% 10%, #FBD3EA, transparent 70%), #F7BEDE;
@@ -319,6 +375,7 @@ body {
 [data-mode="christmas"] { --hs-velvet: #1F6B3A; --hs-velvet-deep: #174D2E; }
 [data-mode="festive"] { --hs-velvet: #A61E52; --hs-velvet-deep: #7A1240; }
 [data-mode="fun"] { --hs-velvet: #E6378A; --hs-velvet-deep: #B81F6B; }
+[data-mode="handicrafts"] { --hs-velvet: #8E2A1E; --hs-velvet-deep: #6A1D14; }
 .hs-velvet { fill: var(--hs-velvet); }
 .hs-velvet-deep { fill: var(--hs-velvet-deep); }
 .hs-ground { fill: rgb(var(--ao-ink) / 0.06); }

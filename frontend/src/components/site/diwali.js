@@ -11,14 +11,15 @@ const BANK = 690; // where the far bank meets the steps
 const WATER = 772; // where the steps meet the river
 const n = (v) => Math.round(v * 10) / 10;
 
+// Kept to the sides and the top so the middle of the sky stays clear for the shop's words
 export const BURSTS = [
   { x: 250, y: 230, r: 110, c: "#FFC53D", d: 0 },
-  { x: 640, y: 130, r: 86, c: "#FF5FA2", d: 1.1 },
-  { x: 1010, y: 250, r: 124, c: "#4FE3D0", d: 2.2 },
-  { x: 1370, y: 150, r: 96, c: "#B98CFF", d: 3.1 },
-  { x: 460, y: 430, r: 64, c: "#FF8A3D", d: 1.7 },
-  { x: 1220, y: 440, r: 70, c: "#FFE27A", d: 4 },
-  { x: 820, y: 400, r: 54, c: "#FF5FA2", d: 2.9 },
+  { x: 600, y: 110, r: 80, c: "#FF5FA2", d: 1.1 },
+  { x: 1190, y: 170, r: 118, c: "#4FE3D0", d: 2.2 },
+  { x: 1460, y: 300, r: 90, c: "#B98CFF", d: 3.1 },
+  { x: 410, y: 450, r: 62, c: "#FF8A3D", d: 1.7 },
+  { x: 1260, y: 460, r: 64, c: "#FFE27A", d: 4 },
+  { x: 90, y: 430, r: 52, c: "#FF5FA2", d: 2.9 },
 ];
 
 function burst({ x, y, r, c, d }, rnd) {

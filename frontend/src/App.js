@@ -24,6 +24,7 @@ import ManufacturerPortal from "@/pages/ManufacturerPortal";
 import { CartDrawer } from "@/components/site/CartDrawer";
 import { Backdrop } from "@/components/site/Backdrop";
 import { ModeProvider } from "@/context/ModeContext";
+import { LookDock } from "@/components/site/ModePicker";
 
 function Protected({ roles, children }) {
   const { user } = useAuth();
@@ -89,6 +90,7 @@ function App() {
               <Route path="*" element={<Navigate to="/" replace />} />
             </Routes>
             <CartDrawer />
+            <LookDock />
           </BrowserRouter>
           <Toaster theme="dark" position="top-center" toastOptions={{ style: { background: "rgb(var(--ao-raised))", border: "1px solid rgba(44,196,165,0.3)", color: "rgb(var(--ao-ink))" } }} />
         </CategoriesProvider>

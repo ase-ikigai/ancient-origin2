@@ -2,10 +2,10 @@ import { act, fireEvent, render, screen, waitFor, within } from "@testing-librar
 import userEvent from "@testing-library/user-event";
 import { renderAt } from "@/test-utils/render";
 import { MODES, ModeProvider, readMode, useMode } from "@/context/ModeContext";
-import { ModePicker, Swatch } from "@/components/site/ModePicker";
+import { LookDock, ModePicker, Swatch } from "@/components/site/ModePicker";
 import { Backdrop } from "@/components/site/Backdrop";
 import { ART, TOYS_AT, TREES } from "@/components/site/LookArt";
-import { crackle, seeded, snow, sprinkles, SPRINKLES } from "@/components/site/looks";
+import { blockPrint, crackle, seeded, snow, sprinkles, SPRINKLES } from "@/components/site/looks";
 import { BURSTS, diwaliScene, diwaliSrc } from "@/components/site/diwali";
 import { TOYS, toySrc } from "@/components/site/toys";
 import { SANTA_SRC, SANTA_SVG } from "@/components/site/santa";
@@ -39,8 +39,8 @@ describe("choosing a look", () => {
     expect(readMode()).toBe("christmas");
   });
 
-  test("the four looks are default, Christmas, festive and fun, and none loads a typeface of its own", () => {
-    expect(MODES.map((m) => m.k)).toEqual(["default", "christmas", "festive", "fun"]);
+  test("the five looks are default, Christmas, festive, fun and handicrafts, and none loads a typeface of its own", () => {
+    expect(MODES.map((m) => m.k)).toEqual(["default", "christmas", "festive", "fun", "handicrafts"]);
     render(<ModeProvider><Show /></ModeProvider>);
     expect(document.head.querySelectorAll("link[id^=ao-font-]")).toHaveLength(0);
   });
@@ -61,25 +61,64 @@ describe("choosing a look", () => {
     expect(screen.getByTestId("mode")).toHaveTextContent("festive");
   });
 
-  test("the picker lists every look and switches to the one chosen", async () => {
+  test("the bar of looks has a button for every look and stays open while the shopper tries them", async () => {
     const user = userEvent.setup();
-    render(<ModeProvider><ModePicker /><Show /></ModeProvider>);
-    await user.click(screen.getByTestId("mode-picker"));
-    const menu = await screen.findByTestId("mode-menu");
-    const options = within(menu).getAllByRole("radio");
-    expect(options.map((o) => o.textContent)).toEqual(MODES.map((m) => m.l + m.d));
-    expect(within(menu).getByTestId("mode-default")).toHaveAttribute("aria-checked", "true");
-    await user.click(within(menu).getByTestId("mode-christmas"));
-    expect(screen.getByTestId("mode")).toHaveTextContent("christmas");
-    await waitFor(() => expect(screen.queryByTestId("mode-menu")).toBeNull());
-    await user.click(screen.getByTestId("mode-picker"));
-    expect(await screen.findByTestId("mode-christmas")).toHaveAttribute("aria-checked", "true");
+    renderAt(<ModeProvider><LookDock /><Show /></ModeProvider>, { route: "/store" });
+    const dock = screen.getByTestId("look-dock");
+    const options = within(dock).getAllByRole("radio");
+    expect(options.map((o) => o.textContent)).toEqual(MODES.map((m) => m.l));
+    expect(within(dock).getByTestId("look-default")).toHaveAttribute("aria-checked", "true");
+    expect(document.documentElement.dataset.dock).toBe("open");
+    for (const k of ["christmas", "handicrafts", "fun"]) {
+      await user.click(within(dock).getByTestId(`look-${k}`));
+      expect(screen.getByTestId("mode")).toHaveTextContent(k);
+      expect(within(dock).getByTestId(`look-${k}`)).toHaveAttribute("aria-checked", "true");
+    }
+    expect(screen.getByTestId("look-now")).toHaveTextContent("Showing the Fun theme: Bubblegum pink, sprinkles, toys and jhumkas. The collection is the same in every theme.");
+    expect(screen.getByTestId("look-dock")).toBeInTheDocument();
+  });
+
+  test("hiding the bar leaves a Looks button, and the choice is remembered", async () => {
+    const user = userEvent.setup();
+    const { unmount } = renderAt(<ModeProvider><LookDock /></ModeProvider>, { route: "/store" });
+    await user.click(screen.getByTestId("looks-hide"));
+    expect(screen.queryByTestId("look-dock")).toBeNull();
+    expect(document.documentElement.dataset.dock).toBe("closed");
+    expect(localStorage.getItem("ao-looks-dock")).toBe("closed");
+    unmount();
+    renderAt(<ModeProvider><LookDock /></ModeProvider>, { route: "/store" });
+    expect(screen.queryByTestId("look-dock")).toBeNull();
+    await user.click(screen.getByTestId("looks-show"));
+    expect(screen.getByTestId("look-dock")).toBeInTheDocument();
+  });
+
+  test("the header's palette button shows and hides the bar", async () => {
+    const user = userEvent.setup();
+    renderAt(<ModeProvider><ModePicker /><LookDock /></ModeProvider>, { route: "/store" });
+    const button = screen.getByTestId("mode-picker");
+    expect(button).toHaveAttribute("aria-pressed", "true");
+    await user.click(button);
+    expect(screen.queryByTestId("look-dock")).toBeNull();
+    expect(button).toHaveAttribute("aria-label", "Show the themes");
+    await user.click(button);
+    expect(screen.getByTestId("look-dock")).toBeInTheDocument();
+  });
+
+  test("the workspaces, sign-in and sticker sheets have no bar", () => {
+    for (const route of ["/admin", "/manufacturer", "/login", "/qr"]) {
+      const { unmount } = renderAt(<ModeProvider><LookDock /></ModeProvider>, { route });
+      expect(screen.queryByTestId("look-dock")).toBeNull();
+      expect(screen.queryByTestId("looks-show")).toBeNull();
+      expect(document.documentElement.dataset.dock).toBe("closed");
+      unmount();
+    }
   });
 
   test("a swatch is decoration, hidden from screen readers", () => {
-    const { container } = render(<Swatch colors={["#000000", "#ffffff", "#ff0000"]} />);
+    const { container } = render(<><Swatch colors={["#000000", "#ffffff", "#ff0000"]} /><Swatch small colors={["#000000", "#ffffff", "#ff0000"]} /></>);
     expect(container.firstChild).toHaveAttribute("aria-hidden");
-    expect(container.firstChild).toHaveClass("rounded-full");
+    expect(container.firstChild).toHaveClass("rounded-full", "h-9");
+    expect(container.lastChild).toHaveClass("h-7");
   });
 });
 
@@ -114,6 +153,11 @@ describe("each look's backdrop", () => {
     }
   });
 
+  test("Handicrafts: block-printed butis and kantha stitches", () => {
+    show("handicrafts");
+    expect(screen.getByTestId("art-blockprint")).toHaveClass("ao-tile");
+  });
+
   test("every look has its art", () => {
     expect(Object.keys(ART)).toEqual(MODES.map((m) => m.k));
   });
@@ -126,6 +170,13 @@ describe("drawing the art", () => {
     expect([a(), a(), a()]).toEqual([b(), b(), b()]);
     expect(crackle()).toBe(crackle());
     expect(crackle().match(/<path/g)).toHaveLength(16);
+  });
+
+  test("block printing lays butis in staggered rows across two kantha stitch lines", () => {
+    const tileSvg = blockPrint();
+    expect(tileSvg.match(/stroke-dasharray="6 5"/g)).toHaveLength(2);
+    expect(tileSvg.match(/<path d="M0 -9/g)).toHaveLength(8);
+    expect(tileSvg.match(/<g transform/g)).toHaveLength(8);
   });
 
   test("snow comes as dots or six-armed flakes", () => {
@@ -175,25 +226,42 @@ describe("the shop's hero follows the look", () => {
     return renderAt(<ModeProvider><Store /></ModeProvider>, { route: "/store" });
   };
 
-  test("default keeps the still life", async () => {
+  test("default shows the jewellery drawer", async () => {
     shop("default");
     expect(await screen.findByTestId("store-hero")).toBeInTheDocument();
+    expect(screen.getByTestId("hero-scene")).toBeInTheDocument();
     expect(screen.getByTestId("hero-title")).toHaveClass("ao-hero-title");
+    sameWords();
   });
 
-  test("Christmas brings Santa and Christmas gifts", async () => {
+  // A theme only changes the picture: the words, the button and the collection stay the same
+  const sameWords = () => {
+    expect(screen.getByTestId("hero-title")).toHaveTextContent("Wear a story,carry a legacy.");
+    expect(screen.getByText("Handcrafted in India")).toBeInTheDocument();
+    expect(screen.getByTestId("explore-store-button")).toHaveTextContent("Shop the collection");
+    expect(server.calls.filter((c) => c.url === "/products").every((c) => !("mode" in (c.params || {})) && !("look" in (c.params || {})))).toBe(true);
+  };
+
+  test("Christmas brings Santa, and the same collection", async () => {
     shop("christmas");
     expect(await screen.findByTestId("christmas-hero")).toBeInTheDocument();
     expect(screen.getByTestId("santa")).toHaveAttribute("alt", "Santa Claus waving and holding a wrapped gift");
-    expect(screen.getByTestId("hero-title")).toHaveTextContent("Gifts made by hand, wrapped for Christmas");
-    fireEvent.click(screen.getByText("Shop Christmas gifts"));
+    sameWords();
+    fireEvent.click(screen.getByTestId("explore-store-button"));
+  });
+
+  test("handicrafts shows the block-printing workshop, with the same words", async () => {
+    shop("handicrafts");
+    expect(await screen.findByTestId("workshop-scene")).toBeInTheDocument();
+    expect(screen.queryByTestId("hero-scene")).toBeNull();
+    sameWords();
   });
 
   test("festive lets the river scene be the picture", async () => {
     shop("festive");
     expect(await screen.findByTestId("festive-hero")).toBeInTheDocument();
     expect(screen.queryByTestId("store-hero")).toBeNull();
-    expect(screen.getByTestId("hero-title")).toHaveTextContent("Light up Diwali with something made by hand");
-    fireEvent.click(screen.getByText("Shop Diwali gifts"));
+    sameWords();
+    fireEvent.click(screen.getByTestId("explore-store-button"));
   });
 });

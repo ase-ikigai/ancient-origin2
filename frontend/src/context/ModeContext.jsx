@@ -7,9 +7,11 @@ export const MODES = [
   { k: "christmas", l: "Christmas", d: "Snow, fir trees and Santa on festive red", swatch: ["#8A1218", "#174D2E", "#F6C744"] },
   { k: "festive", l: "Festive", d: "Diwali night by the river, with fireworks", swatch: ["#160E30", "#FFB734", "#D6336C"] },
   { k: "fun", l: "Fun", d: "Bubblegum pink, sprinkles, toys and jhumkas", swatch: ["#F7BEDE", "#A3247E", "#FFD23F"] },
+  { k: "handicrafts", l: "Handicrafts", d: "Indian heritage and embroidery: a block-printing workshop", swatch: ["#E9BE5C", "#8E2A1E", "#2B1A10"] },
 ];
 
 const KEY = "ao-mode";
+const DOCK = "ao-looks-dock";
 const known = (k) => MODES.some((m) => m.k === k);
 
 // A link can open the shop in a look (?look=christmas); otherwise the shopper's last choice
@@ -23,10 +25,16 @@ export function readMode() {
   return known(saved) ? saved : "default";
 }
 
-const Ctx = createContext({ mode: "default", setMode: () => {} });
+const Ctx = createContext({ mode: "default", setMode: () => {}, dockOpen: false, setDockOpen: () => {} });
 
 export function ModeProvider({ children }) {
   const [mode, set] = useState(readMode);
+  // The bar of looks along the bottom stays open until the shopper hides it, and stays hidden after
+  const [dockOpen, setDock] = useState(() => localStorage.getItem(DOCK) !== "closed");
+  const setDockOpen = (open) => {
+    localStorage.setItem(DOCK, open ? "open" : "closed");
+    setDock(open);
+  };
   useEffect(() => {
     document.documentElement.dataset.mode = mode;
   }, [mode]);
@@ -35,7 +43,7 @@ export function ModeProvider({ children }) {
     localStorage.setItem(KEY, m);
     set(m);
   };
-  return <Ctx.Provider value={{ mode, setMode }}>{children}</Ctx.Provider>;
+  return <Ctx.Provider value={{ mode, setMode, dockOpen, setDockOpen }}>{children}</Ctx.Provider>;
 }
 
 export const useMode = () => useContext(Ctx);

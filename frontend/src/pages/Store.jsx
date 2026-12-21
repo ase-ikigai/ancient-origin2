@@ -6,6 +6,7 @@ import { BoutiqueHeader } from "@/components/site/BoutiqueHeader";
 import { BoutiqueFooter } from "@/components/site/BoutiqueFooter";
 import { ProductCard } from "@/components/site/ProductCard";
 import { HeroScene } from "@/components/site/HeroScene";
+import { WorkshopScene } from "@/components/site/WorkshopScene";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { useCategories } from "@/context/CategoriesContext";
 import { useMode } from "@/context/ModeContext";
@@ -21,52 +22,54 @@ const SECTIONS = [
 
 const ease = [0.22, 1, 0.36, 1];
 
-// The page's opening: the words on one side and, on the other, the picture of an open jewellery
-// drawer that slides out and fills itself once as the page opens (HeroScene.jsx).
-function SceneHero({ onShop }) {
-  const still = useReducedMotion();
-  const line = (d) => ({ initial: still ? false : { opacity: 0, y: 22 }, animate: { opacity: 1, y: 0 }, transition: { duration: 0.9, delay: d, ease } });
+// A theme is only how the shop looks while you browse, like a season: every theme shows the same
+// collection. So the opening words and the button are the same in every theme; only the picture
+// beside them changes.
+const reveal = (still, d) => ({ initial: still ? false : { opacity: 0, y: 22 }, animate: { opacity: 1, y: 0 }, transition: { duration: 0.9, delay: d, ease } });
 
+function HeroWords({ onShop, center = false, glow = false }) {
+  const still = useReducedMotion();
+  const shadow = glow ? "[text-shadow:0_2px_24px_rgba(13,10,42,0.9)]" : "";
+  return (
+    <>
+      <motion.p {...reveal(still, 0.5)} className={`font-serif-it text-[24px] text-ao-accent ${shadow}`}>Handcrafted in India</motion.p>
+      <motion.h1 {...reveal(still, 0.7)} className={`ao-hero-title font-display text-[clamp(2.6rem,5.6vw,4.6rem)] leading-[1.02] tracking-[-0.01em] text-ao-ink mt-3 ${center ? "" : "md:max-w-[40vw] xl:max-w-[540px]"} ${shadow}`} data-testid="hero-title">
+        Wear a story,
+        <span className="block font-serif-it text-ao-accent">carry a legacy.</span>
+      </motion.h1>
+      <motion.p {...reveal(still, 0.9)} className={`hidden sm:block text-[16px] leading-[1.75] text-ao-ink-2 mt-5 max-w-[38ch] ${center ? "mx-auto" : ""} ${shadow}`}>
+        Sarees, jewellery and pieces for the home, straight from the towns that made them famous.
+      </motion.p>
+      <motion.div {...reveal(still, 1.05)}>
+        <button onClick={onShop} className="bq-btn mt-7" data-testid="explore-store-button">Shop the collection</button>
+      </motion.div>
+    </>
+  );
+}
+
+// The words on one side and a picture on the other: the open jewellery drawer (HeroScene.jsx), or
+// in the Handicrafts theme the block-printing workshop (WorkshopScene.jsx).
+function SceneHero({ onShop, workshop = false }) {
   return (
     <section className="relative overflow-hidden flex flex-col md:block md:h-[clamp(460px,64vh,660px)]" data-testid="store-hero">
       <div className="relative order-2 md:absolute md:inset-y-0 md:right-0 md:w-[58%] lg:w-[56%] flex items-end md:items-center justify-center px-4 md:px-0 md:pr-[max(2rem,calc((100vw-1240px)/2))]">
-        <HeroScene className="w-full max-w-[640px] h-auto" />
+        {workshop ? <WorkshopScene className="w-full max-w-[680px] h-auto" /> : <HeroScene className="w-full max-w-[640px] h-auto" />}
       </div>
-
       <div className="order-1 relative z-10 w-full mx-auto max-w-[1240px] md:h-full px-5 sm:px-8 pt-10 pb-6 md:py-0 flex flex-col justify-center items-center text-center md:items-start md:text-left">
-        <motion.p {...line(0.5)} className="font-serif-it text-[24px] text-ao-accent">Handcrafted in India</motion.p>
-        <motion.h1 {...line(0.7)} className="ao-hero-title font-display text-[clamp(2.6rem,5.6vw,4.6rem)] leading-[1.02] tracking-[-0.01em] text-ao-ink mt-3" data-testid="hero-title">
-          Wear a story,
-          <span className="block font-serif-it text-ao-accent">carry a legacy.</span>
-        </motion.h1>
-        <motion.p {...line(0.9)} className="hidden sm:block text-[16px] leading-[1.75] text-ao-ink-2 mt-5 max-w-[38ch]">
-          Sarees, jewellery and pieces for the home, straight from the towns that made them famous.
-        </motion.p>
-        <motion.div {...line(1.05)}>
-          <button onClick={onShop} className="bq-btn mt-7" data-testid="explore-store-button">Shop the collection</button>
-        </motion.div>
+        <HeroWords onShop={onShop} />
       </div>
     </section>
   );
 }
 
-// The Christmas look's hero: Santa in front of a full moon, waving, with a gift from the shop
+// The Christmas theme's picture: Santa in front of a full moon, waving, with a wrapped gift
 function ChristmasHero({ onShop }) {
   const still = useReducedMotion();
-  const line = (d) => ({ initial: still ? false : { opacity: 0, y: 22 }, animate: { opacity: 1, y: 0 }, transition: { duration: 0.9, delay: d, ease } });
   return (
     <section className="relative overflow-hidden" data-testid="christmas-hero">
       <div className="mx-auto max-w-[1240px] px-5 sm:px-8 pt-10 pb-4 md:py-14 grid md:grid-cols-[1.1fr_1fr] items-center gap-6">
-        <div className="text-center md:text-left">
-          <motion.h1 {...line(0.2)} className="font-display text-[clamp(2.5rem,5.4vw,4.4rem)] leading-[1.08] text-ao-ink" data-testid="hero-title">
-            Gifts made by hand, wrapped for Christmas
-          </motion.h1>
-          <motion.p {...line(0.4)} className="text-[16px] leading-[1.75] text-ao-ink-2 mt-5 max-w-[40ch] mx-auto md:mx-0">
-            Sarees, jewellery and pieces for the home, made by hand in India's craft towns.
-          </motion.p>
-          <motion.div {...line(0.55)}>
-            <button onClick={onShop} className="bq-btn !rounded-full !px-8 mt-8" data-testid="explore-store-button">Shop Christmas gifts</button>
-          </motion.div>
+        <div className="flex flex-col items-center text-center md:items-start md:text-left">
+          <HeroWords onShop={onShop} />
         </div>
         <motion.div initial={still ? false : { opacity: 0, scale: 0.92 }} animate={{ opacity: 1, scale: 1 }} transition={{ duration: 1.1, delay: 0.3, ease }} className="relative mx-auto w-[min(78vw,400px)] aspect-square">
           <div aria-hidden className="absolute inset-[4%] rounded-full bg-[radial-gradient(circle_at_40%_38%,#FFF8E1,#F6E7BC_62%,#E9D49A)] shadow-[0_0_80px_10px_rgba(255,240,200,0.35)]" />
@@ -77,19 +80,12 @@ function ChristmasHero({ onShop }) {
   );
 }
 
-// The Festive look's hero: no photograph, the Diwali night behind the page is the picture
+// The Festive theme's picture is the Diwali night behind the page, so the words sit over its sky
 function FestiveHero({ onShop }) {
-  const still = useReducedMotion();
-  const line = (d) => ({ initial: still ? false : { opacity: 0, y: 22 }, animate: { opacity: 1, y: 0 }, transition: { duration: 0.9, delay: d, ease } });
   return (
     <section className="relative" data-testid="festive-hero">
-      <div className="mx-auto max-w-[1240px] px-5 sm:px-8 pt-16 pb-[34vh] sm:pt-24 sm:pb-[38vh] text-center">
-        <motion.h1 {...line(0.2)} className="font-display text-[clamp(2.6rem,6vw,5rem)] leading-[1.08] text-ao-ink [text-shadow:0_2px_24px_rgba(13,10,42,0.9)] max-w-[16ch] mx-auto" data-testid="hero-title">
-          Light up Diwali with something made by hand
-        </motion.h1>
-        <motion.div {...line(0.45)}>
-          <button onClick={onShop} className="bq-btn !rounded-full !px-8 mt-9" data-testid="explore-store-button">Shop Diwali gifts</button>
-        </motion.div>
+      <div className="mx-auto max-w-[1240px] px-5 sm:px-8 pt-16 pb-[30vh] sm:pt-24 sm:pb-[34vh] flex flex-col items-center text-center">
+        <HeroWords onShop={onShop} center glow />
       </div>
     </section>
   );
@@ -225,7 +221,7 @@ export default function Store() {
   return (
     <div className="boutique min-h-screen" data-testid="store-page">
       <BoutiqueHeader />
-      {mode === "christmas" ? <ChristmasHero onShop={toCollection} /> : mode === "festive" ? <FestiveHero onShop={toCollection} /> : <SceneHero onShop={toCollection} />}
+      {mode === "christmas" ? <ChristmasHero onShop={toCollection} /> : mode === "festive" ? <FestiveHero onShop={toCollection} /> : <SceneHero onShop={toCollection} workshop={mode === "handicrafts"} />}
       <Categories active={category} onPick={pickCategory} covers={covers} />
 
       <section id="collection" ref={collection} className="mx-auto max-w-[1240px] px-4 sm:px-8 pt-16 scroll-mt-32">
