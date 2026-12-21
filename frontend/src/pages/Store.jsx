@@ -1,21 +1,124 @@
-import { useEffect, useState } from "react";
-import { useSearchParams } from "react-router-dom";
-import { Header } from "@/components/site/Header";
-import { Footer } from "@/components/site/Footer";
+import { useEffect, useRef, useState } from "react";
+import { useLocation, useSearchParams } from "react-router-dom";
+import { motion, useMotionValue, useReducedMotion, useSpring, useTransform } from "framer-motion";
+import { Check, X } from "lucide-react";
+import { BoutiqueHeader } from "@/components/site/BoutiqueHeader";
+import { BoutiqueFooter } from "@/components/site/BoutiqueFooter";
 import { ProductCard } from "@/components/site/ProductCard";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { api } from "@/lib/api";
+import { originImage } from "@/constants/origins";
+import { api, img } from "@/lib/api";
 
 const SECTIONS = [
-  { k: "all", l: "All Sarees" },
-  { k: "fresh", l: "Fresh Arrivals" },
-  { k: "clearance", l: "Clearance Sale" },
-  { k: "out", l: "Out of Stock" },
-  { k: "other", l: "Other" },
+  { k: "all", l: "All sarees" },
+  { k: "fresh", l: "New arrivals" },
+  { k: "clearance", l: "Clearance sale" },
+  { k: "out", l: "Out of stock" },
+  { k: "other", l: "Heritage apparel" },
 ];
+
+const ease = [0.22, 1, 0.36, 1];
+
+// The page's one staged moment: the still life settles into place as the words arrive, then the
+// window light on the wall follows the pointer, as if you had stepped into the room.
+function StillLifeHero({ onShop }) {
+  const ref = useRef(null);
+  const still = useReducedMotion();
+  const mx = useMotionValue(0.62);
+  const my = useMotionValue(0.35);
+  const sx = useSpring(mx, { stiffness: 60, damping: 18 });
+  const sy = useSpring(my, { stiffness: 60, damping: 18 });
+  const lx = useTransform(sx, (v) => `${v * 100}%`);
+  const ly = useTransform(sy, (v) => `${v * 100}%`);
+  const px = useTransform(sx, [0, 1], [10, -10]);
+  const py = useTransform(sy, [0, 1], [6, -6]);
+
+  const move = (e) => {
+    if (still || e.pointerType === "touch") return;
+    const r = ref.current.getBoundingClientRect();
+    mx.set((e.clientX - r.left) / r.width);
+    my.set((e.clientY - r.top) / r.height);
+  };
+
+  const line = (d) => ({ initial: still ? false : { opacity: 0, y: 22 }, animate: { opacity: 1, y: 0 }, transition: { duration: 0.9, delay: d, ease } });
+
+  return (
+    <section ref={ref} onPointerMove={move} className="relative overflow-hidden flex flex-col md:block md:h-[clamp(460px,64vh,660px)]" data-testid="store-hero">
+      <div className="relative md:absolute md:inset-0 order-2">
+        <div className="relative h-full aspect-[4/3] md:aspect-auto overflow-hidden">
+          <motion.div
+            className="absolute -inset-4"
+            style={still ? undefined : { x: px, y: py }}
+            initial={still ? false : { scale: 1.08, opacity: 0 }}
+            animate={{ scale: 1, opacity: 1 }}
+            transition={{ duration: 2.2, ease }}
+          >
+            <img src="/store/still-life.jpg" alt="A blue-and-white floral vase, a brass urli of marigolds and folded block-print quilts on a carved table, in late sun" className="h-full w-full object-cover object-[72%_50%] md:object-[70%_50%]" fetchpriority="high" />
+          </motion.div>
+          <motion.div className="bq-light" style={{ "--lx": lx, "--ly": ly }} initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ duration: 2, delay: 1 }} />
+          {/* The wall on the photograph's left is the page's own colour, so the type sits on it with no seam */}
+          <div className="absolute inset-0 hidden md:block bg-[linear-gradient(90deg,#22140E_0%,#22140E_14%,rgba(34,20,14,0.72)_34%,rgba(34,20,14,0)_58%)]" />
+          <div className="absolute inset-x-0 bottom-0 h-1/3 bg-gradient-to-t from-[#22140E] to-transparent" />
+          <div className="absolute inset-x-0 top-0 h-16 bg-gradient-to-b from-[#22140E] to-transparent md:hidden" />
+        </div>
+      </div>
+
+      <div className="order-1 relative z-10 w-full mx-auto max-w-[1240px] md:h-full px-5 sm:px-8 pt-10 pb-6 md:py-0 flex flex-col justify-center items-center text-center md:items-start md:text-left">
+        <motion.p {...line(0.5)} className="font-serif-it text-lg text-[#E9C48C]">Handwoven in India</motion.p>
+        <motion.h1 {...line(0.7)} className="font-display text-[clamp(2.6rem,5.6vw,4.6rem)] leading-[1.02] tracking-[-0.01em] text-[#F3E6D3] mt-3" data-testid="hero-title">
+          Wear a story,
+          <span className="block font-serif-it text-[#E9C48C]">carry a legacy.</span>
+        </motion.h1>
+        <motion.p {...line(0.9)} className="hidden sm:block text-[16px] leading-[1.75] text-[#D9C6AE] mt-5 max-w-[38ch]">
+          Silk and cotton sarees, straight from the weaving towns that made them famous.
+        </motion.p>
+        <motion.div {...line(1.05)}>
+          <button onClick={onShop} className="bq-btn mt-7" data-testid="explore-store-button">Shop the collection</button>
+        </motion.div>
+      </div>
+    </section>
+  );
+}
+
+function Regions({ origins, active, onPick, covers }) {
+  if (!origins.length) return null;
+  return (
+    <section className="mx-auto max-w-[1240px] px-4 sm:px-8 pt-14 sm:pt-20" data-testid="region-strip">
+      <h2 className="diamond-rule font-display text-[28px] sm:text-[34px] text-[#F3E6D3]">Shop by region</h2>
+      <div className="mt-9 grid grid-cols-3 md:grid-cols-6 gap-3 sm:gap-6">
+        {origins.map((o) => {
+          const on = active.toLowerCase() === o.toLowerCase();
+          const src = originImage(o) || covers[o.toLowerCase()];
+          return (
+            <button key={o} onClick={() => onPick(on ? "" : o)} aria-pressed={on} className="group text-center" data-testid={`origin-filter-${o.toLowerCase()}`}>
+              <span className={`relative block rounded-t-full p-1 border transition-colors duration-300 ${on ? "border-[#E9C48C]" : "border-[#7A5A3E] group-hover:border-[#B48F63]"}`}>
+                <span className="block overflow-hidden rounded-t-full bg-[#33201A] aspect-[5/6]">
+                  {src ? (
+                    <img src={src} alt="" loading="lazy" className="h-full w-full object-cover transition-transform duration-700 ease-out group-hover:scale-[1.06]" />
+                  ) : (
+                    <span className="h-full w-full grid place-items-center font-display text-4xl text-[#E9C48C]/70">{o[0]}</span>
+                  )}
+                </span>
+                {on && (
+                  <motion.span initial={{ scale: 0 }} animate={{ scale: 1 }} className="absolute top-2 right-2 h-6 w-6 rounded-full bg-[#E9C48C] text-[#2A170D] grid place-items-center">
+                    <Check className="h-3.5 w-3.5" strokeWidth={2.4} />
+                  </motion.span>
+                )}
+              </span>
+              <span className={`block mt-2.5 font-display text-[16px] sm:text-[19px] transition-colors ${on ? "text-[#E9C48C]" : "text-[#F3E6D3]"}`}>{o}</span>
+            </button>
+          );
+        })}
+      </div>
+    </section>
+  );
+}
+
+const trigger = "h-10 rounded-md bg-transparent border-[#4A3226] text-[14px] text-[#F3E6D3] focus:ring-[#E9C48C]/50";
 
 export default function Store() {
   const [sp, setSp] = useSearchParams();
+  const loc = useLocation();
   const section = sp.get("section") || "all";
   const origin = sp.get("origin") || "";
   const sort = sp.get("sort") || "newest";
@@ -23,79 +126,119 @@ export default function Store() {
   const [origins, setOrigins] = useState([]);
   const [failed, setFailed] = useState(false);
   const [attempt, setAttempt] = useState(0);
+  const [expanded, setExpanded] = useState(false);
+  const collection = useRef(null);
 
   const set = (k, v) => {
     const n = new URLSearchParams(sp);
     v ? n.set(k, v) : n.delete(k);
-    setSp(n);
+    setSp(n, { replace: true, preventScrollReset: true });
   };
+  const toCollection = () => collection.current?.scrollIntoView({ behavior: "smooth", block: "start" });
 
+  const [covers, setCovers] = useState({});
+
+  // A region without a painting of its own wears the photograph of one of its pieces
   useEffect(() => {
     api.get("/origins").then((r) => setOrigins(r.data)).catch(() => {});
+    api.get("/products").then((r) => {
+      const c = {};
+      r.data.forEach((p) => {
+        const k = String(p.origin || "").trim().toLowerCase();
+        if (k && !c[k] && p.image_url) c[k] = img(p.image_url);
+      });
+      setCovers(c);
+    }).catch(() => {});
   }, []);
 
   useEffect(() => {
     setItems(null);
     setFailed(false);
+    setExpanded(false);
     api.get("/products", { params: { section, origin: section === "other" ? "" : origin, sort } })
       .then((r) => setItems(r.data))
       .catch(() => setFailed(true));
   }, [section, origin, sort, attempt]);
 
+  useEffect(() => {
+    if (loc.hash === "#collection") setTimeout(toCollection, 60);
+  }, [loc.hash, loc.search]);
+
+  const pickRegion = (o) => {
+    set("origin", o);
+    setTimeout(toCollection, 60);
+  };
+
+  const hidden = items ? Math.max(items.length - 4, 0) : 0;
+
   return (
-    <div className="min-h-screen" data-testid="store-page">
-      <Header />
-      <div className="bg-[radial-gradient(ellipse_at_10%_0%,rgba(51,38,28,0.6),transparent_60%)]">
-      <section className="relative pt-40 sm:pt-44 pb-12 px-4 sm:px-8 mx-auto max-w-[1400px]">
-        <p className="eyebrow">The collection</p>
-        <h1 className="font-display text-[clamp(3rem,6vw,5rem)] leading-[1.02] text-[#F2EDE4] mt-4">Sarees that speak.</h1>
-        <p className="text-[17px] text-[#BDB5A8] leading-relaxed mt-4 max-w-xl">Handwoven silk from every corner of India. Choose by region, by season of the sale, or by what just left the loom.</p>
-      </section>
-      </div>
+    <div className="boutique min-h-screen" data-testid="store-page">
+      <BoutiqueHeader />
+      <StillLifeHero onShop={toCollection} />
+      {section !== "other" && <Regions origins={origins} active={origin} onPick={pickRegion} covers={covers} />}
 
-      <div className="sticky top-20 sm:top-24 z-40 bg-[#100F0D]/90 backdrop-blur-xl border-y border-[#2A2723]">
-        <div className="mx-auto max-w-[1400px] px-4 sm:px-8 pt-3 flex flex-col lg:flex-row lg:items-end gap-3 justify-between">
-          <div className="flex gap-7 overflow-x-auto scrollbar-thin">
-            {SECTIONS.map((s) => (
-              <button key={s.k} onClick={() => set("section", s.k === "all" ? "" : s.k)} className={`shrink-0 pb-3.5 pt-2 text-[15px] border-b-2 transition-colors ${section === s.k ? "border-[#C4A574] text-[#F2EDE4]" : "border-transparent text-[#A8A196] hover:text-[#F2EDE4]"}`} data-testid={`filter-${s.k}`}>
-                {s.l}
+      <section id="collection" ref={collection} className="mx-auto max-w-[1240px] px-4 sm:px-8 pt-16 scroll-mt-24">
+        <div className="border-t border-[#4A3226] pt-10 flex flex-col sm:flex-row sm:items-end justify-between gap-5">
+          <div>
+            <h2 className="font-display text-[34px] sm:text-[40px] leading-none text-[#F3E6D3]">The collection</h2>
+            {origin && section !== "other" && (
+              <button onClick={() => set("origin", "")} className="mt-3 inline-flex items-center gap-2 rounded-full border border-[#E9C48C]/60 pl-3 pr-2 py-1 text-[13px] text-[#E9C48C] hover:bg-[#E9C48C]/10" data-testid="origin-filter-all">
+                Woven in {origin} <X className="h-3.5 w-3.5" aria-label="Show every region" />
               </button>
-            ))}
+            )}
           </div>
-          <Select value={sort} onValueChange={(v) => set("sort", v === "newest" ? "" : v)}>
-            <SelectTrigger className="w-full lg:w-60 mb-3 h-11 rounded bg-[#1A1816] border-[#35312B] text-[15px]" data-testid="sort-select">
-              <SelectValue />
-            </SelectTrigger>
-            <SelectContent className="bg-[#181614] border-[#C4A574]/25 text-[#F2EDE4]">
-              <SelectItem value="newest" data-testid="sort-newest">Newest first</SelectItem>
-              <SelectItem value="price_desc" data-testid="sort-price-desc">Price: High to Low</SelectItem>
-              <SelectItem value="price_asc" data-testid="sort-price-asc">Price: Low to High</SelectItem>
-            </SelectContent>
-          </Select>
+          <div className="grid grid-cols-2 gap-3 sm:w-[380px]">
+            <Select value={section} onValueChange={(v) => set("section", v === "all" ? "" : v)}>
+              <SelectTrigger className={trigger} aria-label="Show" data-testid="section-select"><SelectValue /></SelectTrigger>
+              <SelectContent className="bg-[#2B1912] border-[#4A3226] text-[#F3E6D3]">
+                {SECTIONS.map((s) => <SelectItem key={s.k} value={s.k} data-testid={`filter-${s.k}`}>{s.l}</SelectItem>)}
+              </SelectContent>
+            </Select>
+            <Select value={sort} onValueChange={(v) => set("sort", v === "newest" ? "" : v)}>
+              <SelectTrigger className={trigger} aria-label="Sort" data-testid="sort-select"><SelectValue /></SelectTrigger>
+              <SelectContent className="bg-[#2B1912] border-[#4A3226] text-[#F3E6D3]">
+                <SelectItem value="newest" data-testid="sort-newest">Newest first</SelectItem>
+                <SelectItem value="price_desc" data-testid="sort-price-desc">Price: high to low</SelectItem>
+                <SelectItem value="price_asc" data-testid="sort-price-asc">Price: low to high</SelectItem>
+              </SelectContent>
+            </Select>
+          </div>
         </div>
-        {section !== "other" && origins.length > 0 && (
-          <div className="mx-auto max-w-[1400px] px-4 sm:px-8 py-3 flex gap-2 overflow-x-auto scrollbar-thin border-t border-[#2A2723]">
-            <button onClick={() => set("origin", "")} className={`shrink-0 text-sm rounded px-3.5 py-1.5 border transition-colors ${!origin ? "border-[#C4A574]/70 text-[#F2EDE4]" : "border-[#35312B] text-[#A8A196] hover:text-[#F2EDE4]"}`} data-testid="origin-filter-all">All regions</button>
-            {origins.map((o) => (
-              <button key={o} onClick={() => set("origin", o)} className={`shrink-0 text-sm rounded px-3.5 py-1.5 border transition-colors ${origin === o ? "border-[#C4A574]/70 text-[#F2EDE4]" : "border-[#35312B] text-[#A8A196] hover:text-[#F2EDE4]"}`} data-testid={`origin-filter-${o.toLowerCase()}`}>
-                {o}
-              </button>
-            ))}
-          </div>
-        )}
-      </div>
 
-      <section className="mx-auto max-w-[1400px] px-4 sm:px-8 py-14">
-        {failed ? (
-          <p className="text-[#A8A196]" data-testid="store-error">The collection couldn't be loaded. <button onClick={() => setAttempt((n) => n + 1)} className="link-gold">Try again</button></p>
-        ) : items === null && <p className="text-[#6F685E]">Unfolding the collection…</p>}
-        {origin && items?.length === 0 && <p className="text-[#A8A196] mt-3">Showing {origin} only. <button onClick={() => set("origin", "")} className="link-gold">See all regions</button></p>}
-        {items?.length === 0 && <p className="font-display text-3xl text-[#A8A196]" data-testid="store-empty">Nothing on these looms yet. Try another section.</p>}
-        <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-x-4 sm:gap-x-7 gap-y-14" data-testid="product-grid">
-          {items?.map((p, i) => <ProductCard key={p.id} p={p} i={i} />)}
+        <div className="mt-9">
+          {failed && (
+            <p className="text-[#BFA58A]" data-testid="store-error">The collection couldn't be loaded. <button onClick={() => setAttempt((n) => n + 1)} className="text-[#E9C48C] underline underline-offset-4">Try again</button></p>
+          )}
+          {items?.length === 0 && (
+            <div className="py-16 text-center" data-testid="store-empty">
+              <p className="font-display text-3xl text-[#F3E6D3]">Nothing here yet.</p>
+              <p className="text-[#BFA58A] mt-3">{origin ? `No ${SECTIONS.find((s) => s.k === section).l.toLowerCase()} from ${origin} right now.` : "This shelf is empty for now."}</p>
+              {(origin || section !== "all") && <button onClick={() => setSp({}, { replace: true, preventScrollReset: true })} className="bq-ghost mt-6">Show the whole collection</button>}
+            </div>
+          )}
+          <motion.div key={`${section}-${origin}-${sort}`} initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ duration: 0.4 }} className="grid grid-cols-2 lg:grid-cols-4 gap-x-3 sm:gap-x-6 gap-y-9 sm:gap-y-12" data-testid="product-grid">
+            {items === null && !failed &&
+              Array.from({ length: 8 }, (_, i) => (
+                <div key={i} className={i >= 4 ? "hidden sm:block" : ""}>
+                  <div className="aspect-square rounded-md bg-[#33201A] animate-pulse" />
+                  <div className="mt-3 h-3 w-16 rounded bg-[#33201A]" />
+                  <div className="mt-2 h-4 w-32 rounded bg-[#33201A]" />
+                </div>
+              ))}
+            {items?.map((p, i) => (
+              <div key={p.id} className={i >= 4 && !expanded ? "hidden sm:block" : ""}>
+                <ProductCard p={p} />
+              </div>
+            ))}
+          </motion.div>
+          {hidden > 0 && !expanded && (
+            <button onClick={() => setExpanded(true)} className="bq-ghost w-full mt-8 sm:hidden" data-testid="show-more">
+              Show {hidden} more {hidden === 1 ? "piece" : "pieces"}
+            </button>
+          )}
         </div>
       </section>
-      <Footer />
+      <BoutiqueFooter />
     </div>
   );
 }

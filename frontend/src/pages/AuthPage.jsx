@@ -6,7 +6,7 @@ import { toast } from "sonner";
 import { Header } from "@/components/site/Header";
 import { FooterBar } from "@/components/site/Footer";
 import { GoogleButton } from "@/components/site/GoogleButton";
-import { useAuth } from "@/context/AuthContext";
+import { useAuth, storySeen } from "@/context/AuthContext";
 import { errMsg } from "@/lib/api";
 import { DancerSunsetArt, NatarajaArt, AMBIENT } from "@/components/site/AuthArt";
 
@@ -132,6 +132,8 @@ function OrDivider() {
 
 // Staff who log in through the shop's form go straight to their portal
 const homeFor = (u) => (u?.role === "admin" ? "/admin" : u?.role === "manufacturer" ? "/manufacturer" : "/store");
+// A customer's first sign-in on this device opens with the story, which then hands them to the store
+const firstStop = (u) => (u?.role === "customer" && !storySeen() ? "/intro" : homeFor(u));
 
 const strong = (p) => p.length >= 8 && /\d/.test(p);
 
@@ -152,7 +154,7 @@ export default function AuthPage({ entry = false, initialMode }) {
   const [busy, setBusy] = useState(false);
   const [sent, setSent] = useState(false);
   const ch = (k) => (e) => setF({ ...f, [k]: e.target.type === "checkbox" ? e.target.checked : e.target.value });
-  const afterNew = () => nav(entry ? "/intro" : "/store", { replace: true });
+  const afterNew = () => nav(storySeen() ? "/store" : "/intro", { replace: true });
 
   const run = async (fn) => {
     setErr("");
@@ -177,7 +179,7 @@ export default function AuthPage({ entry = false, initialMode }) {
         afterNew();
       } else if (mode === "login") {
         const u = await login(f.email, f.password, undefined, f.remember);
-        nav(homeFor(u), { replace: true });
+        nav(firstStop(u), { replace: true });
       } else if (mode === "forgot") {
         await requestReset(f.email);
         setSent(true);
@@ -192,12 +194,12 @@ export default function AuthPage({ entry = false, initialMode }) {
   const google = (token) =>
     run(async () => {
       const { user, created } = await loginWithGoogle(token);
-      created ? afterNew() : nav(homeFor(user), { replace: true });
+      created ? afterNew() : nav(firstStop(user), { replace: true });
     });
 
   const browseAsGuest = () => {
     localStorage.setItem("ao_guest", "1");
-    nav("/intro", { replace: true });
+    nav(storySeen() ? "/store" : "/intro", { replace: true });
   };
 
   const scene = mode === "signup" ? "dancer" : "nataraja";

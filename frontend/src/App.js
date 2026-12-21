@@ -4,10 +4,14 @@ import { BrowserRouter, Routes, Route, Navigate } from "react-router-dom";
 import { Toaster } from "sonner";
 import { AuthProvider, useAuth, isReturning } from "@/context/AuthContext";
 import { CartProvider } from "@/context/CartContext";
+import { WishlistProvider } from "@/context/WishlistContext";
 import PreLanding from "@/pages/PreLanding";
 import Landing from "@/pages/Landing";
 import Store from "@/pages/Store";
 import ProductDetail from "@/pages/ProductDetail";
+import Bag from "@/pages/Bag";
+import Search from "@/pages/Search";
+import Wishlist from "@/pages/Wishlist";
 import Checkout from "@/pages/Checkout";
 import Login from "@/pages/Login";
 import AuthPage from "@/pages/AuthPage";
@@ -40,6 +44,7 @@ function App() {
     <div className="App grain">
       <AuthProvider>
         <CartProvider>
+        <WishlistProvider>
           <BrowserRouter>
             <Routes>
               <Route path="/" element={<Entry><AuthPage entry /></Entry>} />
@@ -47,6 +52,9 @@ function App() {
               <Route path="/home" element={<Landing />} />
               <Route path="/store" element={<Store />} />
               <Route path="/saree/:id" element={<ProductDetail />} />
+              <Route path="/bag" element={<Bag />} />
+              <Route path="/search" element={<Search />} />
+              <Route path="/wishlist" element={<Wishlist />} />
               <Route path="/checkout" element={<Checkout />} />
               <Route path="/login" element={<Login />} />
               <Route path="/account" element={<Entry signedInOnly><AuthPage /></Entry>} />
@@ -64,6 +72,7 @@ function App() {
             <CartDrawer />
           </BrowserRouter>
           <Toaster theme="dark" position="top-center" toastOptions={{ style: { background: "#181614", border: "1px solid rgba(196,165,116,0.3)", color: "#F2EDE4" } }} />
+        </WishlistProvider>
         </CartProvider>
       </AuthProvider>
     </div>

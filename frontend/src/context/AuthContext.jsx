@@ -64,4 +64,8 @@ export function AuthProvider({ children }) {
 // Anyone who has signed in, or chosen to browse as a guest, skips the intro and lands in the store
 export const isReturning = (user) => Boolean(user) || localStorage.getItem("ao_guest") === "1";
 
+// The three-chapter story plays once per device, the first time someone signs in or arrives as a guest
+export const storySeen = () => localStorage.getItem("ao_story_seen") === "1";
+export const markStorySeen = () => localStorage.setItem("ao_story_seen", "1");
+
 export const useAuth = () => useContext(AuthCtx);
