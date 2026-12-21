@@ -469,13 +469,14 @@ describe("backdrop", () => {
   const { Backdrop } = require("@/components/site/Backdrop");
   const { tile, asBackground, NEAR, FAR, NEAR_SIZE, FAR_SIZE } = require("@/components/site/blossoms");
 
-  test("the blend and its flowers sit behind every page, out of the way of clicks and screen readers", () => {
+  test("the porcelain glaze and its cobalt flowers sit behind every page, out of the way of clicks and screen readers", () => {
     render(<Backdrop />);
     const sky = screen.getByTestId("backdrop");
     expect(sky).toHaveAttribute("aria-hidden");
     expect(sky).toHaveClass("ao-backdrop", "no-print");
-    for (const id of ["blossoms", "blossoms-far"]) {
-      expect(screen.getByTestId(id)).toHaveClass("ao-blossoms");
+    expect(sky).toHaveAttribute("data-look", "default");
+    for (const id of ["art-crackle", "art-flowers"]) {
+      expect(screen.getByTestId(id)).toHaveClass("ao-tile");
       expect(screen.getByTestId(id).style.getPropertyValue("--tile")).toContain("data:image/svg+xml");
     }
   });

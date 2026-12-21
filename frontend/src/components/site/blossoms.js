@@ -1,5 +1,6 @@
-// The flowers scattered behind every page: three-petalled blooms in royal blue and teal, with a few
-// leafy sprigs, drawn as SVG tiles that the backdrop repeats. Two tiles of different sizes are
+// Flowers for the backdrop: three-petalled blooms with a few leafy sprigs, drawn as SVG tiles that
+// the backdrop repeats. The default look paints them like the cobalt flowers on a porcelain vase,
+// with a coral-red heart. Two tiles of different sizes are
 // laid over each other so the repeat never lines up into a visible grid.
 //
 // Each tile is a list of pieces placed in a square of side `size`. A piece that crosses the edge is
@@ -10,54 +11,59 @@
 const PETAL = "M0 0C-22-8-30-34-14-53C-8-60-3-62 0-66C3-62 8-60 14-53C30-34 22-8 0 0Z";
 const INNER = "M0 0C-12-6-16-20-8-30C-4-33 4-33 8-30C16-20 12-6 0 0Z";
 const VEINS = "M0-6V-58M0-20-9-38M0-20 9-38M0-34-6-48M0-34 6-48";
-const STAMENS = [60, 180, 300].map((a) => `<g transform="rotate(${a})"><path d="M0-4V-17" stroke="#9EC3FF" stroke-width="1.1"/><circle cy="-18" r="1.8" fill="#BFD8FF"/></g>`).join("");
+const stamens = (c) => [60, 180, 300].map((a) => `<g transform="rotate(${a})"><path d="M0-4V-17" stroke="${c}" stroke-width="1.1"/><circle cy="-18" r="1.8" fill="${c}"/></g>`).join("");
 const LEAF = "M0 0C5-6 15-7 22 0C15 7 5 6 0 0Z";
 
-// Petal colours, base to tip
-export const TONES = {
-  blue: ["#123C9C", "#3F7FE0"],
-  teal: ["#164E9E", "#2FA39B"],
-  pale: ["#1A4AA6", "#6E9CF0"],
+// Colours for each petal tone (base to tip), the leaves, the flower's heart and its fine lines
+export const PORCELAIN = {
+  tones: { blue: ["#14237A", "#3559C8"], teal: ["#1B3C8C", "#2C7FA0"], pale: ["#20379A", "#6E8EDC"] },
+  leaf: ["#1B2F8A", "#2F5BC0"],
+  heart: "#B03C2A",
+  stamen: "#B03C2A",
+  vein: "#FFFFFF",
+  twig: "#1F3FA6",
+  shade: "#0E1A5C",
 };
+export const TONES = PORCELAIN.tones;
 
-const defs = () =>
+const defs = (pal) =>
   "<defs>" +
-  Object.entries(TONES)
+  Object.entries(pal.tones)
     .map(([k, [base, tip]]) => `<linearGradient id="p-${k}" x1="0" y1="1" x2="0" y2="0"><stop offset="0" stop-color="${base}"/><stop offset="1" stop-color="${tip}"/></linearGradient>`)
     .join("") +
-  '<linearGradient id="leaf" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#1B6F78"/><stop offset="1" stop-color="#2E9C8C"/></linearGradient>' +
+  `<linearGradient id="leaf" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="${pal.leaf[0]}"/><stop offset="1" stop-color="${pal.leaf[1]}"/></linearGradient>` +
   "</defs>";
 
-function flower({ x, y, s, r, tone }) {
+function flower({ x, y, s, r, tone }, pal) {
   const petals = [0, 120, 240]
-    .map((a) => `<g transform="rotate(${a})"><path d="${PETAL}" fill="url(#p-${tone})"/><path d="${INNER}" fill="#0B2470" fill-opacity=".45"/><path d="${VEINS}" stroke="#A9C8FF" stroke-opacity=".35" stroke-width="1" fill="none"/></g>`)
+    .map((a) => `<g transform="rotate(${a})"><path d="${PETAL}" fill="url(#p-${tone})"/><path d="${INNER}" fill="${pal.shade}" fill-opacity=".45"/><path d="${VEINS}" stroke="${pal.vein}" stroke-opacity=".35" stroke-width="1" fill="none"/></g>`)
     .join("");
-  return `<g transform="translate(${x} ${y}) rotate(${r}) scale(${s})">${petals}${STAMENS}<circle r="4.5" fill="#0A1E5A"/></g>`;
+  return `<g transform="translate(${x} ${y}) rotate(${r}) scale(${s})">${petals}${stamens(pal.stamen)}<circle r="4.5" fill="${pal.heart}"/></g>`;
 }
 
 // A thin curved twig with leaves along it
-function sprig({ x, y, s, r }) {
+function sprig({ x, y, s, r }, pal) {
   const leaves = [
     [14, -6, -40], [26, -14, 30], [38, -16, -30], [50, -22, 35], [60, -24, -10],
   ].map(([lx, ly, la]) => `<path d="${LEAF}" transform="translate(${lx} ${ly}) rotate(${la}) scale(.7)" fill="url(#leaf)"/>`).join("");
-  return `<g transform="translate(${x} ${y}) rotate(${r}) scale(${s})"><path d="M0 0C20-6 40-14 66-26" stroke="#4A7FC8" stroke-opacity=".7" stroke-width="1.2" fill="none"/>${leaves}</g>`;
+  return `<g transform="translate(${x} ${y}) rotate(${r}) scale(${s})"><path d="M0 0C20-6 40-14 66-26" stroke="${pal.twig}" stroke-opacity=".7" stroke-width="1.2" fill="none"/>${leaves}</g>`;
 }
 
-const draw = (p) => (p.sprig ? sprig(p) : flower(p));
+const draw = (p, pal) => (p.sprig ? sprig(p, pal) : flower(p, pal));
 
 // Every piece, again on the far side of any edge it crosses (pieces are at most ~70px across)
-function wrapped(pieces, size, reach = 90) {
+function wrapped(pieces, size, pal, reach = 90) {
   const out = [];
   pieces.forEach((p) => {
     const xs = [0, ...(p.x < reach ? [size] : []), ...(p.x > size - reach ? [-size] : [])];
     const ys = [0, ...(p.y < reach ? [size] : []), ...(p.y > size - reach ? [-size] : [])];
-    xs.forEach((dx) => ys.forEach((dy) => out.push(draw({ ...p, x: p.x + dx, y: p.y + dy }))));
+    xs.forEach((dx) => ys.forEach((dy) => out.push(draw({ ...p, x: p.x + dx, y: p.y + dy }, pal))));
   });
   return out.join("");
 }
 
-export function tile(pieces, size) {
-  return `<svg xmlns="http://www.w3.org/2000/svg" width="${size}" height="${size}" viewBox="0 0 ${size} ${size}">${defs()}${wrapped(pieces, size)}</svg>`;
+export function tile(pieces, size, pal = PORCELAIN) {
+  return `<svg xmlns="http://www.w3.org/2000/svg" width="${size}" height="${size}" viewBox="0 0 ${size} ${size}">${defs(pal)}${wrapped(pieces, size, pal)}</svg>`;
 }
 
 export const asBackground = (svg) => `url("data:image/svg+xml,${encodeURIComponent(svg)}")`;

@@ -23,10 +23,11 @@ import AdminPortal from "@/pages/AdminPortal";
 import ManufacturerPortal from "@/pages/ManufacturerPortal";
 import { CartDrawer } from "@/components/site/CartDrawer";
 import { Backdrop } from "@/components/site/Backdrop";
+import { ModeProvider } from "@/context/ModeContext";
 
 function Protected({ roles, children }) {
   const { user } = useAuth();
-  if (user === null) return <div className="min-h-screen grid place-items-center text-[#A3B2D6]">Loading…</div>;
+  if (user === null) return <div className="min-h-screen grid place-items-center text-ao-muted">Loading…</div>;
   if (!user || !roles.includes(user.role)) return <Navigate to="/login" replace />;
   return children;
 }
@@ -56,6 +57,7 @@ function NeedsAccount({ children }) {
 
 function App() {
   return (
+    <ModeProvider>
     <div className="App grain">
       <Backdrop />
       <AuthProvider>
@@ -88,12 +90,13 @@ function App() {
             </Routes>
             <CartDrawer />
           </BrowserRouter>
-          <Toaster theme="dark" position="top-center" toastOptions={{ style: { background: "#0D2A45", border: "1px solid rgba(44,196,165,0.3)", color: "#EEF3FC" } }} />
+          <Toaster theme="dark" position="top-center" toastOptions={{ style: { background: "rgb(var(--ao-raised))", border: "1px solid rgba(44,196,165,0.3)", color: "rgb(var(--ao-ink))" } }} />
         </CategoriesProvider>
         </WishlistProvider>
         </CartProvider>
       </AuthProvider>
     </div>
+    </ModeProvider>
   );
 }
 

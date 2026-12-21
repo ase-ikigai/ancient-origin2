@@ -19,22 +19,22 @@ export function LiveTracker({ orderNumber }) {
   const atOf = (s) => t.steps.filter((x) => x.status === s).pop()?.at;
 
   return (
-    <div className="mt-10 text-left max-w-md mx-auto rounded-sm border border-[#3FA172]/20 bg-[#0D2A45]/80 p-6" data-testid="live-tracker">
+    <div className="mt-10 text-left max-w-md mx-auto rounded-sm border border-ao-accent/20 bg-ao-raised/80 p-6" data-testid="live-tracker">
       <div className="flex items-center justify-between">
         <p className="font-display text-lg">Live order status</p>
         <span className="flex items-center gap-2 text-[10px] uppercase tracking-[0.2em] text-emerald-400"><span className="h-2 w-2 rounded-full bg-emerald-400 animate-pulse" /> live</span>
       </div>
-      <p className="text-xs text-[#7486B5] mt-1">Updates appear here as soon as the admin confirms them.</p>
+      <p className="text-xs text-ao-faint mt-1">Updates appear here as soon as the admin confirms them.</p>
       <ol className="mt-5 space-y-3">
         {FLOW.map((s, i) => (
           <li key={s} className="flex items-center gap-3" data-testid={`tracker-step-${s.toLowerCase()}`}>
-            <span className={`h-6 w-6 rounded-full grid place-items-center border ${i <= reached ? "bg-[#006A4E] border-[#3FA172] text-[#08133A]" : "border-[#3FA172]/25 text-transparent"}`}><Check className="h-3.5 w-3.5" /></span>
-            <span className={`text-sm ${i <= reached ? "text-[#EEF3FC]" : "text-[#7486B5]"}`}>{s}</span>
-            {i <= reached && atOf(s) && <span className="ml-auto text-[11px] text-[#7486B5]">{fmtDate(atOf(s))}</span>}
+            <span className={`h-6 w-6 rounded-full grid place-items-center border ${i <= reached ? "bg-ao-btn border-ao-accent text-ao-btn-ink" : "border-ao-accent/25 text-transparent"}`}><Check className="h-3.5 w-3.5" /></span>
+            <span className={`text-sm ${i <= reached ? "text-ao-ink" : "text-ao-faint"}`}>{s}</span>
+            {i <= reached && atOf(s) && <span className="ml-auto text-[11px] text-ao-faint">{fmtDate(atOf(s))}</span>}
           </li>
         ))}
       </ol>
-      {t.public_status === "Cancelled" && <p className="text-sm text-[#1E90FF] mt-4">This order was cancelled.</p>}
+      {t.public_status === "Cancelled" && <p className="text-sm text-ao-pop mt-4">This order was cancelled.</p>}
     </div>
   );
 }

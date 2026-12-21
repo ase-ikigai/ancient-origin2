@@ -70,7 +70,7 @@ function Field({ label, id, type = "text", hint, children, ...rest }) {
         <input id={id} type={type} className={`field ${children ? "pr-14" : ""}`} {...rest} />
         {children}
       </div>
-      {hint && <p className="text-[13px] text-[#A3B2D6] leading-relaxed mt-3">{hint}</p>}
+      {hint && <p className="text-[13px] text-ao-muted leading-relaxed mt-3">{hint}</p>}
     </div>
   );
 }
@@ -79,7 +79,7 @@ function PasswordField(props) {
   const [show, setShow] = useState(false);
   return (
     <Field {...props} type={show ? "text" : "password"}>
-      <button type="button" onClick={() => setShow((v) => !v)} className="absolute right-5 top-1/2 -translate-y-1/2 text-[#C9D4EE] hover:text-white" aria-label={show ? "Hide password" : "Show password"}>
+      <button type="button" onClick={() => setShow((v) => !v)} className="absolute right-5 top-1/2 -translate-y-1/2 text-ao-ink-2 hover:text-ao-ink" aria-label={show ? "Hide password" : "Show password"}>
         {show ? <EyeOff className="h-5 w-5" strokeWidth={1.5} /> : <Eye className="h-5 w-5" strokeWidth={1.5} />}
       </button>
     </Field>
@@ -88,8 +88,8 @@ function PasswordField(props) {
 
 function OrDivider() {
   return (
-    <div className="flex items-center gap-5 text-sm text-[#A3B2D6]">
-      <span className="h-px flex-1 bg-[#2B4A6B]" /> or continue with <span className="h-px flex-1 bg-[#2B4A6B]" />
+    <div className="flex items-center gap-5 text-sm text-ao-muted">
+      <span className="h-px flex-1 bg-ao-line" /> or continue with <span className="h-px flex-1 bg-ao-line" />
     </div>
   );
 }
@@ -179,35 +179,35 @@ export default function AuthPage({ initialMode }) {
             >
               {mode === "signup" && (
                 <>
-                  <h1 className="font-display text-[clamp(2.3rem,3.4vw,3.1rem)] leading-[1.1] tracking-[-0.015em] text-[#EEF3FC]">Begin your story.</h1>
-                  <p className="max-w-[44ch] text-[17px] text-[#B5C2E2] leading-[1.8] mt-6">{next ? "Create an account to place your order. Your bag is saved." : "Create an account to save the sarees you love, track your orders and discover new heirlooms."}</p>
+                  <h1 className="font-display text-[clamp(2.3rem,3.4vw,3.1rem)] leading-[1.1] tracking-[-0.015em] text-ao-ink">Begin your story.</h1>
+                  <p className="max-w-[44ch] text-[17px] text-ao-ink-2 leading-[1.8] mt-6">{next ? "Create an account to place your order. Your bag is saved." : "Create an account to save the sarees you love, track your orders and discover new heirlooms."}</p>
                 </>
               )}
               {mode === "login" && (
                 <>
-                  <h1 className="font-display text-[clamp(2.3rem,3.4vw,3.1rem)] leading-[1.1] tracking-[-0.015em] text-[#EEF3FC]">Welcome back.</h1>
-                  <p className="max-w-[44ch] text-[17px] text-[#B5C2E2] leading-[1.8] mt-6" data-testid="auth-lede">{next ? "Log in to place your order. Your bag is saved." : "Prepare yourself for the journey ahead!"}</p>
+                  <h1 className="font-display text-[clamp(2.3rem,3.4vw,3.1rem)] leading-[1.1] tracking-[-0.015em] text-ao-ink">Welcome back.</h1>
+                  <p className="max-w-[44ch] text-[17px] text-ao-ink-2 leading-[1.8] mt-6" data-testid="auth-lede">{next ? "Log in to place your order. Your bag is saved." : "Prepare yourself for the journey ahead!"}</p>
                 </>
               )}
               {mode === "forgot" && (
                 <>
-                  <button type="button" onClick={() => setMode("login")} className="inline-flex items-center gap-2 text-sm text-[#A3B2D6] hover:text-[#EEF3FC] mb-10"><ArrowLeft className="h-4 w-4" /> Back to log in</button>
-                  <h1 className="font-display text-[clamp(2.2rem,3.2vw,2.9rem)] leading-[1.1] tracking-[-0.015em] text-[#EEF3FC]">{sent ? "Check your inbox." : "Forgot your password?"}</h1>
-                  <p className="max-w-[44ch] text-[17px] text-[#B5C2E2] leading-[1.8] mt-6">
+                  <button type="button" onClick={() => setMode("login")} className="inline-flex items-center gap-2 text-sm text-ao-muted hover:text-ao-ink mb-10"><ArrowLeft className="h-4 w-4" /> Back to log in</button>
+                  <h1 className="font-display text-[clamp(2.2rem,3.2vw,2.9rem)] leading-[1.1] tracking-[-0.015em] text-ao-ink">{sent ? "Check your inbox." : "Forgot your password?"}</h1>
+                  <p className="max-w-[44ch] text-[17px] text-ao-ink-2 leading-[1.8] mt-6">
                     {sent ? `If an account exists for ${f.email}, a link to choose a new password is on its way. It expires in 30 minutes.` : "Enter the email you signed up with and we'll send you a link to choose a new one."}
                   </p>
                 </>
               )}
               {mode === "reset" && (
                 <>
-                  <h1 className="font-display text-[clamp(2.2rem,3.2vw,2.9rem)] leading-[1.1] tracking-[-0.015em] text-[#EEF3FC]">Choose a new password.</h1>
-                  <p className="max-w-[44ch] text-[17px] text-[#B5C2E2] leading-[1.8] mt-6">{resetToken ? "You'll be signed in as soon as it's saved." : "This link is missing its reset code. Please request a new one."}</p>
+                  <h1 className="font-display text-[clamp(2.2rem,3.2vw,2.9rem)] leading-[1.1] tracking-[-0.015em] text-ao-ink">Choose a new password.</h1>
+                  <p className="max-w-[44ch] text-[17px] text-ao-ink-2 leading-[1.8] mt-6">{resetToken ? "You'll be signed in as soon as it's saved." : "This link is missing its reset code. Please request a new one."}</p>
                 </>
               )}
 
               {sent ? (
-                <div className="mt-11 flex items-center gap-4 rounded-2xl border border-white/10 bg-black/20 p-5 text-[#C9D4EE]" data-testid="reset-sent">
-                  <MailCheck className="h-6 w-6 text-[#3FA172] shrink-0" strokeWidth={1.5} />
+                <div className="mt-11 flex items-center gap-4 rounded-2xl border border-ao-ink/10 bg-black/20 p-5 text-ao-ink-2" data-testid="reset-sent">
+                  <MailCheck className="h-6 w-6 text-ao-accent shrink-0" strokeWidth={1.5} />
                   <p className="text-sm">Didn't get it? Check spam, or <button type="button" onClick={() => setSent(false)} className="link-gold">try again</button>.</p>
                 </div>
               ) : (
@@ -231,23 +231,23 @@ export default function AuthPage({ initialMode }) {
                     <PasswordField id="confirm" label="Confirm password" placeholder="Re-enter your password" autoComplete="new-password" required value={f.confirm} onChange={ch("confirm")} data-testid="auth-confirm" />
                   )}
                   {mode === "signup" && (
-                    <label className="flex items-center gap-3.5 text-[15px] text-[#C9D4EE] cursor-pointer">
-                      <input type="checkbox" checked={f.agree} onChange={ch("agree")} className="h-5 w-5 rounded-sm accent-[#3FA172]" data-testid="auth-agree" />
+                    <label className="flex items-center gap-3.5 text-[15px] text-ao-ink-2 cursor-pointer">
+                      <input type="checkbox" checked={f.agree} onChange={ch("agree")} className="h-5 w-5 rounded-sm accent-ao-accent" data-testid="auth-agree" />
                       <span>I agree to the <Link to="/terms" target="_blank" className="link-gold">Terms of service</Link> and <Link to="/privacy" target="_blank" className="link-gold">Privacy policy</Link>.</span>
                     </label>
                   )}
                   {mode === "login" && (
                     <div className="flex items-center justify-between gap-4 text-[15px]">
-                      <label className="flex items-center gap-3 text-[#C9D4EE] cursor-pointer">
-                        <input type="checkbox" checked={f.remember} onChange={ch("remember")} className="h-5 w-5 rounded-sm accent-[#3FA172]" data-testid="auth-remember" />
+                      <label className="flex items-center gap-3 text-ao-ink-2 cursor-pointer">
+                        <input type="checkbox" checked={f.remember} onChange={ch("remember")} className="h-5 w-5 rounded-sm accent-ao-accent" data-testid="auth-remember" />
                         Remember me
                       </label>
-                      <button type="button" onClick={() => setMode("forgot")} className="text-[#A9D8C0] hover:text-white" data-testid="auth-forgot-link">Forgot password?</button>
+                      <button type="button" onClick={() => setMode("forgot")} className="text-ao-accent-soft hover:text-ao-ink" data-testid="auth-forgot-link">Forgot password?</button>
                     </div>
                   )}
 
                   {err && (
-                    <p className="text-sm text-[#F59AAE]" role="alert" data-testid="auth-error">
+                    <p className="text-sm text-ao-alert" role="alert" data-testid="auth-error">
                       {err}
                       {mode === "signup" && /already has an account/i.test(err) && (
                         <> <button type="button" onClick={() => setMode("login")} className="link-gold ml-1" data-testid="auth-error-login">Log in</button></>
@@ -265,7 +265,7 @@ export default function AuthPage({ initialMode }) {
                 <>
                   <div className="mt-11"><OrDivider /></div>
                   <div className="mt-7"><GoogleButton onToken={google} disabled={busy} /></div>
-                  <p className="text-center text-[16px] text-[#C9D4EE] mt-10">
+                  <p className="text-center text-[16px] text-ao-ink-2 mt-10">
                     {mode === "signup" ? "Already part of our story?" : "New to The Ancient Origins?"}{" "}
                     <button type="button" onClick={() => setMode(mode === "signup" ? "login" : "signup")} className="link-gold ml-1" data-testid="auth-switch">
                       {mode === "signup" ? "Log in" : "Create an account"}
@@ -274,7 +274,7 @@ export default function AuthPage({ initialMode }) {
                 </>
               )}
               {mode === "login" && (
-                <p className="flex items-center justify-center gap-2 text-[13px] text-[#A3B2D6] mt-7"><Lock className="h-3.5 w-3.5" strokeWidth={1.6} /> Your details, always held with care.</p>
+                <p className="flex items-center justify-center gap-2 text-[13px] text-ao-muted mt-7"><Lock className="h-3.5 w-3.5" strokeWidth={1.6} /> Your details, always held with care.</p>
               )}
             </motion.form>
           </AnimatePresence>

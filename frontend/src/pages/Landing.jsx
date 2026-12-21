@@ -30,15 +30,15 @@ function Info() {
       <div className="grid md:grid-cols-12 gap-12">
         <div className="md:col-span-4 md:sticky md:top-28 self-start">
           <p className="eyebrow">Our story</p>
-          <h2 className="font-display text-4xl sm:text-5xl mt-4 leading-tight">One nation.<br /><span className="font-serif-it text-[#1E90FF] normal-case">a thousand looms.</span></h2>
+          <h2 className="font-display text-4xl sm:text-5xl mt-4 leading-tight">One nation.<br /><span className="font-serif-it text-ao-pop normal-case">a thousand looms.</span></h2>
         </div>
         <div className="md:col-span-8 space-y-14">
           {INFO.map((x, i) => (
-            <motion.div key={x.k} initial={{ opacity: 0, y: 30 }} whileInView={{ opacity: 1, y: 0 }} viewport={{ once: true, margin: "-80px" }} transition={{ duration: 0.7, delay: i * 0.05 }} className="border-t border-[#3FA172]/15 pt-8 grid sm:grid-cols-[80px_1fr] gap-4" data-testid={`info-${x.k}`}>
-              <span className="font-display text-[#3FA172]/60">{x.k}</span>
+            <motion.div key={x.k} initial={{ opacity: 0, y: 30 }} whileInView={{ opacity: 1, y: 0 }} viewport={{ once: true, margin: "-80px" }} transition={{ duration: 0.7, delay: i * 0.05 }} className="border-t border-ao-accent/15 pt-8 grid sm:grid-cols-[80px_1fr] gap-4" data-testid={`info-${x.k}`}>
+              <span className="font-display text-ao-accent/60">{x.k}</span>
               <div>
                 <h3 className="font-display text-2xl">{x.t}</h3>
-                <p className="mt-3 text-[#A3B2D6] leading-relaxed">{x.d}</p>
+                <p className="mt-3 text-ao-muted leading-relaxed">{x.d}</p>
               </div>
             </motion.div>
           ))}
@@ -54,18 +54,18 @@ function Origins() {
       <div className="mx-auto max-w-6xl px-6 flex items-end justify-between gap-6">
         <div>
           <p className="eyebrow">The craft</p>
-          <h2 className="font-display text-4xl sm:text-5xl mt-4">From Mysore to <span className="font-serif-it text-[#1E90FF]">Banaras</span></h2>
+          <h2 className="font-display text-4xl sm:text-5xl mt-4">From Mysore to <span className="font-serif-it text-ao-pop">Banaras</span></h2>
         </div>
         <Link to="/store" className="hidden sm:inline link-gold text-[15px]">All sarees</Link>
       </div>
       <div className="mt-12 flex gap-5 overflow-x-auto scrollbar-thin px-6 pb-4 snap-x">
         {ORIGINS.map((o) => (
-          <Link key={o.name} to={`/store?origin=${o.name}`} className="group relative shrink-0 snap-start w-60 sm:w-72 overflow-hidden rounded-t-full border border-[#3FA172]/40 p-1.5" data-testid={`origin-${o.name.toLowerCase()}`}>
+          <Link key={o.name} to={`/store?origin=${o.name}`} className="group relative shrink-0 snap-start w-60 sm:w-72 overflow-hidden rounded-t-full border border-ao-accent/40 p-1.5" data-testid={`origin-${o.name.toLowerCase()}`}>
             <div className="overflow-hidden rounded-t-full"><img src={IMG + o.img} alt={o.name} className="aspect-[3/4] w-full object-cover transition-transform duration-1000 group-hover:scale-110" /></div>
-            <div className="absolute inset-1.5 rounded-t-full bg-gradient-to-t from-[#08133A] via-[#08133A]/10 to-transparent" />
+            <div className="absolute inset-1.5 rounded-t-full bg-gradient-to-t from-ao-sunk via-ao-sunk/10 to-transparent" />
             <div className="absolute bottom-5 left-5">
               <p className="font-display text-3xl">{o.name}</p>
-              <p className="font-serif-it text-[#A3B2D6]">{o.state}</p>
+              <p className="font-serif-it text-ao-muted">{o.state}</p>
             </div>
           </Link>
         ))}
@@ -87,14 +87,14 @@ function StoryIntro({ onDone }) {
       animate={{ opacity: 1 }}
       exit={{ opacity: 0, scale: 1.05 }}
       transition={{ duration: 1, ease: [0.4, 0, 0.2, 1] }}
-      className="fixed inset-0 z-[60] bg-[#08133A] flex flex-col items-center justify-center text-center px-6"
+      className="fixed inset-0 z-[60] bg-ao-sunk flex flex-col items-center justify-center text-center px-6"
       data-testid="story-intro"
     >
       <motion.p
         initial={{ opacity: 0, y: 20 }}
         animate={{ opacity: 1, y: 0 }}
         transition={{ duration: 0.8, delay: 0.3 }}
-        className="font-display italic text-4xl sm:text-6xl lg:text-7xl text-[#EEF3FC] leading-tight drop-shadow-[0_4px_20px_rgba(0,0,0,0.8)]"
+        className="font-display italic text-4xl sm:text-6xl lg:text-7xl text-ao-ink leading-tight drop-shadow-[0_4px_20px_rgba(0,0,0,0.8)]"
       >
         Start the story?
       </motion.p>
@@ -102,7 +102,7 @@ function StoryIntro({ onDone }) {
         initial={{ scaleX: 0 }}
         animate={{ scaleX: 1 }}
         transition={{ duration: 2.2, delay: 0.8, ease: "linear" }}
-        className="mt-10 h-[1px] w-48 bg-[#006A4E]/50 origin-left"
+        className="mt-10 h-[1px] w-48 bg-ao-btn/50 origin-left"
       />
     </motion.div>
   );
@@ -121,7 +121,7 @@ export default function Landing() {
       <div className="zari-divider mx-auto max-w-4xl" />
       <Origins />
       <section className="mx-auto max-w-6xl px-6 py-20 text-center">
-        <p className="font-display text-4xl sm:text-5xl text-[#EEF3FC]">Every thread carries a village.</p>
+        <p className="font-display text-4xl sm:text-5xl text-ao-ink">Every thread carries a village.</p>
         <Link to="/store" className="btn-primary mt-8 min-w-[300px]" data-testid="explore-store-button-bottom">
           Explore our store <ArrowRight className="h-4 w-4" />
         </Link>

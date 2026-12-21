@@ -6,22 +6,22 @@ import { useCategories } from "@/context/CategoriesContext";
 import { CategoryPicker } from "@/components/admin/CategoryPicker";
 import { api, errMsg, img, inr } from "@/lib/api";
 
-const field = "h-10 w-full rounded-md border border-[#2B4A6B] bg-[#06192C] px-3 text-[14px] text-[#EEF3FC] placeholder:text-[#7486B5] outline-none focus:border-[#3FA172]/70";
+const field = "h-10 w-full rounded-md border border-ao-line bg-ao-sunk px-3 text-[14px] text-ao-ink placeholder:text-ao-faint outline-none focus:border-ao-accent/70";
 
 function Node({ n, depth, sel, setSel, open, toggle }) {
   const isOpen = open.has(n.id);
   const on = sel === n.id;
   return (
     <li>
-      <div className={`group flex items-center rounded-md ${on ? "bg-[#173A5C]" : "hover:bg-white/[0.03]"}`} style={{ paddingLeft: depth * 18 }}>
+      <div className={`group flex items-center rounded-md ${on ? "bg-ao-hilite" : "hover:bg-ao-ink/[0.03]"}`} style={{ paddingLeft: depth * 18 }}>
         {n.children.length > 0 ? (
-          <button onClick={() => toggle(n.id)} aria-expanded={isOpen} aria-label={`${isOpen ? "Collapse" : "Expand"} ${n.name}`} className="h-9 w-8 grid place-items-center text-[#A3B2D6]" data-testid={`cat-toggle-${n.id}`}>
+          <button onClick={() => toggle(n.id)} aria-expanded={isOpen} aria-label={`${isOpen ? "Collapse" : "Expand"} ${n.name}`} className="h-9 w-8 grid place-items-center text-ao-muted" data-testid={`cat-toggle-${n.id}`}>
             <ChevronRight className={`h-4 w-4 transition-transform duration-200 ${isOpen ? "rotate-90" : ""}`} />
           </button>
         ) : <span className="w-8" />}
-        <button onClick={() => setSel(n.id)} className={`flex-1 min-w-0 text-left py-2 pr-3 truncate text-[14px] ${on ? "text-[#3FA172]" : depth === 0 ? "text-[#EEF3FC]" : "text-[#D3DCF2]"}`} data-testid={`cat-${n.id}`}>
+        <button onClick={() => setSel(n.id)} className={`flex-1 min-w-0 text-left py-2 pr-3 truncate text-[14px] ${on ? "text-ao-accent" : depth === 0 ? "text-ao-ink" : "text-ao-ink-2"}`} data-testid={`cat-${n.id}`}>
           {n.name}
-          <span className="ml-2 text-[12px] text-[#7486B5] tabular-nums">{n.total || ""}</span>
+          <span className="ml-2 text-[12px] text-ao-faint tabular-nums">{n.total || ""}</span>
         </button>
       </div>
       {isOpen && n.children.length > 0 && (
@@ -60,19 +60,19 @@ function ItemsHere({ n, products, reloadProducts, go }) {
   return (
     <div data-testid="cat-items">
       <div className="flex items-center justify-between gap-3">
-        <p className="text-[13px] font-semibold text-[#3FA172]">Items in {n.name}</p>
+        <p className="text-[13px] font-semibold text-ao-accent">Items in {n.name}</p>
         <button onClick={() => go("inventory", { item: "new", category: n.id })} className="bq-btn !h-9 !px-3.5 !text-[13px] shrink-0" data-testid="cat-add-item"><Plus className="h-4 w-4" /> Add a new item here</button>
       </div>
       {here.length === 0 ? (
-        <p className="text-[13px] text-[#A3B2D6] mt-3">Nothing filed here yet.</p>
+        <p className="text-[13px] text-ao-muted mt-3">Nothing filed here yet.</p>
       ) : (
-        <ul className="mt-3 divide-y divide-[#2B4A6B] rounded-md border border-[#2B4A6B]" data-testid="cat-item-list">
+        <ul className="mt-3 divide-y divide-ao-line rounded-md border border-ao-line" data-testid="cat-item-list">
           {here.map((p) => (
             <li key={p.id} className="flex items-center gap-3 px-3 py-2">
-              <img src={img(p.image_url)} alt="" className="h-9 w-9 rounded object-cover bg-[#12304F]" />
+              <img src={img(p.image_url)} alt="" className="h-9 w-9 rounded object-cover bg-ao-well" />
               <span className="flex-1 min-w-0 truncate text-[14px]">{p.name}</span>
-              <span className="text-[12px] text-[#A3B2D6] tabular-nums">{inr(p.sale_price || p.price)}</span>
-              <button onClick={() => go("inventory", { item: p.id, category: n.id })} className="p-1.5 text-[#A3B2D6] hover:text-[#3FA172]" aria-label={`Edit ${p.name}`} data-testid={`cat-edit-item-${p.id}`}><Pencil className="h-4 w-4" /></button>
+              <span className="text-[12px] text-ao-muted tabular-nums">{inr(p.sale_price || p.price)}</span>
+              <button onClick={() => go("inventory", { item: p.id, category: n.id })} className="p-1.5 text-ao-muted hover:text-ao-accent" aria-label={`Edit ${p.name}`} data-testid={`cat-edit-item-${p.id}`}><Pencil className="h-4 w-4" /></button>
             </li>
           ))}
         </ul>
@@ -114,11 +114,11 @@ function Detail({ n, done, select, reveal, products, reloadProducts, go }) {
 
   const crumbs = path(n.id).slice(0, -1).map((x) => x.name).join(" › ");
   return (
-    <div className="rounded-md border border-[#2B4A6B] bg-[#0D2A45] p-5 sm:p-6 space-y-7" data-testid="category-detail">
+    <div className="rounded-md border border-ao-line bg-ao-raised p-5 sm:p-6 space-y-7" data-testid="category-detail">
       <div>
-        {crumbs && <p className="text-[12px] text-[#A3B2D6]">{crumbs}</p>}
+        {crumbs && <p className="text-[12px] text-ao-muted">{crumbs}</p>}
         <h2 className="font-display text-[30px] leading-tight mt-1">{n.name}</h2>
-        <p className="text-[13px] text-[#A3B2D6] mt-1">
+        <p className="text-[13px] text-ao-muted mt-1">
           {n.total === 0 ? "No pieces yet" : `${n.total} ${n.total === 1 ? "piece" : "pieces"}${n.total !== n.count ? `, ${n.count} filed here directly` : ""}`}
           {n.children.length > 0 && `. ${n.children.length} ${n.children.length === 1 ? "subcategory" : "subcategories"}`}
         </p>
@@ -133,7 +133,7 @@ function Detail({ n, done, select, reveal, products, reloadProducts, go }) {
       </form>
 
       <div>
-        <p className="text-[13px] font-semibold text-[#3FA172]">Place in the tree</p>
+        <p className="text-[13px] font-semibold text-ao-accent">Place in the tree</p>
         <div className="flex gap-2 mt-3">
           <CategoryPicker value={parent} onChange={setParent} empty="Top level" exclude={subtree(n.id)} className={field} aria-label="Sits under" data-testid="cat-parent" />
           <button disabled={busy || parent === (n.parent_id || "")} onClick={() => run(() => api.patch(`/admin/categories/${n.id}`, parent ? { parent_id: parent } : { to_top: true }), parent ? `Moved under ${byId[parent].name}` : "Moved to the top level", () => reveal(parent))} className="bq-ghost !h-10 shrink-0" data-testid="cat-move">Move</button>
@@ -148,7 +148,7 @@ function Detail({ n, done, select, reveal, products, reloadProducts, go }) {
       </div>
 
       <form onSubmit={(e) => { e.preventDefault(); run(() => api.post("/admin/categories", { name: child, parent_id: n.id }), `Added ${child.trim()} under ${n.name}`, () => { setChild(""); reveal(n.id); }); }}>
-        <p className="text-[13px] font-semibold text-[#3FA172]">Add a subcategory</p>
+        <p className="text-[13px] font-semibold text-ao-accent">Add a subcategory</p>
         <div className="flex gap-2 mt-3">
           <label className="sr-only" htmlFor="cat-child">Subcategory name</label>
           <input id="cat-child" value={child} onChange={(e) => setChild(e.target.value)} placeholder={`Inside ${n.name}`} className={field} data-testid="cat-child" />
@@ -156,9 +156,9 @@ function Detail({ n, done, select, reveal, products, reloadProducts, go }) {
         </div>
       </form>
 
-      <div className="border-t border-[#2B4A6B] pt-5">
+      <div className="border-t border-ao-line pt-5">
         {n.children.length > 0 ? (
-          <p className="text-[13px] text-[#A3B2D6]">To delete {n.name}, move or delete its subcategories first.</p>
+          <p className="text-[13px] text-ao-muted">To delete {n.name}, move or delete its subcategories first.</p>
         ) : (
           <button
             disabled={busy}
@@ -167,14 +167,14 @@ function Detail({ n, done, select, reveal, products, reloadProducts, go }) {
               if (!window.confirm(n.count ? `Delete ${n.name}? Its ${n.count} ${n.count === 1 ? "piece moves" : "pieces move"} to ${where}.` : `Delete ${n.name}?`)) return;
               run(() => api.delete(`/admin/categories/${n.id}`), `Deleted ${n.name}`, () => select(n.parent_id || null));
             }}
-            className="text-[14px] text-[#F5B3C0] underline underline-offset-4 hover:text-[#F9CDD6]"
+            className="text-[14px] text-ao-alert underline underline-offset-4 hover:text-ao-alert"
             data-testid="cat-delete"
           >
             Delete {n.name}
           </button>
         )}
       </div>
-      <button onClick={done} className="lg:hidden text-[13px] text-[#A3B2D6] underline underline-offset-4">Back to the tree</button>
+      <button onClick={done} className="lg:hidden text-[13px] text-ao-muted underline underline-offset-4">Back to the tree</button>
     </div>
   );
 }
@@ -210,7 +210,7 @@ export function CategoryEditor({ products = [], reloadProducts, go, selected = n
   return (
     <div data-testid="category-editor">
       <h1 className="font-display text-[40px] leading-none">Categories</h1>
-      <p className="text-[14px] text-[#A3B2D6] mt-3 max-w-[64ch]">What shoppers see in the menu and on the shop's arches. Choose a category to add items to it, rename it, move it, add types inside it or delete it.</p>
+      <p className="text-[14px] text-ao-muted mt-3 max-w-[64ch]">What shoppers see in the menu and on the shop's arches. Choose a category to add items to it, rename it, move it, add types inside it or delete it.</p>
       <div className="mt-8 grid lg:grid-cols-[1fr_400px] gap-8 items-start">
         <div className={node ? "hidden lg:block" : ""}>
           <form onSubmit={addTop} className="flex gap-2 mb-4">
@@ -218,10 +218,10 @@ export function CategoryEditor({ products = [], reloadProducts, go, selected = n
             <input id="cat-top" value={top} onChange={(e) => setTop(e.target.value)} placeholder="New top-level category, e.g. Terracotta" className={field} data-testid="cat-top" />
             <button disabled={busy || !top.trim()} className="bq-btn !h-10 shrink-0" data-testid="cat-add-top"><Plus className="h-4 w-4" /> Add</button>
           </form>
-          {!loaded ? <p className="text-[#A3B2D6]">Loading categories…</p> : roots.length === 0 ? (
-            <p className="text-[15px] text-[#A3B2D6] py-6">No categories yet. Add the first one above.</p>
+          {!loaded ? <p className="text-ao-muted">Loading categories…</p> : roots.length === 0 ? (
+            <p className="text-[15px] text-ao-muted py-6">No categories yet. Add the first one above.</p>
           ) : (
-            <ul className="rounded-md border border-[#2B4A6B] p-2" data-testid="cat-tree">
+            <ul className="rounded-md border border-ao-line p-2" data-testid="cat-tree">
               {roots.map((n) => <Node key={n.id} n={n} depth={0} sel={sel} setSel={setSel} open={open} toggle={toggle} />)}
             </ul>
           )}
@@ -232,7 +232,7 @@ export function CategoryEditor({ products = [], reloadProducts, go, selected = n
               <Detail key={`${node.id}:${node.name}:${node.parent_id}`} n={node} done={() => setSel(null)} select={setSel} reveal={reveal} products={products} reloadProducts={reloadProducts} go={go} />
             </motion.div>
           ) : (
-            <p className="hidden lg:block text-[14px] text-[#A3B2D6] pt-14">Choose a category on the left to edit it.</p>
+            <p className="hidden lg:block text-[14px] text-ao-muted pt-14">Choose a category on the left to edit it.</p>
           )}
         </AnimatePresence>
       </div>

@@ -6,8 +6,8 @@ import { useCategories } from "@/context/CategoriesContext";
 import { CategoryPicker } from "@/components/admin/CategoryPicker";
 import { api, errMsg, img, inr, place } from "@/lib/api";
 
-const field = "h-10 w-full rounded-md border border-[#2B4A6B] bg-[#06192C] px-3 text-[14px] text-[#EEF3FC] placeholder:text-[#7486B5] outline-none focus:border-[#3FA172]/70";
-const label = "block text-[12px] text-[#A3B2D6] mb-1.5";
+const field = "h-10 w-full rounded-md border border-ao-line bg-ao-sunk px-3 text-[14px] text-ao-ink placeholder:text-ao-faint outline-none focus:border-ao-accent/70";
+const label = "block text-[12px] text-ao-muted mb-1.5";
 const margin = (p) => (p.cost_price != null && p.price ? Math.round(((p.sale_price || p.price) - p.cost_price) / (p.sale_price || p.price) * 100) : null);
 
 export function Inventory({ products, reload, edit }) {
@@ -60,23 +60,23 @@ export function Inventory({ products, reload, edit }) {
       <div className="flex flex-wrap items-end justify-between gap-4">
         <div>
           <h1 className="font-display text-[40px] leading-none">Inventory</h1>
-          <p className="text-[14px] text-[#A3B2D6] mt-3">{live.length} items in the store, {live.filter((p) => !p.in_stock).length} out of stock</p>
+          <p className="text-[14px] text-ao-muted mt-3">{live.length} items in the store, {live.filter((p) => !p.in_stock).length} out of stock</p>
         </div>
         <button onClick={() => edit("new")} className="bq-btn" data-testid="add-product-button">Add an item</button>
       </div>
 
       {demo > 0 ? (
-        <div className="mt-6 flex flex-wrap items-center gap-x-4 gap-y-2 rounded-md border border-dashed border-[#3D5F85] px-4 py-3 text-[13px] text-[#D3DCF2]" data-testid="demo-banner">
+        <div className="mt-6 flex flex-wrap items-center gap-x-4 gap-y-2 rounded-md border border-dashed border-ao-line-strong px-4 py-3 text-[13px] text-ao-ink-2" data-testid="demo-banner">
           <span className="flex-1 min-w-[220px]">{demo} demo items are showing in the store so you can see how it looks. Remove them before you launch.</span>
-          <button onClick={() => demoAction(false)} className="text-[#3FA172] underline underline-offset-4" data-testid="demo-remove">Remove demo items</button>
+          <button onClick={() => demoAction(false)} className="text-ao-accent underline underline-offset-4" data-testid="demo-remove">Remove demo items</button>
         </div>
       ) : (
-        <button onClick={() => demoAction(true)} className="mt-4 text-[13px] text-[#7486B5] hover:text-[#3FA172] underline underline-offset-4" data-testid="demo-add">Add demo items</button>
+        <button onClick={() => demoAction(true)} className="mt-4 text-[13px] text-ao-faint hover:text-ao-accent underline underline-offset-4" data-testid="demo-add">Add demo items</button>
       )}
 
       <div className="mt-6 grid grid-cols-2 sm:grid-cols-[1fr_180px_160px] gap-3">
         <div className="relative col-span-2 sm:col-span-1">
-          <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-[#7486B5]" />
+          <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-ao-faint" />
           <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search name, SKU, region, state or maker" className={`${field} pl-9`} aria-label="Search inventory" data-testid="inventory-search" />
         </div>
         <CategoryPicker value={cat} onChange={setCat} empty="All categories" className={field} aria-label="Category" />
@@ -88,13 +88,13 @@ export function Inventory({ products, reload, edit }) {
       </div>
 
       {shown.length === 0 ? (
-        <p className="py-12 text-[15px] text-[#A3B2D6]">{live.length ? "Nothing matches. Clear the search or filters to see every item." : "No items yet. Add your first one to open the store."}</p>
+        <p className="py-12 text-[15px] text-ao-muted">{live.length ? "Nothing matches. Clear the search or filters to see every item." : "No items yet. Add your first one to open the store."}</p>
       ) : (
         <>
           <div className="hidden md:block mt-5 overflow-x-auto">
             <table className="w-full text-[14px]">
               <thead>
-                <tr className="text-left text-[12px] text-[#3FA172] bg-[#12304F]">
+                <tr className="text-left text-[12px] text-ao-accent bg-ao-well">
                   {["Item", "Product name", "SKU", "Category", "Maker", "Price", "Cost", "Margin", "In stock", ""].map((h, i) => <th key={i} className={`font-semibold px-3 py-3 whitespace-nowrap ${["Price", "Cost", "Margin"].includes(h) ? "text-right" : ""}`}>{h}</th>)}
                 </tr>
               </thead>
@@ -102,23 +102,23 @@ export function Inventory({ products, reload, edit }) {
                 {shown.map((p) => {
                   const m = margin(p);
                   return (
-                    <tr key={p.id} className="border-b border-[#2B4A6B] hover:bg-white/[0.025]" data-testid={`product-row-${p.id}`}>
-                      <td className="px-3 py-2.5"><img src={img(p.image_url)} alt="" className="h-11 w-11 rounded object-cover bg-[#12304F]" /></td>
+                    <tr key={p.id} className="border-b border-ao-line hover:bg-ao-ink/[0.025]" data-testid={`product-row-${p.id}`}>
+                      <td className="px-3 py-2.5"><img src={img(p.image_url)} alt="" className="h-11 w-11 rounded object-cover bg-ao-well" /></td>
                       <td className="px-3 py-2.5">
-                        <button onClick={() => edit(p.id)} className="text-left hover:text-[#3FA172]">{p.name}</button>
-                        {p.demo && <span className="ml-2 text-[11px] text-[#7486B5]">demo</span>}
-                        <p className="text-[12px] text-[#7486B5]">{place(p) || "No region"}</p>
+                        <button onClick={() => edit(p.id)} className="text-left hover:text-ao-accent">{p.name}</button>
+                        {p.demo && <span className="ml-2 text-[11px] text-ao-faint">demo</span>}
+                        <p className="text-[12px] text-ao-faint">{place(p) || "No region"}</p>
                       </td>
-                      <td className="px-3 py-2.5 text-[#A3B2D6] tabular-nums">{p.sku || "–"}</td>
-                      <td className="px-3 py-2.5 text-[#A3B2D6] max-w-[200px] truncate" title={label(p.category_id)}>{p.category_id ? label(p.category_id).split(" › ").pop() : "–"}</td>
-                      <td className="px-3 py-2.5 text-[#A3B2D6]">{p.created_by_name || "–"}</td>
-                      <td className="px-3 py-2.5 text-right tabular-nums">{p.sale_price ? <><span className="text-[#3FA172]">{inr(p.sale_price)}</span><br /><span className="text-[12px] text-[#7486B5] line-through">{inr(p.price)}</span></> : inr(p.price)}</td>
-                      <td className="px-3 py-2.5 text-right tabular-nums text-[#A3B2D6]">{p.cost_price != null ? inr(p.cost_price) : "–"}</td>
-                      <td className={`px-3 py-2.5 text-right tabular-nums ${m != null && m < 20 ? "text-[#F5B3C0]" : "text-[#A3B2D6]"}`}>{m != null ? `${m}%` : "–"}</td>
+                      <td className="px-3 py-2.5 text-ao-muted tabular-nums">{p.sku || "–"}</td>
+                      <td className="px-3 py-2.5 text-ao-muted max-w-[200px] truncate" title={label(p.category_id)}>{p.category_id ? label(p.category_id).split(" › ").pop() : "–"}</td>
+                      <td className="px-3 py-2.5 text-ao-muted">{p.created_by_name || "–"}</td>
+                      <td className="px-3 py-2.5 text-right tabular-nums">{p.sale_price ? <><span className="text-ao-accent">{inr(p.sale_price)}</span><br /><span className="text-[12px] text-ao-faint line-through">{inr(p.price)}</span></> : inr(p.price)}</td>
+                      <td className="px-3 py-2.5 text-right tabular-nums text-ao-muted">{p.cost_price != null ? inr(p.cost_price) : "–"}</td>
+                      <td className={`px-3 py-2.5 text-right tabular-nums ${m != null && m < 20 ? "text-ao-alert" : "text-ao-muted"}`}>{m != null ? `${m}%` : "–"}</td>
                       <td className="px-3 py-2.5"><Switch checked={p.in_stock} onCheckedChange={(v) => toggleStock(p, v)} aria-label={`${p.name} in stock`} data-testid={`stock-toggle-${p.id}`} /></td>
                       <td className="px-2 py-2.5 whitespace-nowrap text-right">
-                        <button onClick={() => edit(p.id)} className="p-2 text-[#A3B2D6] hover:text-[#3FA172]" aria-label={`Edit ${p.name}`} data-testid={`edit-product-${p.id}`}><Pencil className="h-4 w-4" /></button>
-                        <button onClick={() => remove(p)} className="p-2 text-[#A3B2D6] hover:text-[#F5B3C0]" aria-label={`Delete ${p.name}`} data-testid={`delete-product-${p.id}`}><Trash2 className="h-4 w-4" /></button>
+                        <button onClick={() => edit(p.id)} className="p-2 text-ao-muted hover:text-ao-accent" aria-label={`Edit ${p.name}`} data-testid={`edit-product-${p.id}`}><Pencil className="h-4 w-4" /></button>
+                        <button onClick={() => remove(p)} className="p-2 text-ao-muted hover:text-ao-alert" aria-label={`Delete ${p.name}`} data-testid={`delete-product-${p.id}`}><Trash2 className="h-4 w-4" /></button>
                       </td>
                     </tr>
                   );
@@ -128,12 +128,12 @@ export function Inventory({ products, reload, edit }) {
           </div>
           <ul className="md:hidden mt-4">
             {shown.map((p) => (
-              <li key={p.id} className="flex gap-4 border-b border-[#2B4A6B] py-4">
-                <img src={img(p.image_url)} alt="" className="h-16 w-16 rounded-md object-cover bg-[#12304F]" />
+              <li key={p.id} className="flex gap-4 border-b border-ao-line py-4">
+                <img src={img(p.image_url)} alt="" className="h-16 w-16 rounded-md object-cover bg-ao-well" />
                 <button onClick={() => edit(p.id)} className="flex-1 min-w-0 text-left">
                   <p className="font-display text-[20px] leading-tight truncate">{p.name}</p>
-                  <p className="text-[12px] text-[#A3B2D6]">{[p.sku, p.category_id && label(p.category_id).split(" › ").pop()].filter(Boolean).join(", ")}</p>
-                  <p className="text-[13px] text-[#3FA172]">{inr(p.sale_price || p.price)}{p.cost_price != null ? <span className="text-[#A3B2D6]">, cost {inr(p.cost_price)}</span> : null}</p>
+                  <p className="text-[12px] text-ao-muted">{[p.sku, p.category_id && label(p.category_id).split(" › ").pop()].filter(Boolean).join(", ")}</p>
+                  <p className="text-[13px] text-ao-accent">{inr(p.sale_price || p.price)}{p.cost_price != null ? <span className="text-ao-muted">, cost {inr(p.cost_price)}</span> : null}</p>
                 </button>
                 <Switch checked={p.in_stock} onCheckedChange={(v) => toggleStock(p, v)} aria-label={`${p.name} in stock`} />
               </li>
@@ -208,9 +208,9 @@ export function ItemForm({ initial, done, category = "", stateId = "" }) {
   };
 
   const Section = ({ title, children }) => (
-    <fieldset className="border-t border-[#2B4A6B] pt-6 mt-8 first:mt-6">
+    <fieldset className="border-t border-ao-line pt-6 mt-8 first:mt-6">
       <legend className="sr-only">{title}</legend>
-      <p className="text-[13px] font-semibold text-[#3FA172] mb-4">{title}</p>
+      <p className="text-[13px] font-semibold text-ao-accent mb-4">{title}</p>
       <div className="grid sm:grid-cols-3 gap-4">{children}</div>
     </fieldset>
   );
@@ -242,8 +242,8 @@ export function ItemForm({ initial, done, category = "", stateId = "" }) {
           <div><label className={label} htmlFor="price">Price (₹)</label><input id="price" required type="number" min="1" step="any" value={f.price} onChange={ch("price")} className={field} data-testid="product-form-price" /></div>
           <div><label className={label} htmlFor="sale">Sale price (₹), optional</label><input id="sale" type="number" min="1" step="any" value={f.sale_price} onChange={ch("sale_price")} className={field} data-testid="product-form-sale-price" /></div>
           <div><label className={label} htmlFor="cost">Cost to source (₹), only you see this</label><input id="cost" type="number" min="0" step="any" value={f.cost_price} onChange={ch("cost_price")} className={field} data-testid="product-form-cost" /></div>
-          <p className="sm:col-span-3 text-[13px] text-[#A3B2D6] -mt-1" aria-live="polite">
-            {m == null ? "Add the cost to see your margin and include this item in gross profit reports." : <>Margin at {inr(price)}: <span className={m < 20 ? "text-[#F5B3C0]" : "text-[#8FD1AE]"}>{inr(price - cost)} ({m}%)</span></>}
+          <p className="sm:col-span-3 text-[13px] text-ao-muted -mt-1" aria-live="polite">
+            {m == null ? "Add the cost to see your margin and include this item in gross profit reports." : <>Margin at {inr(price)}: <span className={m < 20 ? "text-ao-alert" : "text-ao-accent-soft"}>{inr(price - cost)} ({m}%)</span></>}
           </p>
         </>
       ) })}
@@ -252,10 +252,10 @@ export function ItemForm({ initial, done, category = "", stateId = "" }) {
           <div className="sm:row-span-2 max-w-[260px]">
             <span className={label}>Photograph</span>
             <input ref={fileRef} type="file" accept="image/*" className="hidden" onChange={upload} />
-            <button type="button" onClick={() => fileRef.current?.click()} disabled={uploading} className="w-full aspect-square rounded-md border border-dashed border-[#3D5F85] bg-[#06192C] overflow-hidden grid place-items-center text-[13px] text-[#A3B2D6] hover:border-[#3FA172]/70" data-testid="product-form-upload-btn">
+            <button type="button" onClick={() => fileRef.current?.click()} disabled={uploading} className="w-full aspect-square rounded-md border border-dashed border-ao-line-strong bg-ao-sunk overflow-hidden grid place-items-center text-[13px] text-ao-muted hover:border-ao-accent/70" data-testid="product-form-upload-btn">
               {f.image_url ? <img src={img(f.image_url)} alt="" className="h-full w-full object-cover" data-testid="product-form-preview" /> : <span className="flex flex-col items-center gap-2"><Upload className="h-5 w-5" />{uploading ? "Uploading…" : "Upload a photo"}</span>}
             </button>
-            {f.image_url && <button type="button" onClick={() => fileRef.current?.click()} className="mt-2 text-[13px] text-[#3FA172] underline underline-offset-4">{uploading ? "Uploading…" : "Replace photo"}</button>}
+            {f.image_url && <button type="button" onClick={() => fileRef.current?.click()} className="mt-2 text-[13px] text-ao-accent underline underline-offset-4">{uploading ? "Uploading…" : "Replace photo"}</button>}
           </div>
           <div className="sm:col-span-2"><label className={label} htmlFor="desc">Description</label><textarea id="desc" rows={5} value={f.description} onChange={ch("description")} placeholder="What it's made of, how it's made, its size" className={`${field} h-auto py-2.5`} data-testid="product-form-description" /></div>
           <div className="sm:col-span-2 flex flex-wrap gap-x-8 gap-y-3 text-[14px]">

@@ -8,8 +8,8 @@ import { api, errMsg, img, inr } from "@/lib/api";
 
 const STATUS = {
   approved: ["In store", "text-emerald-400"],
-  pending: ["Awaiting approval", "text-[#3FA172]"],
-  rejected: ["Not approved", "text-[#1E90FF]"],
+  pending: ["Awaiting approval", "text-ao-accent"],
+  rejected: ["Not approved", "text-ao-pop"],
 };
 
 export function ProductsTable({ products, isAdmin, reload }) {
@@ -39,34 +39,34 @@ export function ProductsTable({ products, isAdmin, reload }) {
   return (
     <div data-testid="products-table">
       <div className="flex items-center justify-between mb-6">
-        <h2 className="font-display text-xl">{isAdmin ? "Catalogue" : "My sarees"} <span className="text-[#7486B5] text-sm">({products.length})</span></h2>
-        <button onClick={() => setForm({})} className="btn-glow inline-flex items-center gap-2 rounded-full bg-[#006A4E] px-5 py-2.5 text-xs font-semibold uppercase tracking-[0.15em] text-[#08133A]" data-testid="add-product-button">
+        <h2 className="font-display text-xl">{isAdmin ? "Catalogue" : "My sarees"} <span className="text-ao-faint text-sm">({products.length})</span></h2>
+        <button onClick={() => setForm({})} className="btn-glow inline-flex items-center gap-2 rounded-full bg-ao-btn px-5 py-2.5 text-xs font-semibold uppercase tracking-[0.15em] text-ao-btn-ink" data-testid="add-product-button">
           <Plus className="h-4 w-4" /> Add item
         </button>
       </div>
       <div className="space-y-2">
         {products.map((p) => (
-          <div key={p.id} className="flex items-center gap-4 rounded-sm border border-[#3FA172]/10 bg-[#0D2A45] p-3 hover:bg-[#12304F] transition-colors" data-testid={`product-row-${p.id}`}>
-            <img src={img(p.image_url)} alt="" className="h-14 w-12 object-cover rounded shrink-0 bg-[#08133A]" />
+          <div key={p.id} className="flex items-center gap-4 rounded-sm border border-ao-accent/10 bg-ao-raised p-3 hover:bg-ao-well transition-colors" data-testid={`product-row-${p.id}`}>
+            <img src={img(p.image_url)} alt="" className="h-14 w-12 object-cover rounded shrink-0 bg-ao-sunk" />
             <div className="flex-1 min-w-0">
               <p className="text-sm font-medium truncate">{p.name}</p>
-              <p className="text-xs text-[#7486B5] truncate">
-                {[p.category_id && label(p.category_id).split(" › ").pop(), p.origin].filter(Boolean).join(", ") || "No category"} · {p.sale_price ? <span className="text-[#1E90FF]">{inr(p.sale_price)} sale</span> : inr(p.price)}
+              <p className="text-xs text-ao-faint truncate">
+                {[p.category_id && label(p.category_id).split(" › ").pop(), p.origin].filter(Boolean).join(", ") || "No category"} · {p.sale_price ? <span className="text-ao-pop">{inr(p.sale_price)} sale</span> : inr(p.price)}
                 {isAdmin && p.created_by_name ? ` · by ${p.created_by_name}` : ""}
               </p>
             </div>
             <span className={`hidden sm:inline text-[10px] uppercase tracking-[0.15em] ${(STATUS[p.status] || STATUS.approved)[1]}`} data-testid={`product-status-${p.id}`}>
               {(STATUS[p.status] || STATUS.approved)[0]}
             </span>
-            <label className="flex items-center gap-2 text-[10px] uppercase tracking-[0.12em] text-[#A3B2D6]">
+            <label className="flex items-center gap-2 text-[10px] uppercase tracking-[0.12em] text-ao-muted">
               <Switch checked={p.in_stock} onCheckedChange={(v) => toggleStock(p, v)} data-testid={`stock-toggle-${p.id}`} />
               <span className="hidden md:inline w-16">{p.in_stock ? "In stock" : "Out"}</span>
             </label>
-            {isAdmin && <button onClick={() => setForm(p)} className="p-2 text-[#A3B2D6] hover:text-[#A9D8C0]" data-testid={`edit-product-${p.id}`} aria-label="Edit"><Pencil className="h-4 w-4" /></button>}
-            <button onClick={() => remove(p)} className="p-2 text-[#A3B2D6] hover:text-[#1E90FF]" data-testid={`delete-product-${p.id}`} aria-label="Delete"><Trash2 className="h-4 w-4" /></button>
+            {isAdmin && <button onClick={() => setForm(p)} className="p-2 text-ao-muted hover:text-ao-accent-soft" data-testid={`edit-product-${p.id}`} aria-label="Edit"><Pencil className="h-4 w-4" /></button>}
+            <button onClick={() => remove(p)} className="p-2 text-ao-muted hover:text-ao-pop" data-testid={`delete-product-${p.id}`} aria-label="Delete"><Trash2 className="h-4 w-4" /></button>
           </div>
         ))}
-        {products.length === 0 && <p className="text-[#7486B5] text-sm">No items yet.</p>}
+        {products.length === 0 && <p className="text-ao-faint text-sm">No items yet.</p>}
       </div>
       {form && <ProductForm open onOpenChange={(o) => !o && setForm(null)} initial={form.id ? form : null} isAdmin={isAdmin} onSaved={reload} />}
     </div>

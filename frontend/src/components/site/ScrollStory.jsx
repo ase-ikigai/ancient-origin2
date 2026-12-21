@@ -8,10 +8,10 @@ function Mandala() {
   return (
     <svg viewBox="0 0 400 400" className="absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 h-[120vh] w-[120vh] opacity-[0.10] animate-[spin_120s_linear_infinite]" aria-hidden>
       {[190, 160, 130, 100].map((r, i) => (
-        <circle key={r} cx="200" cy="200" r={r} fill="none" stroke="#3FA172" strokeWidth={i % 2 ? 0.6 : 1} strokeDasharray={i % 2 ? "2 6" : "14 4"} />
+        <circle key={r} cx="200" cy="200" r={r} fill="none" style={{ stroke: "rgb(var(--ao-accent))" }} strokeWidth={i % 2 ? 0.6 : 1} strokeDasharray={i % 2 ? "2 6" : "14 4"} />
       ))}
       {Array.from({ length: 24 }, (_, i) => (
-        <ellipse key={i} cx="200" cy="55" rx="7" ry="22" fill="none" stroke="#1E90FF" strokeWidth="0.7" transform={`rotate(${i * 15} 200 200)`} />
+        <ellipse key={i} cx="200" cy="55" rx="7" ry="22" fill="none" style={{ stroke: "rgb(var(--ao-pop))" }} strokeWidth="0.7" transform={`rotate(${i * 15} 200 200)`} />
       ))}
     </svg>
   );
@@ -19,7 +19,7 @@ function Mandala() {
 
 function SideScript({ side, text }) {
   return (
-    <p className={`hidden md:block absolute top-1/2 -translate-y-1/2 ${side === "left" ? "left-8" : "right-8"} font-display text-xs tracking-[0.7em] uppercase text-[#3FA172]/80`} style={{ writingMode: "vertical-rl", transform: side === "left" ? "translateY(-50%) rotate(180deg)" : undefined }}>
+    <p className={`hidden md:block absolute top-1/2 -translate-y-1/2 ${side === "left" ? "left-8" : "right-8"} font-display text-xs tracking-[0.7em] uppercase text-ao-accent/80`} style={{ writingMode: "vertical-rl", transform: side === "left" ? "translateY(-50%) rotate(180deg)" : undefined }}>
       {text}
     </p>
   );
@@ -49,11 +49,11 @@ function Scene({ o, s, origin = "50% 50%", name, alt, testid }) {
   );
 }
 
-function Chapter({ o, num, color = "#3FA172", children, className }) {
+function Chapter({ o, num, color = "rgb(var(--ao-accent))", children, className }) {
   return (
     <motion.div style={{ opacity: o }} className={`absolute px-6 drop-shadow-[0_2px_14px_rgba(0,0,0,1)] ${className}`}>
       <p className="text-[11px] uppercase tracking-[0.5em]" style={{ color }}>Chapter {num}</p>
-      <p className="font-display italic text-3xl sm:text-5xl text-[#EEF3FC] mt-3 leading-tight">{children}</p>
+      <p className="font-display italic text-3xl sm:text-5xl text-ao-ink mt-3 leading-tight">{children}</p>
     </motion.div>
   );
 }
@@ -76,37 +76,37 @@ export function ScrollStory() {
 
   return (
     <section ref={ref} className="relative h-[420vh]" data-testid="scroll-story">
-      <div className="sticky top-0 h-screen overflow-hidden bg-[#08133A]">
-        <div className="absolute inset-0 bg-[radial-gradient(ellipse_at_50%_55%,#1B3A9E_0%,#0F2260_35%,#08133A_75%)]" />
+      <div className="sticky top-0 h-screen overflow-hidden bg-ao-sunk">
+        <div className="absolute inset-0 bg-[radial-gradient(ellipse_at_50%_55%,rgb(var(--ao-raised))_0%,rgb(var(--ao-page))_75%)]" />
         <Mandala />
         <SideScript side="left" text="Tandava · Abhinaya · Nritta" />
         <SideScript side="right" text="Mysore · Banaras · Kanchipuram" />
         <Scene o={natO} s={natS} origin="50% 45%" name="nataraja" alt="Shiva as Nataraja, dancing in a ring of fire above a mountain river" testid="story-nataraja" />
         <Scene o={eyeO} s={eyeS} origin="50% 62%" name="temple" alt="A carved temple doorway opening onto the Ganga at sunrise, a Shiva lingam within" testid="story-creation" />
         <Scene o={danO} s={danS} origin="52% 33%" name="dancer" alt="A Bharatanatyam dancer holding a pose beneath the setting sun" testid="story-dancer" />
-        <div className="absolute inset-0 bg-[radial-gradient(ellipse_at_center,transparent_45%,#08133A_100%)]" />
-        <div className="absolute inset-x-0 bottom-0 h-1/3 bg-gradient-to-t from-[#08133A] to-transparent" />
+        <div className="absolute inset-0 bg-[radial-gradient(ellipse_at_center,transparent_45%,rgb(var(--ao-page))_100%)]" />
+        <div className="absolute inset-x-0 bottom-0 h-1/3 bg-gradient-to-t from-ao-sunk to-transparent" />
         <Embers />
 
         <Chapter o={c1} num="I" className="inset-x-0 bottom-24 text-center">In the beginning, there was the dance.</Chapter>
-        <Chapter o={c2} num="II" color="#1E90FF" className="inset-x-0 bottom-20 text-center">
+        <Chapter o={c2} num="II" color="rgb(var(--ao-pop))" className="inset-x-0 bottom-20 text-center">
           Then there was the creation.
-          <span className="block font-serif-it not-italic text-base sm:text-xl text-[#EEF3FC]/75 mt-3 max-w-2xl mx-auto">Sage Bharata wrote the Natya Shastra, and India carved its first dance into stone.</span>
+          <span className="block font-serif-it not-italic text-base sm:text-xl text-ao-ink/75 mt-3 max-w-2xl mx-auto">Sage Bharata wrote the Natya Shastra, and India carved its first dance into stone.</span>
         </Chapter>
         <Chapter o={c3} num="III" className="left-0 md:left-10 bottom-24 max-w-md">Now, the whole of India dances to this creation.</Chapter>
 
         <motion.div style={{ opacity: titleO, y: titleY }} className="absolute inset-0 flex flex-col items-center justify-center text-center px-6">
-          <p className="text-[11px] uppercase tracking-[0.6em] text-[#3FA172] mb-6">The Ancient Origins</p>
+          <p className="text-[11px] uppercase tracking-[0.6em] text-ao-accent mb-6">The Ancient Origins</p>
           <h1 className="font-display font-medium text-5xl sm:text-6xl lg:text-8xl leading-[0.95] tracking-tight max-w-6xl drop-shadow-[0_6px_30px_rgba(0,0,0,0.9)]" data-testid="hero-title">
             Tales of Indian <span className="italic font-medium gold-text">heritage,</span><br /> redefined.
           </h1>
-          <p className="font-serif-it text-xl sm:text-2xl text-[#EEF3FC]/80 mt-6" data-testid="hero-subtitle">Sarees that speak for their own.</p>
+          <p className="font-serif-it text-xl sm:text-2xl text-ao-ink/80 mt-6" data-testid="hero-subtitle">Sarees that speak for their own.</p>
           <Link to="/store" className="btn-primary mt-10 min-w-[280px]" data-testid="explore-store-button">
             Explore our store <ArrowRight className="h-4 w-4" />
           </Link>
         </motion.div>
 
-        <motion.div style={{ opacity: hintO }} className="absolute bottom-6 left-6 md:left-0 md:inset-x-0 md:text-center text-[10px] uppercase tracking-[0.4em] text-[#A3B2D6]">
+        <motion.div style={{ opacity: hintO }} className="absolute bottom-6 left-6 md:left-0 md:inset-x-0 md:text-center text-[10px] uppercase tracking-[0.4em] text-ao-muted">
           Scroll to awaken
         </motion.div>
       </div>

@@ -4,46 +4,252 @@
 @tailwind components;
 @tailwind utilities;
 
-:root {
-    --ao-bg: #08243A;
-    --ao-card: #0D2A45;
-    --ao-card-hover: #12304F;
-    --ao-gold: #3FA172;
-    --ao-gold-soft: #A9D8C0;
-    --ao-crimson: #2B4FD8;
-    --ao-ember: #1E90FF;
-    --ao-ivory: #EEF3FC;
-    --ao-muted: #A3B2D6;
-    --ao-faint: #7486B5;
-    --ao-line: #2B4A6B;
-    --ao-input: #06192C;
+/* ---------- looks ----------
+   Every colour in the shop is a role (page, raised, ink, accent, btn…), stored as an RGB triplet so
+   Tailwind can add opacity (bg-ao-raised/70). A look fills every role; <html data-mode="…"> picks
+   one (see ModeContext.jsx), and any element can set data-mode="default" to keep the default look
+   (the owner and maker workspaces do). Header bars use the chrome-* roles: .ao-sheen swaps them in. */
+
+/* Default: blue-and-white porcelain. A cool glaze white painted in cobalt and indigo, turquoise for links, the coral-red of the flower hearts for warnings, and header bars in the dark umber the vase stands against. */
+:root,
+[data-mode="default"] {
+    --ao-page: 242 241 236;
+    --ao-raised: 251 251 248;
+    --ao-well: 230 230 224;
+    --ao-sunk: 255 255 255;
+    --ao-line: 214 214 205;
+    --ao-line-strong: 168 176 196;
+    --ao-ink: 20 33 94;
+    --ao-ink-2: 40 52 108;
+    --ao-muted: 82 90 122;
+    --ao-faint: 112 118 142;
+    --ao-accent: 31 63 166;
+    --ao-accent-soft: 30 128 136;
+    --ao-btn: 25 50 145;
+    --ao-btn-ink: 255 255 255;
+    --ao-btn-hover: 16 36 112;
+    --ao-pop: 26 120 128;
+    --ao-pop-fill: 31 63 166;
+    --ao-pop-ink: 255 255 255;
+    --ao-alert: 176 60 42;
+    --ao-hilite: 226 231 244;
+    --ao-chrome: 44 31 23;
+    --ao-chrome-ink: 244 238 225;
+    --ao-chrome-ink-2: 226 216 198;
+    --ao-chrome-muted: 196 182 160;
+    --ao-chrome-line: 82 64 50;
+    --ao-chrome-accent: 156 180 245;
+    --ao-font-display: 'Cormorant Garamond', serif;
+    --ao-display-weight: 500;
+    --ao-display-italic: italic;
+    --ao-font-body: 'Inter', sans-serif;
+    --background: 50 13% 94%;
+    --foreground: 230 65% 22%;
+    --card: 60 20% 98%;
+    --card-foreground: 230 65% 22%;
+    --popover: 60 20% 98%;
+    --popover-foreground: 230 65% 22%;
+    --primary: 227 70% 33%;
+    --primary-foreground: 0 0% 100%;
+    --secondary: 60 7% 89%;
+    --secondary-foreground: 230 65% 22%;
+    --muted: 60 7% 89%;
+    --muted-foreground: 229 19% 40%;
+    --accent: 225 48% 92%;
+    --accent-foreground: 230 65% 22%;
+    --border: 60 9% 82%;
+    --input: 60 9% 82%;
+    --ring: 226 68% 39%;
 }
 
-/* Deep royal blue and bottle green, matched in darkness so neither wins. Blue holds the top left,
-   green the bottom right, and they meet through a teal middle with no line between them. Pages are
-   see-through, so the backdrop (the blend, two drifting glows and the flowers, see Backdrop.jsx)
-   sits behind everything. */
+/* Christmas: festive red with snow, green panels and yellow buttons. */
+[data-mode="christmas"] {
+    --ao-page: 138 18 24;
+    --ao-raised: 23 77 46;
+    --ao-well: 112 14 20;
+    --ao-sunk: 98 11 17;
+    --ao-line: 180 70 74;
+    --ao-line-strong: 214 110 112;
+    --ao-ink: 255 248 238;
+    --ao-ink-2: 251 228 214;
+    --ao-muted: 243 196 186;
+    --ao-faint: 228 156 146;
+    --ao-accent: 246 199 68;
+    --ao-accent-soft: 251 224 138;
+    --ao-btn: 246 199 68;
+    --ao-btn-ink: 107 14 18;
+    --ao-btn-hover: 255 216 102;
+    --ao-pop: 251 224 138;
+    --ao-pop-fill: 31 107 58;
+    --ao-pop-ink: 255 255 255;
+    --ao-alert: 255 214 214;
+    --ao-hilite: 163 36 42;
+    --ao-chrome: 18 63 37;
+    --ao-chrome-ink: 255 248 238;
+    --ao-chrome-ink-2: 230 240 228;
+    --ao-chrome-muted: 190 214 196;
+    --ao-chrome-line: 40 95 62;
+    --ao-chrome-accent: 246 199 68;
+    --ao-font-display: 'Berkshire Swash', 'Cormorant Garamond', serif;
+    --ao-display-weight: 400;
+    --ao-display-italic: normal;
+    --ao-font-body: 'Inter', sans-serif;
+    --background: 357 77% 31%;
+    --foreground: 30 100% 97%;
+    --card: 145 54% 20%;
+    --card-foreground: 30 100% 97%;
+    --popover: 145 54% 20%;
+    --popover-foreground: 30 100% 97%;
+    --primary: 44 90% 62%;
+    --primary-foreground: 357 77% 24%;
+    --secondary: 357 78% 25%;
+    --secondary-foreground: 30 100% 97%;
+    --muted: 357 78% 25%;
+    --muted-foreground: 9 70% 84%;
+    --accent: 357 64% 39%;
+    --accent-foreground: 30 100% 97%;
+    --border: 358 44% 49%;
+    --input: 358 44% 49%;
+    --ring: 44 90% 62%;
+}
+
+/* Festive: a Diwali night by the river. Violet-black sky, marigold gold, rani pink. */
+[data-mode="festive"] {
+    --ao-page: 22 14 48;
+    --ao-raised: 36 24 70;
+    --ao-well: 30 19 60;
+    --ao-sunk: 16 10 36;
+    --ao-line: 70 52 120;
+    --ao-line-strong: 102 80 156;
+    --ao-ink: 255 244 224;
+    --ao-ink-2: 245 226 196;
+    --ao-muted: 208 190 214;
+    --ao-faint: 166 148 184;
+    --ao-accent: 255 183 52;
+    --ao-accent-soft: 255 214 140;
+    --ao-btn: 255 168 36;
+    --ao-btn-ink: 40 14 4;
+    --ao-btn-hover: 255 196 90;
+    --ao-pop: 255 199 110;
+    --ao-pop-fill: 214 51 108;
+    --ao-pop-ink: 255 255 255;
+    --ao-alert: 255 160 160;
+    --ao-hilite: 54 36 96;
+    --ao-chrome: 14 8 32;
+    --ao-chrome-ink: 255 244 224;
+    --ao-chrome-ink-2: 245 226 196;
+    --ao-chrome-muted: 208 190 214;
+    --ao-chrome-line: 50 36 90;
+    --ao-chrome-accent: 255 183 52;
+    --ao-font-display: 'Yatra One', 'Cormorant Garamond', serif;
+    --ao-display-weight: 400;
+    --ao-display-italic: normal;
+    --ao-font-body: 'Inter', sans-serif;
+    --background: 256 55% 12%;
+    --foreground: 39 100% 94%;
+    --card: 258 49% 18%;
+    --card-foreground: 39 100% 94%;
+    --popover: 258 49% 18%;
+    --popover-foreground: 39 100% 94%;
+    --primary: 38 100% 60%;
+    --primary-foreground: 20 82% 9%;
+    --secondary: 257 52% 15%;
+    --secondary-foreground: 39 100% 94%;
+    --muted: 257 52% 15%;
+    --muted-foreground: 285 18% 79%;
+    --accent: 259 46% 26%;
+    --accent-foreground: 39 100% 94%;
+    --border: 261 39% 34%;
+    --input: 261 39% 34%;
+    --ring: 38 100% 60%;
+}
+
+/* Fun: bubblegum pink, sprinkles, chunky rounded letters in magenta and plum. */
+[data-mode="fun"] {
+    --ao-page: 247 190 222;
+    --ao-raised: 255 230 243;
+    --ao-well: 250 207 232;
+    --ao-sunk: 255 255 255;
+    --ao-line: 226 140 192;
+    --ao-line-strong: 208 100 168;
+    --ao-ink: 90 16 70;
+    --ao-ink-2: 110 26 88;
+    --ao-muted: 122 52 102;
+    --ao-faint: 140 72 120;
+    --ao-accent: 163 36 126;
+    --ao-accent-soft: 11 111 120;
+    --ao-btn: 163 36 126;
+    --ao-btn-ink: 255 255 255;
+    --ao-btn-hover: 136 24 104;
+    --ao-pop: 27 84 190;
+    --ao-pop-fill: 106 43 217;
+    --ao-pop-ink: 255 255 255;
+    --ao-alert: 179 20 31;
+    --ao-hilite: 250 211 234;
+    --ao-chrome: 142 31 110;
+    --ao-chrome-ink: 255 255 255;
+    --ao-chrome-ink-2: 255 232 246;
+    --ao-chrome-muted: 250 200 232;
+    --ao-chrome-line: 168 60 136;
+    --ao-chrome-accent: 255 210 63;
+    --ao-font-display: 'Baloo 2', 'Nunito', sans-serif;
+    --ao-display-weight: 800;
+    --ao-display-italic: normal;
+    --ao-font-body: 'Nunito', 'Inter', sans-serif;
+    --background: 326 81% 86%;
+    --foreground: 318 70% 21%;
+    --card: 328 100% 95%;
+    --card-foreground: 318 70% 21%;
+    --popover: 328 100% 95%;
+    --popover-foreground: 318 70% 21%;
+    --primary: 318 64% 39%;
+    --primary-foreground: 0 0% 100%;
+    --secondary: 325 83% 89%;
+    --secondary-foreground: 318 70% 21%;
+    --muted: 325 83% 89%;
+    --muted-foreground: 318 40% 34%;
+    --accent: 325 83% 89%;
+    --accent-foreground: 318 70% 21%;
+    --border: 323 60% 72%;
+    --input: 323 60% 72%;
+    --ring: 318 64% 39%;
+}
+
 body {
     margin: 0;
-    background: #08243A;
-    color: var(--ao-ivory);
-    font-family: 'Inter', sans-serif;
+    background: rgb(var(--ao-page));
+    color: rgb(var(--ao-ink));
+    font-family: var(--ao-font-body);
     -webkit-font-smoothing: antialiased;
 }
 
+/* The page behind every page: the look's own colour, two soft glows and its decorations (see
+   Backdrop.jsx). Pages are see-through, so this shows wherever a page has no surface of its own. */
 .ao-backdrop {
     position: fixed;
     inset: 0;
     z-index: -1;
     overflow: hidden;
     pointer-events: none;
-    background:
-        radial-gradient(70vw 60vh at 8% 4%, rgba(40, 80, 200, 0.26), transparent 70%),
-        radial-gradient(70vw 65vh at 96% 96%, rgba(0, 110, 80, 0.28), transparent 70%),
-        linear-gradient(135deg, #0B1D5E 0%, #0A1F52 20%, #08243F 45%, #06292F 62%, #032D27 80%, #002E22 100%);
+    background: rgb(var(--ao-page));
+    --glow-a: rgb(31 63 166 / 0.07);
+    --glow-b: rgb(30 128 136 / 0.06);
 }
-/* Two wide glows, one royal blue and one green, drift slowly across each other so the blend
-   never sits still and never shows a seam. */
+[data-mode="christmas"] .ao-backdrop {
+    background: radial-gradient(120vw 80vh at 50% -10%, #B3222B, transparent 70%), linear-gradient(180deg, #8A1218, #6A0C12);
+    --glow-a: rgb(255 214 102 / 0.12);
+    --glow-b: rgb(23 77 46 / 0.35);
+}
+[data-mode="festive"] .ao-backdrop {
+    background: #0D0A2A;
+    --glow-a: transparent;
+    --glow-b: transparent;
+}
+[data-mode="fun"] .ao-backdrop {
+    background: radial-gradient(90vw 70vh at 20% 10%, #FBD3EA, transparent 70%), #F7BEDE;
+    --glow-a: rgb(255 255 255 / 0.35);
+    --glow-b: rgb(255 210 63 / 0.18);
+}
 .ao-backdrop::before,
 .ao-backdrop::after {
     content: "";
@@ -57,47 +263,86 @@ body {
 .ao-backdrop::before {
     left: -30vmax;
     top: -35vmax;
-    background: radial-gradient(circle, rgba(40, 80, 200, 0.22), transparent 65%);
+    background: radial-gradient(circle, var(--glow-a), transparent 65%);
     animation: glow-drift 38s ease-in-out infinite alternate;
 }
 .ao-backdrop::after {
     right: -30vmax;
     bottom: -40vmax;
-    background: radial-gradient(circle, rgba(0, 110, 80, 0.24), transparent 65%);
+    background: radial-gradient(circle, var(--glow-b), transparent 65%);
     animation: glow-drift 46s ease-in-out -12s infinite alternate-reverse;
 }
 @keyframes glow-drift {
     from { transform: translate3d(0, 0, 0); }
     to { transform: translate3d(18vw, 22vh, 0); }
 }
-@media (prefers-reduced-motion: reduce) {
-    .ao-backdrop::before, .ao-backdrop::after { animation: none; }
-}
 
-/* Blue three-petalled flowers over the blend (tiles from blossoms.js). Two tiles of different
-   sizes, offset, so the repeat never lines up. Faint enough that text on top stays easy to read;
-   a little smaller on phones. */
-.ao-blossoms {
+/* A repeating tile of decoration (flowers, crackle, kolam…), passed in as --tile */
+.ao-tile {
     position: absolute;
     inset: 0;
     background-image: var(--tile);
     background-repeat: repeat;
-    opacity: 0.45;
-}
-.ao-blossoms-far { opacity: 0.36; background-position: 130px 70px; }
-@media (max-width: 640px) {
-    .ao-blossoms { background-size: 546px 546px; }
-    .ao-blossoms-far { background-size: 343px 343px; }
 }
 
-/* Surfaces that sit on the blend wear it too: a bar runs blue to green across. */
+/* Snow: three layers of flakes at different sizes and speeds, falling and drifting */
+@keyframes snow-fall {
+    from { background-position: 0 0; }
+    to { background-position: var(--drift, 60px) var(--fall, 600px); }
+}
+.ao-snow { animation: snow-fall var(--dur, 20s) linear infinite; }
+
+/* Festive: fireworks bloom and fade one after another, diya flames flicker, floating diyas bob
+   on the river. Fun: toys and trinkets drift and turn. */
+@keyframes burst {
+    0% { transform: scale(0.15); opacity: 0; }
+    8% { opacity: 1; }
+    55% { transform: scale(1); opacity: 0.95; }
+    100% { transform: scale(1.12); opacity: 0; }
+}
+.ao-burst { transform-box: fill-box; transform-origin: center; animation: burst 5.2s ease-out infinite; }
+@keyframes flicker {
+    0%, 100% { transform: scale(1, 1); }
+    30% { transform: scale(0.92, 1.08); }
+    60% { transform: scale(1.05, 0.95); }
+}
+.ao-flame { transform-box: fill-box; transform-origin: 50% 100%; animation: flicker 1.8s ease-in-out infinite; }
+@keyframes bob { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(3px); } }
+.ao-bob { animation: bob 3.4s ease-in-out infinite; }
+@keyframes float-spin { 0%, 100% { transform: translateY(0) rotate(var(--r, 0deg)); } 50% { transform: translateY(-14px) rotate(calc(var(--r, 0deg) + 8deg)); } }
+.ao-toy { animation: float-spin 9s ease-in-out infinite; }
+
+@media (prefers-reduced-motion: reduce) {
+    .ao-backdrop::before, .ao-backdrop::after, .ao-snow, .ao-flame, .ao-bob, .ao-toy { animation: none; }
+    .ao-burst { animation: none; opacity: 0.9; }
+}
+
+/* Fun: the hero headline is a sticker, tilted and outlined in yellow */
+[data-mode="fun"] .ao-hero-title {
+    transform: rotate(-3deg);
+    transform-origin: left center;
+    color: rgb(var(--ao-accent));
+    text-shadow: 3px 3px 0 #FFD23F;
+    letter-spacing: -0.01em;
+    line-height: 0.98;
+}
+[data-mode="fun"] .ao-hero-title span { color: rgb(var(--ao-ink)); }
+
+/* Header bars: the look's chrome colour, with its own ink so they read on any page */
 .ao-sheen {
-    background: linear-gradient(90deg, rgba(11, 29, 94, 0.9) 0%, rgba(8, 36, 63, 0.9) 50%, rgba(0, 46, 34, 0.9) 100%);
+    background: rgb(var(--ao-chrome) / 0.96);
+    --ao-ink: var(--ao-chrome-ink);
+    --ao-ink-2: var(--ao-chrome-ink-2);
+    --ao-muted: var(--ao-chrome-muted);
+    --ao-faint: var(--ao-chrome-muted);
+    --ao-line: var(--ao-chrome-line);
+    --ao-accent: var(--ao-chrome-accent);
+    color: rgb(var(--ao-ink));
 }
 
 /* ---------- photographs that belong to the page ----------
    A blended photo has no edge: a blurred copy of itself sits underneath as a halo, the sharp
-   picture fades into that halo, and the whole thing fades into the royal night. A tint pulls the
+   picture fades into that halo, and the whole thing fades into the page. A tint pulls the
    photo's shadows towards the page colour so the two read as one surface.
    Shape it with --bx/--by (where the photo is sharpest) and --rx/--ry (how far the sharp part reaches). */
 .ao-blend {
@@ -124,22 +369,21 @@ body {
     position: absolute;
     inset: 0;
     pointer-events: none;
-    background: radial-gradient(var(--rx, 52%) var(--ry, 60%) at var(--bx, 50%) var(--by, 50%), transparent 35%, rgba(8, 36, 58, 0.75) 100%);
-    mix-blend-mode: multiply;
+    background: radial-gradient(var(--rx, 52%) var(--ry, 60%) at var(--bx, 50%) var(--by, 50%), transparent 35%, rgb(var(--ao-page) / 0.8) 100%);
 }
 .ao-blend > .ao-blend-wash {
     position: absolute;
     inset: 0;
     pointer-events: none;
-    background: linear-gradient(160deg, rgba(48, 92, 230, 0.3), rgba(63, 161, 114, 0.16) 50%, rgba(0, 106, 78, 0.3));
+    background: linear-gradient(160deg, rgb(var(--ao-accent) / 0.22), transparent 50%, rgb(var(--ao-accent-soft) / 0.2));
     mix-blend-mode: soft-light;
 }
 
-::selection { background: rgba(63, 161, 114, 0.35); color: #fff; }
+::selection { background: rgb(var(--ao-accent) / 0.3); color: rgb(var(--ao-ink)); }
 
-.font-display { font-family: 'Cormorant Garamond', serif; font-weight: 500; letter-spacing: -0.005em; }
-.font-serif-it { font-family: 'Cormorant Garamond', serif; font-style: italic; }
-.font-serif { font-family: 'Cormorant Garamond', serif; }
+.font-display { font-family: var(--ao-font-display); font-weight: var(--ao-display-weight); letter-spacing: -0.005em; }
+.font-serif-it { font-family: var(--ao-font-display); font-style: var(--ao-display-italic); }
+.font-serif { font-family: var(--ao-font-display); }
 
 .grain::after {
     content: "";
@@ -153,7 +397,7 @@ body {
 
 .zari-divider {
     height: 1px;
-    background: linear-gradient(90deg, transparent, rgba(63, 161, 114, 0.6), transparent);
+    background: linear-gradient(90deg, transparent, rgb(var(--ao-accent) / 0.6), transparent);
     position: relative;
 }
 .zari-divider::after {
@@ -164,19 +408,19 @@ body {
     width: 8px;
     height: 8px;
     transform: translate(-50%, -50%) rotate(45deg);
-    border: 1px solid var(--ao-gold);
-    background: var(--ao-bg);
+    border: 1px solid rgb(var(--ao-accent));
+    background: rgb(var(--ao-page));
 }
 
 .gold-text {
-    background: linear-gradient(180deg, #A9D8C0 0%, #3FA172 55%, #006A4E 100%);
+    background: linear-gradient(180deg, rgb(var(--ao-accent-soft)) 0%, rgb(var(--ao-accent)) 60%, rgb(var(--ao-btn)) 100%);
     -webkit-background-clip: text;
     background-clip: text;
     color: transparent;
 }
 
 .btn-glow { transition: box-shadow 0.4s ease, background-color 0.3s ease, color 0.3s ease, transform 0.2s ease; }
-.btn-glow:hover { box-shadow: 0 0 28px -4px rgba(63, 161, 114, 0.55); }
+.btn-glow:hover { box-shadow: 0 0 28px -4px rgb(var(--ao-accent) / 0.55); }
 
 @keyframes ember-rise {
     0% { transform: translate3d(0, 0, 0) scale(1); opacity: 0; }
@@ -187,7 +431,7 @@ body {
     position: absolute;
     bottom: -10px;
     border-radius: 9999px;
-    background: radial-gradient(circle, #A9D8C0 0%, #1E90FF 60%, transparent 70%);
+    background: radial-gradient(circle, rgb(var(--ao-accent-soft)) 0%, rgb(var(--ao-pop)) 60%, transparent 70%);
     animation: ember-rise linear infinite;
     filter: blur(0.5px);
 }
@@ -200,8 +444,8 @@ body {
 }
 
 /* ---------- shared UI (labels above fields, flat gold actions) ---------- */
-.eyebrow { font-size: 12px; letter-spacing: 0.14em; text-transform: uppercase; color: var(--ao-gold); }
-.field-label { display: block; font-size: 14px; font-weight: 500; letter-spacing: 0.01em; color: var(--ao-ivory); margin-bottom: 12px; }
+.eyebrow { font-size: 12px; letter-spacing: 0.14em; text-transform: uppercase; color: rgb(var(--ao-accent)); }
+.field-label { display: block; font-size: 14px; font-weight: 500; letter-spacing: 0.01em; color: rgb(var(--ao-ink)); margin-bottom: 12px; }
 /* A zari thread in the gap above a block: the pause between what the page says and what it
    asks for. The gap is set in the markup (mt-11); the rule sits in the middle of it. */
 .auth-zone { position: relative; }
@@ -212,7 +456,7 @@ body {
     right: 0;
     top: -22px;
     height: 1px;
-    background: linear-gradient(90deg, transparent, rgba(63, 161, 114, 0.28) 25%, rgba(63, 161, 114, 0.28) 75%, transparent);
+    background: linear-gradient(90deg, transparent, rgb(var(--ao-accent) / 0.28) 25%, rgb(var(--ao-accent) / 0.28) 75%, transparent);
 }
 
 .field {
@@ -220,16 +464,16 @@ body {
     height: 56px;
     padding: 0 20px;
     border-radius: 16px;
-    border: 1px solid var(--ao-line);
-    background: var(--ao-input);
-    color: var(--ao-ivory);
+    border: 1px solid rgb(var(--ao-line));
+    background: rgb(var(--ao-sunk));
+    color: rgb(var(--ao-ink));
     font-size: 16px;
     outline: none;
     transition: border-color 0.2s ease, background-color 0.2s ease;
 }
 textarea.field { height: auto; min-height: 112px; padding: 16px 20px; }
-.field::placeholder { color: #7486B5; }
-.field:focus { border-color: rgba(63, 161, 114, 0.7); background: #0A2238; }
+.field::placeholder { color: rgb(var(--ao-faint)); }
+.field:focus { border-color: rgb(var(--ao-accent) / 0.7); }
 .btn-primary {
     display: inline-flex;
     align-items: center;
@@ -238,13 +482,13 @@ textarea.field { height: auto; min-height: 112px; padding: 16px 20px; }
     height: 56px;
     padding: 0 26px;
     border-radius: 9999px;
-    background: #006A4E;
-    color: #fff;
+    background: rgb(var(--ao-btn));
+    color: rgb(var(--ao-btn-ink));
     font-weight: 600;
     font-size: 17px;
     transition: background-color 0.25s ease, transform 0.15s ease;
 }
-.btn-primary:hover { background: #0A7D5C; }
+.btn-primary:hover { background: rgb(var(--ao-btn-hover)); }
 .btn-primary:active { transform: translateY(1px); }
 .btn-primary:disabled { opacity: 0.5; pointer-events: none; }
 .btn-outline {
@@ -255,44 +499,23 @@ textarea.field { height: auto; min-height: 112px; padding: 16px 20px; }
     height: 56px;
     padding: 0 26px;
     border-radius: 9999px;
-    border: 1px solid var(--ao-line);
-    color: var(--ao-ivory);
+    border: 1px solid rgb(var(--ao-line));
+    color: rgb(var(--ao-ink));
     font-weight: 500;
     font-size: 16px;
     transition: border-color 0.25s ease, background-color 0.25s ease;
 }
-.btn-outline:hover { border-color: rgba(63, 161, 114, 0.6); background: rgba(63, 161, 114, 0.05); }
-.link-gold { color: #6FB8FF; text-decoration: underline; text-underline-offset: 4px; text-decoration-thickness: 1px; }
-.link-gold:hover { color: #fff; }
-.diamond-rule { display: flex; align-items: center; justify-content: center; gap: 14px; color: var(--ao-gold); }
-.diamond-rule::before, .diamond-rule::after { content: ""; width: 64px; height: 1px; background: rgba(63, 161, 114, 0.35); }
+.btn-outline:hover { border-color: rgb(var(--ao-accent) / 0.6); background: rgb(var(--ao-accent) / 0.05); }
+.link-gold { color: rgb(var(--ao-pop)); text-decoration: underline; text-underline-offset: 4px; text-decoration-thickness: 1px; }
+.link-gold:hover { color: rgb(var(--ao-ink)); }
+.diamond-rule { display: flex; align-items: center; justify-content: center; gap: 14px; color: rgb(var(--ao-accent)); }
+.diamond-rule::before, .diamond-rule::after { content: ""; width: 64px; height: 1px; background: rgb(var(--ao-accent) / 0.35); }
 
 .scrollbar-thin::-webkit-scrollbar { width: 6px; height: 6px; }
-.scrollbar-thin::-webkit-scrollbar-thumb { background: rgba(63, 161, 114, 0.25); border-radius: 9999px; }
+.scrollbar-thin::-webkit-scrollbar-thumb { background: rgb(var(--ao-accent) / 0.25); border-radius: 9999px; }
 
 @layer base {
-    :root {
-        --background: 206 76% 13%;
-        --foreground: 220 70% 96%;
-        --card: 207 68% 16%;
-        --card-foreground: 220 70% 96%;
-        --popover: 207 68% 16%;
-        --popover-foreground: 220 70% 96%;
-        --primary: 164 100% 21%;
-        --primary-foreground: 0 0% 100%;
-        --secondary: 208 62% 19%;
-        --secondary-foreground: 220 70% 96%;
-        --muted: 208 62% 19%;
-        --muted-foreground: 222 38% 74%;
-        --accent: 208 60% 23%;
-        --accent-foreground: 220 70% 96%;
-        --destructive: 0 65% 40%;
-        --destructive-foreground: 0 0% 98%;
-        --border: 209 44% 30%;
-        --input: 209 44% 30%;
-        --ring: 210 100% 56%;
-        --radius: 0.5rem;
-    }
+    :root { --radius: 0.5rem; }
 }
 
 @layer base {
@@ -322,18 +545,11 @@ textarea.field { height: auto; min-height: 112px; padding: 16px 20px; }
 }
 
 /* ---------- boutique (store, product, bag, search, wishlist) ----------
-   The shop pages are see-through: the blue-and-green blend behind them is the
-   page colour, and photographs blend into it (see .ao-blend). */
+   The shop pages are see-through: the look's backdrop behind them is the page colour, and
+   photographs blend into it (see .ao-blend). */
 .boutique {
-    --bq-wall: #08243A;
-    --bq-raised: #12304F;
-    --bq-line: #2B4A6B;
-    --bq-cream: #EEF3FC;
-    --bq-muted: #A3B2D6;
-    --bq-gold: #3FA172;
-    --bq-dodger: #1E90FF;
     background: transparent;
-    color: var(--bq-cream);
+    color: rgb(var(--ao-ink));
     overflow-x: clip;
 }
 .boutique .bq-btn {
@@ -344,13 +560,13 @@ textarea.field { height: auto; min-height: 112px; padding: 16px 20px; }
     height: 48px;
     padding: 0 24px;
     border-radius: 6px;
-    background: #006A4E;
-    color: #fff;
+    background: rgb(var(--ao-btn));
+    color: rgb(var(--ao-btn-ink));
     font-weight: 600;
     font-size: 15px;
     transition: background-color 0.2s ease, transform 0.12s ease;
 }
-.boutique .bq-btn:hover { background: #0A7D5C; }
+.boutique .bq-btn:hover { background: rgb(var(--ao-btn-hover)); }
 .boutique .bq-btn:active { transform: translateY(1px); }
 .boutique .bq-btn:disabled { opacity: 0.45; pointer-events: none; }
 .boutique .bq-ghost {
@@ -361,14 +577,14 @@ textarea.field { height: auto; min-height: 112px; padding: 16px 20px; }
     height: 48px;
     padding: 0 22px;
     border-radius: 6px;
-    border: 1px solid var(--bq-line);
-    color: var(--bq-cream);
+    border: 1px solid rgb(var(--ao-line-strong));
+    color: rgb(var(--ao-ink));
     font-size: 15px;
     transition: border-color 0.2s ease, background-color 0.2s ease;
 }
-.boutique .bq-ghost:hover { border-color: rgba(63, 161, 114, 0.55); background: rgba(63, 161, 114, 0.05); }
-.boutique :focus-visible { outline: 2px solid var(--bq-dodger); outline-offset: 3px; border-radius: 4px; }
-.bq-place { font-size: 12px; color: var(--bq-muted); letter-spacing: 0.01em; }
+.boutique .bq-ghost:hover { border-color: rgb(var(--ao-accent) / 0.55); background: rgb(var(--ao-accent) / 0.06); }
+.boutique :focus-visible { outline: 2px solid rgb(var(--ao-pop)); outline-offset: 3px; border-radius: 4px; }
+.bq-place { font-size: 12px; color: rgb(var(--ao-muted)); letter-spacing: 0.01em; }
 
 /* Window light: a soft pool that follows the pointer across the still life */
 .bq-light {
@@ -376,10 +592,10 @@ textarea.field { height: auto; min-height: 112px; padding: 16px 20px; }
     inset: 0;
     pointer-events: none;
     mix-blend-mode: soft-light;
-    background: radial-gradient(520px circle at var(--lx, 62%) var(--ly, 35%), rgba(150, 205, 255, 0.75), rgba(60, 150, 255, 0.18) 40%, transparent 70%);
+    background: radial-gradient(520px circle at var(--lx, 62%) var(--ly, 35%), rgba(255, 255, 255, 0.7), rgba(255, 255, 255, 0.15) 40%, transparent 70%);
 }
 @media (prefers-reduced-motion: reduce) {
-    .bq-light { background: radial-gradient(520px circle at 62% 35%, rgba(150, 205, 255, 0.5), transparent 70%); }
+    .bq-light { background: radial-gradient(520px circle at 62% 35%, rgba(255, 255, 255, 0.45), transparent 70%); }
 }
 
 /* Export PDF prints the report alone, in the workspace's own colours */
@@ -390,9 +606,11 @@ textarea.field { height: auto; min-height: 112px; padding: 16px 20px; }
     .boutique { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
 }
 
-/* A panel or drawer runs blue to green downwards. It comes after .boutique, whose see-through
-   background would otherwise let the page show through the menu. */
+/* A panel or drawer: the page colour, solid. It comes after .boutique, whose see-through background
+   would otherwise let the page show through the menu. A panel that opens from a header bar (the
+   category panel) wears the bar's colour instead. */
 .ao-surface,
 .boutique.ao-surface {
-    background: linear-gradient(165deg, #0B1D5E 0%, #08243F 50%, #002E22 100%);
+    background: rgb(var(--ao-page));
 }
+.ao-sheen .ao-surface { background: rgb(var(--ao-chrome)); }

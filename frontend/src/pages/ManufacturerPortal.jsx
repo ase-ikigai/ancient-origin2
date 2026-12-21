@@ -34,22 +34,22 @@ function MfrPortal({ isAdmin, reset }) {
   return (
     <PortalShell title="Weaver portal" tabs={tabs} active={tab} setActive={setTab} unread={unread}>
       {isAdmin && (
-        <div className="mb-6 flex flex-wrap items-center gap-3 rounded-sm border border-[#1E90FF]/40 bg-[#1E90FF]/10 px-4 py-3 text-sm" data-testid="act-as-banner">
+        <div className="mb-6 flex flex-wrap items-center gap-3 rounded-sm border border-ao-pop/40 bg-ao-pop/10 px-4 py-3 text-sm" data-testid="act-as-banner">
           <span>You are viewing as a manufacturer (admin access).</span>
-          <button onClick={reset} className="underline text-[#A9D8C0]" data-testid="act-as-switch">Switch manufacturer</button>
-          <Link to="/admin" className="underline text-[#A9D8C0]" data-testid="act-as-exit">Back to admin</Link>
+          <button onClick={reset} className="underline text-ao-accent-soft" data-testid="act-as-switch">Switch manufacturer</button>
+          <Link to="/admin" className="underline text-ao-accent-soft" data-testid="act-as-exit">Back to admin</Link>
         </div>
       )}
       {tab === "orders" && (
         <>
-          <p className="text-sm text-[#A3B2D6] mb-6">Accept orders assigned to you and send progress updates. The admin confirms each update before customers see it.</p>
+          <p className="text-sm text-ao-muted mb-6">Accept orders assigned to you and send progress updates. The admin confirms each update before customers see it.</p>
           <OrdersPanel isAdmin={false} onRead={refreshUnread} />
           <div className="mt-8 max-w-2xl"><LiveActivity /></div>
         </>
       )}
       {tab === "sarees" && (
         <>
-          <p className="text-sm text-[#A3B2D6] mb-6">New sarees go to the admin for approval. Deleting marks a saree out of stock.</p>
+          <p className="text-sm text-ao-muted mb-6">New sarees go to the admin for approval. Deleting marks a saree out of stock.</p>
           <ProductsTable products={products} isAdmin={false} reload={load} />
         </>
       )}

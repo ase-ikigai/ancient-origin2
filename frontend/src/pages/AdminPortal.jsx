@@ -50,7 +50,7 @@ export default function AdminPortal() {
 
   return (
     <AdminShell view={view} go={go} counts={counts} crumb={crumb}>
-      {view === "orders" && (orders === null ? <p className="text-[#A3B2D6]">Loading orders…</p> :
+      {view === "orders" && (orders === null ? <p className="text-ao-muted">Loading orders…</p> :
         order ? <OrderDetail order={order} manufacturers={mfrs} onChange={replace} /> :
         <OrderQueue orders={orders} open={(o) => go("orders", { order: o.id })} />)}
       {view === "inventory" && (itemId && (itemId === "new" || item) ?

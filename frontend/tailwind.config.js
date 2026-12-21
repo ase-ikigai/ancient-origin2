@@ -15,6 +15,31 @@ module.exports = {
         sm: 'calc(var(--radius) - 4px)'
       },
       colors: {
+        // The shop's colours by role. Each mode (see index.css, [data-mode]) fills them with its own
+        // palette, so text-ao-ink or bg-ao-raised/70 follow whichever look the customer chose.
+        ao: {
+          'page': 'rgb(var(--ao-page) / <alpha-value>)',
+          'raised': 'rgb(var(--ao-raised) / <alpha-value>)',
+          'well': 'rgb(var(--ao-well) / <alpha-value>)',
+          'sunk': 'rgb(var(--ao-sunk) / <alpha-value>)',
+          'line': 'rgb(var(--ao-line) / <alpha-value>)',
+          'line-strong': 'rgb(var(--ao-line-strong) / <alpha-value>)',
+          'ink': 'rgb(var(--ao-ink) / <alpha-value>)',
+          'ink-2': 'rgb(var(--ao-ink-2) / <alpha-value>)',
+          'muted': 'rgb(var(--ao-muted) / <alpha-value>)',
+          'faint': 'rgb(var(--ao-faint) / <alpha-value>)',
+          'accent': 'rgb(var(--ao-accent) / <alpha-value>)',
+          'accent-soft': 'rgb(var(--ao-accent-soft) / <alpha-value>)',
+          'btn': 'rgb(var(--ao-btn) / <alpha-value>)',
+          'btn-ink': 'rgb(var(--ao-btn-ink) / <alpha-value>)',
+          'btn-hover': 'rgb(var(--ao-btn-hover) / <alpha-value>)',
+          'pop': 'rgb(var(--ao-pop) / <alpha-value>)',
+          'pop-fill': 'rgb(var(--ao-pop-fill) / <alpha-value>)',
+          'pop-ink': 'rgb(var(--ao-pop-ink) / <alpha-value>)',
+          'alert': 'rgb(var(--ao-alert) / <alpha-value>)',
+          'hilite': 'rgb(var(--ao-hilite) / <alpha-value>)',
+          'chrome': 'rgb(var(--ao-chrome) / <alpha-value>)',
+        },
         background: 'hsl(var(--background))',
         foreground: 'hsl(var(--foreground))',
         card: {

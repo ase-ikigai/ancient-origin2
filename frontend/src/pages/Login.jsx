@@ -31,8 +31,8 @@ function ClaimStore({ onDone }) {
 
   return (
     <form onSubmit={submit} className="w-full fade-up" data-testid="setup-form">
-      <h1 className="font-display text-[clamp(2.3rem,3.4vw,3.1rem)] leading-[1.1] tracking-[-0.015em] text-[#EEF3FC]">Claim this store.</h1>
-      <p className="max-w-[44ch] text-[17px] text-[#B5C2E2] leading-[1.8] mt-6">
+      <h1 className="font-display text-[clamp(2.3rem,3.4vw,3.1rem)] leading-[1.1] tracking-[-0.015em] text-ao-ink">Claim this store.</h1>
+      <p className="max-w-[44ch] text-[17px] text-ao-ink-2 leading-[1.8] mt-6">
         Nobody owns The Ancient Origins yet. Choose the email and password you'll use as the store owner — you'll add your weavers from the portal afterwards.
       </p>
       <div className="auth-zone space-y-7 mt-11">
@@ -52,12 +52,12 @@ function ClaimStore({ onDone }) {
           <label htmlFor="sconf" className="field-label">Confirm password</label>
           <input id="sconf" required type="password" placeholder="Re-enter your password" autoComplete="new-password" value={f.confirm} onChange={ch("confirm")} className="field" data-testid="setup-confirm" />
         </div>
-        {err && <p className="text-sm text-[#F59AAE]" role="alert" data-testid="setup-error">{err}</p>}
+        {err && <p className="text-sm text-ao-alert" role="alert" data-testid="setup-error">{err}</p>}
         <button disabled={busy} className="btn-primary w-full" data-testid="setup-submit">
           {busy ? "Setting up…" : "Create the admin account"} <ArrowRight className="h-5 w-5" strokeWidth={1.6} />
         </button>
       </div>
-      <p className="text-sm text-[#A3B2D6] text-center mt-9">This only appears until the store has an owner.</p>
+      <p className="text-sm text-ao-muted text-center mt-9">This only appears until the store has an owner.</p>
     </form>
   );
 }
@@ -68,7 +68,7 @@ const portalFor = (u) => (u?.role === "admin" ? "/admin" : u?.role === "manufact
 // for the first time, or after signing out.
 export default function Login() {
   const { user } = useAuth();
-  if (user === null) return <AuthShell scene="lawn"><p className="text-[#A3B2D6]" data-testid="login-loading">One moment…</p></AuthShell>;
+  if (user === null) return <AuthShell scene="lawn"><p className="text-ao-muted" data-testid="login-loading">One moment…</p></AuthShell>;
   if (portalFor(user)) return <Navigate to={portalFor(user)} replace />;
   return <LoginForm />;
 }
@@ -104,7 +104,7 @@ function LoginForm() {
   };
 
   if (setupNeeded === null) {
-    return <AuthShell scene="lawn"><p className="text-[#A3B2D6]" data-testid="login-loading">One moment…</p></AuthShell>;
+    return <AuthShell scene="lawn"><p className="text-ao-muted" data-testid="login-loading">One moment…</p></AuthShell>;
   }
 
   if (setupNeeded) {
@@ -114,11 +114,11 @@ function LoginForm() {
   return (
     <AuthShell scene="lawn">
       <form onSubmit={submit} className="w-full fade-up" data-testid="login-form">
-        <h1 className="font-display text-[clamp(2.3rem,3.4vw,3.1rem)] leading-[1.1] tracking-[-0.015em] text-[#EEF3FC]">Enter the sanctum.</h1>
-        <p className="max-w-[44ch] text-[17px] text-[#B5C2E2] leading-[1.8] mt-6">For The Ancient Origins team and our weaving partners.</p>
-        <div className="grid grid-cols-2 mt-11 border-b border-[#2B4A6B]">
+        <h1 className="font-display text-[clamp(2.3rem,3.4vw,3.1rem)] leading-[1.1] tracking-[-0.015em] text-ao-ink">Enter the sanctum.</h1>
+        <p className="max-w-[44ch] text-[17px] text-ao-ink-2 leading-[1.8] mt-6">For The Ancient Origins team and our weaving partners.</p>
+        <div className="grid grid-cols-2 mt-11 border-b border-ao-line">
           {["admin", "manufacturer"].map((r) => (
-            <button type="button" key={r} onClick={() => setRole(r)} className={`pb-3.5 text-[15px] -mb-px border-b-2 transition-colors ${role === r ? "border-[#3FA172] text-[#EEF3FC]" : "border-transparent text-[#A3B2D6] hover:text-[#EEF3FC]"}`} data-testid={`login-role-${r}`}>
+            <button type="button" key={r} onClick={() => setRole(r)} className={`pb-3.5 text-[15px] -mb-px border-b-2 transition-colors ${role === r ? "border-ao-accent text-ao-ink" : "border-transparent text-ao-muted hover:text-ao-ink"}`} data-testid={`login-role-${r}`}>
               {r === "admin" ? "Admin" : "Manufacturer"}
             </button>
           ))}
@@ -132,12 +132,12 @@ function LoginForm() {
             <label htmlFor="ppass" className="field-label">Password</label>
             <input id="ppass" required type="password" placeholder="Enter your password" value={password} onChange={(e) => setPassword(e.target.value)} className="field" data-testid="login-password" />
           </div>
-          {err && <p className="text-sm text-[#F59AAE]" data-testid="login-error">{err}</p>}
+          {err && <p className="text-sm text-ao-alert" data-testid="login-error">{err}</p>}
           <button disabled={busy} className="btn-primary w-full" data-testid="login-submit-button">
             {busy ? "Signing in…" : "Sign in"} <ArrowRight className="h-5 w-5" strokeWidth={1.6} />
           </button>
         </div>
-        <p className="text-sm text-[#A3B2D6] text-center mt-9">Manufacturer accounts are created by the admin.</p>
+        <p className="text-sm text-ao-muted text-center mt-9">Manufacturer accounts are created by the admin.</p>
       </form>
     </AuthShell>
   );

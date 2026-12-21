@@ -48,7 +48,7 @@ export function CategoryBar() {
   const node = open && byId[open];
   return (
     <div
-      className="relative border-t border-[#2B4A6B]/60"
+      className="relative border-t border-ao-line/60"
       onMouseLeave={() => later(() => setOpen(null), 180)}
       onKeyDown={(e) => e.key === "Escape" && open && close()}
       data-testid="category-bar"
@@ -66,7 +66,7 @@ export function CategoryBar() {
                   aria-expanded={on}
                   aria-controls="category-panel"
                   aria-current={here === r.id ? "true" : undefined}
-                  className={`h-9 px-4 rounded-full text-[14px] whitespace-nowrap transition-colors ${on ? "bg-[#2B4FD8] text-white" : here === r.id ? "text-[#3FA172]" : "text-[#D3DCF2] hover:text-white"}`}
+                  className={`h-9 px-4 rounded-full text-[14px] whitespace-nowrap transition-colors ${on ? "bg-ao-pop-fill text-ao-pop-ink" : here === r.id ? "text-ao-accent" : "text-ao-ink-2 hover:text-ao-ink"}`}
                   data-testid={`bar-cat-${r.id}`}
                 >
                   {r.name}
@@ -87,11 +87,11 @@ export function CategoryBar() {
             exit={{ opacity: 0 }}
             transition={{ duration: 0.18 }}
             onMouseEnter={() => clearTimeout(timer.current)}
-            className="absolute inset-x-0 top-full border-y border-[#2B4A6B] ao-surface shadow-[0_24px_48px_-24px_rgba(3,8,30,0.9)]"
+            className="absolute inset-x-0 top-full border-y border-ao-line ao-surface shadow-[0_24px_48px_-24px_rgba(3,8,30,0.9)]"
             data-testid="category-panel"
           >
             <div className="mx-auto max-w-[1240px] px-5 sm:px-8 py-7 max-h-[min(62vh,560px)] overflow-y-auto scrollbar-thin">
-              <Link to={shelf(node.id)} className="font-display text-[24px] text-[#EEF3FC] hover:text-[#3FA172]" data-testid="panel-all">
+              <Link to={shelf(node.id)} className="font-display text-[24px] text-ao-ink hover:text-ao-accent" data-testid="panel-all">
                 Everything in {node.name}
               </Link>
               {node.children.length > 0 && (
@@ -99,16 +99,16 @@ export function CategoryBar() {
                   {node.children.map((k) =>
                     k.children.length ? (
                       <li key={k.id} className="mb-4">
-                        <Link to={shelf(k.id)} className="block py-1 font-display text-[19px] text-[#EEF3FC] hover:text-[#3FA172] break-after-avoid" data-testid={`panel-cat-${k.id}`}>{k.name}</Link>
+                        <Link to={shelf(k.id)} className="block py-1 font-display text-[19px] text-ao-ink hover:text-ao-accent break-after-avoid" data-testid={`panel-cat-${k.id}`}>{k.name}</Link>
                         <ul>
                           {k.children.map((g) => (
-                            <li key={g.id}><Link to={shelf(g.id)} className="block py-1 text-[14px] text-[#A3B2D6] hover:text-[#3FA172]" data-testid={`panel-cat-${g.id}`}>{g.name}</Link></li>
+                            <li key={g.id}><Link to={shelf(g.id)} className="block py-1 text-[14px] text-ao-muted hover:text-ao-accent" data-testid={`panel-cat-${g.id}`}>{g.name}</Link></li>
                           ))}
                         </ul>
                       </li>
                     ) : (
                       <li key={k.id} className="break-inside-avoid">
-                        <Link to={shelf(k.id)} className="block py-1.5 text-[15px] text-[#C9D4EE] hover:text-[#3FA172]" data-testid={`panel-cat-${k.id}`}>{k.name}</Link>
+                        <Link to={shelf(k.id)} className="block py-1.5 text-[15px] text-ao-ink-2 hover:text-ao-accent" data-testid={`panel-cat-${k.id}`}>{k.name}</Link>
                       </li>
                     ),
                   )}

@@ -8,6 +8,7 @@ import { useWishlist } from "@/context/WishlistContext";
 import { useAuth } from "@/context/AuthContext";
 import { Logo } from "@/components/site/Logo";
 import { CategoryBar } from "@/components/site/CategoryBar";
+import { ModePicker } from "@/components/site/ModePicker";
 
 const LINKS = [
   { to: "/store", label: "Home", match: (l) => l.pathname === "/store" && !l.search.includes("section=fresh") },
@@ -25,14 +26,14 @@ function Count({ n, bump = 0 }) {
       initial={still ? false : { scale: 1.6 }}
       animate={{ scale: 1 }}
       transition={{ type: "spring", stiffness: 500, damping: 14 }}
-      className="absolute -top-1.5 -right-2 h-4 min-w-4 px-1 rounded-full bg-[#006A4E] text-[10px] font-semibold text-white grid place-items-center"
+      className="absolute -top-1.5 -right-2 h-4 min-w-4 px-1 rounded-full bg-ao-btn text-[10px] font-semibold text-ao-btn-ink grid place-items-center"
     >
       {n}
     </motion.span>
   );
 }
 
-const icon = "relative grid place-items-center h-9 w-9 sm:h-10 sm:w-10 rounded-full text-[#EEF3FC] hover:bg-white/5 transition-colors";
+const icon = "relative grid place-items-center h-9 w-9 sm:h-10 sm:w-10 rounded-full text-ao-ink hover:bg-ao-ink/5 transition-colors";
 
 export function BoutiqueHeader() {
   const loc = useLocation();
@@ -48,9 +49,9 @@ export function BoutiqueHeader() {
   };
 
   return (
-    <header className="sticky top-0 z-50 border-b border-[#2B4A6B] ao-sheen backdrop-blur-xl" data-testid="site-header">
+    <header className="sticky top-0 z-50 border-b border-ao-line ao-sheen backdrop-blur-xl" data-testid="site-header">
       <nav className="mx-auto max-w-[1240px] h-[72px] px-3 sm:px-8 flex items-center gap-1.5 sm:gap-3">
-        <button onClick={() => openMenu("categories")} className="-ml-2 h-10 px-2 sm:pr-3 inline-flex items-center gap-2 rounded-full text-[#EEF3FC] hover:bg-white/5" aria-label="Open menu: categories, account and orders" aria-expanded={menu} data-testid="nav-menu">
+        <button onClick={() => openMenu("categories")} className="-ml-2 h-10 px-2 sm:pr-3 inline-flex items-center gap-2 rounded-full text-ao-ink hover:bg-ao-ink/5" aria-label="Open menu: categories, account and orders" aria-expanded={menu} data-testid="nav-menu">
           <Menu className="h-5 w-5" strokeWidth={1.5} /><span className="hidden sm:inline text-[14px]">Menu</span>
         </button>
         <span className="hidden sm:block"><Logo /></span>
@@ -60,9 +61,9 @@ export function BoutiqueHeader() {
           {LINKS.map((l) => {
             const on = l.match(loc);
             return (
-              <Link key={l.label} to={l.to} className={`relative py-2 text-[14px] transition-colors ${on ? "text-[#3FA172]" : "text-[#D3DCF2] hover:text-white"}`} data-testid={l.label === "Home" ? "nav-store" : undefined}>
+              <Link key={l.label} to={l.to} className={`relative py-2 text-[14px] transition-colors ${on ? "text-ao-accent" : "text-ao-ink-2 hover:text-ao-ink"}`} data-testid={l.label === "Home" ? "nav-store" : undefined}>
                 {l.label}
-                {on && <motion.span layoutId="nav-underline" className="absolute left-0 right-0 -bottom-0.5 h-px bg-[#006A4E]" />}
+                {on && <motion.span layoutId="nav-underline" className="absolute left-0 right-0 -bottom-0.5 h-px bg-ao-btn" />}
               </Link>
             );
           })}
@@ -70,11 +71,12 @@ export function BoutiqueHeader() {
 
         <div className="ml-auto md:ml-0 flex items-center gap-0.5 sm:gap-1.5">
           {staff && (
-            <span className="hidden lg:flex items-center gap-4 mr-3 text-[13px] text-[#A3B2D6]">
-              {user.role === "admin" && <Link to="/admin" className="hover:text-[#3FA172]" data-testid="nav-admin-button">Admin</Link>}
-              <Link to="/manufacturer" className="hover:text-[#3FA172]" data-testid="nav-manufacturer-button">Manufacturer</Link>
+            <span className="hidden lg:flex items-center gap-4 mr-3 text-[13px] text-ao-muted">
+              {user.role === "admin" && <Link to="/admin" className="hover:text-ao-accent" data-testid="nav-admin-button">Admin</Link>}
+              <Link to="/manufacturer" className="hover:text-ao-accent" data-testid="nav-manufacturer-button">Manufacturer</Link>
             </span>
           )}
+          <ModePicker className={icon} />
           <NavLink to="/search" className={icon} aria-label="Search the collection" data-testid="nav-search"><Search className="h-[19px] w-[19px]" strokeWidth={1.5} /></NavLink>
           <NavLink to="/wishlist" className={`${icon} hidden sm:grid`} aria-label={`Wishlist, ${saved} saved`} data-testid="nav-wishlist">
             <Heart className="h-[19px] w-[19px]" strokeWidth={1.5} />
