@@ -1,6 +1,6 @@
 import { act, render, screen } from "@testing-library/react";
 import { useReducedMotion } from "framer-motion";
-import { FRIEZE, MAKE_MS, NOTES, PotteryScene, STROKES } from "@/components/site/PotteryScene";
+import { FRIEZE, PIECES, PotteryScene, STAGES, STROKES, TAGS } from "@/components/site/PotteryScene";
 
 jest.mock("framer-motion", () => ({ ...jest.requireActual("framer-motion"), useReducedMotion: jest.fn(() => false) }));
 
@@ -9,44 +9,51 @@ afterEach(() => {
   useReducedMotion.mockReturnValue(false);
 });
 
+const at = (k) => STAGES.find(([s]) => s === k)[1];
+
 describe("the blue pottery picture", () => {
-  test("a craftsman paints the vase on a turntable, then it becomes a labelled study", () => {
+  test("a craftsman paints a vase, carries it to the kiln, fires it, and out comes a collection", () => {
     jest.useFakeTimers();
     const { unmount } = render(<PotteryScene className="w-full" />);
     const fig = screen.getByTestId("pottery-scene");
     expect(fig).toHaveClass("w-full");
-    expect(screen.getByRole("img", { name: /craftsman painting a Jaipur blue pottery vase on a turntable, which becomes a study of the vase/ })).toBeInTheDocument();
+    expect(screen.getByRole("img", { name: /craftsman painting a Jaipur blue pottery vase and firing it in a kiln, from which comes a collection of blue pottery/ })).toBeInTheDocument();
 
-    // while he paints: the craftsman, his brush arm, the wheel and every stroke, but no labels yet
-    expect(fig).toHaveAttribute("data-stage", "making");
-    expect(screen.getByTestId("craftsman")).toBeInTheDocument();
-    expect(screen.getByTestId("painting-arm")).toBeInTheDocument();
-    expect(screen.getByTestId("wheel")).toBeInTheDocument();
+    // painting at the wheel, with the kiln waiting beside him
+    expect(fig).toHaveAttribute("data-stage", "paint");
+    for (const id of ["craftsman", "painting-arm", "wheel", "kiln", "kiln-door", "carrier", "vase"]) expect(screen.getByTestId(id)).toBeInTheDocument();
     for (const s of STROKES) expect(screen.getByTestId(`stroke-${s.k}`)).toBeInTheDocument();
-    expect(screen.queryByTestId("note-01")).toBeNull();
-    expect(screen.queryByTestId("pottery-notes")).toBeNull();
+    expect(screen.queryByTestId("piece-surahi")).toBeNull();
 
-    // then the study: a numbered label on each leader line, and the same labels listed for phones
-    act(() => jest.advanceTimersByTime(MAKE_MS));
-    expect(fig).toHaveAttribute("data-stage", "study");
-    for (const n of NOTES) expect(screen.getByTestId(`note-${n.n}`)).toHaveTextContent(n.title);
-    const list = screen.getByTestId("pottery-notes");
-    expect(list.querySelectorAll("li")).toHaveLength(NOTES.length);
-    expect(list).toHaveTextContent("HAND-PAINTED");
+    // then he carries it to the kiln, it fires, and the kiln opens
+    act(() => jest.advanceTimersByTime(at("carry")));
+    expect(fig).toHaveAttribute("data-stage", "carry");
+    act(() => jest.advanceTimersByTime(at("fire") - at("carry")));
+    expect(fig).toHaveAttribute("data-stage", "fire");
+    expect(screen.queryByTestId("piece-surahi")).toBeNull();
+    act(() => jest.advanceTimersByTime(at("reveal") - at("fire")));
+    expect(fig).toHaveAttribute("data-stage", "reveal");
+
+    // every piece of the collection is out, each named on its own leader line
+    for (const p of PIECES) expect(screen.getByTestId(`piece-${p.k}`)).toBeInTheDocument();
+    for (const t of TAGS) expect(screen.getByTestId(`tag-${t.k}`)).toHaveTextContent(t.name);
     unmount();
   });
 
-  test("the notes are short labels, three each side, and the frieze repeats evenly", () => {
-    expect(NOTES.filter((n) => n.side === "left")).toHaveLength(3);
-    expect(NOTES.filter((n) => n.side === "right")).toHaveLength(3);
-    for (const n of NOTES) expect(Object.keys(n).sort()).toEqual(["at", "n", "side", "title", "y"]);
+  test("the stages run in order, every piece has a name, and the frieze repeats evenly", () => {
+    expect(STAGES.map(([k]) => k)).toEqual(["paint", "carry", "fire", "reveal"]);
+    for (let i = 1; i < STAGES.length; i++) expect(STAGES[i][1]).toBeGreaterThan(STAGES[i - 1][1]);
+    expect(TAGS.map((t) => t.k).sort()).toEqual(PIECES.map((p) => p.k).sort());
     for (let i = 1; i < FRIEZE.length; i++) expect(FRIEZE[i] - FRIEZE[i - 1]).toBe(64);
   });
 
-  test("with reduced motion it is simply drawn as the finished study", () => {
+  test("with reduced motion it is simply the finished collection, without the workshop", () => {
     useReducedMotion.mockReturnValue(true);
     render(<PotteryScene />);
-    expect(screen.getByTestId("pottery-scene")).toHaveAttribute("data-stage", "study");
-    expect(screen.getAllByTestId(/^note-/)).toHaveLength(NOTES.length);
+    expect(screen.getByTestId("pottery-scene")).toHaveAttribute("data-stage", "reveal");
+    expect(screen.getAllByTestId(/^piece-/)).toHaveLength(PIECES.length);
+    expect(screen.getAllByTestId(/^tag-/)).toHaveLength(TAGS.length);
+    expect(screen.queryByTestId("craftsman")).toBeNull();
+    expect(screen.queryByTestId("kiln")).toBeNull();
   });
 });

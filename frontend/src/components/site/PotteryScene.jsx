@@ -1,17 +1,17 @@
 import { useEffect, useState } from "react";
 import { motion, useReducedMotion } from "framer-motion";
 
-// The default theme's opening picture, in two parts.
-//
-// First a craftsman sits at a turntable painting a Jaipur blue pottery vase: the glaze-white body
-// turns while the cobalt and turquoise bands and flowers appear one after another under his brush.
-// Then the workshop fades away, the finished vase moves to the middle of a faint drafting grid,
-// and thin leader lines draw out from points on it to short labels naming what it is made of and
-// how, like a technical study sheet.
-//
-// It plays once and stays on the study. With reduced motion it is simply drawn as the study.
-// Below laptop width the labels would be too small to read inside the picture, so the picture
-// keeps only numbered points and the labels are listed under it as text.
+// The default theme's opening picture tells how a piece of Jaipur blue pottery is made, in four
+// stages:
+//   paint:  a craftsman sits at a turntable painting a glaze-white vase; the cobalt and turquoise
+//           bands and flowers appear one after another under his brush while the vase turns
+//   carry:  he gets up and carries the vase across to a brick kiln, and sets it inside
+//   fire:   he steps back, the kiln door closes and the fire glows through it
+//   reveal: the door opens, the fired vase comes out and bursts into a whole collection of blue
+//           pottery (a surahi, a plate, a bowl, a ginger jar, a tile and a bud vase), each named on
+//           a thin leader line, while the workshop fades into a faint drafting grid
+// It plays once and stays on the collection. With reduced motion it is simply the collection.
+// The names would be too small to read on phones and tablets, so they show from laptop width up.
 
 const COBALT = "#1F3FA6";
 const COBALT_DEEP = "#14237A";
@@ -23,23 +23,54 @@ const SKIN = "#A86B45";
 const SKIN_DEEP = "#8E5634";
 const KURTA = "#F1E8D4";
 const SEAM = "#CDBE9C";
+const SADRI = "#1E8088";
 const WOOD = "#8A5A36";
 const WOOD_DEEP = "#6A4226";
+const BRICK = "#B5603A";
+const BRICK_DEEP = "#8A4128";
+const MORTAR = "#D99A72";
+const FIRE = "#FFB347";
 const MONO = "ui-monospace, 'SF Mono', Menlo, Consolas, monospace";
 const ease = [0.22, 1, 0.36, 1];
 
-// How long the craftsman paints before the picture becomes the study, in milliseconds
-export const MAKE_MS = 5200;
+// When each stage starts, in milliseconds from the moment the picture appears
+export const STAGES = [
+  ["paint", 0],
+  ["carry", 3400],
+  ["fire", 5800],
+  ["reveal", 7800],
+];
 
-// Where the vase stands (its foot) while it is painted, and in the study
-const AT_WHEEL = { x: 480, y: 452 };
-const IN_STUDY = { x: 360, y: 478 };
+// The vase while it is made is drawn at this size, small enough to fit in the kiln
+const SMALL = 0.55;
+// Where its foot stands: on the wheel, inside the kiln, and where it bursts into the collection
+const ON_WHEEL = { x: 450, y: 404 };
+const IN_KILN = { x: 622, y: 492 };
+const BURST = { x: 360, y: 470 };
+// Where the craftsman stands as he picks it up, at the kiln, and after he steps back
+const CARRIER = { from: 358, to: 500, back: 430 };
 
 // The vase's outline, with its foot at 0 0: a flared foot, a full round belly, a narrow neck and a
 // flared lip, the shape of a Jaipur surahi.
 const VASE =
   "M-40 0C-46-6-44-14-50-22C-100-50-114-120-78-168C-58-196-30-200-28-222L-28-240C-28-250-44-254-48-262" +
   "L48-262C44-254 28-250 28-240L28-222C30-200 58-196 78-168C114-120 100-50 50-22C44-14 46-6 40 0Z";
+const JAR = "M-40 0C-72-20-74-98-34-118L34-118C74-98 72-20 40 0Z";
+const BOWL = "M-72-56L72-56C66-16 40-4 24 0L-24 0C-40-4-66-16-72-56Z";
+const BUD = "M-16 0C-36-20-36-62-10-82L-8-100L-15-110L15-110L8-100L10-82C36-62 36-20 16 0Z";
+
+// The kiln: a brick dome with a chimney, an arched mouth and a door that closes over it
+const KILN = "M530 500V300C530 232 572 196 622 196C672 196 714 232 714 300V500Z";
+const MOUTH = "M554 500V352C554 332 582 320 622 320C662 320 690 332 690 352V500Z";
+const DOOR = "M548 500V350C548 326 580 314 622 314C664 314 696 326 696 350V500Z";
+const BRICKS = (() => {
+  let d = "";
+  for (let r = 0, y = 218; y < 500; r++, y += 22) {
+    d += `M530 ${y}H714`;
+    for (let x = 530 + (r % 2 ? 22 : 0); x < 714; x += 44) d += `M${x} ${y}V${y + 22}`;
+  }
+  return d;
+})();
 
 // A cobalt flower seen face on: five round petals around a turquoise heart
 function Flower({ x, y, r = 13 }) {
@@ -59,7 +90,7 @@ const Leaf = ({ x, y, rot }) => <path d="M0 0C5-6 14-7 20 0C14 7 5 6 0 0Z" fill=
 const FRIEZE_STEP = 64;
 export const FRIEZE = Array.from({ length: 8 }, (_, i) => -224 + i * FRIEZE_STEP);
 
-// What is painted, in the order the brush puts it on
+// What is painted on the vase, in the order the brush puts it on
 export const STROKES = [
   { k: "lip", el: <rect x="-50" y="-264" width="100" height="12" fill={COBALT} /> },
   { k: "neck", el: <g><rect x="-30" y="-236" width="60" height="6" fill={COBALT} /><rect x="-30" y="-226" width="60" height="2.5" fill={TURQUOISE} /></g> },
@@ -82,58 +113,198 @@ export const STROKES = [
     ),
   },
   { k: "belt", el: <path d="M-110-60H110" stroke={COBALT} strokeWidth="5" /> },
-  {
-    k: "scallops",
-    el: <path d={`M-100-48${"q10 16 20 0".repeat(10)}`} stroke={COBALT} strokeWidth="3" fill="none" />,
-  },
+  { k: "scallops", el: <path d={`M-100-48${"q10 16 20 0".repeat(10)}`} stroke={COBALT} strokeWidth="3" fill="none" /> },
   { k: "foot", el: <rect x="-52" y="-24" width="104" height="8" fill={COBALT_DEEP} /> },
 ];
 
-// The notes in the study: where each leader line starts on the vase (relative to its foot in the
-// study), and where its label sits. Three on each side, numbered top to bottom, left then right.
-export const NOTES = [
-  { n: "01", side: "left", at: [-22, -232], y: 186, title: "HAND-PAINTED" },
-  { n: "02", side: "left", at: [-32, -112], y: 318, title: "COBALT OXIDE" },
-  { n: "03", side: "left", at: [-34, -12], y: 438, title: "QUARTZ BODY" },
-  { n: "04", side: "right", at: [64, -178], y: 222, title: "GLASS GLAZE" },
-  { n: "05", side: "right", at: [54, -92], y: 344, title: "COPPER OXIDE" },
-  { n: "06", side: "right", at: [70, -48], y: 452, title: "FIRED ONCE" },
-];
-
-// The label column on each side, and where its rule ends nearest the vase
-const COL = { left: { x: 22, end: 238 }, right: { x: 486, end: 482 } };
-
-function Note({ note, i, still }) {
-  const [ax, ay] = [IN_STUDY.x + note.at[0], IN_STUDY.y + note.at[1]];
-  const left = note.side === "left";
-  const col = COL[note.side];
-  const outer = left ? col.x : 698;
-  const delay = still ? 0 : 0.9 + i * 0.28;
-  const draw = still ? { initial: false } : { initial: { pathLength: 0, opacity: 0 }, animate: { pathLength: 1, opacity: 1 }, transition: { duration: 0.9, delay, ease } };
-  const show = (d) => (still ? { initial: false } : { initial: { opacity: 0 }, animate: { opacity: 1 }, transition: { duration: 0.6, delay: delay + d } });
+// The vase itself. While it is painted the strokes appear one by one and the frieze slides as the
+// wheel turns it; drawn finished (in the collection) it is simply all there.
+function Surahi({ still, painting = false, finished = false }) {
   return (
-    <g data-testid={`note-${note.n}`}>
-      {/* from the point on the vase to the end of the rule, then along under the label */}
-      <motion.path d={`M${ax} ${ay}L${col.end} ${note.y}L${outer} ${note.y}`} fill="none" stroke={COBALT} strokeWidth="1.3" {...draw} />
-      <motion.g {...show(0)}>
-        <circle cx={ax} cy={ay} r="9" fill="none" stroke={CORAL} strokeOpacity=".45" strokeWidth="1.2" />
-        <circle cx={ax} cy={ay} r="4" fill={CORAL} />
-      </motion.g>
-      {/* the number alone at the end of the rule, for phones and tablets */}
-      <motion.g {...show(0.4)} className="lg:hidden">
-        <circle cx={left ? outer + 22 : outer - 22} cy={note.y} r="20" fill={COBALT} />
-        <text x={left ? outer + 22 : outer - 22} y={note.y + 9} textAnchor="middle" fontFamily={MONO} fontSize="26" fontWeight="700" fill="#fff">{Number(note.n)}</text>
-      </motion.g>
-      <motion.g {...show(0.5)} className="max-lg:hidden">
-        <text x={col.x} y={note.y - 10} fontFamily={MONO} fontSize="19" fontWeight="700" letterSpacing=".05em" fill={COBALT_DEEP}>
-          <tspan fill={CORAL}>{note.n}</tspan> {note.title}
-        </text>
-      </motion.g>
+    <g>
+      <path d={VASE} fill="url(#pottery-shade)" />
+      <g clipPath="url(#pottery-vase-clip)">
+        {STROKES.map((s, i) =>
+          finished ? (
+            <g key={s.k}>{s.el}</g>
+          ) : (
+            <motion.g
+              key={s.k}
+              initial={still ? false : { opacity: 0 }}
+              animate={{ opacity: 1, x: s.slides && painting ? [0, -FRIEZE_STEP] : 0 }}
+              transition={{
+                opacity: { duration: 0.4, delay: still ? 0 : 0.5 + i * 0.38 },
+                x: s.slides && painting ? { duration: 2.6, repeat: Infinity, ease: "linear" } : { duration: 0.6, ease },
+              }}
+              data-testid={`stroke-${s.k}`}
+            >
+              {s.el}
+            </motion.g>
+          ),
+        )}
+        {/* the glaze's shine down the left of the belly */}
+        <path d="M-74-150C-92-118-92-74-70-44" stroke="#fff" strokeOpacity=".75" strokeWidth="7" strokeLinecap="round" fill="none" />
+      </g>
+      <path d={VASE} fill="none" stroke={COBALT_DEEP} strokeOpacity=".5" strokeWidth="1.5" />
     </g>
   );
 }
 
-// The drafting grid behind the study, with a fine tick every half square along the left edge
+// ---------- the collection that comes out of the kiln ----------
+// Each piece is drawn with the middle of its foot at 0 0.
+
+const Shadow = ({ rx }) => <ellipse cy="2" rx={rx} ry="6" fill={COBALT} fillOpacity=".1" />;
+
+// A plate standing upright on a small wooden stand, seen face on
+function Plate() {
+  return (
+    <g>
+      <Shadow rx={60} />
+      <path d="M-34 0L-12-46M34 0L12-46" stroke={WOOD_DEEP} strokeWidth="6" strokeLinecap="round" />
+      <g transform="translate(0 -88)">
+        <circle r="82" fill="url(#pottery-shade)" stroke={COBALT_DEEP} strokeOpacity=".4" strokeWidth="1.5" />
+        <circle r="74" fill="none" stroke={COBALT} strokeWidth="9" />
+        <circle r="60" fill="none" stroke={TURQUOISE} strokeWidth="3" />
+        {Array.from({ length: 8 }, (_, i) => (
+          <g key={i} transform={`rotate(${i * 45})`}>
+            <ellipse cy="-40" rx="8" ry="15" fill={COBALT} />
+            <Leaf x={14} y={-50} rot={-20} />
+          </g>
+        ))}
+        <Flower x={0} y={0} r={20} />
+        <path d="M-50-40A64 64 0 0 1-20-60" stroke="#fff" strokeOpacity=".8" strokeWidth="5" strokeLinecap="round" fill="none" />
+      </g>
+    </g>
+  );
+}
+
+// A square tile with a Persian star, propped on a little easel
+function Tile() {
+  return (
+    <g>
+      <Shadow rx={56} />
+      <path d="M-40 0L-22-40M40 0L22-40" stroke={WOOD_DEEP} strokeWidth="5" strokeLinecap="round" />
+      <g transform="translate(0 -70)">
+        <rect x="-55" y="-55" width="110" height="110" rx="3" fill="url(#pottery-shade)" stroke={COBALT_DEEP} strokeOpacity=".4" strokeWidth="1.5" />
+        <rect x="-47" y="-47" width="94" height="94" fill="none" stroke={COBALT} strokeWidth="5" />
+        {[[-1, -1], [1, -1], [-1, 1], [1, 1]].map(([sx, sy]) => (
+          <circle key={`${sx}${sy}`} cx={sx * 44} cy={sy * 44} r="14" fill={TURQUOISE} clipPath="url(#pottery-tile-clip)" />
+        ))}
+        <rect x="-24" y="-24" width="48" height="48" fill={COBALT} />
+        <rect x="-24" y="-24" width="48" height="48" fill={COBALT} transform="rotate(45)" />
+        <circle r="13" fill={TURQUOISE} />
+        <circle r="5" fill={GLAZE} />
+      </g>
+    </g>
+  );
+}
+
+// A round ginger jar with a cobalt lid
+function GingerJar() {
+  return (
+    <g>
+      <Shadow rx={52} />
+      <path d={JAR} fill="url(#pottery-shade)" />
+      <g clipPath="url(#pottery-jar-clip)">
+        <path d="M-80-106H80" stroke={COBALT} strokeWidth="9" />
+        <path d="M-80-92H80" stroke={TURQUOISE} strokeWidth="3" />
+        {[-36, 0, 36].map((x) => <Flower key={x} x={x} y={x ? -58 : -54} r={14} />)}
+        <Leaf x={-20} y={-34} rot={20} />
+        <Leaf x={16} y={-74} rot={-24} />
+        <path d="M-80-14H80" stroke={COBALT} strokeWidth="6" />
+        <path d="M-50-90C-62-70-62-40-48-22" stroke="#fff" strokeOpacity=".75" strokeWidth="5" strokeLinecap="round" fill="none" />
+      </g>
+      <path d={JAR} fill="none" stroke={COBALT_DEEP} strokeOpacity=".5" strokeWidth="1.5" />
+      <path d="M-38-118C-38-146 38-146 38-118Z" fill={COBALT} />
+      <path d="M-36-124H36" stroke={TURQUOISE} strokeWidth="3" />
+      <circle cy="-146" r="8" fill={COBALT_DEEP} />
+    </g>
+  );
+}
+
+// A wide bowl seen from the side, turquoise inside
+function Bowl() {
+  return (
+    <g>
+      <Shadow rx={56} />
+      <path d={BOWL} fill="url(#pottery-shade)" />
+      <g clipPath="url(#pottery-bowl-clip)">
+        <path d="M-80-48H80" stroke={COBALT} strokeWidth="7" />
+        {[-36, 0, 36].map((x) => <Flower key={x} x={x} y={-26} r={11} />)}
+        <path d="M-80-3H80" stroke={COBALT_DEEP} strokeWidth="6" />
+      </g>
+      <path d={BOWL} fill="none" stroke={COBALT_DEEP} strokeOpacity=".5" strokeWidth="1.5" />
+      <ellipse cy="-56" rx="72" ry="11" fill="#CFE7E6" stroke={COBALT} strokeWidth="3" />
+      <ellipse cy="-55" rx="52" ry="6" fill="none" stroke={TURQUOISE} strokeWidth="2" />
+    </g>
+  );
+}
+
+// A slim bud vase
+function BudVase() {
+  return (
+    <g>
+      <Shadow rx={26} />
+      <path d={BUD} fill="url(#pottery-shade)" />
+      <g clipPath="url(#pottery-bud-clip)">
+        <path d="M-40-104H40" stroke={COBALT} strokeWidth="10" />
+        <path d="M-40-80H40" stroke={TURQUOISE} strokeWidth="3" />
+        <Flower x={0} y={-42} r={12} />
+        <Leaf x={8} y={-22} rot={20} />
+        <path d="M-40-6H40" stroke={COBALT_DEEP} strokeWidth="6" />
+      </g>
+      <path d={BUD} fill="none" stroke={COBALT_DEEP} strokeOpacity=".5" strokeWidth="1.5" />
+    </g>
+  );
+}
+
+// The collection, back row first, each with where its foot stands
+export const PIECES = [
+  { k: "plate", x: 215, y: 404, el: <Plate /> },
+  { k: "tile", x: 575, y: 404, el: <Tile /> },
+  { k: "bowl", x: 178, y: 498, el: <Bowl /> },
+  { k: "surahi", x: 360, y: 486, el: <g transform="scale(0.9)"><Surahi finished /></g> },
+  { k: "jar", x: 505, y: 490, el: <GingerJar /> },
+  { k: "bud", x: 640, y: 498, el: <BudVase /> },
+];
+
+// Each piece's name on a leader line: from a point on the piece to an elbow, then along a rule
+// that ends at `end`, with the name above the rule
+export const TAGS = [
+  { k: "plate", name: "PLATE", dot: [159, 258], elbow: [120, 150], end: 24 },
+  { k: "surahi", name: "SURAHI", dot: [388, 258], elbow: [420, 130], end: 540 },
+  { k: "tile", name: "TILE", dot: [612, 300], elbow: [646, 200], end: 712 },
+  { k: "bowl", name: "BOWL", dot: [130, 470], elbow: [100, 540], end: 20 },
+  { k: "jar", name: "GINGER JAR", dot: [540, 440], elbow: [504, 540], end: 384 },
+  { k: "bud", name: "BUD VASE", dot: [656, 452], elbow: [684, 540], end: 588 },
+];
+
+function Tag({ tag, i, still }) {
+  const [dx, dy] = tag.dot;
+  const [ex, ey] = tag.elbow;
+  const delay = still ? 0 : 2.8 + i * 0.15;
+  const show = (d) => (still ? { initial: false } : { initial: { opacity: 0 }, animate: { opacity: 1 }, transition: { duration: 0.5, delay: delay + d } });
+  return (
+    <g className="max-lg:hidden" data-testid={`tag-${tag.k}`}>
+      <motion.path
+        d={`M${dx} ${dy}L${ex} ${ey}L${tag.end} ${ey}`}
+        fill="none"
+        stroke={COBALT}
+        strokeWidth="1.3"
+        {...(still ? { initial: false } : { initial: { pathLength: 0, opacity: 0 }, animate: { pathLength: 1, opacity: 1 }, transition: { duration: 0.8, delay, ease } })}
+      />
+      <motion.g {...show(0)}>
+        <circle cx={dx} cy={dy} r="9" fill="none" stroke={CORAL} strokeOpacity=".45" strokeWidth="1.2" />
+        <circle cx={dx} cy={dy} r="4" fill={CORAL} />
+      </motion.g>
+      <motion.text {...show(0.4)} x={Math.min(ex, tag.end) + 2} y={ey - 9} fontFamily={MONO} fontSize="17" fontWeight="700" letterSpacing=".05em" fill={COBALT_DEEP}>
+        {tag.name}
+      </motion.text>
+    </g>
+  );
+}
+
+// The drafting grid the collection stands on
 function Grid() {
   const xs = Array.from({ length: 19 }, (_, i) => i * 40);
   const ys = Array.from({ length: 14 }, (_, i) => 20 + i * 40);
@@ -146,43 +317,54 @@ function Grid() {
   );
 }
 
-// A seated craftsman in a white kurta, a teal sadri and a coral safa, leaning to the wheel with a
-// brush. His painting arm moves in short strokes from the shoulder.
-function Craftsman({ still, making }) {
+// ---------- the workshop ----------
+
+// The craftsman's head, centred on 0 0: a coral safa wound with an ochre fold, its tail behind,
+// and a moustache
+function Head() {
+  return (
+    <g>
+      <circle r="26" fill={SKIN} />
+      <path d="M24-2l8 7-8 3" fill={SKIN} />
+      <circle cx="14" cy="-6" r="2.6" fill="#2A1E18" />
+      <path d="M8 14q8 5 16 0" stroke="#2A1E18" strokeWidth="3.5" strokeLinecap="round" fill="none" />
+      <path d="M-22 10q6 22 28 18" stroke="#2A1E18" strokeWidth="3" fill="none" opacity=".55" />
+      <path d="M-30-6C-34-36-8-46 18-38C34-32 32-16 28-12C10-20-12-20-30-6Z" fill={CORAL} />
+      <path d="M-26-16C-10-26 12-26 28-20" stroke="#F2C66D" strokeWidth="3" fill="none" />
+      <path d="M-28-12Q-44 10-36 36" stroke={CORAL} strokeWidth="9" strokeLinecap="round" fill="none" />
+    </g>
+  );
+}
+
+const Limb = ({ d, w = 20 }) => (
+  <>
+    <path d={d} stroke={SEAM} strokeWidth={w + 4} strokeLinecap="round" fill="none" />
+    <path d={d} stroke={KURTA} strokeWidth={w} strokeLinecap="round" fill="none" />
+  </>
+);
+
+// Seated cross-legged on a mat, in a white kurta and teal sadri, painting the vase on the wheel.
+// His painting arm moves in short strokes from the shoulder.
+function Painter({ still, painting }) {
   return (
     <g data-testid="craftsman">
-      {/* the mat, and his crossed legs */}
       <rect x="110" y="494" width="270" height="10" rx="3" fill={CORAL} opacity=".85" />
       <path d="M118 497h254" stroke="#F2C66D" strokeWidth="2" strokeDasharray="10 8" />
       <path d="M150 494C152 456 196 446 238 448L316 452C344 456 350 476 346 494Z" fill={KURTA} stroke={SEAM} strokeWidth="2" />
-      <path d="M238 448L316 452C344 456 350 476 346 494" fill="none" stroke="#D9CCAE" strokeWidth="2" />
       <ellipse cx="342" cy="490" rx="14" ry="6" fill={SKIN} />
-      {/* the back arm, resting on his knee */}
-      <path d="M222 340Q234 410 300 448" stroke={SEAM} strokeWidth="24" strokeLinecap="round" fill="none" />
-      <path d="M222 340Q234 410 300 448" stroke={KURTA} strokeWidth="20" strokeLinecap="round" fill="none" />
+      <Limb d="M222 340Q234 410 300 448" />
       <circle cx="304" cy="450" r="9" fill={SKIN_DEEP} />
-      {/* body, sadri, neck and head */}
       <path d="M182 456C176 400 186 352 212 330L262 324C286 340 294 400 286 456Z" fill={KURTA} stroke={SEAM} strokeWidth="2" />
-      <path d="M190 452C186 402 196 360 216 334L236 330L238 452Z" fill="#1E8088" />
+      <path d="M190 452C186 402 196 360 216 334L236 330L238 452Z" fill={SADRI} />
       <rect x="230" y="298" width="18" height="30" fill={SKIN_DEEP} />
-      <circle cx="240" cy="282" r="26" fill={SKIN} />
-      <path d="M264 280l8 7-8 3" fill={SKIN} />
-      <circle cx="254" cy="276" r="2.6" fill="#2A1E18" />
-      <path d="M248 296q8 5 16 0" stroke="#2A1E18" strokeWidth="3.5" strokeLinecap="round" fill="none" />
-      <path d="M218 292q6 22 28 18" stroke="#2A1E18" strokeWidth="3" fill="none" opacity=".55" />
-      {/* the safa, wound round his head with an ochre fold, and its tail behind */}
-      <path d="M210 276C206 246 232 236 258 244C274 250 272 266 268 270C250 262 228 262 210 276Z" fill={CORAL} />
-      <path d="M214 266C230 256 252 256 268 262" stroke="#F2C66D" strokeWidth="3" fill="none" />
-      <path d="M212 270Q196 292 204 318" stroke={CORAL} strokeWidth="9" strokeLinecap="round" fill="none" />
-      {/* the painting arm, holding the brush to the vase */}
+      <g transform="translate(240 282)"><Head /></g>
       <motion.g
         style={{ originX: 0.04, originY: 0.1 }}
-        animate={still || !making ? { rotate: 0 } : { rotate: [0, -3.5, 1.5, -2.5, 0] }}
-        transition={still || !making ? { duration: 0.4 } : { duration: 1.3, repeat: Infinity, ease: "easeInOut" }}
+        animate={still || !painting ? { rotate: 0 } : { rotate: [0, -3.5, 1.5, -2.5, 0] }}
+        transition={still || !painting ? { duration: 0.4 } : { duration: 1.3, repeat: Infinity, ease: "easeInOut" }}
         data-testid="painting-arm"
       >
-        <path d="M250 338Q290 400 350 366" stroke={SEAM} strokeWidth="24" strokeLinecap="round" fill="none" />
-        <path d="M250 338Q290 400 350 366" stroke={KURTA} strokeWidth="20" strokeLinecap="round" fill="none" />
+        <Limb d="M250 338Q290 400 350 366" />
         <circle cx="356" cy="362" r="10" fill={SKIN} />
         <path d="M352 368L384 348" stroke={WOOD} strokeWidth="3.5" strokeLinecap="round" />
         <path d="M384 348l7-4" stroke={COBALT_DEEP} strokeWidth="5" strokeLinecap="round" />
@@ -191,116 +373,213 @@ function Craftsman({ still, making }) {
   );
 }
 
-// The banding wheel the vase turns on: a low wooden stand with a disc on top, and a tick on the
-// disc's rim that runs round while it spins
-function Wheel({ still, making }) {
+// The same craftsman standing, drawn with his feet at x 0 on the floor, holding the vase out in
+// front of him. While he walks his legs swing and he bobs; once the vase is in the kiln his arms drop.
+function Carrier({ walking, holding }) {
+  const swing = (dir) => ({
+    style: { originX: 0.5, originY: 0 },
+    animate: { rotate: walking ? [0, 14 * dir, -14 * dir, 14 * dir, -14 * dir, 0] : 0 },
+    transition: { duration: walking ? 1.65 : 0.3, ease: "easeInOut" },
+  });
+  return (
+    <motion.g animate={{ y: walking ? [0, -4, 0, -4, 0, -4, 0] : 0 }} transition={{ duration: walking ? 1.65 : 0.3 }}>
+      <motion.g {...swing(1)}>
+        <path d="M-14 420L-16 494L2 494L4 420Z" fill={KURTA} stroke={SEAM} strokeWidth="2" />
+        <ellipse cx="-4" cy="496" rx="12" ry="5" fill={SKIN_DEEP} />
+      </motion.g>
+      <motion.g {...swing(-1)}>
+        <path d="M-2 420L0 494L18 494L16 420Z" fill={KURTA} stroke={SEAM} strokeWidth="2" />
+        <ellipse cx="12" cy="496" rx="12" ry="5" fill={SKIN} />
+      </motion.g>
+      <path d="M-26 304C-36 350-36 420-30 452L28 452C34 420 32 350 22 304Z" fill={KURTA} stroke={SEAM} strokeWidth="2" />
+      <path d="M-24 308C-32 350-32 400-28 420L0 420L2 308Z" fill={SADRI} />
+      <rect x="-4" y="282" width="18" height="26" fill={SKIN_DEEP} />
+      <g transform="translate(6 262)"><Head /></g>
+      <motion.g style={{ originX: 0, originY: 0 }} animate={{ rotate: holding ? 0 : 58 }} transition={{ duration: 0.6, ease }}>
+        <Limb d="M-10 316Q10 352 34 350" w={18} />
+        <Limb d="M8 318Q24 356 40 348" w={18} />
+        <circle cx="34" cy="352" r="8" fill={SKIN_DEEP} />
+        <circle cx="40" cy="348" r="9" fill={SKIN} />
+      </motion.g>
+    </motion.g>
+  );
+}
+
+// The banding wheel: a wooden stand with a disc on top, and a tick on the disc's rim that runs
+// round while it spins
+function Wheel({ spinning }) {
+  const { x, y } = ON_WHEEL;
   return (
     <g data-testid="wheel">
-      <path d={`M${AT_WHEEL.x - 50} ${AT_WHEEL.y + 6}h100l14 46h-128Z`} fill={WOOD} />
-      <rect x={AT_WHEEL.x - 70} y={AT_WHEEL.y + 46} width="140" height="10" rx="3" fill={WOOD_DEEP} />
-      <ellipse cx={AT_WHEEL.x} cy={AT_WHEEL.y + 4} rx="86" ry="14" fill={WOOD_DEEP} />
-      <ellipse cx={AT_WHEEL.x} cy={AT_WHEEL.y} rx="86" ry="14" fill={WOOD} />
+      <path d={`M${x - 40} ${y + 6}h80l16 88h-112Z`} fill={WOOD} />
+      <rect x={x - 62} y={y + 88} width="124" height="10" rx="3" fill={WOOD_DEEP} />
+      <ellipse cx={x} cy={y + 4} rx="66" ry="11" fill={WOOD_DEEP} />
+      <ellipse cx={x} cy={y} rx="66" ry="11" fill={WOOD} />
       <motion.rect
-        y={AT_WHEEL.y + 9}
-        width="10"
-        height="5"
+        y={y + 7}
+        width="9"
+        height="4"
         fill="#C89A6A"
-        initial={{ x: AT_WHEEL.x - 70 }}
-        animate={still || !making ? { x: AT_WHEEL.x - 70, opacity: 0 } : { x: [AT_WHEEL.x - 70, AT_WHEEL.x + 60], opacity: [0, 1, 1, 0] }}
-        transition={still || !making ? { duration: 0.3 } : { duration: 1.1, repeat: Infinity, ease: "linear" }}
+        initial={{ x: x - 54 }}
+        animate={spinning ? { x: [x - 54, x + 46], opacity: [0, 1, 1, 0] } : { x: x - 54, opacity: 0 }}
+        transition={spinning ? { duration: 1.1, repeat: Infinity, ease: "linear" } : { duration: 0.3 }}
       />
+    </g>
+  );
+}
+
+// The brick kiln. A low fire glows in its mouth while it waits; firing, the glow pulses, the vents
+// on the dome light up and heat shimmers above the chimney.
+function Kiln({ firing }) {
+  const pulse = (lo, hi) => (firing ? { animate: { opacity: [lo, hi, lo + 0.2, hi, lo] }, transition: { duration: 1.4, repeat: Infinity } } : { animate: { opacity: lo }, transition: { duration: 0.5 } });
+  return (
+    <g data-testid="kiln">
+      <rect x="598" y="150" width="48" height="10" rx="2" fill={BRICK_DEEP} />
+      <rect x="604" y="156" width="36" height="48" fill={BRICK_DEEP} />
+      <path d={KILN} fill={BRICK} />
+      <path d={BRICKS} stroke={MORTAR} strokeOpacity=".55" strokeWidth="1.5" clipPath="url(#pottery-kiln-clip)" />
+      <path d={KILN} fill="none" stroke={BRICK_DEEP} strokeWidth="3" />
+      <path d={MOUTH} fill="#2B1710" stroke={BRICK_DEEP} strokeWidth="6" />
+      <motion.path d={MOUTH} fill="url(#pottery-fire)" initial={{ opacity: 0.3 }} {...pulse(0.3, 0.9)} />
+      {[[588, 252], [622, 238], [656, 252]].map(([cx, cy]) => (
+        <g key={cx}>
+          <circle cx={cx} cy={cy} r="6" fill="#2B1710" />
+          <motion.circle cx={cx} cy={cy} r="5" fill={FIRE} initial={{ opacity: 0 }} {...pulse(firing ? 0.3 : 0, 1)} />
+        </g>
+      ))}
+      {[606, 622, 638].map((x, i) => (
+        <motion.path
+          key={x}
+          d={`M${x} 140q-6-10 0-20q6-10 0-20`}
+          stroke={FIRE}
+          strokeWidth="2.5"
+          strokeLinecap="round"
+          fill="none"
+          initial={{ opacity: 0 }}
+          animate={firing ? { opacity: [0, 0.8, 0], y: [0, -24] } : { opacity: 0 }}
+          transition={firing ? { duration: 1.3, delay: i * 0.3, repeat: Infinity } : { duration: 0.3 }}
+        />
+      ))}
     </g>
   );
 }
 
 export function PotteryScene({ className = "" }) {
   const still = useReducedMotion();
-  const [study, setStudy] = useState(!!still);
+  const [stage, setStage] = useState(still ? "reveal" : "paint");
   useEffect(() => {
     if (still) {
-      setStudy(true);
+      setStage("reveal");
       return undefined;
     }
-    const t = setTimeout(() => setStudy(true), MAKE_MS);
-    return () => clearTimeout(t);
+    const timers = STAGES.slice(1).map(([k, at]) => setTimeout(() => setStage(k), at));
+    return () => timers.forEach(clearTimeout);
   }, [still]);
-  const making = !study;
-  const at = study ? IN_STUDY : AT_WHEEL;
-  const fade = (on, d = 0) => ({ initial: still ? false : { opacity: on ? 0 : 1 }, animate: { opacity: on ? 1 : 0 }, transition: { duration: 0.8, delay: d } });
+  const painting = stage === "paint";
+  const firing = stage === "fire";
+  const reveal = stage === "reveal";
+  const show = (on, delay = 0, duration = 0.6) => ({ initial: still ? false : { opacity: 0 }, animate: { opacity: on ? 1 : 0 }, transition: { duration, delay } });
+
+  // The vase moves from the wheel, in his hands to the kiln, and out again to where it bursts.
+  // Every stage names its opacity: a value a stage leaves out would fade back to its initial one.
+  const vase = {
+    paint: { animate: { x: ON_WHEEL.x, y: ON_WHEEL.y, opacity: 1 }, transition: { opacity: { duration: 0.6, delay: 0.2 } } },
+    carry: { animate: { x: [ON_WHEEL.x, CARRIER.to + 92, IN_KILN.x], y: [ON_WHEEL.y, ON_WHEEL.y, IN_KILN.y], opacity: 1 }, transition: { duration: 2.2, times: [0, 0.75, 1], ease: "easeInOut" } },
+    fire: { animate: { x: IN_KILN.x, y: IN_KILN.y, opacity: 1 } },
+    reveal: {
+      animate: { x: [IN_KILN.x, IN_KILN.x, BURST.x], y: [IN_KILN.y, IN_KILN.y, BURST.y], opacity: 0 },
+      transition: { x: { duration: 1.5, times: [0, 0.25, 1], ease }, y: { duration: 1.5, times: [0, 0.25, 1], ease }, opacity: { delay: 1.6, duration: 0.35 } },
+    },
+  }[stage];
+  const carrier = {
+    paint: { animate: { x: CARRIER.from, opacity: 0 } },
+    carry: { animate: { x: [CARRIER.from, CARRIER.to, CARRIER.to], opacity: 1 }, transition: { x: { duration: 2.2, times: [0, 0.75, 1], ease: "easeInOut" }, opacity: { duration: 0.4 } } },
+    fire: { animate: { x: CARRIER.back, opacity: 1 }, transition: { duration: 0.8, ease } },
+    reveal: { animate: { x: CARRIER.back, opacity: 0 }, transition: { opacity: { delay: 0.1, duration: 0.4 } } },
+  }[stage];
 
   return (
-    <figure className={`m-0 ${className}`} data-testid="pottery-scene" data-stage={study ? "study" : "making"}>
-      <svg viewBox="0 0 720 560" className="w-full h-auto" role="img" aria-label="A craftsman painting a Jaipur blue pottery vase on a turntable, which becomes a study of the vase with labelled notes on how it is made">
+    <figure className={`m-0 ${className}`} data-testid="pottery-scene" data-stage={stage}>
+      <svg viewBox="0 0 720 560" className="w-full h-auto" role="img" aria-label="A craftsman painting a Jaipur blue pottery vase and firing it in a kiln, from which comes a collection of blue pottery: a surahi, a plate, a bowl, a ginger jar, a tile and a bud vase">
         <defs>
           <clipPath id="pottery-vase-clip"><path d={VASE} /></clipPath>
+          <clipPath id="pottery-jar-clip"><path d={JAR} /></clipPath>
+          <clipPath id="pottery-bowl-clip"><path d={BOWL} /></clipPath>
+          <clipPath id="pottery-bud-clip"><path d={BUD} /></clipPath>
+          <clipPath id="pottery-tile-clip"><rect x="-47" y="-47" width="94" height="94" /></clipPath>
+          <clipPath id="pottery-kiln-clip"><path d={KILN} /></clipPath>
           <linearGradient id="pottery-shade" x1="0" x2="1">
             <stop offset="0" stopColor={GLAZE_SHADE} />
             <stop offset=".38" stopColor={GLAZE} />
             <stop offset="1" stopColor="#D3D7E4" />
           </linearGradient>
+          <radialGradient id="pottery-fire" cx=".5" cy="1" r=".9">
+            <stop offset="0" stopColor="#FFE08A" />
+            <stop offset=".45" stopColor="#FF8A2B" />
+            <stop offset="1" stopColor="#B3261E" stopOpacity="0" />
+          </radialGradient>
         </defs>
 
-        {/* the study's grid and heading, which come in as the workshop goes */}
-        <motion.g {...fade(study)} data-testid="study-grid">
+        {/* the drafting grid the collection stands on, which comes in as the workshop goes */}
+        <motion.g {...show(reveal, 1.4, 0.8)} data-testid="pottery-grid">
           <Grid />
           <text x="22" y="48" fontFamily={MONO} fontSize="14" fontWeight="700" letterSpacing=".08em" fill={COBALT_DEEP}>BLUE POTTERY · JAIPUR, RAJASTHAN</text>
-          <text x="698" y="48" textAnchor="end" fontFamily={MONO} fontSize="14" letterSpacing=".08em" fill={CORAL}>STUDY 01</text>
-          {/* the vase's axis, and the path the wheel turned it round */}
-          <path d={`M${IN_STUDY.x} 80V530`} stroke={COBALT} strokeOpacity=".35" strokeDasharray="5 6" />
-          <ellipse cx={IN_STUDY.x} cy={IN_STUDY.y - 112} rx="150" ry="30" fill="none" stroke={COBALT} strokeOpacity=".35" strokeDasharray="5 6" />
-          <ellipse cx={IN_STUDY.x} cy={IN_STUDY.y} rx="86" ry="12" fill={COBALT} fillOpacity=".08" />
         </motion.g>
 
-        {/* the workshop: the wheel and the craftsman at it */}
-        <motion.g {...fade(making)} style={{ pointerEvents: "none" }}>
-          <rect x="0" y="504" width="720" height="10" rx="5" fill={COBALT} opacity=".08" />
-          <Wheel still={still} making={making} />
-          <Craftsman still={still} making={making} />
-        </motion.g>
+        {!still && (
+          <>
+            {/* the workshop: the floor, the kiln and the wheel, gone once the pieces are out */}
+            <motion.g initial={{ opacity: 1 }} animate={{ opacity: reveal ? 0 : 1 }} transition={{ delay: reveal ? 1.1 : 0, duration: 0.7 }} style={{ pointerEvents: "none" }}>
+              <rect x="0" y="504" width="720" height="10" rx="5" fill={COBALT} opacity=".08" />
+              <Kiln firing={firing} />
+              <Wheel spinning={painting} />
+            </motion.g>
 
-        {/* the vase, which moves from the wheel to the middle of the study */}
-        <motion.g
-          initial={still ? false : { x: AT_WHEEL.x, y: AT_WHEEL.y, opacity: 0 }}
-          animate={{ x: at.x, y: at.y, opacity: 1 }}
-          transition={{ x: { duration: 1.1, ease }, y: { duration: 1.1, ease }, opacity: { duration: 0.6, delay: 0.2 } }}
-          data-testid="vase"
-        >
-          <path d={VASE} fill="url(#pottery-shade)" />
-          <g clipPath="url(#pottery-vase-clip)">
-            {STROKES.map((s, i) => (
+            <motion.g initial={{ opacity: 1 }} animate={{ opacity: painting ? 1 : 0 }} transition={{ duration: 0.5 }}>
+              <Painter still={still} painting={painting} />
+            </motion.g>
+
+            <motion.g initial={{ x: CARRIER.from, opacity: 0 }} {...carrier} data-testid="carrier">
+              <Carrier walking={stage === "carry"} holding={stage === "carry"} />
+            </motion.g>
+
+            {/* the vase being made */}
+            <motion.g initial={{ x: ON_WHEEL.x, y: ON_WHEEL.y, opacity: 0 }} {...vase} data-testid="vase">
+              <g transform={`scale(${SMALL})`}><Surahi still={still} painting={painting} /></g>
+            </motion.g>
+
+            {/* the kiln door, which closes over the vase while it fires */}
+            <motion.g
+              initial={{ opacity: 0, x: -40 }}
+              animate={firing ? { opacity: 1, x: 0 } : { opacity: 0, x: -40 }}
+              transition={{ duration: 0.5, delay: firing ? 0.2 : 0 }}
+              data-testid="kiln-door"
+            >
+              <path d={DOOR} fill="#9A5636" stroke={BRICK_DEEP} strokeWidth="3" />
+              <path d="M560 380H684M556 420H688M556 460H688" stroke={MORTAR} strokeOpacity=".5" strokeWidth="1.5" />
+              <rect x="608" y="396" width="28" height="9" rx="4" fill="#2B1710" />
+              <motion.path d={DOOR} fill="none" stroke={FIRE} strokeWidth="4" initial={{ opacity: 0 }} animate={firing ? { opacity: [0.2, 1, 0.4, 1, 0.3] } : { opacity: 0 }} transition={firing ? { duration: 1.4, repeat: Infinity } : { duration: 0.3 }} />
+            </motion.g>
+          </>
+        )}
+
+        {/* out of the kiln, the vase bursts into the collection */}
+        {reveal &&
+          PIECES.map((p, i) => (
+            <g key={p.k} transform={`translate(${p.x} ${p.y})`}>
               <motion.g
-                key={s.k}
-                initial={still ? false : { opacity: 0 }}
-                animate={{ opacity: 1, x: s.slides && making ? [0, -FRIEZE_STEP] : 0 }}
-                transition={{
-                  opacity: { duration: 0.5, delay: still ? 0 : 0.7 + i * 0.55 },
-                  x: s.slides && making ? { duration: 2.6, repeat: Infinity, ease: "linear" } : { duration: 0.6, ease },
-                }}
-                data-testid={`stroke-${s.k}`}
+                style={{ originY: 1 }}
+                initial={still ? false : { x: BURST.x - p.x, y: BURST.y - p.y, scale: 0.2, opacity: 0 }}
+                animate={{ x: 0, y: 0, scale: 1, opacity: 1 }}
+                transition={{ type: "spring", stiffness: 110, damping: 15, delay: 1.6 + i * 0.1, opacity: { duration: 0.25, delay: 1.6 + i * 0.1 } }}
+                data-testid={`piece-${p.k}`}
               >
-                {s.el}
+                {p.el}
               </motion.g>
-            ))}
-            {/* the glaze's shine down the left of the belly */}
-            <path d="M-74-150C-92-118-92-74-70-44" stroke="#fff" strokeOpacity=".75" strokeWidth="7" strokeLinecap="round" fill="none" />
-          </g>
-          <path d={VASE} fill="none" stroke={COBALT_DEEP} strokeOpacity=".5" strokeWidth="1.5" />
-        </motion.g>
-
-        {/* and the notes draw out once it stands in the study */}
-        {study && NOTES.map((n, i) => <Note key={n.n} note={n} i={i} still={still} />)}
-      </svg>
-
-      {study && (
-        <motion.ol {...fade(true, still ? 0 : 1.2)} className="lg:hidden mt-4 grid grid-cols-2 gap-x-5 gap-y-3 text-left" data-testid="pottery-notes">
-          {NOTES.map((n) => (
-            <li key={n.n} className="flex items-center gap-3">
-              <span className="shrink-0 h-7 w-7 rounded-full bg-[#1F3FA6] text-white text-[14px] font-bold grid place-items-center">{Number(n.n)}</span>
-              <span className="font-mono text-[15px] font-bold tracking-[0.05em] text-ao-ink">{n.title}</span>
-            </li>
+            </g>
           ))}
-        </motion.ol>
-      )}
+        {reveal && TAGS.map((t, i) => <Tag key={t.k} tag={t} i={i} still={still} />)}
+      </svg>
     </figure>
   );
 }
