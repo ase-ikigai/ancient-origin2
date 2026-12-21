@@ -21,7 +21,7 @@ export function Logo({ to = "/store", compact = false }) {
     <Link to={to} className="flex items-center gap-3 text-[#2CC4A5] shrink-0" data-testid="nav-logo">
       <Medallion className={compact ? "h-10 w-10" : "h-[52px] w-[52px]"} />
       <span className="leading-none">
-        <span className={`block font-display text-[#EEF3FC] tracking-[0.04em] ${compact ? "text-xl" : "text-2xl sm:text-[28px]"}`}>ANCIENT ORIGIN</span>
+        <span className={`block whitespace-nowrap font-display text-[#EEF3FC] tracking-[0.03em] ${compact ? "text-[15px] min-[400px]:text-[17px]" : "text-2xl sm:text-[26px]"}`}>THE ANCIENT ORIGINS</span>
         {!compact && <span className="block mt-1.5 text-[10px] tracking-[0.14em] text-[#2CC4A5]">WOVEN IN HERITAGE</span>}
       </span>
     </Link>

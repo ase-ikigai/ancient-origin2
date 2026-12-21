@@ -16,7 +16,7 @@ export function BoutiqueFooter() {
       </div>
       <div className="border-t border-[#26407F]/60">
         <div className="mx-auto max-w-[1240px] px-4 sm:px-8 py-5 flex flex-col sm:flex-row justify-between gap-3 text-[13px] text-[#7486B5]">
-          <p>© {new Date().getFullYear()} Ancient Origin. Handwoven across India, delivered worldwide.</p>
+          <p>© {new Date().getFullYear()} The Ancient Origins. Handwoven across India, delivered worldwide.</p>
           <div className="flex gap-6">
             <Link to="/privacy" className="hover:text-[#EEF3FC]">Privacy</Link>
             <Link to="/terms" className="hover:text-[#EEF3FC]">Terms</Link>

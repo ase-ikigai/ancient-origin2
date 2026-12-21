@@ -7,6 +7,7 @@ import { useCart } from "@/context/CartContext";
 import { useWishlist } from "@/context/WishlistContext";
 import { useAuth } from "@/context/AuthContext";
 import { Logo } from "@/components/site/Logo";
+import { CategoryBar } from "@/components/site/CategoryBar";
 
 const LINKS = [
   { to: "/store", label: "Home", match: (l) => l.pathname === "/store" && !l.search.includes("section=fresh") },
@@ -53,7 +54,7 @@ export function BoutiqueHeader() {
           <Menu className="h-5 w-5" strokeWidth={1.5} /><span className="hidden sm:inline text-[14px]">Menu</span>
         </button>
         <span className="hidden sm:block"><Logo /></span>
-        <span className="sm:hidden min-w-0 [&_span.block]:text-[17px]"><Logo compact /></span>
+        <span className="sm:hidden min-w-0"><Logo compact /></span>
 
         <div className="hidden md:flex flex-1 justify-center items-center gap-9">
           {LINKS.map((l) => {
@@ -88,6 +89,7 @@ export function BoutiqueHeader() {
           </button>
         </div>
       </nav>
+      <CategoryBar />
 
       <SideMenu open={menu} setOpen={setMenu} tab={tab} setTab={setTab} />
     </header>

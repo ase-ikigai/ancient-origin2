@@ -241,10 +241,10 @@ def send_reset_email(to: str, name: str, link: str):
         logger.warning("SMTP_HOST is not set, so the password reset email was not sent")
         return
     msg = EmailMessage()
-    msg["Subject"] = "Reset your Ancient Origin password"
+    msg["Subject"] = "Reset your password for The Ancient Origins"
     msg["From"] = os.environ.get("MAIL_FROM") or os.environ.get("SMTP_USER", "")
     msg["To"] = to
-    msg.set_content(f"Namaste {name},\n\nUse this link to choose a new password. It works once and expires in 30 minutes:\n\n{link}\n\nIf you didn't ask for this, you can ignore this email.\n\nAncient Origin")
+    msg.set_content(f"Namaste {name},\n\nUse this link to choose a new password. It works once and expires in 30 minutes:\n\n{link}\n\nIf you didn't ask for this, you can ignore this email.\n\nThe Ancient Origins")
     port = int(os.environ.get("SMTP_PORT", "587"))
     with (smtplib.SMTP_SSL(host, port, timeout=20) if port == 465 else smtplib.SMTP(host, port, timeout=20)) as s:
         if port != 465:

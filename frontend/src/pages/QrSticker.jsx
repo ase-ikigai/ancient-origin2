@@ -43,7 +43,7 @@ function Sticker({ url, mm }) {
     >
       <div style={{ width: `${mm * 0.17}mm`, color: INK }}><ArchMark className="w-full h-auto" /></div>
       <p className="font-display" style={{ fontSize: `${mm * 0.1}mm`, letterSpacing: "0.06em", marginTop: `${mm * 0.03}mm`, lineHeight: 1.1 }}>
-        ANCIENT ORIGIN
+        THE ANCIENT ORIGINS
       </p>
       <div style={{ marginTop: `${mm * 0.05}mm`, background: "#fff", padding: `${mm * 0.02}mm`, lineHeight: 0 }}>
         <QRCodeSVG value={url} size={512} level="Q" marginSize={4} bgColor="#ffffff" fgColor={INK} style={{ width: `${mm * 0.6}mm`, height: `${mm * 0.6}mm` }} />

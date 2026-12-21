@@ -76,7 +76,7 @@ export function AdminShell({ view, go, counts, crumb, children }) {
         <header className="no-print sticky top-0 z-40 h-[72px] border-b border-[#26407F] bg-[#0C1A47]/92 backdrop-blur-xl px-4 sm:px-8 flex items-center gap-3">
           <button onClick={() => setOpen(true)} className="lg:hidden -ml-1 h-9 w-9 grid place-items-center text-[#EEF3FC]" aria-label="Open menu"><Menu className="h-5 w-5" /></button>
           <nav className="flex-1 min-w-0 text-[13px] text-[#A3B2D6] truncate" aria-label="Breadcrumb">
-            <span className="hidden sm:inline">Ancient Origin / </span>
+            <span className="hidden sm:inline">The Ancient Origins / </span>
             {crumb ? <><button onClick={() => go(view)} className="hover:text-[#EEF3FC]">{label}</button> / <span className="text-[#EEF3FC]">{crumb}</span></> : <span className="text-[#EEF3FC]">{label}</span>}
           </nav>
           <Popover>

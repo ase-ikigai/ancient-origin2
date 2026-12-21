@@ -19,9 +19,9 @@ const ORIGINS = [
 
 const INFO = [
   { k: "01", t: "What we do", d: "We bring handwoven silk sarees from India's great weaving towns into one place - Mysore crepe, Banarasi brocade, Kanjeevaram temple borders, Paithani peacocks and more - sourced directly from the looms that made them famous." },
-  { k: "02", t: "About us", d: "[placeholder: a short paragraph about the founders, the team and the weaver families Ancient Origin works with.]" },
+  { k: "02", t: "About us", d: "[placeholder: a short paragraph about the founders, the team and the weaver families The Ancient Origins works with.]" },
   { k: "03", t: "Who it's for", d: "For brides and their mothers, for collectors of craft, for the diaspora longing for home, and for anyone who believes a saree should carry a story - not just a pattern." },
-  { k: "04", t: "Our history", d: "[placeholder: how Ancient Origin started - the first loom visited, the first saree sold, and the idea of connecting every corner of India through cloth.]" },
+  { k: "04", t: "Our history", d: "[placeholder: how The Ancient Origins started - the first loom visited, the first saree sold, and the idea of connecting every corner of India through cloth.]" },
 ];
 
 function Info() {

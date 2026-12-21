@@ -54,7 +54,7 @@ export function AuthShell({ scene, children }) {
             <BlendedPhoto src={s.src} alt={s.alt} fit={s.fit} className={`h-full w-full lg:absolute lg:inset-y-0 ${s.photo}`} testId={`auth-photo-${scene}`} />
           </motion.div>
         </AnimatePresence>
-        <main className={`relative z-10 w-full max-w-[1240px] mx-auto px-5 sm:px-8 -mt-20 lg:mt-0 pb-16 lg:py-16 lg:min-h-[calc(100vh-72px)] flex items-center ${s.side === "right" ? "lg:justify-end" : ""}`}>
+        <main className={`relative z-10 w-full max-w-[1240px] mx-auto px-5 sm:px-8 -mt-20 lg:mt-0 pb-16 lg:py-16 lg:min-h-[calc(100vh-122px)] flex items-center ${s.side === "right" ? "lg:justify-end" : ""}`}>
           <div className="w-full max-w-[460px]">{children}</div>
         </main>
       </div>
@@ -266,7 +266,7 @@ export default function AuthPage({ initialMode }) {
                   <div className="mt-11"><OrDivider /></div>
                   <div className="mt-7"><GoogleButton onToken={google} disabled={busy} /></div>
                   <p className="text-center text-[16px] text-[#C9D4EE] mt-10">
-                    {mode === "signup" ? "Already part of our story?" : "New to Ancient Origin?"}{" "}
+                    {mode === "signup" ? "Already part of our story?" : "New to The Ancient Origins?"}{" "}
                     <button type="button" onClick={() => setMode(mode === "signup" ? "login" : "signup")} className="link-gold ml-1" data-testid="auth-switch">
                       {mode === "signup" ? "Log in" : "Create an account"}
                     </button>

@@ -55,7 +55,7 @@ export default function Bag() {
               </AnimatePresence>
             </ul>
 
-            <aside className="lg:sticky lg:top-24">
+            <aside className="lg:sticky lg:top-36">
               <div className="rounded-md border border-[#26407F] bg-[#10204F] p-5 sm:p-6">
                 <h2 className="font-display text-[24px] text-[#EEF3FC]">Order summary</h2>
                 <ul className="mt-4 space-y-2.5 text-[13px] text-[#C9D4EE]">

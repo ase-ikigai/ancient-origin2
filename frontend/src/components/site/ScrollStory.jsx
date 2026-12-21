@@ -96,7 +96,7 @@ export function ScrollStory() {
         <Chapter o={c3} num="III" className="left-0 md:left-10 bottom-24 max-w-md">Now, the whole of India dances to this creation.</Chapter>
 
         <motion.div style={{ opacity: titleO, y: titleY }} className="absolute inset-0 flex flex-col items-center justify-center text-center px-6">
-          <p className="text-[11px] uppercase tracking-[0.6em] text-[#2CC4A5] mb-6">Ancient Origin</p>
+          <p className="text-[11px] uppercase tracking-[0.6em] text-[#2CC4A5] mb-6">The Ancient Origins</p>
           <h1 className="font-display font-medium text-5xl sm:text-6xl lg:text-8xl leading-[0.95] tracking-tight max-w-6xl drop-shadow-[0_6px_30px_rgba(0,0,0,0.9)]" data-testid="hero-title">
             Tales of Indian <span className="italic font-medium gold-text">heritage,</span><br /> redefined.
           </h1>

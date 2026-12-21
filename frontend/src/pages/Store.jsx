@@ -213,7 +213,7 @@ export default function Store() {
       <StillLifeHero onShop={toCollection} />
       <Categories active={category} onPick={pickCategory} covers={covers} />
 
-      <section id="collection" ref={collection} className="mx-auto max-w-[1240px] px-4 sm:px-8 pt-16 scroll-mt-24">
+      <section id="collection" ref={collection} className="mx-auto max-w-[1240px] px-4 sm:px-8 pt-16 scroll-mt-32">
         <div className="border-t border-[#26407F] pt-10 flex flex-col sm:flex-row sm:items-end justify-between gap-5">
           <div>
             <h2 className="font-display text-[34px] sm:text-[40px] leading-none text-[#EEF3FC]">The collection</h2>

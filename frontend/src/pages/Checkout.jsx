@@ -96,7 +96,7 @@ function PaymentStep({ f, done, back }) {
       if (!(await loadRzp())) throw new Error("Could not load Razorpay");
       new window.Razorpay({
         key: data.key_id, amount: data.amount, currency: "INR", order_id: data.razorpay_order_id,
-        name: "Ancient Origin", description: data.order_number,
+        name: "The Ancient Origins", description: data.order_number,
         prefill: { name: f.name, email: f.email, contact: f.phone },
         theme: { color: "#2CC4A5" },
         handler: async (r) => {

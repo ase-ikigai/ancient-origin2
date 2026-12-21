@@ -33,7 +33,7 @@ function ClaimStore({ onDone }) {
     <form onSubmit={submit} className="w-full fade-up" data-testid="setup-form">
       <h1 className="font-display text-[clamp(2.3rem,3.4vw,3.1rem)] leading-[1.1] tracking-[-0.015em] text-[#EEF3FC]">Claim this store.</h1>
       <p className="max-w-[44ch] text-[17px] text-[#B5C2E2] leading-[1.8] mt-6">
-        Nobody owns Ancient Origin yet. Choose the email and password you'll use as the store owner — you'll add your weavers from the portal afterwards.
+        Nobody owns The Ancient Origins yet. Choose the email and password you'll use as the store owner — you'll add your weavers from the portal afterwards.
       </p>
       <div className="auth-zone space-y-7 mt-11">
         <div>
@@ -115,7 +115,7 @@ function LoginForm() {
     <AuthShell scene="lawn">
       <form onSubmit={submit} className="w-full fade-up" data-testid="login-form">
         <h1 className="font-display text-[clamp(2.3rem,3.4vw,3.1rem)] leading-[1.1] tracking-[-0.015em] text-[#EEF3FC]">Enter the sanctum.</h1>
-        <p className="max-w-[44ch] text-[17px] text-[#B5C2E2] leading-[1.8] mt-6">For the Ancient Origin team and our weaving partners.</p>
+        <p className="max-w-[44ch] text-[17px] text-[#B5C2E2] leading-[1.8] mt-6">For The Ancient Origins team and our weaving partners.</p>
         <div className="grid grid-cols-2 mt-11 border-b border-[#26407F]">
           {["admin", "manufacturer"].map((r) => (
             <button type="button" key={r} onClick={() => setRole(r)} className={`pb-3.5 text-[15px] -mb-px border-b-2 transition-colors ${role === r ? "border-[#2CC4A5] text-[#EEF3FC]" : "border-transparent text-[#A3B2D6] hover:text-[#EEF3FC]"}`} data-testid={`login-role-${r}`}>
