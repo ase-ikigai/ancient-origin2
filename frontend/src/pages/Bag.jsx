@@ -46,7 +46,7 @@ export default function Bag() {
                           <Link to={`/saree/${i.id}`} className="font-display text-[20px] sm:text-[22px] leading-tight text-[#EEF3FC] hover:text-white truncate">{i.name}</Link>
                           <button onClick={() => setQty(i.id, 0)} className="h-8 w-8 -mt-1 -mr-1 grid place-items-center rounded-full text-[#A3B2D6] hover:text-[#EEF3FC] hover:bg-white/5" aria-label={`Remove ${i.name}`} data-testid={`bag-remove-${i.id}`}><X className="h-4 w-4" /></button>
                         </div>
-                        <p className="text-[13px] text-[#2CC4A5] mt-0.5">{inr(i.price)}</p>
+                        <p className="text-[13px] text-[#3FA172] mt-0.5">{inr(i.price)}</p>
                         <div className="mt-3"><QtyStepper small qty={i.qty} setQty={(q) => setQty(i.id, q)} /></div>
                       </div>
                     </div>
@@ -65,7 +65,7 @@ export default function Bag() {
                 </ul>
                 <div className="border-t border-[#26407F] mt-5 pt-5 flex justify-between items-baseline">
                   <span className="text-[15px] text-[#EEF3FC]">Subtotal</span>
-                  <motion.span key={total} initial={{ opacity: 0.4 }} animate={{ opacity: 1 }} className="text-[20px] font-semibold text-[#2CC4A5] tabular-nums" data-testid="bag-subtotal">{inr(total)}</motion.span>
+                  <motion.span key={total} initial={{ opacity: 0.4 }} animate={{ opacity: 1 }} className="text-[20px] font-semibold text-[#3FA172] tabular-nums" data-testid="bag-subtotal">{inr(total)}</motion.span>
                 </div>
               </div>
               <p className="text-[13px] text-[#A3B2D6] leading-[1.7] mt-4">Delivery is worked out on the next step, once we know where it's going.</p>

@@ -32,13 +32,13 @@ function Nav({ view, go, counts, onPick }) {
               key={v.k}
               onClick={() => { go(v.k); onPick?.(); }}
               aria-current={on ? "page" : undefined}
-              className={`relative w-full flex items-center gap-3 rounded-md px-3 h-10 text-[14px] transition-colors ${on ? "text-[#2CC4A5]" : "text-[#D3DCF2] hover:bg-white/[0.04]"}`}
+              className={`relative w-full flex items-center gap-3 rounded-md px-3 h-10 text-[14px] transition-colors ${on ? "text-[#3FA172]" : "text-[#D3DCF2] hover:bg-white/[0.04]"}`}
               data-testid={`portal-tab-${v.k}`}
             >
-              {on && <motion.span layoutId="admin-nav" className="absolute inset-0 rounded-md bg-[#1A2F6B] border-l-2 border-[#2CC4A5]" transition={{ type: "spring", stiffness: 500, damping: 40 }} />}
+              {on && <motion.span layoutId="admin-nav" className="absolute inset-0 rounded-md bg-[#1A2F6B] border-l-2 border-[#3FA172]" transition={{ type: "spring", stiffness: 500, damping: 40 }} />}
               <Icon className="relative h-4 w-4" strokeWidth={1.6} />
               <span className="relative flex-1 text-left">{v.l}</span>
-              {counts[v.k] > 0 && <span className="relative min-w-5 h-5 px-1.5 rounded-full bg-[#2CC4A5] text-[#051230] text-[11px] font-semibold grid place-items-center">{counts[v.k]}</span>}
+              {counts[v.k] > 0 && <span className="relative min-w-5 h-5 px-1.5 rounded-full bg-[#006A4E] text-white text-[11px] font-semibold grid place-items-center">{counts[v.k]}</span>}
             </button>
           );
         })}
@@ -82,7 +82,7 @@ export function AdminShell({ view, go, counts, crumb, children }) {
           <Popover>
             <PopoverTrigger className="relative h-9 w-9 grid place-items-center rounded-full text-[#EEF3FC] hover:bg-white/5" aria-label="Recent activity" data-testid="notification-bell">
               <Bell className="h-[18px] w-[18px]" strokeWidth={1.6} />
-              {counts.orders > 0 && <span className="absolute top-1 right-1 h-2 w-2 rounded-full bg-[#2CC4A5]" data-testid="notification-count" />}
+              {counts.orders > 0 && <span className="absolute top-1 right-1 h-2 w-2 rounded-full bg-[#006A4E]" data-testid="notification-count" />}
             </PopoverTrigger>
             <PopoverContent align="end" className="w-[360px] p-0 bg-transparent border-0 shadow-none">
               <LiveActivity onOpenOrders={() => go("orders")} />

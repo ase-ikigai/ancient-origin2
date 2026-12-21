@@ -28,7 +28,7 @@ function Stepper({ step }) {
     <ol className="flex items-center justify-center md:justify-start gap-2 sm:gap-4 mb-10" data-testid="checkout-stepper">
       {STEPS.map((s, i) => (
         <li key={s} className="flex items-center gap-2 sm:gap-4">
-          <span className={`h-8 w-8 rounded-full grid place-items-center text-sm border ${i <= step ? "bg-[#2CC4A5] text-[#051230] border-[#2CC4A5]" : "border-[#26407F] text-[#7486B5]"}`}>{i + 1}</span>
+          <span className={`h-8 w-8 rounded-full grid place-items-center text-sm border ${i <= step ? "bg-[#006A4E] text-white border-[#3FA172]" : "border-[#26407F] text-[#7486B5]"}`}>{i + 1}</span>
           <span className={`hidden sm:inline text-[15px] ${i <= step ? "text-[#EEF3FC]" : "text-[#7486B5]"}`}>{s}</span>
           {i < STEPS.length - 1 && <span className="w-6 sm:w-12 h-px bg-[#26407F]" />}
         </li>
@@ -47,9 +47,9 @@ function BagStep({ next }) {
           <img src={img(i.image_url)} alt="" className="h-20 w-16 object-cover rounded" />
           <div className="flex-1 min-w-0"><p className="font-display text-xl truncate">{i.name}</p><p className="text-sm text-[#A3B2D6]">{i.origin}</p></div>
           <div className="flex items-center gap-2">
-            <button onClick={() => setQty(i.id, i.qty - 1)} className="p-1 border border-[#2CC4A5]/30 rounded-full" data-testid={`bag-dec-${i.id}`}><Minus className="h-3 w-3" /></button>
+            <button onClick={() => setQty(i.id, i.qty - 1)} className="p-1 border border-[#3FA172]/30 rounded-full" data-testid={`bag-dec-${i.id}`}><Minus className="h-3 w-3" /></button>
             <span className="w-5 text-center text-sm">{i.qty}</span>
-            <button onClick={() => setQty(i.id, i.qty + 1)} className="p-1 border border-[#2CC4A5]/30 rounded-full" data-testid={`bag-inc-${i.id}`}><Plus className="h-3 w-3" /></button>
+            <button onClick={() => setQty(i.id, i.qty + 1)} className="p-1 border border-[#3FA172]/30 rounded-full" data-testid={`bag-inc-${i.id}`}><Plus className="h-3 w-3" /></button>
           </div>
         </div>
       ))}
@@ -98,7 +98,7 @@ function PaymentStep({ f, done, back }) {
         key: data.key_id, amount: data.amount, currency: "INR", order_id: data.razorpay_order_id,
         name: "The Ancient Origins", description: data.order_number,
         prefill: { name: f.name, email: f.email, contact: f.phone },
-        theme: { color: "#2CC4A5" },
+        theme: { color: "#3FA172" },
         handler: async (r) => {
           try {
             const v = await api.post("/payments/verify", { order_id: data.order_id, ...r });
@@ -119,7 +119,7 @@ function PaymentStep({ f, done, back }) {
   return (
     <div className="space-y-5" data-testid="step-payment">
       <div className="rounded border border-[#26407F] bg-[#081438] p-5 flex gap-4">
-        <CreditCard className="h-6 w-6 text-[#2CC4A5] shrink-0" />
+        <CreditCard className="h-6 w-6 text-[#3FA172] shrink-0" />
         {cfg?.enabled ? (
           <div><p className="font-display text-xl">Pay securely with Razorpay</p><p className="text-sm text-[#A3B2D6] mt-1">UPI, cards, net banking and wallets.</p></div>
         ) : (
@@ -142,11 +142,11 @@ function Summary() {
       <p className="eyebrow">Order summary</p>
       <div className="mt-5 space-y-3">
         {items.map((i) => (
-          <div key={i.id} className="flex justify-between gap-3 text-sm"><span className="truncate">{i.name} × {i.qty}</span><span className="text-[#A6ECDD]">{inr(i.price * i.qty)}</span></div>
+          <div key={i.id} className="flex justify-between gap-3 text-sm"><span className="truncate">{i.name} × {i.qty}</span><span className="text-[#A9D8C0]">{inr(i.price * i.qty)}</span></div>
         ))}
       </div>
       <div className="zari-divider my-6" />
-      <div className="flex justify-between font-display text-2xl"><span>Total</span><span className="text-[#A6ECDD]" data-testid="checkout-total">{inr(total)}</span></div>
+      <div className="flex justify-between font-display text-2xl"><span>Total</span><span className="text-[#A9D8C0]" data-testid="checkout-total">{inr(total)}</span></div>
     </aside>
   );
 }
@@ -167,7 +167,7 @@ export default function Checkout() {
           <div className="text-center fade-up" data-testid="order-success">
             <p className="eyebrow">Order placed</p>
             <h1 className="font-display text-5xl sm:text-7xl mt-4">Your story begins.</h1>
-            <p className="font-display text-2xl text-[#A3B2D6] mt-4">Order number <span className="text-[#A6ECDD] not-italic font-display" data-testid="order-number">{done.order_number}</span> · {inr(done.total)}</p>
+            <p className="font-display text-2xl text-[#A3B2D6] mt-4">Order number <span className="text-[#A9D8C0] not-italic font-display" data-testid="order-number">{done.order_number}</span> · {inr(done.total)}</p>
             <LiveTracker orderNumber={done.order_number} />
             <Link to="/store" className="btn-outline mt-10 min-w-[260px]" data-testid="continue-shopping">Continue shopping</Link>
           </div>

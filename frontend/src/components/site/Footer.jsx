@@ -10,7 +10,7 @@ export function FooterBar() {
     <div className="border-t border-[#1A2F6B]" data-testid="footer-bar">
       <div className="mx-auto max-w-[1400px] px-4 sm:px-8 py-7 flex flex-col md:flex-row items-center justify-between gap-4 text-sm text-[#A3B2D6]">
         <p>© {new Date().getFullYear()} The Ancient Origins. A legacy, reimagined.</p>
-        <p className="flex items-center gap-2.5"><Globe2 className="h-4 w-4 text-[#2CC4A5]" strokeWidth={1.5} /> From India, with love. Delivered worldwide.</p>
+        <p className="flex items-center gap-2.5"><Globe2 className="h-4 w-4 text-[#3FA172]" strokeWidth={1.5} /> From India, with love. Delivered worldwide.</p>
         <div className="flex items-center gap-8">
           <Link to="/privacy" className="hover:text-[#EEF3FC]">Privacy</Link>
           <Link to="/terms" className="hover:text-[#EEF3FC]">Terms</Link>

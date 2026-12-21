@@ -19,19 +19,19 @@ export function ProductCard({ p }) {
         <div className="absolute top-2.5 left-2.5 flex gap-1.5 pointer-events-none">
           {!p.in_stock && <Tag cls="bg-[#0C1A47]/85 text-[#A3B2D6]">Out of stock</Tag>}
           {onSale && <Tag cls="bg-[#2B4FD8] text-white">Sale</Tag>}
-          {p.is_new && p.in_stock && <Tag cls="bg-[#2CC4A5] text-[#051230]">New</Tag>}
+          {p.is_new && p.in_stock && <Tag cls="bg-[#006A4E] text-white">New</Tag>}
         </div>
         {p.in_stock && (
           <button
             onClick={() => add(p)}
-            className="absolute inset-x-2.5 bottom-2.5 h-10 rounded-[5px] bg-[#2CC4A5] text-[#051230] text-sm font-semibold items-center justify-center gap-2 hidden [@media(hover:hover)]:flex translate-y-[calc(100%+12px)] group-hover:translate-y-0 focus-visible:translate-y-0 transition-transform duration-300 ease-out"
+            className="absolute inset-x-2.5 bottom-2.5 h-10 rounded-[5px] bg-[#006A4E] text-white text-sm font-semibold items-center justify-center gap-2 hidden [@media(hover:hover)]:flex translate-y-[calc(100%+12px)] group-hover:translate-y-0 focus-visible:translate-y-0 transition-transform duration-300 ease-out"
             data-testid={`quick-add-${p.id}`}
           >
             <ShoppingBag className="h-4 w-4" strokeWidth={1.7} /> Add to bag
           </button>
         )}
         {p.in_stock && (
-          <button onClick={() => add(p)} aria-label={`Add ${p.name} to bag`} className="absolute bottom-2.5 right-2.5 h-9 w-9 rounded-full bg-[#2CC4A5] text-[#051230] grid place-items-center [@media(hover:hover)]:hidden">
+          <button onClick={() => add(p)} aria-label={`Add ${p.name} to bag`} className="absolute bottom-2.5 right-2.5 h-9 w-9 rounded-full bg-[#006A4E] text-white grid place-items-center [@media(hover:hover)]:hidden">
             <ShoppingBag className="h-4 w-4" strokeWidth={1.7} />
           </button>
         )}
@@ -39,7 +39,7 @@ export function ProductCard({ p }) {
       <Link to={`/saree/${p.id}`} className="block pt-3">
         <p className="bq-place">{place(p) || "Heritage apparel"}</p>
         <p className="font-display text-[19px] sm:text-[21px] leading-snug text-[#EEF3FC] mt-0.5 truncate">{p.name}</p>
-        <p className="text-[13px] mt-0.5 text-[#2CC4A5]" data-testid="saree-card-price">
+        <p className="text-[13px] mt-0.5 text-[#3FA172]" data-testid="saree-card-price">
           {inr(onSale ? p.sale_price : p.price)}
           {onSale && <span className="ml-2 text-[#7486B5] line-through">{inr(p.price)}</span>}
         </p>

@@ -34,8 +34,8 @@ function Info() {
         </div>
         <div className="md:col-span-8 space-y-14">
           {INFO.map((x, i) => (
-            <motion.div key={x.k} initial={{ opacity: 0, y: 30 }} whileInView={{ opacity: 1, y: 0 }} viewport={{ once: true, margin: "-80px" }} transition={{ duration: 0.7, delay: i * 0.05 }} className="border-t border-[#2CC4A5]/15 pt-8 grid sm:grid-cols-[80px_1fr] gap-4" data-testid={`info-${x.k}`}>
-              <span className="font-display text-[#2CC4A5]/60">{x.k}</span>
+            <motion.div key={x.k} initial={{ opacity: 0, y: 30 }} whileInView={{ opacity: 1, y: 0 }} viewport={{ once: true, margin: "-80px" }} transition={{ duration: 0.7, delay: i * 0.05 }} className="border-t border-[#3FA172]/15 pt-8 grid sm:grid-cols-[80px_1fr] gap-4" data-testid={`info-${x.k}`}>
+              <span className="font-display text-[#3FA172]/60">{x.k}</span>
               <div>
                 <h3 className="font-display text-2xl">{x.t}</h3>
                 <p className="mt-3 text-[#A3B2D6] leading-relaxed">{x.d}</p>
@@ -60,7 +60,7 @@ function Origins() {
       </div>
       <div className="mt-12 flex gap-5 overflow-x-auto scrollbar-thin px-6 pb-4 snap-x">
         {ORIGINS.map((o) => (
-          <Link key={o.name} to={`/store?origin=${o.name}`} className="group relative shrink-0 snap-start w-60 sm:w-72 overflow-hidden rounded-t-full border border-[#2CC4A5]/40 p-1.5" data-testid={`origin-${o.name.toLowerCase()}`}>
+          <Link key={o.name} to={`/store?origin=${o.name}`} className="group relative shrink-0 snap-start w-60 sm:w-72 overflow-hidden rounded-t-full border border-[#3FA172]/40 p-1.5" data-testid={`origin-${o.name.toLowerCase()}`}>
             <div className="overflow-hidden rounded-t-full"><img src={IMG + o.img} alt={o.name} className="aspect-[3/4] w-full object-cover transition-transform duration-1000 group-hover:scale-110" /></div>
             <div className="absolute inset-1.5 rounded-t-full bg-gradient-to-t from-[#08133A] via-[#08133A]/10 to-transparent" />
             <div className="absolute bottom-5 left-5">
@@ -102,7 +102,7 @@ function StoryIntro({ onDone }) {
         initial={{ scaleX: 0 }}
         animate={{ scaleX: 1 }}
         transition={{ duration: 2.2, delay: 0.8, ease: "linear" }}
-        className="mt-10 h-[1px] w-48 bg-[#2CC4A5]/50 origin-left"
+        className="mt-10 h-[1px] w-48 bg-[#006A4E]/50 origin-left"
       />
     </motion.div>
   );

@@ -6,7 +6,7 @@ import { useCategories } from "@/context/CategoriesContext";
 import { CategoryPicker } from "@/components/admin/CategoryPicker";
 import { api, errMsg, img, inr } from "@/lib/api";
 
-const field = "h-10 w-full rounded-md border border-[#26407F] bg-[#081438] px-3 text-[14px] text-[#EEF3FC] placeholder:text-[#7486B5] outline-none focus:border-[#2CC4A5]/70";
+const field = "h-10 w-full rounded-md border border-[#26407F] bg-[#081438] px-3 text-[14px] text-[#EEF3FC] placeholder:text-[#7486B5] outline-none focus:border-[#3FA172]/70";
 
 function Node({ n, depth, sel, setSel, open, toggle }) {
   const isOpen = open.has(n.id);
@@ -19,7 +19,7 @@ function Node({ n, depth, sel, setSel, open, toggle }) {
             <ChevronRight className={`h-4 w-4 transition-transform duration-200 ${isOpen ? "rotate-90" : ""}`} />
           </button>
         ) : <span className="w-8" />}
-        <button onClick={() => setSel(n.id)} className={`flex-1 min-w-0 text-left py-2 pr-3 truncate text-[14px] ${on ? "text-[#2CC4A5]" : depth === 0 ? "text-[#EEF3FC]" : "text-[#D3DCF2]"}`} data-testid={`cat-${n.id}`}>
+        <button onClick={() => setSel(n.id)} className={`flex-1 min-w-0 text-left py-2 pr-3 truncate text-[14px] ${on ? "text-[#3FA172]" : depth === 0 ? "text-[#EEF3FC]" : "text-[#D3DCF2]"}`} data-testid={`cat-${n.id}`}>
           {n.name}
           <span className="ml-2 text-[12px] text-[#7486B5] tabular-nums">{n.total || ""}</span>
         </button>
@@ -60,7 +60,7 @@ function ItemsHere({ n, products, reloadProducts, go }) {
   return (
     <div data-testid="cat-items">
       <div className="flex items-center justify-between gap-3">
-        <p className="text-[13px] font-semibold text-[#2CC4A5]">Items in {n.name}</p>
+        <p className="text-[13px] font-semibold text-[#3FA172]">Items in {n.name}</p>
         <button onClick={() => go("inventory", { item: "new", category: n.id })} className="bq-btn !h-9 !px-3.5 !text-[13px] shrink-0" data-testid="cat-add-item"><Plus className="h-4 w-4" /> Add a new item here</button>
       </div>
       {here.length === 0 ? (
@@ -72,7 +72,7 @@ function ItemsHere({ n, products, reloadProducts, go }) {
               <img src={img(p.image_url)} alt="" className="h-9 w-9 rounded object-cover bg-[#142659]" />
               <span className="flex-1 min-w-0 truncate text-[14px]">{p.name}</span>
               <span className="text-[12px] text-[#A3B2D6] tabular-nums">{inr(p.sale_price || p.price)}</span>
-              <button onClick={() => go("inventory", { item: p.id, category: n.id })} className="p-1.5 text-[#A3B2D6] hover:text-[#2CC4A5]" aria-label={`Edit ${p.name}`} data-testid={`cat-edit-item-${p.id}`}><Pencil className="h-4 w-4" /></button>
+              <button onClick={() => go("inventory", { item: p.id, category: n.id })} className="p-1.5 text-[#A3B2D6] hover:text-[#3FA172]" aria-label={`Edit ${p.name}`} data-testid={`cat-edit-item-${p.id}`}><Pencil className="h-4 w-4" /></button>
             </li>
           ))}
         </ul>
@@ -133,7 +133,7 @@ function Detail({ n, done, select, reveal, products, reloadProducts, go }) {
       </form>
 
       <div>
-        <p className="text-[13px] font-semibold text-[#2CC4A5]">Place in the tree</p>
+        <p className="text-[13px] font-semibold text-[#3FA172]">Place in the tree</p>
         <div className="flex gap-2 mt-3">
           <CategoryPicker value={parent} onChange={setParent} empty="Top level" exclude={subtree(n.id)} className={field} aria-label="Sits under" data-testid="cat-parent" />
           <button disabled={busy || parent === (n.parent_id || "")} onClick={() => run(() => api.patch(`/admin/categories/${n.id}`, parent ? { parent_id: parent } : { to_top: true }), parent ? `Moved under ${byId[parent].name}` : "Moved to the top level", () => reveal(parent))} className="bq-ghost !h-10 shrink-0" data-testid="cat-move">Move</button>
@@ -148,7 +148,7 @@ function Detail({ n, done, select, reveal, products, reloadProducts, go }) {
       </div>
 
       <form onSubmit={(e) => { e.preventDefault(); run(() => api.post("/admin/categories", { name: child, parent_id: n.id }), `Added ${child.trim()} under ${n.name}`, () => { setChild(""); reveal(n.id); }); }}>
-        <p className="text-[13px] font-semibold text-[#2CC4A5]">Add a subcategory</p>
+        <p className="text-[13px] font-semibold text-[#3FA172]">Add a subcategory</p>
         <div className="flex gap-2 mt-3">
           <label className="sr-only" htmlFor="cat-child">Subcategory name</label>
           <input id="cat-child" value={child} onChange={(e) => setChild(e.target.value)} placeholder={`Inside ${n.name}`} className={field} data-testid="cat-child" />

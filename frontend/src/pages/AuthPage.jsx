@@ -207,7 +207,7 @@ export default function AuthPage({ initialMode }) {
 
               {sent ? (
                 <div className="mt-11 flex items-center gap-4 rounded-2xl border border-white/10 bg-black/20 p-5 text-[#C9D4EE]" data-testid="reset-sent">
-                  <MailCheck className="h-6 w-6 text-[#2CC4A5] shrink-0" strokeWidth={1.5} />
+                  <MailCheck className="h-6 w-6 text-[#3FA172] shrink-0" strokeWidth={1.5} />
                   <p className="text-sm">Didn't get it? Check spam, or <button type="button" onClick={() => setSent(false)} className="link-gold">try again</button>.</p>
                 </div>
               ) : (
@@ -232,17 +232,17 @@ export default function AuthPage({ initialMode }) {
                   )}
                   {mode === "signup" && (
                     <label className="flex items-center gap-3.5 text-[15px] text-[#C9D4EE] cursor-pointer">
-                      <input type="checkbox" checked={f.agree} onChange={ch("agree")} className="h-5 w-5 rounded-sm accent-[#2CC4A5]" data-testid="auth-agree" />
+                      <input type="checkbox" checked={f.agree} onChange={ch("agree")} className="h-5 w-5 rounded-sm accent-[#3FA172]" data-testid="auth-agree" />
                       <span>I agree to the <Link to="/terms" target="_blank" className="link-gold">Terms of service</Link> and <Link to="/privacy" target="_blank" className="link-gold">Privacy policy</Link>.</span>
                     </label>
                   )}
                   {mode === "login" && (
                     <div className="flex items-center justify-between gap-4 text-[15px]">
                       <label className="flex items-center gap-3 text-[#C9D4EE] cursor-pointer">
-                        <input type="checkbox" checked={f.remember} onChange={ch("remember")} className="h-5 w-5 rounded-sm accent-[#2CC4A5]" data-testid="auth-remember" />
+                        <input type="checkbox" checked={f.remember} onChange={ch("remember")} className="h-5 w-5 rounded-sm accent-[#3FA172]" data-testid="auth-remember" />
                         Remember me
                       </label>
-                      <button type="button" onClick={() => setMode("forgot")} className="text-[#A6ECDD] hover:text-white" data-testid="auth-forgot-link">Forgot password?</button>
+                      <button type="button" onClick={() => setMode("forgot")} className="text-[#A9D8C0] hover:text-white" data-testid="auth-forgot-link">Forgot password?</button>
                     </div>
                   )}
 

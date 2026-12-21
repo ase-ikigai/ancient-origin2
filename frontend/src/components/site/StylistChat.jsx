@@ -17,7 +17,7 @@ function Rich({ text }) {
   const parts = text.replace(/\*\*/g, "").split(/(\[[^\]]+\]\(\/saree\/[^)]+\))/g);
   return parts.map((p, i) => {
     const m = p.match(/^\[([^\]]+)\]\((\/saree\/[^)]+)\)$/);
-    return m ? <Link key={i} to={m[2]} className="text-[#A6ECDD] underline underline-offset-2">{m[1]}</Link> : <span key={i}>{p}</span>;
+    return m ? <Link key={i} to={m[2]} className="text-[#A9D8C0] underline underline-offset-2">{m[1]}</Link> : <span key={i}>{p}</span>;
   });
 }
 
@@ -58,18 +58,18 @@ export function StylistChat() {
   return (
     <>
       {!open && (
-        <button onClick={() => setOpen(true)} className="btn-glow fixed bottom-5 right-5 z-50 inline-flex items-center gap-2 rounded-full border border-[#2CC4A5]/50 bg-[#10204F]/90 backdrop-blur-xl px-5 py-3 text-xs uppercase tracking-[0.2em] text-[#A6ECDD]" data-testid="stylist-open-button">
+        <button onClick={() => setOpen(true)} className="btn-glow fixed bottom-5 right-5 z-50 inline-flex items-center gap-2 rounded-full border border-[#3FA172]/50 bg-[#10204F]/90 backdrop-blur-xl px-5 py-3 text-xs uppercase tracking-[0.2em] text-[#A9D8C0]" data-testid="stylist-open-button">
           <Sparkles className="h-4 w-4" /> Ask our stylist
         </button>
       )}
       {open && (
-        <div className="fixed bottom-4 right-4 left-4 sm:left-auto z-50 sm:w-[380px] h-[70vh] max-h-[560px] flex flex-col rounded-sm border border-[#2CC4A5]/30 bg-[#08133A]/95 backdrop-blur-xl fade-up" data-testid="stylist-panel">
-          <div className="flex items-center justify-between px-5 py-4 border-b border-[#2CC4A5]/15">
+        <div className="fixed bottom-4 right-4 left-4 sm:left-auto z-50 sm:w-[380px] h-[70vh] max-h-[560px] flex flex-col rounded-sm border border-[#3FA172]/30 bg-[#08133A]/95 backdrop-blur-xl fade-up" data-testid="stylist-panel">
+          <div className="flex items-center justify-between px-5 py-4 border-b border-[#3FA172]/15">
             <div>
-              <p className="font-display text-sm tracking-[0.2em] text-[#A6ECDD]">SAREE STYLIST</p>
+              <p className="font-display text-sm tracking-[0.2em] text-[#A9D8C0]">SAREE STYLIST</p>
               <p className="font-serif-it text-[#A3B2D6] text-sm">Tell me the occasion, region or budget.</p>
             </div>
-            <button onClick={() => setOpen(false)} className="text-[#A3B2D6] hover:text-[#A6ECDD]" data-testid="stylist-close-button" aria-label="Close"><X className="h-4 w-4" /></button>
+            <button onClick={() => setOpen(false)} className="text-[#A3B2D6] hover:text-[#A9D8C0]" data-testid="stylist-close-button" aria-label="Close"><X className="h-4 w-4" /></button>
           </div>
           <div className="flex-1 overflow-y-auto scrollbar-thin px-5 py-4 space-y-3" data-testid="stylist-messages">
             {msgs.length === 0 && <p className="font-serif-it text-lg text-[#7486B5]">"A Kanjeevaram for my sister's wedding under ₹60,000?"</p>}
@@ -80,9 +80,9 @@ export function StylistChat() {
             ))}
             <div ref={end} />
           </div>
-          <form onSubmit={send} className="flex gap-2 p-3 border-t border-[#2CC4A5]/15">
-            <input value={input} onChange={(e) => setInput(e.target.value)} maxLength={600} placeholder="Ask about sarees…" className="flex-1 rounded-full bg-[#10204F] border border-[#2CC4A5]/20 px-4 py-2 text-sm outline-none focus:border-[#2CC4A5]/60" data-testid="stylist-input" />
-            <button disabled={busy} className="rounded-full bg-[#2CC4A5] p-2.5 text-[#08133A] disabled:opacity-40" data-testid="stylist-send-button" aria-label="Send"><Send className="h-4 w-4" /></button>
+          <form onSubmit={send} className="flex gap-2 p-3 border-t border-[#3FA172]/15">
+            <input value={input} onChange={(e) => setInput(e.target.value)} maxLength={600} placeholder="Ask about sarees…" className="flex-1 rounded-full bg-[#10204F] border border-[#3FA172]/20 px-4 py-2 text-sm outline-none focus:border-[#3FA172]/60" data-testid="stylist-input" />
+            <button disabled={busy} className="rounded-full bg-[#006A4E] p-2.5 text-[#08133A] disabled:opacity-40" data-testid="stylist-send-button" aria-label="Send"><Send className="h-4 w-4" /></button>
           </form>
         </div>
       )}

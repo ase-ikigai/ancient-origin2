@@ -66,7 +66,7 @@ export function CategoryBar() {
                   aria-expanded={on}
                   aria-controls="category-panel"
                   aria-current={here === r.id ? "true" : undefined}
-                  className={`h-9 px-4 rounded-full text-[14px] whitespace-nowrap transition-colors ${on ? "bg-[#2B4FD8] text-white" : here === r.id ? "text-[#2CC4A5]" : "text-[#D3DCF2] hover:text-white"}`}
+                  className={`h-9 px-4 rounded-full text-[14px] whitespace-nowrap transition-colors ${on ? "bg-[#2B4FD8] text-white" : here === r.id ? "text-[#3FA172]" : "text-[#D3DCF2] hover:text-white"}`}
                   data-testid={`bar-cat-${r.id}`}
                 >
                   {r.name}
@@ -91,7 +91,7 @@ export function CategoryBar() {
             data-testid="category-panel"
           >
             <div className="mx-auto max-w-[1240px] px-5 sm:px-8 py-7 max-h-[min(62vh,560px)] overflow-y-auto scrollbar-thin">
-              <Link to={shelf(node.id)} className="font-display text-[24px] text-[#EEF3FC] hover:text-[#2CC4A5]" data-testid="panel-all">
+              <Link to={shelf(node.id)} className="font-display text-[24px] text-[#EEF3FC] hover:text-[#3FA172]" data-testid="panel-all">
                 Everything in {node.name}
               </Link>
               {node.children.length > 0 && (
@@ -99,16 +99,16 @@ export function CategoryBar() {
                   {node.children.map((k) =>
                     k.children.length ? (
                       <li key={k.id} className="mb-4">
-                        <Link to={shelf(k.id)} className="block py-1 font-display text-[19px] text-[#EEF3FC] hover:text-[#2CC4A5] break-after-avoid" data-testid={`panel-cat-${k.id}`}>{k.name}</Link>
+                        <Link to={shelf(k.id)} className="block py-1 font-display text-[19px] text-[#EEF3FC] hover:text-[#3FA172] break-after-avoid" data-testid={`panel-cat-${k.id}`}>{k.name}</Link>
                         <ul>
                           {k.children.map((g) => (
-                            <li key={g.id}><Link to={shelf(g.id)} className="block py-1 text-[14px] text-[#A3B2D6] hover:text-[#2CC4A5]" data-testid={`panel-cat-${g.id}`}>{g.name}</Link></li>
+                            <li key={g.id}><Link to={shelf(g.id)} className="block py-1 text-[14px] text-[#A3B2D6] hover:text-[#3FA172]" data-testid={`panel-cat-${g.id}`}>{g.name}</Link></li>
                           ))}
                         </ul>
                       </li>
                     ) : (
                       <li key={k.id} className="break-inside-avoid">
-                        <Link to={shelf(k.id)} className="block py-1.5 text-[15px] text-[#C9D4EE] hover:text-[#2CC4A5]" data-testid={`panel-cat-${k.id}`}>{k.name}</Link>
+                        <Link to={shelf(k.id)} className="block py-1.5 text-[15px] text-[#C9D4EE] hover:text-[#3FA172]" data-testid={`panel-cat-${k.id}`}>{k.name}</Link>
                       </li>
                     ),
                   )}

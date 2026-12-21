@@ -25,7 +25,7 @@ function Count({ n, bump = 0 }) {
       initial={still ? false : { scale: 1.6 }}
       animate={{ scale: 1 }}
       transition={{ type: "spring", stiffness: 500, damping: 14 }}
-      className="absolute -top-1.5 -right-2 h-4 min-w-4 px-1 rounded-full bg-[#2CC4A5] text-[10px] font-semibold text-[#051230] grid place-items-center"
+      className="absolute -top-1.5 -right-2 h-4 min-w-4 px-1 rounded-full bg-[#006A4E] text-[10px] font-semibold text-white grid place-items-center"
     >
       {n}
     </motion.span>
@@ -60,9 +60,9 @@ export function BoutiqueHeader() {
           {LINKS.map((l) => {
             const on = l.match(loc);
             return (
-              <Link key={l.label} to={l.to} className={`relative py-2 text-[14px] transition-colors ${on ? "text-[#2CC4A5]" : "text-[#D3DCF2] hover:text-white"}`} data-testid={l.label === "Home" ? "nav-store" : undefined}>
+              <Link key={l.label} to={l.to} className={`relative py-2 text-[14px] transition-colors ${on ? "text-[#3FA172]" : "text-[#D3DCF2] hover:text-white"}`} data-testid={l.label === "Home" ? "nav-store" : undefined}>
                 {l.label}
-                {on && <motion.span layoutId="nav-underline" className="absolute left-0 right-0 -bottom-0.5 h-px bg-[#2CC4A5]" />}
+                {on && <motion.span layoutId="nav-underline" className="absolute left-0 right-0 -bottom-0.5 h-px bg-[#006A4E]" />}
               </Link>
             );
           })}
@@ -71,8 +71,8 @@ export function BoutiqueHeader() {
         <div className="ml-auto md:ml-0 flex items-center gap-0.5 sm:gap-1.5">
           {staff && (
             <span className="hidden lg:flex items-center gap-4 mr-3 text-[13px] text-[#A3B2D6]">
-              {user.role === "admin" && <Link to="/admin" className="hover:text-[#2CC4A5]" data-testid="nav-admin-button">Admin</Link>}
-              <Link to="/manufacturer" className="hover:text-[#2CC4A5]" data-testid="nav-manufacturer-button">Manufacturer</Link>
+              {user.role === "admin" && <Link to="/admin" className="hover:text-[#3FA172]" data-testid="nav-admin-button">Admin</Link>}
+              <Link to="/manufacturer" className="hover:text-[#3FA172]" data-testid="nav-manufacturer-button">Manufacturer</Link>
             </span>
           )}
           <NavLink to="/search" className={icon} aria-label="Search the collection" data-testid="nav-search"><Search className="h-[19px] w-[19px]" strokeWidth={1.5} /></NavLink>

@@ -311,7 +311,9 @@ describe("shop header and side menu", () => {
     const user = userEvent.setup();
     renderAt(<Store />, { route: "/store" });
     await user.click(screen.getByTestId("nav-menu"));
-    await user.click(await screen.findByTestId("menu-tab-states"));
+    // The categories tab points to the states too, beside Everything and New arrivals
+    await user.click(await screen.findByTestId("menu-by-state"));
+    expect(screen.getByTestId("menu-tab-states")).toHaveAttribute("aria-selected", "true");
     const list = await screen.findByTestId("menu-states");
     expect(within(list).getAllByRole("link").map((a) => a.textContent)).toEqual(["Rajasthan5", "Tamil Nadu1"]);
     await user.click(screen.getByTestId("menu-state-tamil-nadu"));

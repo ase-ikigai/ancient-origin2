@@ -8,8 +8,8 @@
     --ao-bg: #08133A;
     --ao-card: #10204F;
     --ao-card-hover: #142659;
-    --ao-gold: #2CC4A5;
-    --ao-gold-soft: #A6ECDD;
+    --ao-gold: #3FA172;
+    --ao-gold-soft: #A9D8C0;
     --ao-crimson: #2B4FD8;
     --ao-ember: #1E90FF;
     --ao-ivory: #EEF3FC;
@@ -19,10 +19,10 @@
     --ao-input: #081438;
 }
 
-/* Royal blue and dark green, the two colours of a peacock's neck. Blue holds the top left, green
+/* Royal blue and bottle green. Blue holds the top left, green
    the bottom right, and they meet through a teal middle with no line between them. Pages are
-   see-through, so the backdrop (the blend, two drifting glows and the falling feathers, see
-   Backdrop.jsx) sits behind everything. */
+   see-through, so the backdrop (the blend and two drifting glows, see Backdrop.jsx) sits behind
+   everything. */
 body {
     margin: 0;
     background: #0B2A52;
@@ -39,8 +39,8 @@ body {
     pointer-events: none;
     background:
         radial-gradient(70vw 60vh at 8% 4%, rgba(48, 92, 230, 0.42), transparent 70%),
-        radial-gradient(70vw 65vh at 96% 96%, rgba(14, 110, 62, 0.5), transparent 70%),
-        linear-gradient(135deg, #10288A 0%, #0D2672 22%, #0B2D5A 42%, #0A3848 58%, #0A3D33 76%, #073222 100%);
+        radial-gradient(70vw 65vh at 96% 96%, rgba(0, 106, 78, 0.5), transparent 70%),
+        linear-gradient(135deg, #10288A 0%, #0D2672 22%, #0B2D5A 42%, #063A4A 58%, #00402F 76%, #003527 100%);
 }
 /* Two wide glows, one royal blue and one green, drift slowly across each other so the blend
    never sits still and never shows a seam. */
@@ -63,7 +63,7 @@ body {
 .ao-backdrop::after {
     right: -30vmax;
     bottom: -40vmax;
-    background: radial-gradient(circle, rgba(20, 128, 74, 0.34), transparent 65%);
+    background: radial-gradient(circle, rgba(0, 106, 78, 0.36), transparent 65%);
     animation: glow-drift 46s ease-in-out -12s infinite alternate-reverse;
 }
 @keyframes glow-drift {
@@ -74,43 +74,9 @@ body {
     .ao-backdrop::before, .ao-backdrop::after { animation: none; }
 }
 
-/* Surfaces that sit on the blend wear it too: a bar runs blue to green across, a panel or drawer
-   runs blue to green downwards. */
+/* Surfaces that sit on the blend wear it too: a bar runs blue to green across. */
 .ao-sheen {
-    background: linear-gradient(90deg, rgba(16, 40, 138, 0.9) 0%, rgba(11, 45, 90, 0.9) 45%, rgba(10, 56, 72, 0.9) 70%, rgba(7, 50, 34, 0.9) 100%);
-}
-.ao-surface {
-    background: linear-gradient(165deg, #10288A 0%, #0C2866 35%, #0A3648 65%, #08321F 100%);
-}
-
-/* A feather falls straight down at its own pace; inside it, the feather sways and turns like
-   something light caught in still air. --x, --dur, --delay, --sway and --size come from Backdrop.jsx. */
-@keyframes feather-fall {
-    from { transform: translate3d(0, -18vh, 0); }
-    to { transform: translate3d(var(--drift, 0px), 112vh, 0); }
-}
-@keyframes feather-sway {
-    0% { transform: translateX(calc(var(--sway) * -1)) rotate(-22deg); }
-    50% { transform: translateX(var(--sway)) rotate(18deg); }
-    100% { transform: translateX(calc(var(--sway) * -1)) rotate(-22deg); }
-}
-.ao-feather {
-    position: absolute;
-    top: 0;
-    left: var(--x);
-    width: var(--size);
-    animation: feather-fall var(--dur) linear var(--delay) infinite;
-    will-change: transform;
-}
-.ao-feather > svg {
-    display: block;
-    width: 100%;
-    height: auto;
-    transform-origin: 50% 8%;
-    animation: feather-sway calc(var(--dur) / 3.2) ease-in-out var(--delay) infinite;
-}
-@media (prefers-reduced-motion: reduce) {
-    .ao-feather { display: none; }
+    background: linear-gradient(90deg, rgba(16, 40, 138, 0.9) 0%, rgba(11, 45, 90, 0.9) 45%, rgba(6, 58, 74, 0.9) 70%, rgba(0, 64, 47, 0.9) 100%);
 }
 
 /* ---------- photographs that belong to the page ----------
@@ -149,11 +115,11 @@ body {
     position: absolute;
     inset: 0;
     pointer-events: none;
-    background: linear-gradient(160deg, rgba(48, 92, 230, 0.3), rgba(44, 196, 165, 0.16) 50%, rgba(14, 110, 62, 0.3));
+    background: linear-gradient(160deg, rgba(48, 92, 230, 0.3), rgba(63, 161, 114, 0.16) 50%, rgba(0, 106, 78, 0.3));
     mix-blend-mode: soft-light;
 }
 
-::selection { background: rgba(44, 196, 165, 0.35); color: #fff; }
+::selection { background: rgba(63, 161, 114, 0.35); color: #fff; }
 
 .font-display { font-family: 'Cormorant Garamond', serif; font-weight: 500; letter-spacing: -0.005em; }
 .font-serif-it { font-family: 'Cormorant Garamond', serif; font-style: italic; }
@@ -171,7 +137,7 @@ body {
 
 .zari-divider {
     height: 1px;
-    background: linear-gradient(90deg, transparent, rgba(44, 196, 165, 0.6), transparent);
+    background: linear-gradient(90deg, transparent, rgba(63, 161, 114, 0.6), transparent);
     position: relative;
 }
 .zari-divider::after {
@@ -187,14 +153,14 @@ body {
 }
 
 .gold-text {
-    background: linear-gradient(180deg, #A6ECDD 0%, #2CC4A5 55%, #148A78 100%);
+    background: linear-gradient(180deg, #A9D8C0 0%, #3FA172 55%, #006A4E 100%);
     -webkit-background-clip: text;
     background-clip: text;
     color: transparent;
 }
 
 .btn-glow { transition: box-shadow 0.4s ease, background-color 0.3s ease, color 0.3s ease, transform 0.2s ease; }
-.btn-glow:hover { box-shadow: 0 0 28px -4px rgba(44, 196, 165, 0.55); }
+.btn-glow:hover { box-shadow: 0 0 28px -4px rgba(63, 161, 114, 0.55); }
 
 @keyframes ember-rise {
     0% { transform: translate3d(0, 0, 0) scale(1); opacity: 0; }
@@ -205,7 +171,7 @@ body {
     position: absolute;
     bottom: -10px;
     border-radius: 9999px;
-    background: radial-gradient(circle, #A6ECDD 0%, #1E90FF 60%, transparent 70%);
+    background: radial-gradient(circle, #A9D8C0 0%, #1E90FF 60%, transparent 70%);
     animation: ember-rise linear infinite;
     filter: blur(0.5px);
 }
@@ -230,7 +196,7 @@ body {
     right: 0;
     top: -22px;
     height: 1px;
-    background: linear-gradient(90deg, transparent, rgba(44, 196, 165, 0.28) 25%, rgba(44, 196, 165, 0.28) 75%, transparent);
+    background: linear-gradient(90deg, transparent, rgba(63, 161, 114, 0.28) 25%, rgba(63, 161, 114, 0.28) 75%, transparent);
 }
 
 .field {
@@ -247,7 +213,7 @@ body {
 }
 textarea.field { height: auto; min-height: 112px; padding: 16px 20px; }
 .field::placeholder { color: #7486B5; }
-.field:focus { border-color: rgba(44, 196, 165, 0.7); background: #0B1A45; }
+.field:focus { border-color: rgba(63, 161, 114, 0.7); background: #0B1A45; }
 .btn-primary {
     display: inline-flex;
     align-items: center;
@@ -256,13 +222,13 @@ textarea.field { height: auto; min-height: 112px; padding: 16px 20px; }
     height: 56px;
     padding: 0 26px;
     border-radius: 9999px;
-    background: var(--ao-gold);
-    color: #051230;
+    background: #006A4E;
+    color: #fff;
     font-weight: 600;
     font-size: 17px;
     transition: background-color 0.25s ease, transform 0.15s ease;
 }
-.btn-primary:hover { background: #6EDCC6; }
+.btn-primary:hover { background: #0A7D5C; }
 .btn-primary:active { transform: translateY(1px); }
 .btn-primary:disabled { opacity: 0.5; pointer-events: none; }
 .btn-outline {
@@ -279,14 +245,14 @@ textarea.field { height: auto; min-height: 112px; padding: 16px 20px; }
     font-size: 16px;
     transition: border-color 0.25s ease, background-color 0.25s ease;
 }
-.btn-outline:hover { border-color: rgba(44, 196, 165, 0.6); background: rgba(44, 196, 165, 0.05); }
+.btn-outline:hover { border-color: rgba(63, 161, 114, 0.6); background: rgba(63, 161, 114, 0.05); }
 .link-gold { color: #6FB8FF; text-decoration: underline; text-underline-offset: 4px; text-decoration-thickness: 1px; }
 .link-gold:hover { color: #fff; }
 .diamond-rule { display: flex; align-items: center; justify-content: center; gap: 14px; color: var(--ao-gold); }
-.diamond-rule::before, .diamond-rule::after { content: ""; width: 64px; height: 1px; background: rgba(44, 196, 165, 0.35); }
+.diamond-rule::before, .diamond-rule::after { content: ""; width: 64px; height: 1px; background: rgba(63, 161, 114, 0.35); }
 
 .scrollbar-thin::-webkit-scrollbar { width: 6px; height: 6px; }
-.scrollbar-thin::-webkit-scrollbar-thumb { background: rgba(44, 196, 165, 0.25); border-radius: 9999px; }
+.scrollbar-thin::-webkit-scrollbar-thumb { background: rgba(63, 161, 114, 0.25); border-radius: 9999px; }
 
 @layer base {
     :root {
@@ -296,8 +262,8 @@ textarea.field { height: auto; min-height: 112px; padding: 16px 20px; }
         --card-foreground: 220 70% 96%;
         --popover: 224 66% 19%;
         --popover-foreground: 220 70% 96%;
-        --primary: 168 63% 47%;
-        --primary-foreground: 224 81% 10%;
+        --primary: 164 100% 21%;
+        --primary-foreground: 0 0% 100%;
         --secondary: 224 63% 22%;
         --secondary-foreground: 220 70% 96%;
         --muted: 224 63% 22%;
@@ -340,7 +306,7 @@ textarea.field { height: auto; min-height: 112px; padding: 16px 20px; }
 }
 
 /* ---------- boutique (store, product, bag, search, wishlist) ----------
-   The shop pages are see-through: the royal night and the falling feathers behind them are the
+   The shop pages are see-through: the blue-and-green blend behind them is the
    page colour, and photographs blend into it (see .ao-blend). */
 .boutique {
     --bq-wall: #0B2A52;
@@ -348,7 +314,7 @@ textarea.field { height: auto; min-height: 112px; padding: 16px 20px; }
     --bq-line: #26407F;
     --bq-cream: #EEF3FC;
     --bq-muted: #A3B2D6;
-    --bq-gold: #2CC4A5;
+    --bq-gold: #3FA172;
     --bq-dodger: #1E90FF;
     background: transparent;
     color: var(--bq-cream);
@@ -362,13 +328,13 @@ textarea.field { height: auto; min-height: 112px; padding: 16px 20px; }
     height: 48px;
     padding: 0 24px;
     border-radius: 6px;
-    background: var(--bq-gold);
-    color: #051230;
+    background: #006A4E;
+    color: #fff;
     font-weight: 600;
     font-size: 15px;
     transition: background-color 0.2s ease, transform 0.12s ease;
 }
-.boutique .bq-btn:hover { background: #6EDCC6; }
+.boutique .bq-btn:hover { background: #0A7D5C; }
 .boutique .bq-btn:active { transform: translateY(1px); }
 .boutique .bq-btn:disabled { opacity: 0.45; pointer-events: none; }
 .boutique .bq-ghost {
@@ -384,7 +350,7 @@ textarea.field { height: auto; min-height: 112px; padding: 16px 20px; }
     font-size: 15px;
     transition: border-color 0.2s ease, background-color 0.2s ease;
 }
-.boutique .bq-ghost:hover { border-color: rgba(44, 196, 165, 0.55); background: rgba(44, 196, 165, 0.05); }
+.boutique .bq-ghost:hover { border-color: rgba(63, 161, 114, 0.55); background: rgba(63, 161, 114, 0.05); }
 .boutique :focus-visible { outline: 2px solid var(--bq-dodger); outline-offset: 3px; border-radius: 4px; }
 .bq-place { font-size: 12px; color: var(--bq-muted); letter-spacing: 0.01em; }
 
@@ -406,4 +372,11 @@ textarea.field { height: auto; min-height: 112px; padding: 16px 20px; }
     .grain::after { display: none; }
     .admin-grid { display: block !important; }
     .boutique { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+}
+
+/* A panel or drawer runs blue to green downwards. It comes after .boutique, whose see-through
+   background would otherwise let the page show through the menu. */
+.ao-surface,
+.boutique.ao-surface {
+    background: linear-gradient(165deg, #10288A 0%, #0C2866 35%, #073848 65%, #00402F 100%);
 }

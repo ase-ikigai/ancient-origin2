@@ -39,7 +39,7 @@ export function CartDrawer() {
                         <p className="font-display text-[20px] leading-tight truncate">{i.name}</p>
                         <button onClick={() => setQty(i.id, 0)} className="text-[#A3B2D6] hover:text-[#EEF3FC]" aria-label={`Remove ${i.name}`} data-testid={`cart-remove-${i.id}`}><X className="h-4 w-4" /></button>
                       </div>
-                      <p className="text-[13px] text-[#2CC4A5]">{inr(i.price)}</p>
+                      <p className="text-[13px] text-[#3FA172]">{inr(i.price)}</p>
                       <div className="mt-2" data-testid={`cart-qty-${i.id}`}><QtyStepper small qty={i.qty} setQty={(q) => setQty(i.id, q)} /></div>
                     </div>
                   </div>
@@ -52,7 +52,7 @@ export function CartDrawer() {
           <div className="pt-5 space-y-3">
             <div className="flex justify-between items-baseline">
               <span className="text-[15px]">Subtotal</span>
-              <span className="text-[20px] font-semibold text-[#2CC4A5] tabular-nums" data-testid="cart-subtotal">{inr(total)}</span>
+              <span className="text-[20px] font-semibold text-[#3FA172] tabular-nums" data-testid="cart-subtotal">{inr(total)}</span>
             </div>
             <button onClick={() => go("/checkout")} className="bq-btn w-full" data-testid="cart-checkout-button">Continue to delivery</button>
               {!user && <p className="text-[12px] text-[#A3B2D6] text-center" data-testid="checkout-login-note">You'll log in or create an account next. Your bag is kept.</p>}

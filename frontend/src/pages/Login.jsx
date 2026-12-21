@@ -118,7 +118,7 @@ function LoginForm() {
         <p className="max-w-[44ch] text-[17px] text-[#B5C2E2] leading-[1.8] mt-6">For The Ancient Origins team and our weaving partners.</p>
         <div className="grid grid-cols-2 mt-11 border-b border-[#26407F]">
           {["admin", "manufacturer"].map((r) => (
-            <button type="button" key={r} onClick={() => setRole(r)} className={`pb-3.5 text-[15px] -mb-px border-b-2 transition-colors ${role === r ? "border-[#2CC4A5] text-[#EEF3FC]" : "border-transparent text-[#A3B2D6] hover:text-[#EEF3FC]"}`} data-testid={`login-role-${r}`}>
+            <button type="button" key={r} onClick={() => setRole(r)} className={`pb-3.5 text-[15px] -mb-px border-b-2 transition-colors ${role === r ? "border-[#3FA172] text-[#EEF3FC]" : "border-transparent text-[#A3B2D6] hover:text-[#EEF3FC]"}`} data-testid={`login-role-${r}`}>
               {r === "admin" ? "Admin" : "Manufacturer"}
             </button>
           ))}

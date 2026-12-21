@@ -66,10 +66,10 @@ function StillLifeHero({ onShop }) {
       </div>
 
       <div className="order-1 relative z-10 w-full mx-auto max-w-[1240px] md:h-full px-5 sm:px-8 pt-10 pb-6 md:py-0 flex flex-col justify-center items-center text-center md:items-start md:text-left">
-        <motion.p {...line(0.5)} className="font-serif-it text-lg text-[#2CC4A5]">Handcrafted in India</motion.p>
+        <motion.p {...line(0.5)} className="font-serif-it text-lg text-[#3FA172]">Handcrafted in India</motion.p>
         <motion.h1 {...line(0.7)} className="font-display text-[clamp(2.6rem,5.6vw,4.6rem)] leading-[1.02] tracking-[-0.01em] text-[#EEF3FC] mt-3" data-testid="hero-title">
           Wear a story,
-          <span className="block font-serif-it text-[#2CC4A5]">carry a legacy.</span>
+          <span className="block font-serif-it text-[#3FA172]">carry a legacy.</span>
         </motion.h1>
         <motion.p {...line(0.9)} className="hidden sm:block text-[16px] leading-[1.75] text-[#C9D4EE] mt-5 max-w-[38ch]">
           Sarees, jewellery and pieces for the home, straight from the towns that made them famous.
@@ -99,17 +99,17 @@ function Categories({ active, onPick, covers }) {
           const src = cover(c.id);
           return (
             <button key={c.id} onClick={() => onPick(on ? "" : c.id)} aria-pressed={on} className="group text-center" data-testid={`category-${c.id}`}>
-              <span className={`relative block rounded-t-full p-1 border transition-colors duration-300 ${on ? "border-[#2CC4A5]" : "border-[#3A5AA8] group-hover:border-[#5B82E0]"}`}>
+              <span className={`relative block rounded-t-full p-1 border transition-colors duration-300 ${on ? "border-[#3FA172]" : "border-[#3A5AA8] group-hover:border-[#5B82E0]"}`}>
                 <span className="block overflow-hidden rounded-t-full bg-[#142659] aspect-[5/6]">
-                  {src ? <img src={src} alt="" loading="lazy" className="h-full w-full object-cover transition-transform duration-700 ease-out group-hover:scale-[1.06]" /> : <span className="h-full w-full grid place-items-center font-display text-4xl text-[#2CC4A5]/70">{c.name[0]}</span>}
+                  {src ? <img src={src} alt="" loading="lazy" className="h-full w-full object-cover transition-transform duration-700 ease-out group-hover:scale-[1.06]" /> : <span className="h-full w-full grid place-items-center font-display text-4xl text-[#3FA172]/70">{c.name[0]}</span>}
                 </span>
                 {on && (
-                  <motion.span initial={{ scale: 0 }} animate={{ scale: 1 }} className="absolute top-2 right-2 h-6 w-6 rounded-full bg-[#2CC4A5] text-[#051230] grid place-items-center">
+                  <motion.span initial={{ scale: 0 }} animate={{ scale: 1 }} className="absolute top-2 right-2 h-6 w-6 rounded-full bg-[#006A4E] text-white grid place-items-center">
                     <Check className="h-3.5 w-3.5" strokeWidth={2.4} />
                   </motion.span>
                 )}
               </span>
-              <span className={`block mt-2.5 font-display text-[16px] sm:text-[19px] leading-tight transition-colors ${on ? "text-[#2CC4A5]" : "text-[#EEF3FC]"}`}>{c.name}</span>
+              <span className={`block mt-2.5 font-display text-[16px] sm:text-[19px] leading-tight transition-colors ${on ? "text-[#3FA172]" : "text-[#EEF3FC]"}`}>{c.name}</span>
             </button>
           );
         })}
@@ -130,17 +130,17 @@ function Shelf({ id, set }) {
         {trail.map((n, i) => (
           <span key={n.id} className="inline-flex items-center gap-1.5">
             {i > 0 && <span aria-hidden>›</span>}
-            {i < trail.length - 1 ? <button onClick={() => set("category", n.id)} className="hover:text-[#EEF3FC]">{n.name}</button> : <span className="text-[#2CC4A5]">{n.name}</span>}
+            {i < trail.length - 1 ? <button onClick={() => set("category", n.id)} className="hover:text-[#EEF3FC]">{n.name}</button> : <span className="text-[#3FA172]">{n.name}</span>}
           </span>
         ))}
-        <button onClick={() => set("category", "")} className="ml-2 inline-flex items-center gap-1 rounded-full border border-[#2CC4A5]/60 pl-2.5 pr-1.5 py-0.5 text-[12px] text-[#2CC4A5] hover:bg-[#2CC4A5]/10" data-testid="category-clear">
+        <button onClick={() => set("category", "")} className="ml-2 inline-flex items-center gap-1 rounded-full border border-[#3FA172]/60 pl-2.5 pr-1.5 py-0.5 text-[12px] text-[#3FA172] hover:bg-[#006A4E]/10" data-testid="category-clear">
           Clear <X className="h-3 w-3" aria-hidden />
         </button>
       </nav>
       {kids.length > 0 && (
         <div className="mt-3 flex flex-wrap gap-2">
           {kids.map((k) => (
-            <button key={k.id} onClick={() => set("category", k.id)} className="rounded-full border border-[#26407F] px-3.5 py-1.5 text-[13px] text-[#D3DCF2] hover:border-[#2CC4A5]/60 hover:text-[#EEF3FC]" data-testid={`subcategory-${k.id}`}>
+            <button key={k.id} onClick={() => set("category", k.id)} className="rounded-full border border-[#26407F] px-3.5 py-1.5 text-[13px] text-[#D3DCF2] hover:border-[#3FA172]/60 hover:text-[#EEF3FC]" data-testid={`subcategory-${k.id}`}>
               {k.name} <span className="text-[#7486B5] tabular-nums">{k.total}</span>
             </button>
           ))}
@@ -150,7 +150,7 @@ function Shelf({ id, set }) {
   );
 }
 
-const trigger = "h-10 rounded-md bg-transparent border-[#26407F] text-[14px] text-[#EEF3FC] focus:ring-[#2CC4A5]/50";
+const trigger = "h-10 rounded-md bg-transparent border-[#26407F] text-[14px] text-[#EEF3FC] focus:ring-[#3FA172]/50";
 
 export default function Store() {
   const [sp, setSp] = useSearchParams();
@@ -221,8 +221,8 @@ export default function Store() {
             {category && <Shelf id={category} set={set} />}
             {state && (
               <p className="mt-3 flex flex-wrap items-center gap-2 text-[13px] text-[#A3B2D6]" data-testid="state-shelf">
-                From <span className="text-[#2CC4A5]">{state}</span>
-                <button onClick={() => set("state", "")} className="ml-1 inline-flex items-center gap-1 rounded-full border border-[#2CC4A5]/60 pl-2.5 pr-1.5 py-0.5 text-[12px] text-[#2CC4A5] hover:bg-[#2CC4A5]/10" data-testid="state-clear">
+                From <span className="text-[#3FA172]">{state}</span>
+                <button onClick={() => set("state", "")} className="ml-1 inline-flex items-center gap-1 rounded-full border border-[#3FA172]/60 pl-2.5 pr-1.5 py-0.5 text-[12px] text-[#3FA172] hover:bg-[#006A4E]/10" data-testid="state-clear">
                   Clear <X className="h-3 w-3" aria-hidden />
                 </button>
               </p>
@@ -257,7 +257,7 @@ export default function Store() {
 
         <div className="mt-9">
           {failed && (
-            <p className="text-[#A3B2D6]" data-testid="store-error">The collection couldn't be loaded. <button onClick={() => setAttempt((n) => n + 1)} className="text-[#2CC4A5] underline underline-offset-4">Try again</button></p>
+            <p className="text-[#A3B2D6]" data-testid="store-error">The collection couldn't be loaded. <button onClick={() => setAttempt((n) => n + 1)} className="text-[#3FA172] underline underline-offset-4">Try again</button></p>
           )}
           {items?.length === 0 && (
             <div className="py-16 text-center" data-testid="store-empty">

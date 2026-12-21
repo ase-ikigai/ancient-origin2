@@ -32,31 +32,31 @@ export function Header() {
         </div>
 
         <div className="flex items-center gap-4 sm:gap-6">
-          <Link to="/store" className="hidden lg:inline-flex items-center gap-2 text-[15px] text-[#A6ECDD] hover:text-white transition-colors" data-testid="nav-explore">
+          <Link to="/store" className="hidden lg:inline-flex items-center gap-2 text-[15px] text-[#A9D8C0] hover:text-white transition-colors" data-testid="nav-explore">
             Explore the collection <ArrowUpRight className="h-4 w-4" />
           </Link>
           <Link to="/store" className="md:hidden text-sm text-[#C9D4EE]" data-testid="nav-store-mobile">Sarees</Link>
           {staff ? (
             <span className="hidden sm:flex items-center gap-4 text-sm text-[#A3B2D6]">
-              <Link to={adminTo} className="hover:text-[#A6ECDD]" data-testid="nav-admin-button">Admin</Link>
-              <Link to={mfrTo} className="hover:text-[#A6ECDD]" data-testid="nav-manufacturer-button">Manufacturer</Link>
+              <Link to={adminTo} className="hover:text-[#A9D8C0]" data-testid="nav-admin-button">Admin</Link>
+              <Link to={mfrTo} className="hover:text-[#A9D8C0]" data-testid="nav-manufacturer-button">Manufacturer</Link>
             </span>
           ) : (
-            <Link to="/login" className="text-sm text-[#A3B2D6] hover:text-[#A6ECDD]" data-testid="nav-portal">Portal</Link>
+            <Link to="/login" className="text-sm text-[#A3B2D6] hover:text-[#A9D8C0]" data-testid="nav-portal">Portal</Link>
           )}
           {user?.role === "customer" ? (
-            <button onClick={signOut} className="text-[#A6ECDD] hover:text-white" title={`Signed in as ${user.name}. Sign out`} aria-label="Sign out" data-testid="nav-signout">
+            <button onClick={signOut} className="text-[#A9D8C0] hover:text-white" title={`Signed in as ${user.name}. Sign out`} aria-label="Sign out" data-testid="nav-signout">
               <LogOut className="h-5 w-5" strokeWidth={1.4} />
             </button>
           ) : !user && (
-            <Link to="/account?mode=login" className="text-[#A6ECDD] hover:text-white" aria-label="Log in or create an account" data-testid="nav-signin">
+            <Link to="/account?mode=login" className="text-[#A9D8C0] hover:text-white" aria-label="Log in or create an account" data-testid="nav-signin">
               <UserRound className="h-5 w-5" strokeWidth={1.4} />
             </Link>
           )}
-          <button onClick={() => setOpen(true)} className="relative text-[#A6ECDD] hover:text-white" data-testid="cart-drawer-toggle" aria-label="Open cart">
+          <button onClick={() => setOpen(true)} className="relative text-[#A9D8C0] hover:text-white" data-testid="cart-drawer-toggle" aria-label="Open cart">
             <ShoppingBag className="h-5 w-5" strokeWidth={1.4} />
             {count > 0 && (
-              <span className="absolute -top-2 -right-2.5 h-4 min-w-4 px-1 rounded-full bg-[#2CC4A5] text-[10px] font-semibold text-[#051230] grid place-items-center" data-testid="cart-count">
+              <span className="absolute -top-2 -right-2.5 h-4 min-w-4 px-1 rounded-full bg-[#006A4E] text-[10px] font-semibold text-white grid place-items-center" data-testid="cart-count">
                 {count}
               </span>
             )}

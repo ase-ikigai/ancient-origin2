@@ -25,7 +25,7 @@ const dateOnly = (s) => new Date(s).toLocaleDateString("en-IN", { day: "numeric"
 
 function StatusText({ o }) {
   const urgent = nextStep(o).urgent;
-  return <span className={urgent ? "text-[#2CC4A5]" : o.status === "Cancelled" ? "text-[#F59AAE]" : "text-[#D3DCF2]"}>{o.status}</span>;
+  return <span className={urgent ? "text-[#3FA172]" : o.status === "Cancelled" ? "text-[#F59AAE]" : "text-[#D3DCF2]"}>{o.status}</span>;
 }
 
 export function OrderQueue({ orders, open }) {
@@ -42,7 +42,7 @@ export function OrderQueue({ orders, open }) {
         {FILTERS.map((f) => (
           <button key={f.k} role="tab" aria-selected={filter === f.k} onClick={() => setFilter(f.k)} className={`relative shrink-0 px-3 pb-3 pt-1 text-[14px] ${filter === f.k ? "text-[#EEF3FC]" : "text-[#A3B2D6] hover:text-[#EEF3FC]"}`} data-testid={`orders-filter-${f.k}`}>
             {f.l} <span className="text-[12px] text-[#7486B5] tabular-nums">{counts[f.k]}</span>
-            {filter === f.k && <motion.span layoutId="orders-filter" className="absolute inset-x-0 -bottom-px h-0.5 bg-[#2CC4A5]" />}
+            {filter === f.k && <motion.span layoutId="orders-filter" className="absolute inset-x-0 -bottom-px h-0.5 bg-[#006A4E]" />}
           </button>
         ))}
       </div>
@@ -55,7 +55,7 @@ export function OrderQueue({ orders, open }) {
         <>
           <table className="hidden md:table w-full mt-2 text-[14px]">
             <thead>
-              <tr className="text-left text-[12px] text-[#2CC4A5] bg-[#142659]">
+              <tr className="text-left text-[12px] text-[#3FA172] bg-[#142659]">
                 {["Order", "Placed", "Customer", "Maker", "Status", "Subtotal", ""].map((h, i) => <th key={i} className={`font-semibold px-4 py-3 ${h === "Subtotal" ? "text-right" : ""}`}>{h}</th>)}
               </tr>
             </thead>
@@ -64,7 +64,7 @@ export function OrderQueue({ orders, open }) {
                 const step = nextStep(o);
                 return (
                   <tr key={o.id} onClick={() => open(o)} className="border-b border-[#26407F] hover:bg-white/[0.025] cursor-pointer" data-testid={`order-row-${o.order_number}`}>
-                    <td className="px-4 py-4"><span className="flex items-center gap-2">{o.unread_admin && <span className="h-2 w-2 rounded-full bg-[#2CC4A5]" aria-label="Unread" data-testid="order-unread-dot" />}{o.order_number}</span></td>
+                    <td className="px-4 py-4"><span className="flex items-center gap-2">{o.unread_admin && <span className="h-2 w-2 rounded-full bg-[#006A4E]" aria-label="Unread" data-testid="order-unread-dot" />}{o.order_number}</span></td>
                     <td className="px-4 py-4 text-[#A3B2D6]">{dateOnly(o.created_at)}</td>
                     <td className="px-4 py-4">{o.customer.name}</td>
                     <td className="px-4 py-4 text-[#A3B2D6]">{o.manufacturer_name || "Unassigned"}</td>
@@ -84,7 +84,7 @@ export function OrderQueue({ orders, open }) {
               const step = nextStep(o);
               return (
                 <li key={o.id} className="border-b border-[#26407F] py-5" data-testid={`order-row-${o.order_number}`}>
-                  <div className="flex justify-between items-baseline"><span className="font-display text-[22px] flex items-center gap-2">{o.unread_admin && <span className="h-2 w-2 rounded-full bg-[#2CC4A5]" />}{o.order_number}</span><span className="text-[#2CC4A5] tabular-nums">{inr(o.total)}</span></div>
+                  <div className="flex justify-between items-baseline"><span className="font-display text-[22px] flex items-center gap-2">{o.unread_admin && <span className="h-2 w-2 rounded-full bg-[#006A4E]" />}{o.order_number}</span><span className="text-[#3FA172] tabular-nums">{inr(o.total)}</span></div>
                   <p className="text-[13px] text-[#A3B2D6] mt-1">{o.customer.name}, <StatusText o={o} /></p>
                   <button onClick={() => open(o)} className={`${step.urgent ? "bq-btn" : "bq-ghost"} w-full !h-10 mt-3`}>{step.label}</button>
                 </li>
@@ -106,8 +106,8 @@ function History({ timeline }) {
         return (
           <li key={e.id} className="relative pl-8 pb-6" data-testid={`timeline-entry-${e.id}`}>
             {!last && <span className="absolute left-[7px] top-4 bottom-0 w-px bg-[#3A5AA8]" />}
-            <span className={`absolute left-0 top-1 h-[15px] w-[15px] rounded-full border-2 ${waiting ? "border-[#2CC4A5] bg-[#0C1A47]" : "border-[#8EE6C9] bg-[#8EE6C9]/30"}`} />
-            <p className={`text-[14px] font-semibold ${waiting ? "text-[#2CC4A5]" : "text-[#8EE6C9]"}`}>{e.status}</p>
+            <span className={`absolute left-0 top-1 h-[15px] w-[15px] rounded-full border-2 ${waiting ? "border-[#3FA172] bg-[#0C1A47]" : "border-[#8FD1AE] bg-[#8FD1AE]/30"}`} />
+            <p className={`text-[14px] font-semibold ${waiting ? "text-[#3FA172]" : "text-[#8FD1AE]"}`}>{e.status}</p>
             <p className="text-[13px] text-[#A3B2D6] mt-0.5">
               {e.by_role === "customer" ? "Customer" : e.by_role === "admin" ? "You" : e.by_name}, {fmtDate(e.at)}{waiting ? ". Not yet shown to the customer" : ""}
             </p>
@@ -119,7 +119,7 @@ function History({ timeline }) {
   );
 }
 
-const field = "h-10 w-full rounded-md border border-[#26407F] bg-[#081438] px-3 text-[14px] text-[#EEF3FC] outline-none focus:border-[#2CC4A5]/70";
+const field = "h-10 w-full rounded-md border border-[#26407F] bg-[#081438] px-3 text-[14px] text-[#EEF3FC] outline-none focus:border-[#3FA172]/70";
 
 function Decision({ order, manufacturers, onChange }) {
   const [mid, setMid] = useState("");
@@ -148,12 +148,12 @@ function Decision({ order, manufacturers, onChange }) {
     <div className="rounded-md border border-[#26407F] bg-[#10204F] p-5 sm:p-6 space-y-6" data-testid="order-decision">
       {pending.length > 0 && (
         <div>
-          <p className="text-[13px] font-semibold text-[#2CC4A5]">Maker updates to review</p>
+          <p className="text-[13px] font-semibold text-[#3FA172]">Maker updates to review</p>
           <ul className="mt-3 space-y-3">
             {pending.map((e) => (
               <li key={e.id} className="flex items-start gap-3">
                 <div className="flex-1 min-w-0 text-[14px]">
-                  <p>{e.by_name} marked it <span className="text-[#2CC4A5]">{e.status}</span></p>
+                  <p>{e.by_name} marked it <span className="text-[#3FA172]">{e.status}</span></p>
                   {e.note && <p className="text-[13px] text-[#A3B2D6] mt-0.5">{e.note}</p>}
                 </div>
                 <button disabled={busy} onClick={() => run(() => api.post(`/orders/${order.id}/confirm/${e.id}`), "Published to the customer")} className="bq-btn !h-9 !px-4 !text-[13px]" data-testid={`confirm-update-${e.id}`}>Publish</button>
@@ -166,7 +166,7 @@ function Decision({ order, manufacturers, onChange }) {
 
       {needsMaker ? (
         <div data-testid="assign-section">
-          <p className="text-[13px] font-semibold text-[#2CC4A5]">{order.status === "Declined" ? "The maker declined. Choose another" : "Choose who makes this order"}</p>
+          <p className="text-[13px] font-semibold text-[#3FA172]">{order.status === "Declined" ? "The maker declined. Choose another" : "Choose who makes this order"}</p>
           <select value={mid} onChange={(e) => setMid(e.target.value)} className={`${field} mt-3`} data-testid="assign-manufacturer-select">
             <option value="">Choose a maker…</option>
             {manufacturers.map((m) => <option key={m.id} value={m.id}>{m.name}{m.region ? `, ${m.region}` : ""}</option>)}
@@ -177,7 +177,7 @@ function Decision({ order, manufacturers, onChange }) {
         </div>
       ) : (
         <div data-testid="post-update-section">
-          <p className="text-[13px] font-semibold text-[#2CC4A5]">Update the customer</p>
+          <p className="text-[13px] font-semibold text-[#3FA172]">Update the customer</p>
           <p className="text-[13px] text-[#A3B2D6] mt-1">They currently see <span className="text-[#EEF3FC]" data-testid="order-public-status">{order.public_status}</span>.</p>
           <select value={status} onChange={(e) => setStatus(e.target.value)} className={`${field} mt-3`} data-testid="update-status-select">
             {UPDATE_STATUSES.map((s) => <option key={s}>{s}</option>)}
@@ -196,7 +196,7 @@ export function OrderDetail({ order, manufacturers, onChange }) {
   return (
     <div data-testid="order-detail">
       <h1 className="font-display text-[40px] leading-none" data-testid="order-detail-number">Order {order.order_number}</h1>
-      <p className="text-[14px] text-[#2CC4A5] mt-3" data-testid="order-detail-status">{order.status}{order.manufacturer_name ? `, with ${order.manufacturer_name}` : ""}</p>
+      <p className="text-[14px] text-[#3FA172] mt-3" data-testid="order-detail-status">{order.status}{order.manufacturer_name ? `, with ${order.manufacturer_name}` : ""}</p>
       <p className="text-[13px] text-[#A3B2D6] mt-1">Placed {fmtDate(order.created_at)}{order.payment_status === "paid" ? ", paid online" : order.payment_status === "pay_later" ? ", payment on confirmation" : ""}</p>
 
       <div className="mt-6 text-[14px] text-[#D3DCF2]" data-testid="order-customer">
@@ -212,11 +212,11 @@ export function OrderDetail({ order, manufacturers, onChange }) {
               <p className="font-display text-[20px] leading-tight truncate">{i.name}</p>
               <p className="text-[13px] text-[#A3B2D6]">{i.qty} {i.qty === 1 ? "piece" : "pieces"}, {inr(i.price)} each</p>
             </div>
-            <span className="text-[#2CC4A5] tabular-nums">{inr(i.price * i.qty)}</span>
+            <span className="text-[#3FA172] tabular-nums">{inr(i.price * i.qty)}</span>
           </li>
         ))}
       </ul>
-      <p className="text-right mt-3 text-[14px]">Subtotal <span className="ml-3 text-[18px] font-semibold text-[#2CC4A5] tabular-nums">{inr(order.total)}</span></p>
+      <p className="text-right mt-3 text-[14px]">Subtotal <span className="ml-3 text-[18px] font-semibold text-[#3FA172] tabular-nums">{inr(order.total)}</span></p>
 
       <div className="border-t border-[#26407F] mt-7 pt-7 grid lg:grid-cols-[1fr_360px] gap-8 items-start">
         <div>

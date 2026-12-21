@@ -27,13 +27,13 @@ export function PortalShell({ title, tabs, active, setActive, unread, children }
             <Logo to="/store" compact />
             <span className="hidden sm:inline font-display text-xl text-[#A3B2D6] truncate">{title}</span>
             {user?.role === "admin" && (
-              <Link to={title === "Admin portal" ? "/manufacturer" : "/admin"} className="rounded border border-[#26407F] px-3 py-1.5 text-xs text-[#A6ECDD] hover:border-[#2CC4A5]/60" data-testid="portal-switch-button">
+              <Link to={title === "Admin portal" ? "/manufacturer" : "/admin"} className="rounded border border-[#26407F] px-3 py-1.5 text-xs text-[#A9D8C0] hover:border-[#3FA172]/60" data-testid="portal-switch-button">
                 {title === "Admin portal" ? "Manufacturer view" : "Admin view"}
               </Link>
             )}
           </div>
           <div className="flex items-center gap-4">
-            <button onClick={() => setActive("orders")} className="relative text-[#A6ECDD]" data-testid="notification-bell" aria-label="Order updates">
+            <button onClick={() => setActive("orders")} className="relative text-[#A9D8C0]" data-testid="notification-bell" aria-label="Order updates">
               <Bell className="h-5 w-5" strokeWidth={1.4} />
               {unread > 0 && <span className="absolute -top-2 -right-2 h-4 min-w-4 px-1 rounded-full bg-[#2B4FD8] text-[10px] text-white grid place-items-center" data-testid="notification-count">{unread}</span>}
             </button>
@@ -43,7 +43,7 @@ export function PortalShell({ title, tabs, active, setActive, unread, children }
         </div>
         <nav className="mx-auto max-w-7xl px-5 flex gap-1 overflow-x-auto scrollbar-thin">
           {tabs.map((t) => (
-            <button key={t.k} onClick={() => setActive(t.k)} className={`shrink-0 px-4 py-3 text-xs uppercase tracking-[0.18em] border-b-2 transition-colors ${active === t.k ? "border-[#2CC4A5] text-[#A6ECDD]" : "border-transparent text-[#7486B5] hover:text-[#A3B2D6]"}`} data-testid={`portal-tab-${t.k}`}>
+            <button key={t.k} onClick={() => setActive(t.k)} className={`shrink-0 px-4 py-3 text-xs uppercase tracking-[0.18em] border-b-2 transition-colors ${active === t.k ? "border-[#3FA172] text-[#A9D8C0]" : "border-transparent text-[#7486B5] hover:text-[#A3B2D6]"}`} data-testid={`portal-tab-${t.k}`}>
               {t.l}{t.badge ? <span className="ml-2 rounded-full bg-[#2B4FD8] px-1.5 text-[10px] text-white">{t.badge}</span> : null}
             </button>
           ))}

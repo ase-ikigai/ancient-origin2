@@ -121,10 +121,10 @@ export default function ProductDetail() {
               <Loupe p={p} />
             </motion.div>
             <div className="md:pt-4 max-w-[480px]">
-              <p className="text-[13px] text-[#2CC4A5]">{[place(p), trail.length ? trail[trail.length - 1].name : null].filter(Boolean).join(", ") || "Handmade in India"}</p>
+              <p className="text-[13px] text-[#3FA172]">{[place(p), trail.length ? trail[trail.length - 1].name : null].filter(Boolean).join(", ") || "Handmade in India"}</p>
               <h1 className="font-display text-[40px] sm:text-[48px] leading-[1.05] text-[#EEF3FC] mt-2" data-testid="product-name">{p.name}</h1>
               <div className="flex items-baseline gap-3 mt-3">
-                <span className="text-[22px] text-[#2CC4A5]" data-testid="product-price">{inr(p.sale_price || p.price)}</span>
+                <span className="text-[22px] text-[#3FA172]" data-testid="product-price">{inr(p.sale_price || p.price)}</span>
                 {p.sale_price && <span className="text-[#7486B5] line-through">{inr(p.price)}</span>}
                 {p.sale_price && <span className="text-[11px] font-medium bg-[#2B4FD8] text-white px-2 py-0.5 rounded-sm">Clearance</span>}
               </div>
@@ -145,7 +145,7 @@ export default function ProductDetail() {
                           </motion.span>
                         </AnimatePresence>
                       </button>
-                      <HeartButton p={p} size="h-5 w-5" className="relative h-12 w-12 !rounded-md border border-[#26407F] hover:border-[#2CC4A5]/60" testid="product-wish" />
+                      <HeartButton p={p} size="h-5 w-5" className="relative h-12 w-12 !rounded-md border border-[#26407F] hover:border-[#3FA172]/60" testid="product-wish" />
                     </div>
                   </>
                 ) : (

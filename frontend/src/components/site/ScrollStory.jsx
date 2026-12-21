@@ -8,7 +8,7 @@ function Mandala() {
   return (
     <svg viewBox="0 0 400 400" className="absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 h-[120vh] w-[120vh] opacity-[0.10] animate-[spin_120s_linear_infinite]" aria-hidden>
       {[190, 160, 130, 100].map((r, i) => (
-        <circle key={r} cx="200" cy="200" r={r} fill="none" stroke="#2CC4A5" strokeWidth={i % 2 ? 0.6 : 1} strokeDasharray={i % 2 ? "2 6" : "14 4"} />
+        <circle key={r} cx="200" cy="200" r={r} fill="none" stroke="#3FA172" strokeWidth={i % 2 ? 0.6 : 1} strokeDasharray={i % 2 ? "2 6" : "14 4"} />
       ))}
       {Array.from({ length: 24 }, (_, i) => (
         <ellipse key={i} cx="200" cy="55" rx="7" ry="22" fill="none" stroke="#1E90FF" strokeWidth="0.7" transform={`rotate(${i * 15} 200 200)`} />
@@ -19,7 +19,7 @@ function Mandala() {
 
 function SideScript({ side, text }) {
   return (
-    <p className={`hidden md:block absolute top-1/2 -translate-y-1/2 ${side === "left" ? "left-8" : "right-8"} font-display text-xs tracking-[0.7em] uppercase text-[#2CC4A5]/80`} style={{ writingMode: "vertical-rl", transform: side === "left" ? "translateY(-50%) rotate(180deg)" : undefined }}>
+    <p className={`hidden md:block absolute top-1/2 -translate-y-1/2 ${side === "left" ? "left-8" : "right-8"} font-display text-xs tracking-[0.7em] uppercase text-[#3FA172]/80`} style={{ writingMode: "vertical-rl", transform: side === "left" ? "translateY(-50%) rotate(180deg)" : undefined }}>
       {text}
     </p>
   );
@@ -49,7 +49,7 @@ function Scene({ o, s, origin = "50% 50%", name, alt, testid }) {
   );
 }
 
-function Chapter({ o, num, color = "#2CC4A5", children, className }) {
+function Chapter({ o, num, color = "#3FA172", children, className }) {
   return (
     <motion.div style={{ opacity: o }} className={`absolute px-6 drop-shadow-[0_2px_14px_rgba(0,0,0,1)] ${className}`}>
       <p className="text-[11px] uppercase tracking-[0.5em]" style={{ color }}>Chapter {num}</p>
@@ -96,7 +96,7 @@ export function ScrollStory() {
         <Chapter o={c3} num="III" className="left-0 md:left-10 bottom-24 max-w-md">Now, the whole of India dances to this creation.</Chapter>
 
         <motion.div style={{ opacity: titleO, y: titleY }} className="absolute inset-0 flex flex-col items-center justify-center text-center px-6">
-          <p className="text-[11px] uppercase tracking-[0.6em] text-[#2CC4A5] mb-6">The Ancient Origins</p>
+          <p className="text-[11px] uppercase tracking-[0.6em] text-[#3FA172] mb-6">The Ancient Origins</p>
           <h1 className="font-display font-medium text-5xl sm:text-6xl lg:text-8xl leading-[0.95] tracking-tight max-w-6xl drop-shadow-[0_6px_30px_rgba(0,0,0,0.9)]" data-testid="hero-title">
             Tales of Indian <span className="italic font-medium gold-text">heritage,</span><br /> redefined.
           </h1>

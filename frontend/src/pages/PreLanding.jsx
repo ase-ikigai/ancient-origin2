@@ -18,7 +18,7 @@ export default function PreLanding() {
       <div className="fixed top-0 inset-x-0 z-50 px-4 sm:px-8 h-20 flex items-center justify-between pointer-events-none">
         <span className="pointer-events-auto"><Logo /></span>
         <motion.span initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ delay: 1.2 }} className="pointer-events-auto">
-          <Link to="/store" replace className="text-sm text-[#C9D4EE] hover:text-white underline underline-offset-4 decoration-[#2CC4A5]/50" data-testid="skip-story">
+          <Link to="/store" replace className="text-sm text-[#C9D4EE] hover:text-white underline underline-offset-4 decoration-[#3FA172]/50" data-testid="skip-story">
             Skip the story
           </Link>
         </motion.span>

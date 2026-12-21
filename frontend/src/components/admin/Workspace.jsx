@@ -5,7 +5,7 @@ import { Trash2 } from "lucide-react";
 import { useCategories } from "@/context/CategoriesContext";
 import { api, errMsg, img, inr } from "@/lib/api";
 
-const field = "h-10 w-full rounded-md border border-[#26407F] bg-[#081438] px-3 text-[14px] text-[#EEF3FC] placeholder:text-[#7486B5] outline-none focus:border-[#2CC4A5]/70";
+const field = "h-10 w-full rounded-md border border-[#26407F] bg-[#081438] px-3 text-[14px] text-[#EEF3FC] placeholder:text-[#7486B5] outline-none focus:border-[#3FA172]/70";
 const label = "block text-[12px] text-[#A3B2D6] mb-1.5";
 
 // ---------- approvals: items makers have submitted ----------
@@ -36,7 +36,7 @@ export function Approvals({ products, reload }) {
                 <div className="flex-1 min-w-0">
                   <p className="font-display text-[24px] leading-tight">{p.name}</p>
                   <p className="text-[13px] text-[#A3B2D6] mt-1">{[p.category_id && label(p.category_id), p.origin].filter(Boolean).join(", ") || "No category"}. Submitted by {p.created_by_name}</p>
-                  <p className="text-[15px] text-[#2CC4A5] mt-1">{inr(p.price)}</p>
+                  <p className="text-[15px] text-[#3FA172] mt-1">{inr(p.price)}</p>
                   {p.description && <p className="text-[13px] text-[#D3DCF2] mt-2 line-clamp-2 max-w-[60ch]">{p.description}</p>}
                 </div>
                 <div className="flex sm:flex-col gap-2 sm:w-36">
@@ -121,7 +121,7 @@ export function Reports() {
       <h2 className="font-display text-[26px]">{title}</h2>
       {rows.length === 0 ? <p className="text-[14px] text-[#A3B2D6] mt-2">No orders in this period.</p> : (
         <table className="w-full mt-3 text-[14px]">
-          <thead><tr className="text-left text-[12px] text-[#2CC4A5] bg-[#142659]">{[first, "Orders", "Units", "Sales", "Gross profit"].map((h) => <th key={h} className={`font-semibold px-3 sm:px-4 py-3 ${h === first ? "" : "text-right"}`}>{h}</th>)}</tr></thead>
+          <thead><tr className="text-left text-[12px] text-[#3FA172] bg-[#142659]">{[first, "Orders", "Units", "Sales", "Gross profit"].map((h) => <th key={h} className={`font-semibold px-3 sm:px-4 py-3 ${h === first ? "" : "text-right"}`}>{h}</th>)}</tr></thead>
           <tbody>
             {rows.map((r) => (
               <tr key={r.key} className="border-b border-[#26407F]">
@@ -161,7 +161,7 @@ export function Reports() {
             {[["Orders", data.total.orders, false], ["Sales", data.total.sales, true], ["Gross profit", data.total.profit, true]].map(([l, v, money]) => (
               <div key={l} className="rounded-md border border-[#26407F] bg-[#10204F] px-5 py-5">
                 <p className="text-[13px] text-[#A3B2D6]">{l}</p>
-                <p className="font-display text-[40px] leading-none mt-3 text-[#2CC4A5] [font-variant-numeric:lining-nums_tabular-nums]" data-testid={`report-${l.toLowerCase().replace(" ", "-")}`}><Figure value={v} money={money} /></p>
+                <p className="font-display text-[40px] leading-none mt-3 text-[#3FA172] [font-variant-numeric:lining-nums_tabular-nums]" data-testid={`report-${l.toLowerCase().replace(" ", "-")}`}><Figure value={v} money={money} /></p>
               </div>
             ))}
           </div>
@@ -222,7 +222,7 @@ export function UserAccess({ list, reload }) {
           <button disabled={busy} className="bq-btn w-full sm:w-auto sm:min-w-[200px]" data-testid="mfr-submit">{busy ? "Creating…" : "Create account"}</button>
         </form>
         <aside className="rounded-md border border-[#26407F] bg-[#10204F] p-5 text-[13px] text-[#D3DCF2] leading-[1.7]">
-          <p className="font-semibold text-[#2CC4A5]">What a maker can do</p>
+          <p className="font-semibold text-[#3FA172]">What a maker can do</p>
           <p className="mt-2">Submit items for your approval, see the orders you assign them, and post progress updates.</p>
           <p className="mt-2">They never see customer details, costs, other makers' orders or reports. Their updates reach the customer only after you publish them.</p>
         </aside>
