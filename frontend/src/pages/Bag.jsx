@@ -29,18 +29,18 @@ export default function Bag() {
           </div>
         ) : (
           <div className="grid lg:grid-cols-[1fr_380px] gap-10 lg:gap-20 mt-8 sm:mt-10 items-start">
-            <ul className="border-t border-[#26407F]">
+            <ul className="border-t border-[#2B4A6B]">
               <AnimatePresence initial={false}>
                 {items.map((i) => (
                   <motion.li
                     key={i.id}
                     layout
                     exit={{ opacity: 0, height: 0, transition: { duration: 0.3 } }}
-                    className="border-b border-[#26407F] overflow-hidden"
+                    className="border-b border-[#2B4A6B] overflow-hidden"
                     data-testid={`bag-item-${i.id}`}
                   >
                     <div className="flex gap-4 py-5">
-                      <Link to={`/saree/${i.id}`} className="shrink-0"><img src={img(i.image_url)} alt="" className="h-20 w-20 sm:h-24 sm:w-24 rounded-md object-cover bg-[#142659]" /></Link>
+                      <Link to={`/saree/${i.id}`} className="shrink-0"><img src={img(i.image_url)} alt="" className="h-20 w-20 sm:h-24 sm:w-24 rounded-md object-cover bg-[#12304F]" /></Link>
                       <div className="flex-1 min-w-0">
                         <div className="flex justify-between gap-3">
                           <Link to={`/saree/${i.id}`} className="font-display text-[20px] sm:text-[22px] leading-tight text-[#EEF3FC] hover:text-white truncate">{i.name}</Link>
@@ -56,14 +56,14 @@ export default function Bag() {
             </ul>
 
             <aside className="lg:sticky lg:top-36">
-              <div className="rounded-md border border-[#26407F] bg-[#10204F] p-5 sm:p-6">
+              <div className="rounded-md border border-[#2B4A6B] bg-[#0D2A45] p-5 sm:p-6">
                 <h2 className="font-display text-[24px] text-[#EEF3FC]">Order summary</h2>
                 <ul className="mt-4 space-y-2.5 text-[13px] text-[#C9D4EE]">
                   {items.map((i) => (
                     <li key={i.id} className="flex justify-between gap-4"><span className="truncate">{i.name} × {i.qty}</span><span className="tabular-nums">{inr(i.price * i.qty)}</span></li>
                   ))}
                 </ul>
-                <div className="border-t border-[#26407F] mt-5 pt-5 flex justify-between items-baseline">
+                <div className="border-t border-[#2B4A6B] mt-5 pt-5 flex justify-between items-baseline">
                   <span className="text-[15px] text-[#EEF3FC]">Subtotal</span>
                   <motion.span key={total} initial={{ opacity: 0.4 }} animate={{ opacity: 1 }} className="text-[20px] font-semibold text-[#3FA172] tabular-nums" data-testid="bag-subtotal">{inr(total)}</motion.span>
                 </div>

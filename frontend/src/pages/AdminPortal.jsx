@@ -6,6 +6,7 @@ import { OrderDetail, OrderQueue, nextStep, useOrders } from "@/components/admin
 import { Inventory, ItemForm } from "@/components/admin/Inventory";
 import { Approvals, Reports, UserAccess } from "@/components/admin/Workspace";
 import { CategoryEditor } from "@/components/admin/CategoryEditor";
+import { StatesEditor } from "@/components/admin/StatesEditor";
 import { api } from "@/lib/api";
 
 // The owner's workspace. Where you are lives in the address (?view=orders&order=…), so a
@@ -17,6 +18,8 @@ export default function AdminPortal() {
   const itemId = sp.get("item");
   // Opened from a category: the new item is filed there, and saving goes back to the categories
   const from = sp.get("category");
+  // …and the same from a state
+  const fromState = sp.get("state");
   const [products, setProducts] = useState([]);
   const [mfrs, setMfrs] = useState([]);
   const [, refreshUnread] = useUnread();
@@ -51,9 +54,10 @@ export default function AdminPortal() {
         order ? <OrderDetail order={order} manufacturers={mfrs} onChange={replace} /> :
         <OrderQueue orders={orders} open={(o) => go("orders", { order: o.id })} />)}
       {view === "inventory" && (itemId && (itemId === "new" || item) ?
-        <ItemForm key={itemId} initial={item} category={sp.get("category") || ""} done={(saved) => { if (saved) loadProducts(); from ? go("categories", { cat: from }) : go("inventory"); }} /> :
+        <ItemForm key={itemId} initial={item} category={from || ""} stateId={fromState || ""} done={(saved) => { if (saved) loadProducts(); from ? go("categories", { cat: from }) : fromState ? go("states", { state: fromState }) : go("inventory"); }} /> :
         <Inventory products={products} reload={loadProducts} edit={(id) => go("inventory", { item: id })} />)}
       {view === "categories" && <CategoryEditor products={products} reloadProducts={loadProducts} go={go} selected={sp.get("cat")} />}
+      {view === "states" && <StatesEditor products={products} reloadProducts={loadProducts} go={go} selected={sp.get("state")} />}
       {view === "approvals" && <Approvals products={products} reload={loadProducts} />}
       {view === "reports" && <Reports />}
       {view === "users" && <UserAccess list={mfrs} reload={loadMfrs} />}

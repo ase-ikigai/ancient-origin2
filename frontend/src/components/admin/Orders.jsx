@@ -38,7 +38,7 @@ export function OrderQueue({ orders, open }) {
       <h1 className="font-display text-[40px] leading-none">Orders</h1>
       <p className="text-[14px] text-[#A3B2D6] mt-3">{orders.length} {orders.length === 1 ? "order" : "orders"}, {counts.needs} {counts.needs === 1 ? "needs" : "need"} your attention</p>
 
-      <div className="mt-7 flex gap-1 border-b border-[#26407F] overflow-x-auto scrollbar-thin" role="tablist">
+      <div className="mt-7 flex gap-1 border-b border-[#2B4A6B] overflow-x-auto scrollbar-thin" role="tablist">
         {FILTERS.map((f) => (
           <button key={f.k} role="tab" aria-selected={filter === f.k} onClick={() => setFilter(f.k)} className={`relative shrink-0 px-3 pb-3 pt-1 text-[14px] ${filter === f.k ? "text-[#EEF3FC]" : "text-[#A3B2D6] hover:text-[#EEF3FC]"}`} data-testid={`orders-filter-${f.k}`}>
             {f.l} <span className="text-[12px] text-[#7486B5] tabular-nums">{counts[f.k]}</span>
@@ -55,7 +55,7 @@ export function OrderQueue({ orders, open }) {
         <>
           <table className="hidden md:table w-full mt-2 text-[14px]">
             <thead>
-              <tr className="text-left text-[12px] text-[#3FA172] bg-[#142659]">
+              <tr className="text-left text-[12px] text-[#3FA172] bg-[#12304F]">
                 {["Order", "Placed", "Customer", "Maker", "Status", "Subtotal", ""].map((h, i) => <th key={i} className={`font-semibold px-4 py-3 ${h === "Subtotal" ? "text-right" : ""}`}>{h}</th>)}
               </tr>
             </thead>
@@ -63,7 +63,7 @@ export function OrderQueue({ orders, open }) {
               {shown.map((o) => {
                 const step = nextStep(o);
                 return (
-                  <tr key={o.id} onClick={() => open(o)} className="border-b border-[#26407F] hover:bg-white/[0.025] cursor-pointer" data-testid={`order-row-${o.order_number}`}>
+                  <tr key={o.id} onClick={() => open(o)} className="border-b border-[#2B4A6B] hover:bg-white/[0.025] cursor-pointer" data-testid={`order-row-${o.order_number}`}>
                     <td className="px-4 py-4"><span className="flex items-center gap-2">{o.unread_admin && <span className="h-2 w-2 rounded-full bg-[#006A4E]" aria-label="Unread" data-testid="order-unread-dot" />}{o.order_number}</span></td>
                     <td className="px-4 py-4 text-[#A3B2D6]">{dateOnly(o.created_at)}</td>
                     <td className="px-4 py-4">{o.customer.name}</td>
@@ -83,7 +83,7 @@ export function OrderQueue({ orders, open }) {
             {shown.map((o) => {
               const step = nextStep(o);
               return (
-                <li key={o.id} className="border-b border-[#26407F] py-5" data-testid={`order-row-${o.order_number}`}>
+                <li key={o.id} className="border-b border-[#2B4A6B] py-5" data-testid={`order-row-${o.order_number}`}>
                   <div className="flex justify-between items-baseline"><span className="font-display text-[22px] flex items-center gap-2">{o.unread_admin && <span className="h-2 w-2 rounded-full bg-[#006A4E]" />}{o.order_number}</span><span className="text-[#3FA172] tabular-nums">{inr(o.total)}</span></div>
                   <p className="text-[13px] text-[#A3B2D6] mt-1">{o.customer.name}, <StatusText o={o} /></p>
                   <button onClick={() => open(o)} className={`${step.urgent ? "bq-btn" : "bq-ghost"} w-full !h-10 mt-3`}>{step.label}</button>
@@ -105,7 +105,7 @@ function History({ timeline }) {
         const waiting = e.by_role === "manufacturer" && !e.confirmed;
         return (
           <li key={e.id} className="relative pl-8 pb-6" data-testid={`timeline-entry-${e.id}`}>
-            {!last && <span className="absolute left-[7px] top-4 bottom-0 w-px bg-[#3A5AA8]" />}
+            {!last && <span className="absolute left-[7px] top-4 bottom-0 w-px bg-[#3D5F85]" />}
             <span className={`absolute left-0 top-1 h-[15px] w-[15px] rounded-full border-2 ${waiting ? "border-[#3FA172] bg-[#0C1A47]" : "border-[#8FD1AE] bg-[#8FD1AE]/30"}`} />
             <p className={`text-[14px] font-semibold ${waiting ? "text-[#3FA172]" : "text-[#8FD1AE]"}`}>{e.status}</p>
             <p className="text-[13px] text-[#A3B2D6] mt-0.5">
@@ -119,7 +119,7 @@ function History({ timeline }) {
   );
 }
 
-const field = "h-10 w-full rounded-md border border-[#26407F] bg-[#081438] px-3 text-[14px] text-[#EEF3FC] outline-none focus:border-[#3FA172]/70";
+const field = "h-10 w-full rounded-md border border-[#2B4A6B] bg-[#06192C] px-3 text-[14px] text-[#EEF3FC] outline-none focus:border-[#3FA172]/70";
 
 function Decision({ order, manufacturers, onChange }) {
   const [mid, setMid] = useState("");
@@ -145,7 +145,7 @@ function Decision({ order, manufacturers, onChange }) {
 
   const needsMaker = ["Placed", "Declined"].includes(order.status);
   return (
-    <div className="rounded-md border border-[#26407F] bg-[#10204F] p-5 sm:p-6 space-y-6" data-testid="order-decision">
+    <div className="rounded-md border border-[#2B4A6B] bg-[#0D2A45] p-5 sm:p-6 space-y-6" data-testid="order-decision">
       {pending.length > 0 && (
         <div>
           <p className="text-[13px] font-semibold text-[#3FA172]">Maker updates to review</p>
@@ -207,7 +207,7 @@ export function OrderDetail({ order, manufacturers, onChange }) {
       <ul className="mt-6 space-y-3">
         {order.items.map((i) => (
           <li key={i.product_id} className="flex items-center gap-4">
-            <img src={img(i.image_url)} alt="" className="h-16 w-16 rounded-md object-cover bg-[#142659]" />
+            <img src={img(i.image_url)} alt="" className="h-16 w-16 rounded-md object-cover bg-[#12304F]" />
             <div className="flex-1 min-w-0">
               <p className="font-display text-[20px] leading-tight truncate">{i.name}</p>
               <p className="text-[13px] text-[#A3B2D6]">{i.qty} {i.qty === 1 ? "piece" : "pieces"}, {inr(i.price)} each</p>
@@ -218,7 +218,7 @@ export function OrderDetail({ order, manufacturers, onChange }) {
       </ul>
       <p className="text-right mt-3 text-[14px]">Subtotal <span className="ml-3 text-[18px] font-semibold text-[#3FA172] tabular-nums">{inr(order.total)}</span></p>
 
-      <div className="border-t border-[#26407F] mt-7 pt-7 grid lg:grid-cols-[1fr_360px] gap-8 items-start">
+      <div className="border-t border-[#2B4A6B] mt-7 pt-7 grid lg:grid-cols-[1fr_360px] gap-8 items-start">
         <div>
           <h2 className="font-display text-[26px]">Order history</h2>
           <History timeline={order.timeline} />

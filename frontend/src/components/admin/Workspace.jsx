@@ -5,7 +5,7 @@ import { Trash2 } from "lucide-react";
 import { useCategories } from "@/context/CategoriesContext";
 import { api, errMsg, img, inr } from "@/lib/api";
 
-const field = "h-10 w-full rounded-md border border-[#26407F] bg-[#081438] px-3 text-[14px] text-[#EEF3FC] placeholder:text-[#7486B5] outline-none focus:border-[#3FA172]/70";
+const field = "h-10 w-full rounded-md border border-[#2B4A6B] bg-[#06192C] px-3 text-[14px] text-[#EEF3FC] placeholder:text-[#7486B5] outline-none focus:border-[#3FA172]/70";
 const label = "block text-[12px] text-[#A3B2D6] mb-1.5";
 
 // ---------- approvals: items makers have submitted ----------
@@ -30,9 +30,9 @@ export function Approvals({ products, reload }) {
       <ul className="mt-6">
         <AnimatePresence initial={false}>
           {pending.map((p) => (
-            <motion.li key={p.id} layout exit={{ opacity: 0, height: 0 }} className="border-b border-[#26407F] overflow-hidden" data-testid={`approval-card-${p.id}`}>
+            <motion.li key={p.id} layout exit={{ opacity: 0, height: 0 }} className="border-b border-[#2B4A6B] overflow-hidden" data-testid={`approval-card-${p.id}`}>
               <div className="flex flex-col sm:flex-row gap-5 py-5">
-                <img src={img(p.image_url)} alt="" className="h-28 w-28 rounded-md object-cover bg-[#142659] shrink-0" />
+                <img src={img(p.image_url)} alt="" className="h-28 w-28 rounded-md object-cover bg-[#12304F] shrink-0" />
                 <div className="flex-1 min-w-0">
                   <p className="font-display text-[24px] leading-tight">{p.name}</p>
                   <p className="text-[13px] text-[#A3B2D6] mt-1">{[p.category_id && label(p.category_id), p.origin].filter(Boolean).join(", ") || "No category"}. Submitted by {p.created_by_name}</p>
@@ -54,8 +54,8 @@ export function Approvals({ products, reload }) {
           <p className="text-[13px] text-[#A3B2D6] mt-1">Hidden from the store. Publish one if you change your mind.</p>
           <ul className="mt-3">
             {rejected.map((p) => (
-              <li key={p.id} className="flex items-center gap-4 border-b border-[#26407F] py-3" data-testid={`rejected-${p.id}`}>
-                <img src={img(p.image_url)} alt="" className="h-12 w-12 rounded object-cover bg-[#142659]" />
+              <li key={p.id} className="flex items-center gap-4 border-b border-[#2B4A6B] py-3" data-testid={`rejected-${p.id}`}>
+                <img src={img(p.image_url)} alt="" className="h-12 w-12 rounded object-cover bg-[#12304F]" />
                 <div className="flex-1 min-w-0"><p className="truncate">{p.name}</p><p className="text-[12px] text-[#7486B5]">{inr(p.price)}, by {p.created_by_name}</p></div>
                 <button onClick={() => act(p, true)} className="bq-ghost !h-9 !px-4 !text-[13px]" data-testid={`publish-${p.id}`}>Publish</button>
               </li>
@@ -121,10 +121,10 @@ export function Reports() {
       <h2 className="font-display text-[26px]">{title}</h2>
       {rows.length === 0 ? <p className="text-[14px] text-[#A3B2D6] mt-2">No orders in this period.</p> : (
         <table className="w-full mt-3 text-[14px]">
-          <thead><tr className="text-left text-[12px] text-[#3FA172] bg-[#142659]">{[first, "Orders", "Units", "Sales", "Gross profit"].map((h) => <th key={h} className={`font-semibold px-3 sm:px-4 py-3 ${h === first ? "" : "text-right"}`}>{h}</th>)}</tr></thead>
+          <thead><tr className="text-left text-[12px] text-[#3FA172] bg-[#12304F]">{[first, "Orders", "Units", "Sales", "Gross profit"].map((h) => <th key={h} className={`font-semibold px-3 sm:px-4 py-3 ${h === first ? "" : "text-right"}`}>{h}</th>)}</tr></thead>
           <tbody>
             {rows.map((r) => (
-              <tr key={r.key} className="border-b border-[#26407F]">
+              <tr key={r.key} className="border-b border-[#2B4A6B]">
                 <td className="px-3 sm:px-4 py-3">{r.name}{contact && <span className="block text-[12px] text-[#7486B5]">{r.key}</span>}</td>
                 <td className="px-3 sm:px-4 py-3 text-right tabular-nums">{r.orders}</td>
                 <td className="px-3 sm:px-4 py-3 text-right tabular-nums">{r.units}</td>
@@ -159,7 +159,7 @@ export function Reports() {
         <>
           <div className="mt-8 grid sm:grid-cols-3 gap-4">
             {[["Orders", data.total.orders, false], ["Sales", data.total.sales, true], ["Gross profit", data.total.profit, true]].map(([l, v, money]) => (
-              <div key={l} className="rounded-md border border-[#26407F] bg-[#10204F] px-5 py-5">
+              <div key={l} className="rounded-md border border-[#2B4A6B] bg-[#0D2A45] px-5 py-5">
                 <p className="text-[13px] text-[#A3B2D6]">{l}</p>
                 <p className="font-display text-[40px] leading-none mt-3 text-[#3FA172] [font-variant-numeric:lining-nums_tabular-nums]" data-testid={`report-${l.toLowerCase().replace(" ", "-")}`}><Figure value={v} money={money} /></p>
               </div>
@@ -221,7 +221,7 @@ export function UserAccess({ list, reload }) {
           <div><label className={label} htmlFor="m-pass">First password</label><input id="m-pass" required minLength={6} type="text" autoComplete="off" value={f.password} onChange={ch("password")} className={field} data-testid="mfr-password" /><p className="text-[12px] text-[#7486B5] mt-1.5">At least 6 characters. Share it privately; they can change it with "Forgot password".</p></div>
           <button disabled={busy} className="bq-btn w-full sm:w-auto sm:min-w-[200px]" data-testid="mfr-submit">{busy ? "Creating…" : "Create account"}</button>
         </form>
-        <aside className="rounded-md border border-[#26407F] bg-[#10204F] p-5 text-[13px] text-[#D3DCF2] leading-[1.7]">
+        <aside className="rounded-md border border-[#2B4A6B] bg-[#0D2A45] p-5 text-[13px] text-[#D3DCF2] leading-[1.7]">
           <p className="font-semibold text-[#3FA172]">What a maker can do</p>
           <p className="mt-2">Submit items for your approval, see the orders you assign them, and post progress updates.</p>
           <p className="mt-2">They never see customer details, costs, other makers' orders or reports. Their updates reach the customer only after you publish them.</p>
@@ -232,7 +232,7 @@ export function UserAccess({ list, reload }) {
       {list.length === 0 ? <p className="text-[14px] text-[#A3B2D6] mt-2">No maker accounts yet.</p> : (
         <ul className="mt-3">
           {list.map((m) => (
-            <li key={m.id} className="flex items-center gap-4 border-b border-[#26407F] py-3.5" data-testid={`mfr-row-${m.id}`}>
+            <li key={m.id} className="flex items-center gap-4 border-b border-[#2B4A6B] py-3.5" data-testid={`mfr-row-${m.id}`}>
               <div className="flex-1 min-w-0"><p>{m.name}{m.region && <span className="text-[#A3B2D6]">, {m.region}</span>}</p><p className="text-[13px] text-[#7486B5] truncate">{m.email}</p></div>
               <button onClick={() => remove(m)} className="p-2 text-[#A3B2D6] hover:text-[#F5B3C0]" aria-label={`Remove ${m.name}`} data-testid={`mfr-delete-${m.id}`}><Trash2 className="h-4 w-4" /></button>
             </li>

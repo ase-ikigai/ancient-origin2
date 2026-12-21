@@ -19,7 +19,7 @@ export function LiveTracker({ orderNumber }) {
   const atOf = (s) => t.steps.filter((x) => x.status === s).pop()?.at;
 
   return (
-    <div className="mt-10 text-left max-w-md mx-auto rounded-sm border border-[#3FA172]/20 bg-[#10204F]/80 p-6" data-testid="live-tracker">
+    <div className="mt-10 text-left max-w-md mx-auto rounded-sm border border-[#3FA172]/20 bg-[#0D2A45]/80 p-6" data-testid="live-tracker">
       <div className="flex items-center justify-between">
         <p className="font-display text-lg">Live order status</p>
         <span className="flex items-center gap-2 text-[10px] uppercase tracking-[0.2em] text-emerald-400"><span className="h-2 w-2 rounded-full bg-emerald-400 animate-pulse" /> live</span>

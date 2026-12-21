@@ -6,7 +6,7 @@ import { useCategories } from "@/context/CategoriesContext";
 import { CategoryPicker } from "@/components/admin/CategoryPicker";
 import { api, errMsg, img, inr, place } from "@/lib/api";
 
-const field = "h-10 w-full rounded-md border border-[#26407F] bg-[#081438] px-3 text-[14px] text-[#EEF3FC] placeholder:text-[#7486B5] outline-none focus:border-[#3FA172]/70";
+const field = "h-10 w-full rounded-md border border-[#2B4A6B] bg-[#06192C] px-3 text-[14px] text-[#EEF3FC] placeholder:text-[#7486B5] outline-none focus:border-[#3FA172]/70";
 const label = "block text-[12px] text-[#A3B2D6] mb-1.5";
 const margin = (p) => (p.cost_price != null && p.price ? Math.round(((p.sale_price || p.price) - p.cost_price) / (p.sale_price || p.price) * 100) : null);
 
@@ -66,7 +66,7 @@ export function Inventory({ products, reload, edit }) {
       </div>
 
       {demo > 0 ? (
-        <div className="mt-6 flex flex-wrap items-center gap-x-4 gap-y-2 rounded-md border border-dashed border-[#3A5AA8] px-4 py-3 text-[13px] text-[#D3DCF2]" data-testid="demo-banner">
+        <div className="mt-6 flex flex-wrap items-center gap-x-4 gap-y-2 rounded-md border border-dashed border-[#3D5F85] px-4 py-3 text-[13px] text-[#D3DCF2]" data-testid="demo-banner">
           <span className="flex-1 min-w-[220px]">{demo} demo items are showing in the store so you can see how it looks. Remove them before you launch.</span>
           <button onClick={() => demoAction(false)} className="text-[#3FA172] underline underline-offset-4" data-testid="demo-remove">Remove demo items</button>
         </div>
@@ -94,7 +94,7 @@ export function Inventory({ products, reload, edit }) {
           <div className="hidden md:block mt-5 overflow-x-auto">
             <table className="w-full text-[14px]">
               <thead>
-                <tr className="text-left text-[12px] text-[#3FA172] bg-[#142659]">
+                <tr className="text-left text-[12px] text-[#3FA172] bg-[#12304F]">
                   {["Item", "Product name", "SKU", "Category", "Maker", "Price", "Cost", "Margin", "In stock", ""].map((h, i) => <th key={i} className={`font-semibold px-3 py-3 whitespace-nowrap ${["Price", "Cost", "Margin"].includes(h) ? "text-right" : ""}`}>{h}</th>)}
                 </tr>
               </thead>
@@ -102,8 +102,8 @@ export function Inventory({ products, reload, edit }) {
                 {shown.map((p) => {
                   const m = margin(p);
                   return (
-                    <tr key={p.id} className="border-b border-[#26407F] hover:bg-white/[0.025]" data-testid={`product-row-${p.id}`}>
-                      <td className="px-3 py-2.5"><img src={img(p.image_url)} alt="" className="h-11 w-11 rounded object-cover bg-[#142659]" /></td>
+                    <tr key={p.id} className="border-b border-[#2B4A6B] hover:bg-white/[0.025]" data-testid={`product-row-${p.id}`}>
+                      <td className="px-3 py-2.5"><img src={img(p.image_url)} alt="" className="h-11 w-11 rounded object-cover bg-[#12304F]" /></td>
                       <td className="px-3 py-2.5">
                         <button onClick={() => edit(p.id)} className="text-left hover:text-[#3FA172]">{p.name}</button>
                         {p.demo && <span className="ml-2 text-[11px] text-[#7486B5]">demo</span>}
@@ -128,8 +128,8 @@ export function Inventory({ products, reload, edit }) {
           </div>
           <ul className="md:hidden mt-4">
             {shown.map((p) => (
-              <li key={p.id} className="flex gap-4 border-b border-[#26407F] py-4">
-                <img src={img(p.image_url)} alt="" className="h-16 w-16 rounded-md object-cover bg-[#142659]" />
+              <li key={p.id} className="flex gap-4 border-b border-[#2B4A6B] py-4">
+                <img src={img(p.image_url)} alt="" className="h-16 w-16 rounded-md object-cover bg-[#12304F]" />
                 <button onClick={() => edit(p.id)} className="flex-1 min-w-0 text-left">
                   <p className="font-display text-[20px] leading-tight truncate">{p.name}</p>
                   <p className="text-[12px] text-[#A3B2D6]">{[p.sku, p.category_id && label(p.category_id).split(" › ").pop()].filter(Boolean).join(", ")}</p>
@@ -147,7 +147,7 @@ export function Inventory({ products, reload, edit }) {
 
 const EMPTY = { sku: "", name: "", category_id: "", origin: "", state: "", price: "", sale_price: "", cost_price: "", description: "", image_url: "", is_new: true, in_stock: true };
 
-export function ItemForm({ initial, done, category = "" }) {
+export function ItemForm({ initial, done, category = "", stateId = "" }) {
   const [f, setF] = useState(() => (initial ? { ...EMPTY, ...initial, sale_price: initial.sale_price ?? "", cost_price: initial.cost_price ?? "", category_id: initial.category_id || "" } : { ...EMPTY, category_id: category }));
   const [regions, setRegions] = useState([]);
   const [states, setStates] = useState([]);
@@ -158,8 +158,13 @@ export function ItemForm({ initial, done, category = "" }) {
 
   useEffect(() => {
     api.get("/portal/origins").then((r) => setRegions(r.data)).catch(() => {});
-    api.get("/states").then((r) => setStates(r.data.map((s) => s.name))).catch(() => {});
-  }, []);
+    api.get("/states").then((r) => {
+      setStates(r.data.map((s) => s.name));
+      // Opened from a state in the States section: a new item starts filed under it
+      const pre = !initial && r.data.find((s) => s.id === stateId);
+      if (pre) setF((x) => ({ ...x, state: pre.name }));
+    }).catch(() => {});
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
   const price = Number(f.sale_price || f.price) || 0;
   const cost = f.cost_price === "" ? null : Number(f.cost_price);
@@ -203,7 +208,7 @@ export function ItemForm({ initial, done, category = "" }) {
   };
 
   const Section = ({ title, children }) => (
-    <fieldset className="border-t border-[#26407F] pt-6 mt-8 first:mt-6">
+    <fieldset className="border-t border-[#2B4A6B] pt-6 mt-8 first:mt-6">
       <legend className="sr-only">{title}</legend>
       <p className="text-[13px] font-semibold text-[#3FA172] mb-4">{title}</p>
       <div className="grid sm:grid-cols-3 gap-4">{children}</div>
@@ -247,7 +252,7 @@ export function ItemForm({ initial, done, category = "" }) {
           <div className="sm:row-span-2 max-w-[260px]">
             <span className={label}>Photograph</span>
             <input ref={fileRef} type="file" accept="image/*" className="hidden" onChange={upload} />
-            <button type="button" onClick={() => fileRef.current?.click()} disabled={uploading} className="w-full aspect-square rounded-md border border-dashed border-[#3A5AA8] bg-[#081438] overflow-hidden grid place-items-center text-[13px] text-[#A3B2D6] hover:border-[#3FA172]/70" data-testid="product-form-upload-btn">
+            <button type="button" onClick={() => fileRef.current?.click()} disabled={uploading} className="w-full aspect-square rounded-md border border-dashed border-[#3D5F85] bg-[#06192C] overflow-hidden grid place-items-center text-[13px] text-[#A3B2D6] hover:border-[#3FA172]/70" data-testid="product-form-upload-btn">
               {f.image_url ? <img src={img(f.image_url)} alt="" className="h-full w-full object-cover" data-testid="product-form-preview" /> : <span className="flex flex-col items-center gap-2"><Upload className="h-5 w-5" />{uploading ? "Uploading…" : "Upload a photo"}</span>}
             </button>
             {f.image_url && <button type="button" onClick={() => fileRef.current?.click()} className="mt-2 text-[13px] text-[#3FA172] underline underline-offset-4">{uploading ? "Uploading…" : "Replace photo"}</button>}

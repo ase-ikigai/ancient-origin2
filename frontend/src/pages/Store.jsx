@@ -99,8 +99,8 @@ function Categories({ active, onPick, covers }) {
           const src = cover(c.id);
           return (
             <button key={c.id} onClick={() => onPick(on ? "" : c.id)} aria-pressed={on} className="group text-center" data-testid={`category-${c.id}`}>
-              <span className={`relative block rounded-t-full p-1 border transition-colors duration-300 ${on ? "border-[#3FA172]" : "border-[#3A5AA8] group-hover:border-[#5B82E0]"}`}>
-                <span className="block overflow-hidden rounded-t-full bg-[#142659] aspect-[5/6]">
+              <span className={`relative block rounded-t-full p-1 border transition-colors duration-300 ${on ? "border-[#3FA172]" : "border-[#3D5F85] group-hover:border-[#5B82E0]"}`}>
+                <span className="block overflow-hidden rounded-t-full bg-[#12304F] aspect-[5/6]">
                   {src ? <img src={src} alt="" loading="lazy" className="h-full w-full object-cover transition-transform duration-700 ease-out group-hover:scale-[1.06]" /> : <span className="h-full w-full grid place-items-center font-display text-4xl text-[#3FA172]/70">{c.name[0]}</span>}
                 </span>
                 {on && (
@@ -140,7 +140,7 @@ function Shelf({ id, set }) {
       {kids.length > 0 && (
         <div className="mt-3 flex flex-wrap gap-2">
           {kids.map((k) => (
-            <button key={k.id} onClick={() => set("category", k.id)} className="rounded-full border border-[#26407F] px-3.5 py-1.5 text-[13px] text-[#D3DCF2] hover:border-[#3FA172]/60 hover:text-[#EEF3FC]" data-testid={`subcategory-${k.id}`}>
+            <button key={k.id} onClick={() => set("category", k.id)} className="rounded-full border border-[#2B4A6B] px-3.5 py-1.5 text-[13px] text-[#D3DCF2] hover:border-[#3FA172]/60 hover:text-[#EEF3FC]" data-testid={`subcategory-${k.id}`}>
               {k.name} <span className="text-[#7486B5] tabular-nums">{k.total}</span>
             </button>
           ))}
@@ -150,7 +150,7 @@ function Shelf({ id, set }) {
   );
 }
 
-const trigger = "h-10 rounded-md bg-transparent border-[#26407F] text-[14px] text-[#EEF3FC] focus:ring-[#3FA172]/50";
+const trigger = "h-10 rounded-md bg-transparent border-[#2B4A6B] text-[14px] text-[#EEF3FC] focus:ring-[#3FA172]/50";
 
 export default function Store() {
   const [sp, setSp] = useSearchParams();
@@ -215,7 +215,7 @@ export default function Store() {
       <Categories active={category} onPick={pickCategory} covers={covers} />
 
       <section id="collection" ref={collection} className="mx-auto max-w-[1240px] px-4 sm:px-8 pt-16 scroll-mt-32">
-        <div className="border-t border-[#26407F] pt-10 flex flex-col sm:flex-row sm:items-end justify-between gap-5">
+        <div className="border-t border-[#2B4A6B] pt-10 flex flex-col sm:flex-row sm:items-end justify-between gap-5">
           <div>
             <h2 className="font-display text-[34px] sm:text-[40px] leading-none text-[#EEF3FC]">The collection</h2>
             {category && <Shelf id={category} set={set} />}
@@ -232,7 +232,7 @@ export default function Store() {
             {origins.length > 0 && (
               <Select value={origin || "__all"} onValueChange={(v) => set("origin", v === "__all" ? "" : v)}>
                 <SelectTrigger className={`${trigger} col-span-2 sm:col-span-1`} aria-label="Region" data-testid="origin-select"><SelectValue /></SelectTrigger>
-                <SelectContent className="bg-[#10204F] border-[#26407F] text-[#EEF3FC]">
+                <SelectContent className="bg-[#0D2A45] border-[#2B4A6B] text-[#EEF3FC]">
                   <SelectItem value="__all" data-testid="origin-filter-all">All regions</SelectItem>
                   {origins.map((o) => <SelectItem key={o} value={o} data-testid={`origin-filter-${o.toLowerCase()}`}>{o}</SelectItem>)}
                 </SelectContent>
@@ -240,13 +240,13 @@ export default function Store() {
             )}
             <Select value={section} onValueChange={(v) => set("section", v === "all" ? "" : v)}>
               <SelectTrigger className={trigger} aria-label="Show" data-testid="section-select"><SelectValue /></SelectTrigger>
-              <SelectContent className="bg-[#10204F] border-[#26407F] text-[#EEF3FC]">
+              <SelectContent className="bg-[#0D2A45] border-[#2B4A6B] text-[#EEF3FC]">
                 {SECTIONS.map((s) => <SelectItem key={s.k} value={s.k} data-testid={`filter-${s.k}`}>{s.l}</SelectItem>)}
               </SelectContent>
             </Select>
             <Select value={sort} onValueChange={(v) => set("sort", v === "newest" ? "" : v)}>
               <SelectTrigger className={trigger} aria-label="Sort" data-testid="sort-select"><SelectValue /></SelectTrigger>
-              <SelectContent className="bg-[#10204F] border-[#26407F] text-[#EEF3FC]">
+              <SelectContent className="bg-[#0D2A45] border-[#2B4A6B] text-[#EEF3FC]">
                 <SelectItem value="newest" data-testid="sort-newest">Newest first</SelectItem>
                 <SelectItem value="price_desc" data-testid="sort-price-desc">Price: high to low</SelectItem>
                 <SelectItem value="price_asc" data-testid="sort-price-asc">Price: low to high</SelectItem>
@@ -270,9 +270,9 @@ export default function Store() {
             {items === null && !failed &&
               Array.from({ length: 8 }, (_, i) => (
                 <div key={i} className={i >= 4 ? "hidden sm:block" : ""}>
-                  <div className="aspect-square rounded-md bg-[#142659] animate-pulse" />
-                  <div className="mt-3 h-3 w-16 rounded bg-[#142659]" />
-                  <div className="mt-2 h-4 w-32 rounded bg-[#142659]" />
+                  <div className="aspect-square rounded-md bg-[#12304F] animate-pulse" />
+                  <div className="mt-3 h-3 w-16 rounded bg-[#12304F]" />
+                  <div className="mt-2 h-4 w-32 rounded bg-[#12304F]" />
                 </div>
               ))}
             {items?.map((p, i) => (

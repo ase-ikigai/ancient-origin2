@@ -37,7 +37,7 @@ function Loupe({ p }) {
     setAt({ x: ((e.clientX - r.left) / r.width) * 100, y: ((e.clientY - r.top) / r.height) * 100 });
   };
   return (
-    <div ref={box} onPointerMove={move} onPointerLeave={() => setAt(null)} className="relative overflow-hidden rounded-md bg-[#142659] aspect-square cursor-zoom-in">
+    <div ref={box} onPointerMove={move} onPointerLeave={() => setAt(null)} className="relative overflow-hidden rounded-md bg-[#12304F] aspect-square cursor-zoom-in">
       <img
         src={img(p.image_url)}
         alt={p.name}
@@ -110,8 +110,8 @@ export default function ProductDetail() {
 
         {!p && !missing && (
           <div className="grid md:grid-cols-2 gap-10 lg:gap-16 mt-7">
-            <div className="aspect-square rounded-md bg-[#142659] animate-pulse" />
-            <div className="space-y-4 pt-4"><div className="h-4 w-28 rounded bg-[#142659]" /><div className="h-10 w-72 rounded bg-[#142659]" /><div className="h-6 w-24 rounded bg-[#142659]" /></div>
+            <div className="aspect-square rounded-md bg-[#12304F] animate-pulse" />
+            <div className="space-y-4 pt-4"><div className="h-4 w-28 rounded bg-[#12304F]" /><div className="h-10 w-72 rounded bg-[#12304F]" /><div className="h-6 w-24 rounded bg-[#12304F]" /></div>
           </div>
         )}
 
@@ -130,7 +130,7 @@ export default function ProductDetail() {
               </div>
               <p className="text-[15px] text-[#C9D4EE] leading-[1.8] mt-5 whitespace-pre-line" data-testid="product-description">{p.description}</p>
 
-              <div className="border-t border-[#26407F] mt-7 pt-5">
+              <div className="border-t border-[#2B4A6B] mt-7 pt-5">
                 {p.in_stock ? (
                   <>
                     <div className="flex items-center justify-between">
@@ -145,18 +145,18 @@ export default function ProductDetail() {
                           </motion.span>
                         </AnimatePresence>
                       </button>
-                      <HeartButton p={p} size="h-5 w-5" className="relative h-12 w-12 !rounded-md border border-[#26407F] hover:border-[#3FA172]/60" testid="product-wish" />
+                      <HeartButton p={p} size="h-5 w-5" className="relative h-12 w-12 !rounded-md border border-[#2B4A6B] hover:border-[#3FA172]/60" testid="product-wish" />
                     </div>
                   </>
                 ) : (
                   <div className="flex items-center gap-3">
                     <p className="flex-1 font-display text-2xl text-[#7486B5]" data-testid="out-of-stock-label">Out of stock</p>
-                    <HeartButton p={p} size="h-5 w-5" className="relative h-12 w-12 !rounded-md border border-[#26407F]" testid="product-wish" />
+                    <HeartButton p={p} size="h-5 w-5" className="relative h-12 w-12 !rounded-md border border-[#2B4A6B]" testid="product-wish" />
                   </div>
                 )}
               </div>
 
-              <div className="border-b border-[#26407F] pb-5 mt-7">
+              <div className="border-b border-[#2B4A6B] pb-5 mt-7">
                 <p className="text-[14px] font-semibold text-[#EEF3FC]">Material &amp; care</p>
                 <p className="text-[13px] text-[#A3B2D6] leading-[1.8] mt-2">
                   {care[1]}{p.origin ? ` in ${p.origin}` : ""}. Small irregularities are the mark of the hand that made it.<br />

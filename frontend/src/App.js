@@ -88,7 +88,7 @@ function App() {
             </Routes>
             <CartDrawer />
           </BrowserRouter>
-          <Toaster theme="dark" position="top-center" toastOptions={{ style: { background: "#10204F", border: "1px solid rgba(44,196,165,0.3)", color: "#EEF3FC" } }} />
+          <Toaster theme="dark" position="top-center" toastOptions={{ style: { background: "#0D2A45", border: "1px solid rgba(44,196,165,0.3)", color: "#EEF3FC" } }} />
         </CategoriesProvider>
         </WishlistProvider>
         </CartProvider>

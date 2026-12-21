@@ -41,7 +41,7 @@ export function OrdersPanel({ isAdmin, manufacturers = [], onRead }) {
       <div className="lg:col-span-2 space-y-2 max-h-[75vh] overflow-y-auto scrollbar-thin pr-1">
         {orders.length === 0 && <p className="text-[#7486B5] text-sm" data-testid="orders-empty">No orders yet.</p>}
         {orders.map((o) => (
-          <button key={o.id} onClick={() => open(o)} className={`w-full text-left rounded-sm border p-4 transition-colors ${selId === o.id ? "border-[#3FA172]/60 bg-[#142659]" : "border-[#3FA172]/10 bg-[#10204F] hover:bg-[#142659]"}`} data-testid={`order-row-${o.order_number}`}>
+          <button key={o.id} onClick={() => open(o)} className={`w-full text-left rounded-sm border p-4 transition-colors ${selId === o.id ? "border-[#3FA172]/60 bg-[#12304F]" : "border-[#3FA172]/10 bg-[#0D2A45] hover:bg-[#12304F]"}`} data-testid={`order-row-${o.order_number}`}>
             <div className="flex items-center justify-between gap-2">
               <span className="font-display text-sm flex items-center gap-2">{o[unreadKey] && <span className="h-2 w-2 rounded-full bg-[#1E90FF]" data-testid="order-unread-dot" />}{o.order_number}</span>
               <span className="text-[10px] uppercase tracking-[0.15em] text-[#3FA172]">{o.status}</span>
@@ -55,7 +55,7 @@ export function OrdersPanel({ isAdmin, manufacturers = [], onRead }) {
         {!sel ? (
           <p className="font-serif-it text-xl text-[#7486B5]">Select an order to see its story.</p>
         ) : (
-          <div className="rounded-sm border border-[#3FA172]/15 bg-[#10204F] p-6 space-y-6" data-testid="order-detail">
+          <div className="rounded-sm border border-[#3FA172]/15 bg-[#0D2A45] p-6 space-y-6" data-testid="order-detail">
             <div className="flex flex-wrap items-start justify-between gap-3">
               <div>
                 <h3 className="font-display text-2xl" data-testid="order-detail-number">{sel.order_number}</h3>

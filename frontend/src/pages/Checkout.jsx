@@ -28,9 +28,9 @@ function Stepper({ step }) {
     <ol className="flex items-center justify-center md:justify-start gap-2 sm:gap-4 mb-10" data-testid="checkout-stepper">
       {STEPS.map((s, i) => (
         <li key={s} className="flex items-center gap-2 sm:gap-4">
-          <span className={`h-8 w-8 rounded-full grid place-items-center text-sm border ${i <= step ? "bg-[#006A4E] text-white border-[#3FA172]" : "border-[#26407F] text-[#7486B5]"}`}>{i + 1}</span>
+          <span className={`h-8 w-8 rounded-full grid place-items-center text-sm border ${i <= step ? "bg-[#006A4E] text-white border-[#3FA172]" : "border-[#2B4A6B] text-[#7486B5]"}`}>{i + 1}</span>
           <span className={`hidden sm:inline text-[15px] ${i <= step ? "text-[#EEF3FC]" : "text-[#7486B5]"}`}>{s}</span>
-          {i < STEPS.length - 1 && <span className="w-6 sm:w-12 h-px bg-[#26407F]" />}
+          {i < STEPS.length - 1 && <span className="w-6 sm:w-12 h-px bg-[#2B4A6B]" />}
         </li>
       ))}
     </ol>
@@ -43,7 +43,7 @@ function BagStep({ next }) {
   return (
     <div className="space-y-4" data-testid="step-bag">
       {items.map((i) => (
-        <div key={i.id} className="flex items-center gap-4 border-b border-[#1A2F6B] pb-4">
+        <div key={i.id} className="flex items-center gap-4 border-b border-[#173A5C] pb-4">
           <img src={img(i.image_url)} alt="" className="h-20 w-16 object-cover rounded" />
           <div className="flex-1 min-w-0"><p className="font-display text-xl truncate">{i.name}</p><p className="text-sm text-[#A3B2D6]">{i.origin}</p></div>
           <div className="flex items-center gap-2">
@@ -118,7 +118,7 @@ function PaymentStep({ f, done, back }) {
 
   return (
     <div className="space-y-5" data-testid="step-payment">
-      <div className="rounded border border-[#26407F] bg-[#081438] p-5 flex gap-4">
+      <div className="rounded border border-[#2B4A6B] bg-[#06192C] p-5 flex gap-4">
         <CreditCard className="h-6 w-6 text-[#3FA172] shrink-0" />
         {cfg?.enabled ? (
           <div><p className="font-display text-xl">Pay securely with Razorpay</p><p className="text-sm text-[#A3B2D6] mt-1">UPI, cards, net banking and wallets.</p></div>
@@ -138,7 +138,7 @@ function PaymentStep({ f, done, back }) {
 function Summary() {
   const { items, total } = useCart();
   return (
-    <aside className="md:col-span-2 border border-[#26407F] bg-[#10204F] rounded p-7 h-fit" data-testid="checkout-summary">
+    <aside className="md:col-span-2 border border-[#2B4A6B] bg-[#0D2A45] rounded p-7 h-fit" data-testid="checkout-summary">
       <p className="eyebrow">Order summary</p>
       <div className="mt-5 space-y-3">
         {items.map((i) => (

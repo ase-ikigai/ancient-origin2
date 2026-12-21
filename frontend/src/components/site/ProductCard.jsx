@@ -11,7 +11,7 @@ export function ProductCard({ p }) {
   const onSale = p.sale_price && p.in_stock;
   return (
     <div className="group" data-testid="saree-card">
-      <div className="relative overflow-hidden rounded-md bg-[#142659]">
+      <div className="relative overflow-hidden rounded-md bg-[#12304F]">
         <Link to={`/saree/${p.id}`} className="block" data-testid={`saree-card-link-${p.id}`}>
           <img src={img(p.image_url)} alt={p.name} loading="lazy" className={`aspect-square w-full object-cover transition-transform duration-700 ease-out group-hover:scale-[1.04] ${p.in_stock ? "" : "grayscale opacity-60"}`} />
         </Link>

@@ -6,14 +6,14 @@ import { useCategories } from "@/context/CategoriesContext";
 import { CategoryPicker } from "@/components/admin/CategoryPicker";
 import { api, errMsg, img, inr } from "@/lib/api";
 
-const field = "h-10 w-full rounded-md border border-[#26407F] bg-[#081438] px-3 text-[14px] text-[#EEF3FC] placeholder:text-[#7486B5] outline-none focus:border-[#3FA172]/70";
+const field = "h-10 w-full rounded-md border border-[#2B4A6B] bg-[#06192C] px-3 text-[14px] text-[#EEF3FC] placeholder:text-[#7486B5] outline-none focus:border-[#3FA172]/70";
 
 function Node({ n, depth, sel, setSel, open, toggle }) {
   const isOpen = open.has(n.id);
   const on = sel === n.id;
   return (
     <li>
-      <div className={`group flex items-center rounded-md ${on ? "bg-[#1A2F6B]" : "hover:bg-white/[0.03]"}`} style={{ paddingLeft: depth * 18 }}>
+      <div className={`group flex items-center rounded-md ${on ? "bg-[#173A5C]" : "hover:bg-white/[0.03]"}`} style={{ paddingLeft: depth * 18 }}>
         {n.children.length > 0 ? (
           <button onClick={() => toggle(n.id)} aria-expanded={isOpen} aria-label={`${isOpen ? "Collapse" : "Expand"} ${n.name}`} className="h-9 w-8 grid place-items-center text-[#A3B2D6]" data-testid={`cat-toggle-${n.id}`}>
             <ChevronRight className={`h-4 w-4 transition-transform duration-200 ${isOpen ? "rotate-90" : ""}`} />
@@ -66,10 +66,10 @@ function ItemsHere({ n, products, reloadProducts, go }) {
       {here.length === 0 ? (
         <p className="text-[13px] text-[#A3B2D6] mt-3">Nothing filed here yet.</p>
       ) : (
-        <ul className="mt-3 divide-y divide-[#26407F] rounded-md border border-[#26407F]" data-testid="cat-item-list">
+        <ul className="mt-3 divide-y divide-[#2B4A6B] rounded-md border border-[#2B4A6B]" data-testid="cat-item-list">
           {here.map((p) => (
             <li key={p.id} className="flex items-center gap-3 px-3 py-2">
-              <img src={img(p.image_url)} alt="" className="h-9 w-9 rounded object-cover bg-[#142659]" />
+              <img src={img(p.image_url)} alt="" className="h-9 w-9 rounded object-cover bg-[#12304F]" />
               <span className="flex-1 min-w-0 truncate text-[14px]">{p.name}</span>
               <span className="text-[12px] text-[#A3B2D6] tabular-nums">{inr(p.sale_price || p.price)}</span>
               <button onClick={() => go("inventory", { item: p.id, category: n.id })} className="p-1.5 text-[#A3B2D6] hover:text-[#3FA172]" aria-label={`Edit ${p.name}`} data-testid={`cat-edit-item-${p.id}`}><Pencil className="h-4 w-4" /></button>
@@ -114,7 +114,7 @@ function Detail({ n, done, select, reveal, products, reloadProducts, go }) {
 
   const crumbs = path(n.id).slice(0, -1).map((x) => x.name).join(" › ");
   return (
-    <div className="rounded-md border border-[#26407F] bg-[#10204F] p-5 sm:p-6 space-y-7" data-testid="category-detail">
+    <div className="rounded-md border border-[#2B4A6B] bg-[#0D2A45] p-5 sm:p-6 space-y-7" data-testid="category-detail">
       <div>
         {crumbs && <p className="text-[12px] text-[#A3B2D6]">{crumbs}</p>}
         <h2 className="font-display text-[30px] leading-tight mt-1">{n.name}</h2>
@@ -156,7 +156,7 @@ function Detail({ n, done, select, reveal, products, reloadProducts, go }) {
         </div>
       </form>
 
-      <div className="border-t border-[#26407F] pt-5">
+      <div className="border-t border-[#2B4A6B] pt-5">
         {n.children.length > 0 ? (
           <p className="text-[13px] text-[#A3B2D6]">To delete {n.name}, move or delete its subcategories first.</p>
         ) : (
@@ -221,7 +221,7 @@ export function CategoryEditor({ products = [], reloadProducts, go, selected = n
           {!loaded ? <p className="text-[#A3B2D6]">Loading categories…</p> : roots.length === 0 ? (
             <p className="text-[15px] text-[#A3B2D6] py-6">No categories yet. Add the first one above.</p>
           ) : (
-            <ul className="rounded-md border border-[#26407F] p-2" data-testid="cat-tree">
+            <ul className="rounded-md border border-[#2B4A6B] p-2" data-testid="cat-tree">
               {roots.map((n) => <Node key={n.id} n={n} depth={0} sel={sel} setSel={setSel} open={open} toggle={toggle} />)}
             </ul>
           )}

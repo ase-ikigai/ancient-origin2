@@ -48,7 +48,7 @@ export function CategoryBar() {
   const node = open && byId[open];
   return (
     <div
-      className="relative border-t border-[#26407F]/60"
+      className="relative border-t border-[#2B4A6B]/60"
       onMouseLeave={() => later(() => setOpen(null), 180)}
       onKeyDown={(e) => e.key === "Escape" && open && close()}
       data-testid="category-bar"
@@ -87,7 +87,7 @@ export function CategoryBar() {
             exit={{ opacity: 0 }}
             transition={{ duration: 0.18 }}
             onMouseEnter={() => clearTimeout(timer.current)}
-            className="absolute inset-x-0 top-full border-y border-[#26407F] ao-surface shadow-[0_24px_48px_-24px_rgba(3,8,30,0.9)]"
+            className="absolute inset-x-0 top-full border-y border-[#2B4A6B] ao-surface shadow-[0_24px_48px_-24px_rgba(3,8,30,0.9)]"
             data-testid="category-panel"
           >
             <div className="mx-auto max-w-[1240px] px-5 sm:px-8 py-7 max-h-[min(62vh,560px)] overflow-y-auto scrollbar-thin">

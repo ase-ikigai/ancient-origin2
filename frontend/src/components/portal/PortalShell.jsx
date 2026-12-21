@@ -21,13 +21,13 @@ export function PortalShell({ title, tabs, active, setActive, unread, children }
   const nav = useNavigate();
   return (
     <div className="min-h-screen" data-testid="portal-shell">
-      <header className="border-b border-[#1A2F6B] bg-[#08133A]/90 backdrop-blur-xl sticky top-0 z-40">
+      <header className="border-b border-[#173A5C] bg-[#08133A]/90 backdrop-blur-xl sticky top-0 z-40">
         <div className="mx-auto max-w-7xl px-5 py-4 flex items-center justify-between gap-4">
           <div className="flex items-center gap-4 min-w-0">
             <Logo to="/store" compact />
             <span className="hidden sm:inline font-display text-xl text-[#A3B2D6] truncate">{title}</span>
             {user?.role === "admin" && (
-              <Link to={title === "Admin portal" ? "/manufacturer" : "/admin"} className="rounded border border-[#26407F] px-3 py-1.5 text-xs text-[#A9D8C0] hover:border-[#3FA172]/60" data-testid="portal-switch-button">
+              <Link to={title === "Admin portal" ? "/manufacturer" : "/admin"} className="rounded border border-[#2B4A6B] px-3 py-1.5 text-xs text-[#A9D8C0] hover:border-[#3FA172]/60" data-testid="portal-switch-button">
                 {title === "Admin portal" ? "Manufacturer view" : "Admin view"}
               </Link>
             )}

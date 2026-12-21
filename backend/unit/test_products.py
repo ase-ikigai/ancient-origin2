@@ -246,25 +246,33 @@ def test_only_the_owner_edits_categories(client, maker):
 
 
 # ---------- states ----------
-def test_states_list_every_state_with_its_live_count(client, db):
+@pytest.fixture
+def states(db):
+    run(server.seed_states_once())
+
+
+def test_states_list_every_state_with_its_live_count(client, db, states):
     make_product(db, id="a", state="Rajasthan")
     make_product(db, id="b", state="Rajasthan")
     make_product(db, id="c", state="Kerala", status="pending")
     make_product(db, id="d", state="")
     got = client.get("/api/states").json()
-    assert len(got) == len(server.STATES) and [s["name"] for s in got] == sorted(server.STATES)
+    assert len(got) == len(server.STATES) and [s["name"] for s in got] == sorted(server.STATES, key=str.lower)
     counts = {s["name"]: s["count"] for s in got}
     assert (counts["Rajasthan"], counts["Kerala"], counts["Goa"]) == (2, 0, 0)
+    # Seeding happens once: a second run doesn't double the list
+    run(server.seed_states_once())
+    assert len(client.get("/api/states").json()) == len(server.STATES)
 
 
-def test_products_filter_by_state(client, db):
+def test_products_filter_by_state(client, db, states):
     make_product(db, id="a", name="Cuff", state="Rajasthan")
     make_product(db, id="b", name="Saree", state="Tamil Nadu")
     assert names(client.get("/api/products", params={"state": " rajasthan "})) == ["Cuff"]
     assert names(client.get("/api/products", params={"state": "Atlantis"})) == []
 
 
-def test_admin_labels_a_state_and_only_real_states_are_accepted(client, db, admin):
+def test_admin_labels_a_state_and_only_listed_states_are_accepted(client, db, admin, states):
     r = client.post("/api/portal/products", headers=admin, json={"name": "Cuff", "state": "  tamil   NADU ", "price": 10})
     assert r.json()["state"] == "Tamil Nadu"
     pid = r.json()["id"]
@@ -273,3 +281,27 @@ def test_admin_labels_a_state_and_only_real_states_are_accepted(client, db, admi
     assert client.patch(f"/api/portal/products/{pid}", headers=admin, json={"state": "goa"}).json()["state"] == "Goa"
     assert client.patch(f"/api/portal/products/{pid}", headers=admin, json={"state": "Narnia"}).status_code == 422
     assert client.patch(f"/api/portal/products/{pid}", headers=admin, json={"state": ""}).json()["state"] == ""
+
+
+def test_owner_adds_renames_and_removes_states(client, db, admin, maker, states):
+    # Only the owner edits the list
+    assert client.post("/api/admin/states", headers=maker, json={"name": "Kutch"}).status_code == 403
+    r = client.post("/api/admin/states", headers=admin, json={"name": "  Kutch   Region "})
+    assert r.status_code == 200 and r.json()["name"] == "Kutch Region"
+    sid = r.json()["id"]
+    assert client.post("/api/admin/states", headers=admin, json={"name": "kutch region"}).status_code == 409
+    assert client.post("/api/admin/states", headers=admin, json={"name": "   "}).status_code == 422
+    # A new state can be used straight away
+    make_product(db, id="a", name="Rogan cloth", state="Kutch Region")
+    assert names(client.get("/api/products", params={"state": "kutch region"})) == ["Rogan cloth"]
+    # Renaming carries its pieces along; renaming onto another state is refused, a case change is fine
+    assert client.patch(f"/api/admin/states/{sid}", headers=admin, json={"name": "Goa"}).status_code == 409
+    assert client.patch(f"/api/admin/states/{sid}", headers=admin, json={"name": "KUTCH REGION"}).json()["name"] == "KUTCH REGION"
+    assert client.patch(f"/api/admin/states/{sid}", headers=admin, json={"name": "Kachchh"}).json()["name"] == "Kachchh"
+    assert run(db.products.find_one({"id": "a"}))["state"] == "Kachchh"
+    assert client.patch("/api/admin/states/nope", headers=admin, json={"name": "X"}).status_code == 404
+    # Removing it keeps the piece in the store, without a state
+    assert client.delete(f"/api/admin/states/{sid}", headers=admin).json() == {"ok": True, "unfiled": 1}
+    assert run(db.products.find_one({"id": "a"}))["state"] == ""
+    assert "Kachchh" not in [s["name"] for s in client.get("/api/states").json()]
+    assert client.delete(f"/api/admin/states/{sid}", headers=admin).status_code == 404

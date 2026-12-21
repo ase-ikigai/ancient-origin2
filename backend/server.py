@@ -437,8 +437,10 @@ def clean_origin(o) -> str:
 
 
 # The owner files every piece under the Indian state (or union territory) it comes from; the
-# shop menu lists the states that have pieces. Only these names are accepted, so "rajasthan " and
-# "RAJASTHAN" land on the same shelf.
+# shop menu lists the states that have pieces. The list lives in db.states: it starts as these
+# 36, and the owner can add, rename or remove states from the workspace. Only names on the list
+# are accepted, so "rajasthan " and "RAJASTHAN" land on the same shelf.
+STATES_MARK = "states_v1"
 STATES = [
     "Andhra Pradesh", "Arunachal Pradesh", "Assam", "Bihar", "Chhattisgarh", "Goa", "Gujarat", "Haryana",
     "Himachal Pradesh", "Jharkhand", "Karnataka", "Kerala", "Madhya Pradesh", "Maharashtra", "Manipur",
@@ -447,7 +449,6 @@ STATES = [
     "Andaman and Nicobar Islands", "Chandigarh", "Dadra and Nagar Haveli and Daman and Diu", "Delhi",
     "Jammu and Kashmir", "Ladakh", "Lakshadweep", "Puducherry",
 ]
-_STATE_KEY = {s.lower(): s for s in STATES}
 
 # Where the usual weaving and craft towns are, so pieces filed before states existed get one
 ORIGIN_STATE = {
@@ -457,17 +458,31 @@ ORIGIN_STATE = {
 }
 
 
-def find_state(s) -> Optional[str]:
-    return _STATE_KEY.get(" ".join(str(s or "").split()).lower())
+def tidy(s) -> str:
+    return " ".join(str(s or "").split())
 
 
-def clean_state(s) -> str:
-    if not str(s or "").strip():
+async def find_state(s) -> Optional[dict]:
+    key = tidy(s).lower()
+    async for st in db.states.find({}, {"_id": 0}):
+        if st["name"].lower() == key:
+            return st
+    return None
+
+
+async def clean_state(s) -> str:
+    if not tidy(s):
         return ""
-    found = find_state(s)
+    found = await find_state(s)
     if not found:
-        raise HTTPException(422, "Choose a state from the list.")
-    return found
+        raise HTTPException(422, "Choose a state from the list, or add it under States first.")
+    return found["name"]
+
+
+async def seed_states_once():
+    res = await db.meta.update_one({"_id": STATES_MARK}, {"$setOnInsert": {"at": now_iso()}}, upsert=True)
+    if res.upserted_id is not None:
+        await db.states.insert_many([{"id": str(uuid.uuid4()), "name": n, "created_at": now_iso()} for n in STATES])
 
 
 async def subtree_ids(cid: str) -> List[str]:
@@ -505,7 +520,8 @@ async def list_products(section: str = "all", origin: str = "", sort: str = "new
     if origin.strip():
         q["origin"] = {"$regex": rf"^\s*{re.escape(origin.strip())}\s*$", "$options": "i"}
     if state.strip():
-        q["state"] = find_state(state) or state.strip()
+        found = await find_state(state)
+        q["state"] = found["name"] if found else tidy(state)
     items = await db.products.find(q, PRIVATE).to_list(1000)
     eff = lambda p: p.get("sale_price") or p.get("price") or 0
     if sort == "price_desc":
@@ -525,11 +541,57 @@ async def origins():
 
 @api.get("/states")
 async def states():
-    """Every state and union territory, with how many live pieces each has, for the shop menu and the product form."""
+    """Every state on the owner's list, with how many live pieces each has, for the shop menu and the product form."""
     counts = {}
     async for p in db.products.find({**LIVE, "state": {"$nin": [None, ""]}}, {"_id": 0, "state": 1}):
         counts[p["state"]] = counts.get(p["state"], 0) + 1
-    return [{"name": s, "count": counts.get(s, 0)} for s in sorted(STATES)]
+    found = await db.states.find({}, {"_id": 0}).to_list(1000)
+    return [{"id": st["id"], "name": st["name"], "count": counts.get(st["name"], 0)} for st in sorted(found, key=lambda x: x["name"].lower())]
+
+
+class StateIn(BaseModel):
+    name: str = Field(min_length=1, max_length=60)
+
+
+async def state_name_free(name: str, but: Optional[str] = None) -> str:
+    name = tidy(name)
+    if not name:
+        raise HTTPException(422, "Give the state a name.")
+    same = await find_state(name)
+    if same and same["id"] != but:
+        raise HTTPException(409, f"{same['name']} is already on the list.")
+    return name
+
+
+@api.post("/admin/states")
+async def add_state(body: StateIn, _=Depends(admin_only)):
+    doc = {"id": str(uuid.uuid4()), "name": await state_name_free(body.name), "created_at": now_iso()}
+    await db.states.insert_one(doc)
+    doc.pop("_id", None)
+    return doc
+
+
+@api.patch("/admin/states/{sid}")
+async def rename_state(sid: str, body: StateIn, _=Depends(admin_only)):
+    st = await db.states.find_one({"id": sid}, {"_id": 0})
+    if not st:
+        raise HTTPException(404, "That state is no longer on the list.")
+    name = await state_name_free(body.name, but=sid)
+    await db.states.update_one({"id": sid}, {"$set": {"name": name}})
+    # Its pieces follow it to the new name
+    await db.products.update_many({"state": st["name"]}, {"$set": {"state": name}})
+    return {**st, "name": name}
+
+
+@api.delete("/admin/states/{sid}")
+async def remove_state(sid: str, _=Depends(admin_only)):
+    st = await db.states.find_one({"id": sid}, {"_id": 0})
+    if not st:
+        raise HTTPException(404, "That state is no longer on the list.")
+    await db.states.delete_one({"id": sid})
+    # Its pieces stay in the store, just without a state
+    moved = await db.products.update_many({"state": st["name"]}, {"$set": {"state": ""}})
+    return {"ok": True, "unfiled": moved.modified_count}
 
 
 @api.get("/portal/origins")
@@ -560,7 +622,7 @@ async def create_product(body: ProductIn, user=Depends(staff_only)):
         doc["cost_price"] = None
     doc["sku"] = doc["sku"].strip()
     doc["origin"] = clean_origin(doc["origin"])
-    doc["state"] = clean_state(doc["state"])
+    doc["state"] = await clean_state(doc["state"])
     await check_category(doc["category_id"])
     doc.update({
         "id": str(uuid.uuid4()), "created_at": now_iso(), "created_by": user["id"], "created_by_name": user["name"],
@@ -600,7 +662,7 @@ async def update_product(pid: str, body: ProductPatch, user=Depends(staff_only))
     if "origin" in data:
         data["origin"] = clean_origin(data["origin"])
     if "state" in data:
-        data["state"] = clean_state(data["state"])
+        data["state"] = await clean_state(data["state"])
     if data:
         await db.products.update_one({"id": pid}, {"$set": data})
     return await db.products.find_one({"id": pid}, NO_ID if user["role"] == "admin" else PRIVATE)
@@ -1197,6 +1259,7 @@ async def seed():
     await db.uploads.create_index("name", unique=True)
     await one_time_reset()
     await seed_categories_once()
+    await seed_states_once()
     await seed_demo_once()
     # Older items may predate the status field; without it they'd never reach the store
     async for p in db.products.find({}, {"_id": 0, "id": 1, "status": 1, "origin": 1, "state": 1, "created_at": 1}):

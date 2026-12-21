@@ -71,7 +71,7 @@ export function ProductForm({ open, onOpenChange, initial, isAdmin, onSaved }) {
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="bg-[#10204F] border-[#3FA172]/25 text-[#EEF3FC] max-h-[90vh] overflow-y-auto scrollbar-thin" data-testid="product-form-dialog">
+      <DialogContent className="bg-[#0D2A45] border-[#3FA172]/25 text-[#EEF3FC] max-h-[90vh] overflow-y-auto scrollbar-thin" data-testid="product-form-dialog">
         <DialogHeader><DialogTitle className="font-display tracking-wide">{initial ? "Edit item" : "Add a new item"}</DialogTitle></DialogHeader>
         <form onSubmit={save} className="space-y-3">
           <Input required placeholder="Name" value={f.name} onChange={ch("name")} className={fc} data-testid="product-form-name" />
@@ -111,7 +111,7 @@ export function ProductForm({ open, onOpenChange, initial, isAdmin, onSaved }) {
           </button>
           <div className="relative">
             <div className="absolute inset-0 flex items-center"><span className="w-full border-t border-[#3FA172]/10" /></div>
-            <div className="relative flex justify-center text-xs"><span className="bg-[#10204F] px-2 text-[#A3B2D6]/60">or paste URL</span></div>
+            <div className="relative flex justify-center text-xs"><span className="bg-[#0D2A45] px-2 text-[#A3B2D6]/60">or paste URL</span></div>
           </div>
           <Input placeholder="Paste image URL" value={f.image_url} onChange={ch("image_url")} className={fc} data-testid="product-form-image-url" />
           <label className="flex items-center gap-3 text-sm text-[#A3B2D6]">

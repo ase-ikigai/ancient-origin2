@@ -600,3 +600,113 @@ describe("categories", () => {
     expect(await screen.findByText(/No categories yet/)).toBeInTheDocument();
   });
 });
+
+describe("states", () => {
+  // A live list the endpoints change, as the server would
+  function statesBackend(over = {}) {
+    let list = [{ id: "raj", name: "Rajasthan", count: 1 }, { id: "goa", name: "Goa", count: 0 }];
+    const products = PRODUCTS.map((p) => (p.id === "p1" ? { ...p, state: "Rajasthan" } : p));
+    backend({
+      "GET /portal/products": products,
+      "GET /states": () => list,
+      "POST /admin/states": (req) => { const s = { id: "kutch", name: req.body.name.trim(), count: 0 }; list = [...list, s]; return s; },
+      "PATCH /admin/states/*": (req) => { list = list.map((s) => (req.url.endsWith(s.id) ? { ...s, name: req.body.name } : s)); return {}; },
+      "DELETE /admin/states/*": (req) => { list = list.filter((s) => !req.url.endsWith(s.id)); return { ok: true }; },
+      "PATCH /portal/products/*": {},
+      "POST /portal/products": {},
+      ...over,
+    });
+  }
+
+  test("the sidebar has a States section listing every state with its pieces", async () => {
+    statesBackend();
+    const user = userEvent.setup();
+    open("/admin");
+    await user.click(await screen.findByTestId("portal-tab-states"));
+    expect(loc()).toBe("/admin?view=states");
+    expect(await screen.findByTestId("state-raj")).toHaveTextContent("Rajasthan1");
+    expect(screen.getByTestId("state-goa")).toHaveTextContent(/^Goa$/);
+    expect(screen.getByText("Choose a state on the left to file pieces under it, rename it or remove it.")).toBeInTheDocument();
+  });
+
+  test("adds a state, files a piece under it, renames it and removes it", async () => {
+    statesBackend();
+    const user = userEvent.setup();
+    open("/admin?view=states");
+    await user.type(await screen.findByTestId("state-new"), " Kutch ");
+    await user.click(screen.getByTestId("state-add"));
+    await waitFor(() => expect(called("POST", "/admin/states")[0].body).toEqual({ name: " Kutch " }));
+    const detail = await screen.findByTestId("state-detail");
+    expect(detail).toHaveTextContent("Kutch");
+    expect(detail).toHaveTextContent("Nothing filed here yet.");
+    // The rejected piece can't be filed; the others can, and say where they are now
+    const choices = within(screen.getByTestId("state-move-item")).getAllByRole("option").map((o) => o.textContent);
+    expect(choices).toContain("Neel Floral Vase (now Rajasthan)");
+    expect(choices).not.toContain("Old Shawl");
+    await user.selectOptions(screen.getByTestId("state-move-item"), "p2");
+    await user.click(screen.getByTestId("state-move-item-submit"));
+    await waitFor(() => expect(called("PATCH", "/portal/products/p2")[0].body).toEqual({ state: "Kutch" }));
+
+    await user.clear(screen.getByTestId("state-name"));
+    await user.type(screen.getByTestId("state-name"), "Kachchh");
+    await user.click(screen.getByTestId("state-rename"));
+    await waitFor(() => expect(called("PATCH", "/admin/states/kutch")[0].body).toEqual({ name: "Kachchh" }));
+    expect(await screen.findByTestId("state-kutch")).toHaveTextContent("Kachchh");
+
+    window.confirm.mockReturnValueOnce(false);
+    await user.click(screen.getByTestId("state-delete"));
+    expect(called("DELETE", "/admin/states/kutch")).toHaveLength(0);
+    await user.click(screen.getByTestId("state-delete"));
+    await waitFor(() => expect(screen.queryByTestId("state-kutch")).toBeNull());
+    expect(screen.queryByTestId("state-detail")).toBeNull();
+  });
+
+  test("a state with pieces lists them, and new or edited items return to it", async () => {
+    statesBackend();
+    const user = userEvent.setup();
+    open("/admin?view=states&state=raj");
+    const list = await screen.findByTestId("state-item-list");
+    expect(list).toHaveTextContent("Neel Floral Vase");
+    window.confirm.mockReturnValueOnce(false);
+    await user.click(screen.getByTestId("state-delete"));
+    expect(window.confirm).toHaveBeenLastCalledWith("Remove Rajasthan? Its 1 piece stays in the store without a state.");
+
+    await user.click(screen.getByTestId("state-add-item"));
+    expect(loc()).toBe("/admin?view=inventory&item=new&state=raj");
+    await waitFor(() => expect(screen.getByTestId("product-form-state")).toHaveValue("Rajasthan"));
+    await user.type(screen.getByTestId("product-form-name"), "Bandhani");
+    await user.type(screen.getByTestId("product-form-price"), "900");
+    await user.click(screen.getByTestId("product-form-submit"));
+    await waitFor(() => expect(called("POST", "/portal/products")[0].body).toMatchObject({ name: "Bandhani", state: "Rajasthan" }));
+    await waitFor(() => expect(loc()).toBe("/admin?view=states&state=raj"));
+
+    await user.click(await screen.findByTestId("state-edit-item-p1"));
+    expect(loc()).toBe("/admin?view=inventory&item=p1&state=raj");
+    await user.click(await screen.findByText("Cancel"));
+    expect(loc()).toBe("/admin?view=states&state=raj");
+    // On a phone, the detail has its own way back to the list
+    await user.click(await screen.findByText("Back to the list"));
+    expect(screen.queryByTestId("state-detail")).toBeNull();
+  });
+
+  test("failures say so", async () => {
+    statesBackend({ "POST /admin/states": fail("Goa is already on the list.", 409) });
+    const user = userEvent.setup();
+    const { unmount } = open("/admin?view=states&state=goa");
+    await user.type(await screen.findByTestId("state-new"), "goa");
+    await user.click(screen.getByTestId("state-add"));
+    await waitFor(() => expect(called("POST", "/admin/states")).toHaveLength(1));
+    // What was typed stays, so it can be corrected
+    expect(screen.getByTestId("state-new")).toHaveValue("goa");
+    server.routes["PATCH /admin/states/*"] = fail("Rajasthan is already on the list.", 409);
+    await user.clear(screen.getByTestId("state-name"));
+    await user.type(screen.getByTestId("state-name"), "Rajasthan");
+    await user.click(screen.getByTestId("state-rename"));
+    await waitFor(() => expect(called("PATCH", "/admin/states/goa")).toHaveLength(1));
+    expect(screen.getByTestId("state-detail")).toHaveTextContent("Goa");
+    unmount();
+    server.routes["GET /states"] = fail("down", 500);
+    open("/admin?view=states");
+    expect(await screen.findByText("The states couldn't be loaded. Refresh the page to try again.")).toBeInTheDocument();
+  });
+});

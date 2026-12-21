@@ -53,8 +53,8 @@ function Categories({ go, close, show }) {
   return (
     <div>
       <div className="grid grid-cols-3 gap-2 mb-4">
-        <Link to="/store#collection" onClick={close} className="rounded-md border border-[#26407F] px-1 py-2 text-center text-[14px] hover:border-[#3FA172]/60">Everything</Link>
-        <Link to="/store?section=fresh#collection" onClick={close} className="rounded-md border border-[#26407F] px-1 py-2 text-center text-[14px] hover:border-[#3FA172]/60">New arrivals</Link>
+        <Link to="/store#collection" onClick={close} className="rounded-md border border-[#2B4A6B] px-1 py-2 text-center text-[14px] hover:border-[#3FA172]/60">Everything</Link>
+        <Link to="/store?section=fresh#collection" onClick={close} className="rounded-md border border-[#2B4A6B] px-1 py-2 text-center text-[14px] hover:border-[#3FA172]/60">New arrivals</Link>
         <button onClick={() => show("states")} className="rounded-md border border-[#3FA172]/60 px-1 py-2 text-center text-[14px] text-[#3FA172] hover:bg-[#3FA172]/10" data-testid="menu-by-state">By state</button>
       </div>
       {!loaded ? <p className="text-[14px] text-[#A3B2D6]">Loading categories…</p> : roots.length === 0 ? (
@@ -99,7 +99,7 @@ function SignInPrompt({ why, close }) {
       <p className="text-[15px] text-[#C9D4EE] leading-[1.7]">{why}</p>
       <div className="flex gap-2 mt-5">
         <Link to="/account?mode=login" onClick={close} className={`${btn} bg-[#006A4E] text-white`} data-testid="menu-login">Log in</Link>
-        <Link to="/account?mode=signup" onClick={close} className={`${btn} border border-[#26407F] text-[#EEF3FC] font-normal`}>Create an account</Link>
+        <Link to="/account?mode=signup" onClick={close} className={`${btn} border border-[#2B4A6B] text-[#EEF3FC] font-normal`}>Create an account</Link>
       </div>
     </div>
   );
@@ -119,14 +119,14 @@ function Account({ close, show }) {
     <div>
       <p className="font-display text-[26px] leading-tight">{user.name}</p>
       <p className="text-[14px] text-[#A3B2D6] mt-1">{user.email}</p>
-      <ul className="mt-6 border-t border-[#26407F]">
+      <ul className="mt-6 border-t border-[#2B4A6B]">
         {[
           { l: "Your orders", on: () => show("orders") },
           { l: "Wishlist", to: "/wishlist" },
           { l: "Shopping bag", to: "/bag" },
           ...(staff ? [{ l: user.role === "admin" ? "Owner workspace" : "Maker portal", to: user.role === "admin" ? "/admin" : "/manufacturer" }] : []),
         ].map((r) => (
-          <li key={r.l} className="border-b border-[#26407F]">
+          <li key={r.l} className="border-b border-[#2B4A6B]">
             {r.to ? <Link to={r.to} onClick={close} className="block py-3.5 text-[15px] hover:text-[#3FA172]">{r.l}</Link> : <button onClick={r.on} className="w-full text-left py-3.5 text-[15px] hover:text-[#3FA172]">{r.l}</button>}
           </li>
         ))}
@@ -141,7 +141,7 @@ function Order({ o }) {
   const reached = Math.max(0, FLOW.indexOf(o.public_status));
   const cancelled = o.public_status === "Cancelled";
   return (
-    <li className="border-b border-[#26407F]" data-testid={`my-order-${o.order_number}`}>
+    <li className="border-b border-[#2B4A6B]" data-testid={`my-order-${o.order_number}`}>
       <button onClick={() => setOpen((v) => !v)} aria-expanded={open} className="w-full text-left py-4 flex items-start gap-3">
         <div className="flex-1 min-w-0">
           <p className="font-display text-[20px] leading-tight">{o.order_number}</p>
@@ -160,7 +160,7 @@ function Order({ o }) {
               <ol className="mt-4 mb-5 flex items-center" aria-label="Progress">
                 {FLOW.map((s, i) => (
                   <li key={s} className="flex-1 flex flex-col items-center text-center" title={o.steps.find((x) => x.status === s) ? fmtDate(o.steps.filter((x) => x.status === s).pop().at) : undefined}>
-                    <span className={`h-2.5 w-2.5 rounded-full ${i <= reached ? "bg-[#006A4E]" : "border border-[#3A5AA8]"}`} />
+                    <span className={`h-2.5 w-2.5 rounded-full ${i <= reached ? "bg-[#006A4E]" : "border border-[#3D5F85]"}`} />
                     <span className={`mt-1.5 text-[10.5px] ${i <= reached ? "text-[#EEF3FC]" : "text-[#7486B5]"}`}>{s}</span>
                   </li>
                 ))}
@@ -203,10 +203,10 @@ export function SideMenu({ open, setOpen, tab, setTab }) {
   };
   return (
     <Sheet open={open} onOpenChange={setOpen}>
-      <SheetContent side="left" className="boutique ao-surface border-r border-[#26407F] text-[#EEF3FC] w-[88vw] sm:max-w-[400px] p-0 flex flex-col" data-testid="side-menu">
+      <SheetContent side="left" className="boutique ao-surface border-r border-[#2B4A6B] text-[#EEF3FC] w-[88vw] sm:max-w-[400px] p-0 flex flex-col" data-testid="side-menu">
         <SheetTitle className="sr-only">Menu</SheetTitle>
         <SheetDescription className="sr-only">Browse categories and states, your account and your orders</SheetDescription>
-        <div className="px-6 pt-6 border-b border-[#26407F]" role="tablist">
+        <div className="px-6 pt-6 border-b border-[#2B4A6B]" role="tablist">
           <div className="flex gap-5 overflow-x-auto scrollbar-thin whitespace-nowrap">
             {MENU_TABS.map((t) => (
               <button key={t.k} role="tab" aria-selected={tab === t.k} onClick={() => setTab(t.k)} className={`relative shrink-0 pb-3 text-[14px] ${tab === t.k ? "text-[#EEF3FC]" : "text-[#A3B2D6] hover:text-[#EEF3FC]"}`} data-testid={`menu-tab-${t.k}`}>
@@ -222,7 +222,7 @@ export function SideMenu({ open, setOpen, tab, setTab }) {
           {tab === "account" && <Account close={close} show={setTab} />}
           {tab === "orders" && <Orders close={close} />}
         </div>
-        <nav className="px-6 py-4 border-t border-[#26407F] flex gap-5 text-[13px] text-[#A3B2D6]">
+        <nav className="px-6 py-4 border-t border-[#2B4A6B] flex gap-5 text-[13px] text-[#A3B2D6]">
           <Link to="/home" onClick={close} className="hover:text-[#EEF3FC]">Our story</Link>
           <Link to="/wishlist" onClick={close} className="hover:text-[#EEF3FC]">Wishlist</Link>
           <Link to="/help" onClick={close} className="hover:text-[#EEF3FC]">Need help?</Link>

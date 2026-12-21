@@ -20,7 +20,7 @@ export function Header() {
   };
 
   return (
-    <header className="fixed top-0 inset-x-0 z-50 border-b border-[#1A2F6B] bg-[#08133A]/85 backdrop-blur-xl" data-testid="site-header">
+    <header className="fixed top-0 inset-x-0 z-50 border-b border-[#173A5C] bg-[#08133A]/85 backdrop-blur-xl" data-testid="site-header">
       <nav className="mx-auto max-w-[1400px] h-20 sm:h-24 px-4 sm:px-8 flex items-center justify-between gap-4">
         <span className="hidden sm:block"><Logo /></span>
         <span className="sm:hidden"><Logo compact /></span>

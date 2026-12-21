@@ -89,7 +89,7 @@ function PasswordField(props) {
 function OrDivider() {
   return (
     <div className="flex items-center gap-5 text-sm text-[#A3B2D6]">
-      <span className="h-px flex-1 bg-[#26407F]" /> or continue with <span className="h-px flex-1 bg-[#26407F]" />
+      <span className="h-px flex-1 bg-[#2B4A6B]" /> or continue with <span className="h-px flex-1 bg-[#2B4A6B]" />
     </div>
   );
 }

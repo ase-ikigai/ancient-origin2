@@ -58,7 +58,7 @@ export function StylistChat() {
   return (
     <>
       {!open && (
-        <button onClick={() => setOpen(true)} className="btn-glow fixed bottom-5 right-5 z-50 inline-flex items-center gap-2 rounded-full border border-[#3FA172]/50 bg-[#10204F]/90 backdrop-blur-xl px-5 py-3 text-xs uppercase tracking-[0.2em] text-[#A9D8C0]" data-testid="stylist-open-button">
+        <button onClick={() => setOpen(true)} className="btn-glow fixed bottom-5 right-5 z-50 inline-flex items-center gap-2 rounded-full border border-[#3FA172]/50 bg-[#0D2A45]/90 backdrop-blur-xl px-5 py-3 text-xs uppercase tracking-[0.2em] text-[#A9D8C0]" data-testid="stylist-open-button">
           <Sparkles className="h-4 w-4" /> Ask our stylist
         </button>
       )}
@@ -74,14 +74,14 @@ export function StylistChat() {
           <div className="flex-1 overflow-y-auto scrollbar-thin px-5 py-4 space-y-3" data-testid="stylist-messages">
             {msgs.length === 0 && <p className="font-serif-it text-lg text-[#7486B5]">"A Kanjeevaram for my sister's wedding under ₹60,000?"</p>}
             {msgs.map((m, i) => (
-              <div key={i} className={`text-sm leading-relaxed whitespace-pre-line ${m.role === "user" ? "ml-8 rounded-sm bg-[#142659] px-3 py-2 text-[#EEF3FC]" : "mr-4 text-[#A3B2D6]"}`} data-testid={`stylist-msg-${m.role}`}>
+              <div key={i} className={`text-sm leading-relaxed whitespace-pre-line ${m.role === "user" ? "ml-8 rounded-sm bg-[#12304F] px-3 py-2 text-[#EEF3FC]" : "mr-4 text-[#A3B2D6]"}`} data-testid={`stylist-msg-${m.role}`}>
                 {m.text ? <Rich text={m.text} /> : <span className="animate-pulse">…</span>}
               </div>
             ))}
             <div ref={end} />
           </div>
           <form onSubmit={send} className="flex gap-2 p-3 border-t border-[#3FA172]/15">
-            <input value={input} onChange={(e) => setInput(e.target.value)} maxLength={600} placeholder="Ask about sarees…" className="flex-1 rounded-full bg-[#10204F] border border-[#3FA172]/20 px-4 py-2 text-sm outline-none focus:border-[#3FA172]/60" data-testid="stylist-input" />
+            <input value={input} onChange={(e) => setInput(e.target.value)} maxLength={600} placeholder="Ask about sarees…" className="flex-1 rounded-full bg-[#0D2A45] border border-[#3FA172]/20 px-4 py-2 text-sm outline-none focus:border-[#3FA172]/60" data-testid="stylist-input" />
             <button disabled={busy} className="rounded-full bg-[#006A4E] p-2.5 text-[#08133A] disabled:opacity-40" data-testid="stylist-send-button" aria-label="Send"><Send className="h-4 w-4" /></button>
           </form>
         </div>

@@ -46,7 +46,7 @@ export function ProductsTable({ products, isAdmin, reload }) {
       </div>
       <div className="space-y-2">
         {products.map((p) => (
-          <div key={p.id} className="flex items-center gap-4 rounded-sm border border-[#3FA172]/10 bg-[#10204F] p-3 hover:bg-[#142659] transition-colors" data-testid={`product-row-${p.id}`}>
+          <div key={p.id} className="flex items-center gap-4 rounded-sm border border-[#3FA172]/10 bg-[#0D2A45] p-3 hover:bg-[#12304F] transition-colors" data-testid={`product-row-${p.id}`}>
             <img src={img(p.image_url)} alt="" className="h-14 w-12 object-cover rounded shrink-0 bg-[#08133A]" />
             <div className="flex-1 min-w-0">
               <p className="text-sm font-medium truncate">{p.name}</p>

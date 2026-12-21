@@ -53,7 +53,7 @@ export default function Search() {
             onChange={(e) => setQ(e.target.value)}
             placeholder="Try Banarasi, Mysore silk or red"
             aria-label="Search by name, town, craft or material"
-            className="w-full h-[52px] rounded-md bg-[#081438] border border-[#26407F] pl-12 pr-12 text-[16px] text-[#EEF3FC] placeholder:text-[#7486B5] outline-none focus:border-[#3FA172]/70 transition-colors"
+            className="w-full h-[52px] rounded-md bg-[#06192C] border border-[#2B4A6B] pl-12 pr-12 text-[16px] text-[#EEF3FC] placeholder:text-[#7486B5] outline-none focus:border-[#3FA172]/70 transition-colors"
             data-testid="search-input"
           />
           {q && (

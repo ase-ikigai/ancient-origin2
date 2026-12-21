@@ -17,7 +17,7 @@ export function CartDrawer() {
   };
   return (
     <Sheet open={open} onOpenChange={setOpen}>
-      <SheetContent className="boutique ao-surface border-l border-[#26407F] text-[#EEF3FC] w-full sm:max-w-md flex flex-col" data-testid="cart-drawer">
+      <SheetContent className="boutique ao-surface border-l border-[#2B4A6B] text-[#EEF3FC] w-full sm:max-w-md flex flex-col" data-testid="cart-drawer">
         <SheetHeader>
           <SheetTitle className="font-display text-[34px] font-medium text-[#EEF3FC] text-left">Shopping bag</SheetTitle>
         </SheetHeader>
@@ -31,9 +31,9 @@ export function CartDrawer() {
           <ul>
             <AnimatePresence initial={false}>
               {items.map((i) => (
-                <motion.li key={i.id} layout initial={{ opacity: 0, x: 24 }} animate={{ opacity: 1, x: 0 }} exit={{ opacity: 0, height: 0 }} className="border-b border-[#26407F] overflow-hidden" data-testid={`cart-item-${i.id}`}>
+                <motion.li key={i.id} layout initial={{ opacity: 0, x: 24 }} animate={{ opacity: 1, x: 0 }} exit={{ opacity: 0, height: 0 }} className="border-b border-[#2B4A6B] overflow-hidden" data-testid={`cart-item-${i.id}`}>
                   <div className="flex gap-4 py-4">
-                    <img src={img(i.image_url)} alt="" className="h-20 w-20 object-cover rounded-md bg-[#142659]" />
+                    <img src={img(i.image_url)} alt="" className="h-20 w-20 object-cover rounded-md bg-[#12304F]" />
                     <div className="flex-1 min-w-0">
                       <div className="flex justify-between gap-2">
                         <p className="font-display text-[20px] leading-tight truncate">{i.name}</p>

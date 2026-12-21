@@ -23,7 +23,7 @@ export function LiveActivity({ onOpenOrders }) {
   }, []);
 
   return (
-    <div className="rounded-sm border border-[#3FA172]/15 bg-[#10204F] p-5" data-testid="live-activity">
+    <div className="rounded-sm border border-[#3FA172]/15 bg-[#0D2A45] p-5" data-testid="live-activity">
       <div className="flex items-center justify-between mb-4">
         <p className="font-display text-lg flex items-center gap-2"><Radio className="h-4 w-4 text-[#1E90FF]" /> Live activity</p>
         <span className="flex items-center gap-2 text-[10px] uppercase tracking-[0.2em] text-emerald-400"><span className="h-2 w-2 rounded-full bg-emerald-400 animate-pulse" /> live</span>

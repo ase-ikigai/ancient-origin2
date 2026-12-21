@@ -5,9 +5,9 @@
 @tailwind utilities;
 
 :root {
-    --ao-bg: #08133A;
-    --ao-card: #10204F;
-    --ao-card-hover: #142659;
+    --ao-bg: #08243A;
+    --ao-card: #0D2A45;
+    --ao-card-hover: #12304F;
     --ao-gold: #3FA172;
     --ao-gold-soft: #A9D8C0;
     --ao-crimson: #2B4FD8;
@@ -15,17 +15,17 @@
     --ao-ivory: #EEF3FC;
     --ao-muted: #A3B2D6;
     --ao-faint: #7486B5;
-    --ao-line: #26407F;
-    --ao-input: #081438;
+    --ao-line: #2B4A6B;
+    --ao-input: #06192C;
 }
 
-/* Royal blue and bottle green. Blue holds the top left, green
-   the bottom right, and they meet through a teal middle with no line between them. Pages are
+/* Deep royal blue and bottle green, matched in darkness so neither wins. Blue holds the top left,
+   green the bottom right, and they meet through a teal middle with no line between them. Pages are
    see-through, so the backdrop (the blend and two drifting glows, see Backdrop.jsx) sits behind
    everything. */
 body {
     margin: 0;
-    background: #0B2A52;
+    background: #08243A;
     color: var(--ao-ivory);
     font-family: 'Inter', sans-serif;
     -webkit-font-smoothing: antialiased;
@@ -38,9 +38,9 @@ body {
     overflow: hidden;
     pointer-events: none;
     background:
-        radial-gradient(70vw 60vh at 8% 4%, rgba(48, 92, 230, 0.42), transparent 70%),
-        radial-gradient(70vw 65vh at 96% 96%, rgba(0, 106, 78, 0.5), transparent 70%),
-        linear-gradient(135deg, #10288A 0%, #0D2672 22%, #0B2D5A 42%, #063A4A 58%, #00402F 76%, #003527 100%);
+        radial-gradient(70vw 60vh at 8% 4%, rgba(40, 80, 200, 0.26), transparent 70%),
+        radial-gradient(70vw 65vh at 96% 96%, rgba(0, 110, 80, 0.28), transparent 70%),
+        linear-gradient(135deg, #0B1D5E 0%, #0A1F52 20%, #08243F 45%, #06292F 62%, #032D27 80%, #002E22 100%);
 }
 /* Two wide glows, one royal blue and one green, drift slowly across each other so the blend
    never sits still and never shows a seam. */
@@ -57,13 +57,13 @@ body {
 .ao-backdrop::before {
     left: -30vmax;
     top: -35vmax;
-    background: radial-gradient(circle, rgba(65, 105, 225, 0.32), transparent 65%);
+    background: radial-gradient(circle, rgba(40, 80, 200, 0.22), transparent 65%);
     animation: glow-drift 38s ease-in-out infinite alternate;
 }
 .ao-backdrop::after {
     right: -30vmax;
     bottom: -40vmax;
-    background: radial-gradient(circle, rgba(0, 106, 78, 0.36), transparent 65%);
+    background: radial-gradient(circle, rgba(0, 110, 80, 0.24), transparent 65%);
     animation: glow-drift 46s ease-in-out -12s infinite alternate-reverse;
 }
 @keyframes glow-drift {
@@ -76,7 +76,7 @@ body {
 
 /* Surfaces that sit on the blend wear it too: a bar runs blue to green across. */
 .ao-sheen {
-    background: linear-gradient(90deg, rgba(16, 40, 138, 0.9) 0%, rgba(11, 45, 90, 0.9) 45%, rgba(6, 58, 74, 0.9) 70%, rgba(0, 64, 47, 0.9) 100%);
+    background: linear-gradient(90deg, rgba(11, 29, 94, 0.9) 0%, rgba(8, 36, 63, 0.9) 50%, rgba(0, 46, 34, 0.9) 100%);
 }
 
 /* ---------- photographs that belong to the page ----------
@@ -108,7 +108,7 @@ body {
     position: absolute;
     inset: 0;
     pointer-events: none;
-    background: radial-gradient(var(--rx, 52%) var(--ry, 60%) at var(--bx, 50%) var(--by, 50%), transparent 35%, rgba(11, 42, 82, 0.75) 100%);
+    background: radial-gradient(var(--rx, 52%) var(--ry, 60%) at var(--bx, 50%) var(--by, 50%), transparent 35%, rgba(8, 36, 58, 0.75) 100%);
     mix-blend-mode: multiply;
 }
 .ao-blend > .ao-blend-wash {
@@ -213,7 +213,7 @@ body {
 }
 textarea.field { height: auto; min-height: 112px; padding: 16px 20px; }
 .field::placeholder { color: #7486B5; }
-.field:focus { border-color: rgba(63, 161, 114, 0.7); background: #0B1A45; }
+.field:focus { border-color: rgba(63, 161, 114, 0.7); background: #0A2238; }
 .btn-primary {
     display: inline-flex;
     align-items: center;
@@ -256,24 +256,24 @@ textarea.field { height: auto; min-height: 112px; padding: 16px 20px; }
 
 @layer base {
     :root {
-        --background: 226 71% 16%;
+        --background: 206 76% 13%;
         --foreground: 220 70% 96%;
-        --card: 224 66% 19%;
+        --card: 207 68% 16%;
         --card-foreground: 220 70% 96%;
-        --popover: 224 66% 19%;
+        --popover: 207 68% 16%;
         --popover-foreground: 220 70% 96%;
         --primary: 164 100% 21%;
         --primary-foreground: 0 0% 100%;
-        --secondary: 224 63% 22%;
+        --secondary: 208 62% 19%;
         --secondary-foreground: 220 70% 96%;
-        --muted: 224 63% 22%;
+        --muted: 208 62% 19%;
         --muted-foreground: 222 38% 74%;
-        --accent: 224 63% 26%;
+        --accent: 208 60% 23%;
         --accent-foreground: 220 70% 96%;
         --destructive: 0 65% 40%;
         --destructive-foreground: 0 0% 98%;
-        --border: 223 52% 32%;
-        --input: 223 52% 32%;
+        --border: 209 44% 30%;
+        --input: 209 44% 30%;
         --ring: 210 100% 56%;
         --radius: 0.5rem;
     }
@@ -309,9 +309,9 @@ textarea.field { height: auto; min-height: 112px; padding: 16px 20px; }
    The shop pages are see-through: the blue-and-green blend behind them is the
    page colour, and photographs blend into it (see .ao-blend). */
 .boutique {
-    --bq-wall: #0B2A52;
-    --bq-raised: #142659;
-    --bq-line: #26407F;
+    --bq-wall: #08243A;
+    --bq-raised: #12304F;
+    --bq-line: #2B4A6B;
     --bq-cream: #EEF3FC;
     --bq-muted: #A3B2D6;
     --bq-gold: #3FA172;
@@ -378,5 +378,5 @@ textarea.field { height: auto; min-height: 112px; padding: 16px 20px; }
    background would otherwise let the page show through the menu. */
 .ao-surface,
 .boutique.ao-surface {
-    background: linear-gradient(165deg, #10288A 0%, #0C2866 35%, #073848 65%, #00402F 100%);
+    background: linear-gradient(165deg, #0B1D5E 0%, #08243F 50%, #002E22 100%);
 }
