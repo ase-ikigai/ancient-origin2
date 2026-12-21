@@ -22,6 +22,9 @@ api.interceptors.request.use((c) => {
 });
 
 export const img = (u) => (u && u.startsWith("/api") ? BACKEND + u : u);
+// Where a piece comes from: "Jaipur, Rajasthan", or just one of them, never the same name twice
+export const place = (p) => [...new Set([p.origin, p.state].filter(Boolean))].join(", ");
+
 export const inr = (n) => "₹" + Number(n || 0).toLocaleString("en-IN");
 export const fmtDate = (s) => new Date(s).toLocaleString("en-IN", { dateStyle: "medium", timeStyle: "short" });
 

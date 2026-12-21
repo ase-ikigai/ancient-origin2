@@ -22,6 +22,14 @@ def test_seed_backfills_old_products_and_wipes_once(db):
     run(server.seed())
     p = run(db.products.find_one({"id": "legacy"}))
     assert (p["status"], p["origin"]) == ("approved", "Mysore") and p["created_at"]
+    # Pieces from a known town are filed under its state; a state set by hand is left alone
+    assert p["state"] == "Karnataka"
+    assert {d["state"] for d in run(db.products.find({"demo": True}).to_list(100))} == {"Uttar Pradesh", "Rajasthan", "West Bengal"}
+    make_product(db, id="set", origin="Jaipur", state="Gujarat")
+    make_product(db, id="far", origin="Somewhere")
+    run(server.seed())
+    assert run(db.products.find_one({"id": "set"}))["state"] == "Gujarat"
+    assert "state" not in run(db.products.find_one({"id": "far"}))
 
 
 def test_seed_with_retry_gives_up_after_five_tries(monkeypatch):

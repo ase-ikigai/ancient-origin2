@@ -1,5 +1,5 @@
 import { act, render, renderHook, screen, waitFor } from "@testing-library/react";
-import { errMsg, fmtDate, getToken, img, inr, setToken } from "@/lib/api";
+import { errMsg, fmtDate, getToken, img, inr, place, setToken } from "@/lib/api";
 import { AuthProvider, markStorySeen, retryDelay, storySeen, useAuth } from "@/context/AuthContext";
 import { CartProvider, useCart } from "@/context/CartContext";
 import { WishlistProvider, useWishlist } from "@/context/WishlistContext";
@@ -9,6 +9,10 @@ describe("lib/api", () => {
   test("formats money, dates and image addresses", () => {
     expect(inr(185000)).toBe("₹1,85,000");
     expect(inr()).toBe("₹0");
+    expect(place({ origin: "Jaipur", state: "Rajasthan" })).toBe("Jaipur, Rajasthan");
+    expect(place({ origin: "Kerala", state: "Kerala" })).toBe("Kerala");
+    expect(place({ origin: "", state: "Goa" })).toBe("Goa");
+    expect(place({})).toBe("");
     expect(fmtDate("2026-12-21T10:00:00Z")).toMatch(/2026/);
     expect(img("/api/uploads/a.jpg")).toBe("/api/uploads/a.jpg");
     expect(img("/demo/a.jpg")).toBe("/demo/a.jpg");

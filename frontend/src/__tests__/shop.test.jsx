@@ -305,6 +305,49 @@ describe("shop header and side menu", () => {
     await closed();
   });
 
+  test("the menu lists the states that have pieces and opens each state's shelf", async () => {
+    stock([]);
+    server.routes["GET /states"] = [{ name: "Goa", count: 0 }, { name: "Rajasthan", count: 5 }, { name: "Tamil Nadu", count: 1 }];
+    const user = userEvent.setup();
+    renderAt(<Store />, { route: "/store" });
+    await user.click(screen.getByTestId("nav-menu"));
+    await user.click(await screen.findByTestId("menu-tab-states"));
+    const list = await screen.findByTestId("menu-states");
+    expect(within(list).getAllByRole("link").map((a) => a.textContent)).toEqual(["Rajasthan5", "Tamil Nadu1"]);
+    await user.click(screen.getByTestId("menu-state-tamil-nadu"));
+    expect(loc()).toBe("/store?state=Tamil%20Nadu#collection");
+    await closed();
+  });
+
+  test("the states tab says when there are none or they won't load", async () => {
+    stock([]);
+    server.routes["GET /states"] = [{ name: "Goa", count: 0 }];
+    const user = userEvent.setup();
+    const { unmount } = renderAt(<Store />, { route: "/store" });
+    await user.click(screen.getByTestId("nav-menu"));
+    await user.click(await screen.findByTestId("menu-tab-states"));
+    expect(await screen.findByText("No pieces are filed under a state yet.")).toBeInTheDocument();
+    unmount();
+    server.routes["GET /states"] = fail("down", 500);
+    renderAt(<Store />, { route: "/store" });
+    await user.click(screen.getByTestId("nav-menu"));
+    await user.click(await screen.findByTestId("menu-tab-states"));
+    expect(await screen.findByText(/states couldn't be loaded/)).toBeInTheDocument();
+  });
+
+  test("a state's shelf shows only its pieces until cleared", async () => {
+    stock([]);
+    server.routes["GET /products"] = (req) => (req.params?.state === "Rajasthan" ? [] : [VASE]);
+    const user = userEvent.setup();
+    renderAt(<Store />, { route: "/store?state=Rajasthan#collection" });
+    expect(await screen.findByTestId("state-shelf")).toHaveTextContent("From Rajasthan");
+    expect(await screen.findByText("Nothing matches these filters right now.")).toBeInTheDocument();
+    expect(server.calls.filter((c) => c.url === "/products").pop().params).toMatchObject({ state: "Rajasthan" });
+    await user.click(screen.getByTestId("state-clear"));
+    await waitFor(() => expect(loc()).not.toContain("state"));
+    expect(await screen.findAllByText("Neel Floral Vase")).not.toHaveLength(0);
+  });
+
   test("the menu's shortcuts lead to new arrivals and our story", async () => {
     stock([]);
     const user = userEvent.setup();

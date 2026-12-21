@@ -17,7 +17,7 @@ export function CartDrawer() {
   };
   return (
     <Sheet open={open} onOpenChange={setOpen}>
-      <SheetContent className="boutique bg-[#0C1A47] border-l border-[#26407F] text-[#EEF3FC] w-full sm:max-w-md flex flex-col" data-testid="cart-drawer">
+      <SheetContent className="boutique ao-surface border-l border-[#26407F] text-[#EEF3FC] w-full sm:max-w-md flex flex-col" data-testid="cart-drawer">
         <SheetHeader>
           <SheetTitle className="font-display text-[34px] font-medium text-[#EEF3FC] text-left">Shopping bag</SheetTitle>
         </SheetHeader>

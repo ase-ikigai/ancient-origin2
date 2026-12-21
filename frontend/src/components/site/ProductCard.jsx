@@ -2,7 +2,7 @@ import { Link } from "react-router-dom";
 import { ShoppingBag } from "lucide-react";
 import { useCart } from "@/context/CartContext";
 import { HeartButton } from "@/components/site/HeartButton";
-import { img, inr } from "@/lib/api";
+import { img, inr, place } from "@/lib/api";
 
 // A square photograph, the town it was woven in, its name and price. Adding to the bag
 // sits on the photograph: a full bar on hover or keyboard focus, a small button on touch screens.
@@ -37,7 +37,7 @@ export function ProductCard({ p }) {
         )}
       </div>
       <Link to={`/saree/${p.id}`} className="block pt-3">
-        <p className="bq-place">{p.origin || "Heritage apparel"}</p>
+        <p className="bq-place">{place(p) || "Heritage apparel"}</p>
         <p className="font-display text-[19px] sm:text-[21px] leading-snug text-[#EEF3FC] mt-0.5 truncate">{p.name}</p>
         <p className="text-[13px] mt-0.5 text-[#2CC4A5]" data-testid="saree-card-price">
           {inr(onSale ? p.sale_price : p.price)}

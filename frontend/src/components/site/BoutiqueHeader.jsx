@@ -48,7 +48,7 @@ export function BoutiqueHeader() {
   };
 
   return (
-    <header className="sticky top-0 z-50 border-b border-[#26407F] bg-[#0C1A47]/90 backdrop-blur-xl" data-testid="site-header">
+    <header className="sticky top-0 z-50 border-b border-[#26407F] ao-sheen backdrop-blur-xl" data-testid="site-header">
       <nav className="mx-auto max-w-[1240px] h-[72px] px-3 sm:px-8 flex items-center gap-1.5 sm:gap-3">
         <button onClick={() => openMenu("categories")} className="-ml-2 h-10 px-2 sm:pr-3 inline-flex items-center gap-2 rounded-full text-[#EEF3FC] hover:bg-white/5" aria-label="Open menu: categories, account and orders" aria-expanded={menu} data-testid="nav-menu">
           <Menu className="h-5 w-5" strokeWidth={1.5} /><span className="hidden sm:inline text-[14px]">Menu</span>

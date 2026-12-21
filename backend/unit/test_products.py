@@ -243,3 +243,33 @@ def test_deleting_moves_pieces_up_and_protects_subcategories(client, db, admin):
 
 def test_only_the_owner_edits_categories(client, maker):
     assert client.post("/api/admin/categories", headers=maker, json={"name": "X"}).status_code == 403
+
+
+# ---------- states ----------
+def test_states_list_every_state_with_its_live_count(client, db):
+    make_product(db, id="a", state="Rajasthan")
+    make_product(db, id="b", state="Rajasthan")
+    make_product(db, id="c", state="Kerala", status="pending")
+    make_product(db, id="d", state="")
+    got = client.get("/api/states").json()
+    assert len(got) == len(server.STATES) and [s["name"] for s in got] == sorted(server.STATES)
+    counts = {s["name"]: s["count"] for s in got}
+    assert (counts["Rajasthan"], counts["Kerala"], counts["Goa"]) == (2, 0, 0)
+
+
+def test_products_filter_by_state(client, db):
+    make_product(db, id="a", name="Cuff", state="Rajasthan")
+    make_product(db, id="b", name="Saree", state="Tamil Nadu")
+    assert names(client.get("/api/products", params={"state": " rajasthan "})) == ["Cuff"]
+    assert names(client.get("/api/products", params={"state": "Atlantis"})) == []
+
+
+def test_admin_labels_a_state_and_only_real_states_are_accepted(client, db, admin):
+    r = client.post("/api/portal/products", headers=admin, json={"name": "Cuff", "state": "  tamil   NADU ", "price": 10})
+    assert r.json()["state"] == "Tamil Nadu"
+    pid = r.json()["id"]
+    assert client.post("/api/portal/products", headers=admin, json={"name": "Cuff", "state": "Atlantis", "price": 10}).status_code == 422
+    assert client.post("/api/portal/products", headers=admin, json={"name": "Cuff", "price": 10}).json()["state"] == ""
+    assert client.patch(f"/api/portal/products/{pid}", headers=admin, json={"state": "goa"}).json()["state"] == "Goa"
+    assert client.patch(f"/api/portal/products/{pid}", headers=admin, json={"state": "Narnia"}).status_code == 422
+    assert client.patch(f"/api/portal/products/{pid}", headers=admin, json={"state": ""}).json()["state"] == ""

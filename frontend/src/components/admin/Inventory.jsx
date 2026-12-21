@@ -4,7 +4,7 @@ import { Pencil, Search, Trash2, Upload } from "lucide-react";
 import { Switch } from "@/components/ui/switch";
 import { useCategories } from "@/context/CategoriesContext";
 import { CategoryPicker } from "@/components/admin/CategoryPicker";
-import { api, errMsg, img, inr } from "@/lib/api";
+import { api, errMsg, img, inr, place } from "@/lib/api";
 
 const field = "h-10 w-full rounded-md border border-[#26407F] bg-[#081438] px-3 text-[14px] text-[#EEF3FC] placeholder:text-[#7486B5] outline-none focus:border-[#2CC4A5]/70";
 const label = "block text-[12px] text-[#A3B2D6] mb-1.5";
@@ -23,7 +23,7 @@ export function Inventory({ products, reload, edit }) {
     return live.filter((p) =>
       (!cat || subtree(cat).includes(p.category_id)) &&
       (!stock || (stock === "in" ? p.in_stock : !p.in_stock)) &&
-      words.every((w) => [p.name, p.sku, p.origin, p.created_by_name].join(" ").toLowerCase().includes(w)));
+      words.every((w) => [p.name, p.sku, p.origin, p.state, p.created_by_name].join(" ").toLowerCase().includes(w)));
   }, [live, q, cat, stock, subtree]);
 
   const toggleStock = async (p, v) => {
@@ -77,7 +77,7 @@ export function Inventory({ products, reload, edit }) {
       <div className="mt-6 grid grid-cols-2 sm:grid-cols-[1fr_180px_160px] gap-3">
         <div className="relative col-span-2 sm:col-span-1">
           <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-[#7486B5]" />
-          <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search name, SKU, region or maker" className={`${field} pl-9`} aria-label="Search inventory" data-testid="inventory-search" />
+          <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search name, SKU, region, state or maker" className={`${field} pl-9`} aria-label="Search inventory" data-testid="inventory-search" />
         </div>
         <CategoryPicker value={cat} onChange={setCat} empty="All categories" className={field} aria-label="Category" />
         <select value={stock} onChange={(e) => setStock(e.target.value)} className={field} aria-label="Stock">
@@ -107,7 +107,7 @@ export function Inventory({ products, reload, edit }) {
                       <td className="px-3 py-2.5">
                         <button onClick={() => edit(p.id)} className="text-left hover:text-[#2CC4A5]">{p.name}</button>
                         {p.demo && <span className="ml-2 text-[11px] text-[#7486B5]">demo</span>}
-                        <p className="text-[12px] text-[#7486B5]">{p.origin || "No region"}</p>
+                        <p className="text-[12px] text-[#7486B5]">{place(p) || "No region"}</p>
                       </td>
                       <td className="px-3 py-2.5 text-[#A3B2D6] tabular-nums">{p.sku || "–"}</td>
                       <td className="px-3 py-2.5 text-[#A3B2D6] max-w-[200px] truncate" title={label(p.category_id)}>{p.category_id ? label(p.category_id).split(" › ").pop() : "–"}</td>
@@ -145,11 +145,12 @@ export function Inventory({ products, reload, edit }) {
   );
 }
 
-const EMPTY = { sku: "", name: "", category_id: "", origin: "", price: "", sale_price: "", cost_price: "", description: "", image_url: "", is_new: true, in_stock: true };
+const EMPTY = { sku: "", name: "", category_id: "", origin: "", state: "", price: "", sale_price: "", cost_price: "", description: "", image_url: "", is_new: true, in_stock: true };
 
 export function ItemForm({ initial, done, category = "" }) {
   const [f, setF] = useState(() => (initial ? { ...EMPTY, ...initial, sale_price: initial.sale_price ?? "", cost_price: initial.cost_price ?? "", category_id: initial.category_id || "" } : { ...EMPTY, category_id: category }));
   const [regions, setRegions] = useState([]);
+  const [states, setStates] = useState([]);
   const [busy, setBusy] = useState(false);
   const [uploading, setUploading] = useState(false);
   const fileRef = useRef(null);
@@ -157,6 +158,7 @@ export function ItemForm({ initial, done, category = "" }) {
 
   useEffect(() => {
     api.get("/portal/origins").then((r) => setRegions(r.data)).catch(() => {});
+    api.get("/states").then((r) => setStates(r.data.map((s) => s.name))).catch(() => {});
   }, []);
 
   const price = Number(f.sale_price || f.price) || 0;
@@ -221,6 +223,12 @@ export function ItemForm({ initial, done, category = "" }) {
           <div><label className={label} htmlFor="origin">Region, optional</label>
             <input id="origin" list="regions" value={f.origin} onChange={ch("origin")} placeholder="Choose or type a new one" className={field} data-testid="product-form-origin" />
             <datalist id="regions">{regions.map((r) => <option key={r} value={r} />)}</datalist>
+          </div>
+          <div><label className={label} htmlFor="state">State</label>
+            <select id="state" value={f.state || ""} onChange={ch("state")} className={field} data-testid="product-form-state">
+              <option value="">No state</option>
+              {states.map((s) => <option key={s} value={s}>{s}</option>)}
+            </select>
           </div>
         </>
       ) })}

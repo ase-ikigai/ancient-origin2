@@ -3,20 +3,23 @@
 // has no surface of its own. Fixed, behind everything and never in the way of a click; the
 // feathers stop for anyone who prefers reduced motion.
 
-// x: where it falls, as a share of the width. size in px; nearer (bigger) feathers are brighter
-// and fall faster. delay is negative so the sky is already full when the page opens.
-export const FEATHERS = [
-  { x: 6, size: 46, dur: 26, delay: -4, sway: 26, drift: 40, near: true },
-  { x: 17, size: 28, dur: 34, delay: -21, sway: 16, drift: -20 },
-  { x: 29, size: 36, dur: 30, delay: -12, sway: 22, drift: 30 },
-  { x: 41, size: 24, dur: 38, delay: -30, sway: 14, drift: -10 },
-  { x: 53, size: 52, dur: 24, delay: -17, sway: 30, drift: -40, near: true },
-  { x: 64, size: 30, dur: 33, delay: -7, sway: 18, drift: 24 },
-  { x: 75, size: 40, dur: 28, delay: -25, sway: 24, drift: -28 },
-  { x: 86, size: 26, dur: 36, delay: -2, sway: 15, drift: 16 },
-  { x: 94, size: 44, dur: 27, delay: -14, sway: 26, drift: -34, near: true },
-  { x: 35, size: 22, dur: 40, delay: -36, sway: 12, drift: 12 },
-];
+// A light fall of small feathers. They're spread evenly across the width (golden-ratio steps, so no
+// two land in a column) and every fourth one is nearer: a little bigger, brighter and faster.
+// x: where it falls, as a share of the width. size in px. delay is negative so the sky is already
+// full when the page opens. Phones get the first MOBILE_FEATHERS only.
+export const MOBILE_FEATHERS = 14;
+export const FEATHERS = Array.from({ length: 28 }, (_, i) => {
+  const near = i % 4 === 0;
+  return {
+    x: 2 + Math.round(((i * 0.618034) % 1) * 95),
+    size: near ? 24 + (i % 3) * 3 : 13 + ((i * 7) % 8),
+    dur: near ? 22 + (i % 5) : 28 + ((i * 5) % 13),
+    delay: -((i * 11) % 40),
+    sway: near ? 18 : 9 + (i % 4) * 2,
+    drift: (i % 2 ? 1 : -1) * (10 + ((i * 13) % 26)),
+    near,
+  };
+});
 
 // One feather, drawn once: a fine shaft, barbs that thin out towards the quill, and the eye
 // (bronze, peacock green, royal blue, a deep heart with a dodger-blue glint).
@@ -25,9 +28,9 @@ export function FeatherSymbol() {
     <svg width="0" height="0" className="absolute" aria-hidden focusable="false">
       <defs>
         <linearGradient id="ao-feather-barbs" x1="0" y1="0" x2="0" y2="1">
-          <stop offset="0" stopColor="#2CC4A5" stopOpacity="0.85" />
-          <stop offset="0.5" stopColor="#1F8F6E" stopOpacity="0.5" />
-          <stop offset="1" stopColor="#1F8F6E" stopOpacity="0" />
+          <stop offset="0" stopColor="#4F7DF0" stopOpacity="0.9" />
+          <stop offset="0.45" stopColor="#2CC4A5" stopOpacity="0.6" />
+          <stop offset="1" stopColor="#167A45" stopOpacity="0" />
         </linearGradient>
         <symbol id="ao-feather" viewBox="0 0 40 120">
           <path d="M20 4C34 14 37 34 31 56 27 72 23 86 20 100 17 86 13 72 9 56 3 34 6 14 20 4Z" fill="url(#ao-feather-barbs)" />
@@ -51,7 +54,7 @@ export function Backdrop() {
       {FEATHERS.map((f, i) => (
         <span
           key={i}
-          className={`ao-feather ${i >= 6 ? "hidden sm:block" : ""}`}
+          className={`ao-feather ${i >= MOBILE_FEATHERS ? "hidden sm:block" : ""}`}
           style={{
             "--x": `${f.x}%`,
             "--size": `${f.size}px`,
@@ -59,8 +62,8 @@ export function Backdrop() {
             "--delay": `${f.delay}s`,
             "--sway": `${f.sway}px`,
             "--drift": `${f.drift}px`,
-            opacity: f.near ? 0.6 : 0.34,
-            filter: f.near ? undefined : "blur(0.6px)",
+            opacity: f.near ? 0.7 : 0.42,
+            filter: f.near ? undefined : "blur(0.4px)",
           }}
           data-testid="feather"
         >

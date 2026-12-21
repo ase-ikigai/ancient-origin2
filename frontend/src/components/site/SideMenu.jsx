@@ -9,6 +9,7 @@ import { api, fmtDate, inr } from "@/lib/api";
 
 export const MENU_TABS = [
   { k: "categories", l: "Categories" },
+  { k: "states", l: "States" },
   { k: "account", l: "My account" },
   { k: "orders", l: "Orders" },
 ];
@@ -60,6 +61,33 @@ function Categories({ go, close }) {
       ) : (
         <ul data-testid="menu-categories">{roots.map((n) => <Branch key={n.id} node={n} depth={0} open={open} toggle={toggle} go={go} />)}</ul>
       )}
+    </div>
+  );
+}
+
+// Shop by where a piece comes from: every state the owner has filed pieces under, with how many.
+function States({ close }) {
+  const [list, setList] = useState(null);
+  const [failed, setFailed] = useState(false);
+  useEffect(() => {
+    api.get("/states").then((r) => setList(r.data.filter((s) => s.count > 0))).catch(() => setFailed(true));
+  }, []);
+  if (failed) return <p className="text-[14px] text-[#F5B3C0]">The states couldn't be loaded. Close the menu and open it again to retry.</p>;
+  if (!list) return <p className="text-[14px] text-[#A3B2D6]">Loading states…</p>;
+  if (!list.length) return <p className="text-[14px] text-[#A3B2D6]">No pieces are filed under a state yet.</p>;
+  return (
+    <div>
+      <p className="text-[13px] text-[#A3B2D6] mb-3">Pieces from each state, made where the craft was born.</p>
+      <ul data-testid="menu-states">
+        {list.map((s) => (
+          <li key={s.name}>
+            <Link to={`/store?state=${encodeURIComponent(s.name)}#collection`} onClick={close} className="flex items-baseline justify-between gap-3 py-2 font-display text-[20px] text-[#EEF3FC] hover:text-[#2CC4A5]" data-testid={`menu-state-${s.name.toLowerCase().replace(/\s+/g, "-")}`}>
+              <span className="truncate">{s.name}</span>
+              <span className="text-[12px] font-sans text-[#7486B5] tabular-nums">{s.count}</span>
+            </Link>
+          </li>
+        ))}
+      </ul>
     </div>
   );
 }
@@ -174,13 +202,13 @@ export function SideMenu({ open, setOpen, tab, setTab }) {
   };
   return (
     <Sheet open={open} onOpenChange={setOpen}>
-      <SheetContent side="left" className="boutique bg-[#0C1A47] border-r border-[#26407F] text-[#EEF3FC] w-[88vw] sm:max-w-[400px] p-0 flex flex-col" data-testid="side-menu">
+      <SheetContent side="left" className="boutique ao-surface border-r border-[#26407F] text-[#EEF3FC] w-[88vw] sm:max-w-[400px] p-0 flex flex-col" data-testid="side-menu">
         <SheetTitle className="sr-only">Menu</SheetTitle>
-        <SheetDescription className="sr-only">Browse categories, your account and your orders</SheetDescription>
+        <SheetDescription className="sr-only">Browse categories and states, your account and your orders</SheetDescription>
         <div className="px-6 pt-6 border-b border-[#26407F]" role="tablist">
-          <div className="flex gap-6">
+          <div className="flex gap-5 overflow-x-auto scrollbar-thin whitespace-nowrap">
             {MENU_TABS.map((t) => (
-              <button key={t.k} role="tab" aria-selected={tab === t.k} onClick={() => setTab(t.k)} className={`relative pb-3 text-[14px] ${tab === t.k ? "text-[#EEF3FC]" : "text-[#A3B2D6] hover:text-[#EEF3FC]"}`} data-testid={`menu-tab-${t.k}`}>
+              <button key={t.k} role="tab" aria-selected={tab === t.k} onClick={() => setTab(t.k)} className={`relative shrink-0 pb-3 text-[14px] ${tab === t.k ? "text-[#EEF3FC]" : "text-[#A3B2D6] hover:text-[#EEF3FC]"}`} data-testid={`menu-tab-${t.k}`}>
                 {t.l}
                 {tab === t.k && <motion.span layoutId="menu-tab" className="absolute inset-x-0 -bottom-px h-0.5 bg-[#2CC4A5]" />}
               </button>
@@ -189,6 +217,7 @@ export function SideMenu({ open, setOpen, tab, setTab }) {
         </div>
         <div className="flex-1 overflow-y-auto scrollbar-thin px-6 py-5" role="tabpanel">
           {tab === "categories" && <Categories go={goCategory} close={close} />}
+          {tab === "states" && <States close={close} />}
           {tab === "account" && <Account close={close} show={setTab} />}
           {tab === "orders" && <Orders close={close} />}
         </div>

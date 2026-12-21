@@ -42,7 +42,7 @@ function SignIn({ children }) {
   const { user } = useAuth();
   const [sp] = useSearchParams();
   const skip = useRef(null);
-  if (user === null) return <div className="min-h-screen bg-[#0C1A47]" />;
+  if (user === null) return <div className="min-h-screen ao-surface" />;
   if (skip.current === null) skip.current = Boolean(user);
   return skip.current ? <Navigate to={sp.get("next") || "/store"} replace /> : children;
 }
@@ -50,7 +50,7 @@ function SignIn({ children }) {
 // Browsing and filling a bag need no account; placing the order does.
 function NeedsAccount({ children }) {
   const { user } = useAuth();
-  if (user === null) return <div className="min-h-screen bg-[#0C1A47]" />;
+  if (user === null) return <div className="min-h-screen ao-surface" />;
   return user ? children : <Navigate to="/account?mode=login&next=/checkout" replace />;
 }
 

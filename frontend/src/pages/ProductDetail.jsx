@@ -8,7 +8,7 @@ import { HeartButton } from "@/components/site/HeartButton";
 import { QtyStepper as Stepper } from "@/components/site/QtyStepper";
 import { ProductCard } from "@/components/site/ProductCard";
 import { useCart } from "@/context/CartContext";
-import { api, img, inr } from "@/lib/api";
+import { api, img, inr, place } from "@/lib/api";
 import { useCategories } from "@/context/CategoriesContext";
 
 // Care follows what the piece is made of, read from its place in the tree (most specific rule first)
@@ -121,7 +121,7 @@ export default function ProductDetail() {
               <Loupe p={p} />
             </motion.div>
             <div className="md:pt-4 max-w-[480px]">
-              <p className="text-[13px] text-[#2CC4A5]">{[p.origin, trail.length ? trail[trail.length - 1].name : null].filter(Boolean).join(", ") || "Handmade in India"}</p>
+              <p className="text-[13px] text-[#2CC4A5]">{[place(p), trail.length ? trail[trail.length - 1].name : null].filter(Boolean).join(", ") || "Handmade in India"}</p>
               <h1 className="font-display text-[40px] sm:text-[48px] leading-[1.05] text-[#EEF3FC] mt-2" data-testid="product-name">{p.name}</h1>
               <div className="flex items-baseline gap-3 mt-3">
                 <span className="text-[22px] text-[#2CC4A5]" data-testid="product-price">{inr(p.sale_price || p.price)}</span>

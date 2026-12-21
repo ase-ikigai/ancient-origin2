@@ -466,7 +466,7 @@ describe("other pages", () => {
 });
 
 describe("backdrop", () => {
-  const { Backdrop, FEATHERS } = require("@/components/site/Backdrop");
+  const { Backdrop, FEATHERS, MOBILE_FEATHERS } = require("@/components/site/Backdrop");
 
   test("feathers fall behind every page, out of the way of clicks and screen readers", () => {
     render(<Backdrop />);
@@ -475,13 +475,19 @@ describe("backdrop", () => {
     expect(sky).toHaveClass("ao-backdrop", "no-print");
     const feathers = screen.getAllByTestId("feather");
     expect(feathers).toHaveLength(FEATHERS.length);
+    // Plenty of them, all small, spread across the width with none off the edge
+    expect(FEATHERS.length).toBeGreaterThanOrEqual(24);
+    expect(Math.max(...FEATHERS.map((f) => f.size))).toBeLessThanOrEqual(32);
+    expect(FEATHERS.every((f) => f.x >= 2 && f.x <= 97)).toBe(true);
+    expect(new Set(FEATHERS.map((f) => f.x)).size).toBeGreaterThan(20);
     // Each falls from its own place at its own pace; the far ones are fainter and phones get fewer
-    expect(feathers[0].style.getPropertyValue("--x")).toBe("6%");
-    expect(feathers[0].style.getPropertyValue("--dur")).toBe("26s");
-    expect(feathers[0].style.opacity).toBe("0.6");
-    expect(feathers[1].style.opacity).toBe("0.34");
-    expect(feathers[1].style.filter).toBe("blur(0.6px)");
-    expect(feathers[7]).toHaveClass("hidden", "sm:block");
+    expect(feathers[0].style.getPropertyValue("--x")).toBe("2%");
+    expect(feathers[0].style.getPropertyValue("--dur")).toBe("22s");
+    expect(feathers[0].style.opacity).toBe("0.7");
+    expect(feathers[1].style.opacity).toBe("0.42");
+    expect(feathers[1].style.filter).toBe("blur(0.4px)");
+    expect(feathers[MOBILE_FEATHERS - 1]).not.toHaveClass("hidden");
+    expect(feathers[MOBILE_FEATHERS]).toHaveClass("hidden", "sm:block");
     expect(sky.querySelector("symbol#ao-feather")).not.toBeNull();
   });
 });

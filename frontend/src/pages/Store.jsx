@@ -159,6 +159,7 @@ export default function Store() {
   const origin = sp.get("origin") || "";
   const sort = sp.get("sort") || "newest";
   const category = sp.get("category") || "";
+  const state = sp.get("state") || "";
   const [items, setItems] = useState(null);
   const [origins, setOrigins] = useState([]);
   const [failed, setFailed] = useState(false);
@@ -191,10 +192,10 @@ export default function Store() {
     setItems(null);
     setFailed(false);
     setExpanded(false);
-    api.get("/products", { params: { section, origin, category, sort } })
+    api.get("/products", { params: { section, origin, category, state, sort } })
       .then((r) => setItems(r.data))
       .catch(() => setFailed(true));
-  }, [section, origin, category, sort, attempt]);
+  }, [section, origin, category, state, sort, attempt]);
 
   useEffect(() => {
     if (loc.hash === "#collection") setTimeout(toCollection, 60);
@@ -218,6 +219,14 @@ export default function Store() {
           <div>
             <h2 className="font-display text-[34px] sm:text-[40px] leading-none text-[#EEF3FC]">The collection</h2>
             {category && <Shelf id={category} set={set} />}
+            {state && (
+              <p className="mt-3 flex flex-wrap items-center gap-2 text-[13px] text-[#A3B2D6]" data-testid="state-shelf">
+                From <span className="text-[#2CC4A5]">{state}</span>
+                <button onClick={() => set("state", "")} className="ml-1 inline-flex items-center gap-1 rounded-full border border-[#2CC4A5]/60 pl-2.5 pr-1.5 py-0.5 text-[12px] text-[#2CC4A5] hover:bg-[#2CC4A5]/10" data-testid="state-clear">
+                  Clear <X className="h-3 w-3" aria-hidden />
+                </button>
+              </p>
+            )}
           </div>
           <div className={`grid gap-3 ${origins.length ? "grid-cols-2 sm:grid-cols-3 sm:w-[540px]" : "grid-cols-2 sm:w-[380px]"}`}>
             {origins.length > 0 && (
@@ -253,11 +262,11 @@ export default function Store() {
           {items?.length === 0 && (
             <div className="py-16 text-center" data-testid="store-empty">
               <p className="font-display text-3xl text-[#EEF3FC]">Nothing here yet.</p>
-              <p className="text-[#A3B2D6] mt-3">{origin || category ? "Nothing matches these filters right now." : "This shelf is empty for now."}</p>
-              {(origin || category || section !== "all") && <button onClick={() => setSp({}, { replace: true, preventScrollReset: true })} className="bq-ghost mt-6">Show the whole collection</button>}
+              <p className="text-[#A3B2D6] mt-3">{origin || category || state ? "Nothing matches these filters right now." : "This shelf is empty for now."}</p>
+              {(origin || category || state || section !== "all") && <button onClick={() => setSp({}, { replace: true, preventScrollReset: true })} className="bq-ghost mt-6">Show the whole collection</button>}
             </div>
           )}
-          <motion.div key={`${section}-${origin}-${sort}`} initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ duration: 0.4 }} className="grid grid-cols-2 lg:grid-cols-4 gap-x-3 sm:gap-x-6 gap-y-9 sm:gap-y-12" data-testid="product-grid">
+          <motion.div key={`${section}-${origin}-${state}-${sort}`} initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ duration: 0.4 }} className="grid grid-cols-2 lg:grid-cols-4 gap-x-3 sm:gap-x-6 gap-y-9 sm:gap-y-12" data-testid="product-grid">
             {items === null && !failed &&
               Array.from({ length: 8 }, (_, i) => (
                 <div key={i} className={i >= 4 ? "hidden sm:block" : ""}>

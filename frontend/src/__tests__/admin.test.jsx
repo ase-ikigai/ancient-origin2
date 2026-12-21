@@ -38,7 +38,8 @@ function backend(over = {}) {
   Object.assign(server.routes, {
     "GET /orders": ORDERS, "GET /orders/unread": { count: 1 }, "GET /activity": [], "POST /orders/*/read": { ok: true },
     "GET /portal/products": PRODUCTS, "GET /admin/manufacturers": MAKERS, "GET /portal/origins": ["Jaipur", "Mysore"],
-    "GET /admin/reports": REPORT, "GET /categories": CATS, ...over,
+    "GET /admin/reports": REPORT, "GET /categories": CATS,
+    "GET /states": [{ name: "Rajasthan", count: 0 }, { name: "Uttar Pradesh", count: 2 }], ...over,
   });
 }
 const loc = () => screen.getByTestId("location").textContent;
@@ -231,6 +232,9 @@ describe("inventory", () => {
     await user.type(screen.getByTestId("product-form-name"), "Brass Diya");
     await user.selectOptions(screen.getByTestId("product-form-category"), "earrings");
     await user.type(screen.getByTestId("product-form-origin"), "Moradabad");
+    // The owner files it under a state, chosen from the full list
+    await waitFor(() => expect(within(screen.getByTestId("product-form-state")).getAllByRole("option")).toHaveLength(3));
+    await user.selectOptions(screen.getByTestId("product-form-state"), "Uttar Pradesh");
     await user.type(screen.getByTestId("product-form-price"), "1000");
     expect(screen.getByText(/Add the cost to see your margin/)).toBeInTheDocument();
     await user.type(screen.getByTestId("product-form-cost"), "900");
@@ -246,7 +250,7 @@ describe("inventory", () => {
     expect(screen.getByTestId("product-form-is-new")).toHaveAttribute("aria-checked", "false");
     await user.click(screen.getByRole("switch", { name: "In stock" }));
     await user.click(screen.getByTestId("product-form-submit"));
-    await waitFor(() => expect(called("POST", "/portal/products")[0].body).toMatchObject({ sku: "00123", name: "Brass Diya", category_id: "earrings", origin: "Moradabad", price: 1000, cost_price: 400, sale_price: null, image_url: "/api/uploads/new.jpg", is_new: false, in_stock: false }));
+    await waitFor(() => expect(called("POST", "/portal/products")[0].body).toMatchObject({ sku: "00123", name: "Brass Diya", category_id: "earrings", origin: "Moradabad", state: "Uttar Pradesh", price: 1000, cost_price: 400, sale_price: null, image_url: "/api/uploads/new.jpg", is_new: false, in_stock: false }));
     await waitFor(() => expect(loc()).toBe("/admin?view=inventory"));
   });
 

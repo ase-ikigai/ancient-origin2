@@ -19,11 +19,13 @@
     --ao-input: #081438;
 }
 
-/* Royal night, as deep as the glaze on Jaipur blue pottery. Pages are see-through, so the
-   backdrop (two soft glows and the falling feathers, see Backdrop.jsx) sits behind everything. */
+/* Royal blue and dark green, the two colours of a peacock's neck. Blue holds the top left, green
+   the bottom right, and they meet through a teal middle with no line between them. Pages are
+   see-through, so the backdrop (the blend, two drifting glows and the falling feathers, see
+   Backdrop.jsx) sits behind everything. */
 body {
     margin: 0;
-    background: #0C1A47;
+    background: #0B2A52;
     color: var(--ao-ivory);
     font-family: 'Inter', sans-serif;
     -webkit-font-smoothing: antialiased;
@@ -36,10 +38,49 @@ body {
     overflow: hidden;
     pointer-events: none;
     background:
-        radial-gradient(60vw 50vh at 12% 8%, rgba(30, 144, 255, 0.16), transparent 70%),
-        radial-gradient(55vw 55vh at 92% 70%, rgba(44, 196, 165, 0.12), transparent 70%),
-        radial-gradient(80vw 60vh at 50% 110%, rgba(43, 79, 216, 0.22), transparent 70%),
-        #0C1A47;
+        radial-gradient(70vw 60vh at 8% 4%, rgba(48, 92, 230, 0.42), transparent 70%),
+        radial-gradient(70vw 65vh at 96% 96%, rgba(14, 110, 62, 0.5), transparent 70%),
+        linear-gradient(135deg, #10288A 0%, #0D2672 22%, #0B2D5A 42%, #0A3848 58%, #0A3D33 76%, #073222 100%);
+}
+/* Two wide glows, one royal blue and one green, drift slowly across each other so the blend
+   never sits still and never shows a seam. */
+.ao-backdrop::before,
+.ao-backdrop::after {
+    content: "";
+    position: absolute;
+    width: 90vmax;
+    height: 90vmax;
+    border-radius: 50%;
+    filter: blur(40px);
+    will-change: transform;
+}
+.ao-backdrop::before {
+    left: -30vmax;
+    top: -35vmax;
+    background: radial-gradient(circle, rgba(65, 105, 225, 0.32), transparent 65%);
+    animation: glow-drift 38s ease-in-out infinite alternate;
+}
+.ao-backdrop::after {
+    right: -30vmax;
+    bottom: -40vmax;
+    background: radial-gradient(circle, rgba(20, 128, 74, 0.34), transparent 65%);
+    animation: glow-drift 46s ease-in-out -12s infinite alternate-reverse;
+}
+@keyframes glow-drift {
+    from { transform: translate3d(0, 0, 0); }
+    to { transform: translate3d(18vw, 22vh, 0); }
+}
+@media (prefers-reduced-motion: reduce) {
+    .ao-backdrop::before, .ao-backdrop::after { animation: none; }
+}
+
+/* Surfaces that sit on the blend wear it too: a bar runs blue to green across, a panel or drawer
+   runs blue to green downwards. */
+.ao-sheen {
+    background: linear-gradient(90deg, rgba(16, 40, 138, 0.9) 0%, rgba(11, 45, 90, 0.9) 45%, rgba(10, 56, 72, 0.9) 70%, rgba(7, 50, 34, 0.9) 100%);
+}
+.ao-surface {
+    background: linear-gradient(165deg, #10288A 0%, #0C2866 35%, #0A3648 65%, #08321F 100%);
 }
 
 /* A feather falls straight down at its own pace; inside it, the feather sways and turns like
@@ -101,14 +142,14 @@ body {
     position: absolute;
     inset: 0;
     pointer-events: none;
-    background: radial-gradient(var(--rx, 52%) var(--ry, 60%) at var(--bx, 50%) var(--by, 50%), transparent 35%, rgba(12, 26, 71, 0.75) 100%);
+    background: radial-gradient(var(--rx, 52%) var(--ry, 60%) at var(--bx, 50%) var(--by, 50%), transparent 35%, rgba(11, 42, 82, 0.75) 100%);
     mix-blend-mode: multiply;
 }
 .ao-blend > .ao-blend-wash {
     position: absolute;
     inset: 0;
     pointer-events: none;
-    background: linear-gradient(160deg, rgba(30, 144, 255, 0.28), rgba(44, 196, 165, 0.18) 55%, rgba(43, 79, 216, 0.3));
+    background: linear-gradient(160deg, rgba(48, 92, 230, 0.3), rgba(44, 196, 165, 0.16) 50%, rgba(14, 110, 62, 0.3));
     mix-blend-mode: soft-light;
 }
 
@@ -302,7 +343,7 @@ textarea.field { height: auto; min-height: 112px; padding: 16px 20px; }
    The shop pages are see-through: the royal night and the falling feathers behind them are the
    page colour, and photographs blend into it (see .ao-blend). */
 .boutique {
-    --bq-wall: #0C1A47;
+    --bq-wall: #0B2A52;
     --bq-raised: #142659;
     --bq-line: #26407F;
     --bq-cream: #EEF3FC;

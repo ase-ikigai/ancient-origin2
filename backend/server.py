@@ -391,6 +391,7 @@ class ProductIn(BaseModel):
     name: str = Field(min_length=2, max_length=120)
     description: str = ""
     origin: str = ""
+    state: str = ""
     category_id: Optional[str] = None
     price: float = Field(gt=0)
     sale_price: Optional[float] = Field(None, gt=0)
@@ -405,6 +406,7 @@ class ProductPatch(BaseModel):
     name: Optional[str] = None
     description: Optional[str] = None
     origin: Optional[str] = None
+    state: Optional[str] = None
     category_id: Optional[str] = None
     clear_category: Optional[bool] = None
     price: Optional[float] = None
@@ -434,6 +436,40 @@ def clean_origin(o) -> str:
     return " ".join(str(o or "").split()).title()
 
 
+# The owner files every piece under the Indian state (or union territory) it comes from; the
+# shop menu lists the states that have pieces. Only these names are accepted, so "rajasthan " and
+# "RAJASTHAN" land on the same shelf.
+STATES = [
+    "Andhra Pradesh", "Arunachal Pradesh", "Assam", "Bihar", "Chhattisgarh", "Goa", "Gujarat", "Haryana",
+    "Himachal Pradesh", "Jharkhand", "Karnataka", "Kerala", "Madhya Pradesh", "Maharashtra", "Manipur",
+    "Meghalaya", "Mizoram", "Nagaland", "Odisha", "Punjab", "Rajasthan", "Sikkim", "Tamil Nadu", "Telangana",
+    "Tripura", "Uttar Pradesh", "Uttarakhand", "West Bengal",
+    "Andaman and Nicobar Islands", "Chandigarh", "Dadra and Nagar Haveli and Daman and Diu", "Delhi",
+    "Jammu and Kashmir", "Ladakh", "Lakshadweep", "Puducherry",
+]
+_STATE_KEY = {s.lower(): s for s in STATES}
+
+# Where the usual weaving and craft towns are, so pieces filed before states existed get one
+ORIGIN_STATE = {
+    "Banaras": "Uttar Pradesh", "Varanasi": "Uttar Pradesh", "Moradabad": "Uttar Pradesh", "Bishnupur": "West Bengal",
+    "Chanderi": "Madhya Pradesh", "Kanchipuram": "Tamil Nadu", "Kerala": "Kerala", "Mysore": "Karnataka",
+    "Paithan": "Maharashtra", "Pochampally": "Telangana", "Jaipur": "Rajasthan", "Jodhpur": "Rajasthan",
+}
+
+
+def find_state(s) -> Optional[str]:
+    return _STATE_KEY.get(" ".join(str(s or "").split()).lower())
+
+
+def clean_state(s) -> str:
+    if not str(s or "").strip():
+        return ""
+    found = find_state(s)
+    if not found:
+        raise HTTPException(422, "Choose a state from the list.")
+    return found
+
+
 async def subtree_ids(cid: str) -> List[str]:
     """A category and every category beneath it, so a shelf shows what its subcategories hold."""
     cats = await db.categories.find({}, {"_id": 0, "id": 1, "parent_id": 1}).to_list(5000)
@@ -454,7 +490,7 @@ async def check_category(cid: Optional[str]):
 
 
 @api.get("/products")
-async def list_products(section: str = "all", origin: str = "", sort: str = "newest", category: str = ""):
+async def list_products(section: str = "all", origin: str = "", sort: str = "newest", category: str = "", state: str = ""):
     q = dict(LIVE)
     if section == "fresh":
         q["in_stock"] = True
@@ -468,6 +504,8 @@ async def list_products(section: str = "all", origin: str = "", sort: str = "new
         q["category_id"] = {"$in": await subtree_ids(category)}
     if origin.strip():
         q["origin"] = {"$regex": rf"^\s*{re.escape(origin.strip())}\s*$", "$options": "i"}
+    if state.strip():
+        q["state"] = find_state(state) or state.strip()
     items = await db.products.find(q, PRIVATE).to_list(1000)
     eff = lambda p: p.get("sale_price") or p.get("price") or 0
     if sort == "price_desc":
@@ -483,6 +521,15 @@ async def list_products(section: str = "all", origin: str = "", sort: str = "new
 async def origins():
     found = await db.products.distinct("origin", LIVE)
     return sorted({clean_origin(o) for o in found if clean_origin(o)})
+
+
+@api.get("/states")
+async def states():
+    """Every state and union territory, with how many live pieces each has, for the shop menu and the product form."""
+    counts = {}
+    async for p in db.products.find({**LIVE, "state": {"$nin": [None, ""]}}, {"_id": 0, "state": 1}):
+        counts[p["state"]] = counts.get(p["state"], 0) + 1
+    return [{"name": s, "count": counts.get(s, 0)} for s in sorted(STATES)]
 
 
 @api.get("/portal/origins")
@@ -513,6 +560,7 @@ async def create_product(body: ProductIn, user=Depends(staff_only)):
         doc["cost_price"] = None
     doc["sku"] = doc["sku"].strip()
     doc["origin"] = clean_origin(doc["origin"])
+    doc["state"] = clean_state(doc["state"])
     await check_category(doc["category_id"])
     doc.update({
         "id": str(uuid.uuid4()), "created_at": now_iso(), "created_by": user["id"], "created_by_name": user["name"],
@@ -551,6 +599,8 @@ async def update_product(pid: str, body: ProductPatch, user=Depends(staff_only))
         await check_category(data["category_id"])
     if "origin" in data:
         data["origin"] = clean_origin(data["origin"])
+    if "state" in data:
+        data["state"] = clean_state(data["state"])
     if data:
         await db.products.update_one({"id": pid}, {"$set": data})
     return await db.products.find_one({"id": pid}, NO_ID if user["role"] == "admin" else PRIVATE)
@@ -955,7 +1005,7 @@ DEMO = [
 def demo_doc(row, i, ids):
     sku, name, path, origin, price, cost, img_name, desc = row
     return {
-        "id": str(uuid.uuid4()), "sku": sku, "name": name, "category_id": ids.get(path), "origin": origin,
+        "id": str(uuid.uuid4()), "sku": sku, "name": name, "category_id": ids.get(path), "origin": origin, "state": ORIGIN_STATE.get(origin, ""),
         "price": price, "sale_price": None, "cost_price": cost, "description": desc,
         "image_url": f"/demo/{img_name}.jpg", "is_new": i < 4, "in_stock": True, "status": "approved",
         # Staggered so "newest first" keeps the mockup's order
@@ -1149,12 +1199,14 @@ async def seed():
     await seed_categories_once()
     await seed_demo_once()
     # Older items may predate the status field; without it they'd never reach the store
-    async for p in db.products.find({}, {"_id": 0, "id": 1, "status": 1, "origin": 1, "created_at": 1}):
+    async for p in db.products.find({}, {"_id": 0, "id": 1, "status": 1, "origin": 1, "state": 1, "created_at": 1}):
         fix = {}
         if p.get("status") not in ("approved", "pending", "rejected"):
             fix["status"] = "approved"
         if clean_origin(p.get("origin")) != (p.get("origin") or ""):
             fix["origin"] = clean_origin(p.get("origin"))
+        if not p.get("state") and ORIGIN_STATE.get(clean_origin(p.get("origin"))):
+            fix["state"] = ORIGIN_STATE[clean_origin(p.get("origin"))]
         if not p.get("created_at"):
             fix["created_at"] = now_iso()
         if fix:
