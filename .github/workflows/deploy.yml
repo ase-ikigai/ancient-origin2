@@ -1,5 +1,6 @@
-# Redeploys the VPS on every push to main: SSHes in, pulls, rebuilds the containers, and then
-# checks the live site answers. Needs three repository secrets (Settings > Secrets and
+# Tests, then redeploys the VPS on every push to main: runs both unit suites (deploy is blocked
+# unless every test passes with at least 95% coverage), then SSHes in, pulls, rebuilds the
+# containers, and checks the live site answers. Pull requests run the tests only. Needs three repository secrets (Settings > Secrets and
 # variables > Actions): VPS_HOST, VPS_USER and VPS_SSH_KEY. Until they exist this job only
 # prints a notice, so pushes never fail for want of them. See DEPLOY.md.
 name: Deploy
@@ -7,6 +8,7 @@ name: Deploy
 on:
   push:
     branches: [main]
+  pull_request:
   workflow_dispatch:
 
 # One deploy at a time; a newer push waits rather than racing an older build
@@ -15,7 +17,72 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
+  test:
+    name: Unit tests (95% coverage gate)
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: pip
+          cache-dependency-path: backend/unit/requirements.txt
+
+      - name: Backend tests
+        working-directory: backend
+        run: |
+          pip install -r unit/requirements.txt
+          python -m pytest -c unit/pytest.ini -p no:cacheprovider unit
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+
+      - name: Frontend tests
+        working-directory: frontend
+        run: |
+          npm ci --legacy-peer-deps
+          CI=true npx craco test --watchAll=false --coverage --silent
+
+      # The coverage report, shown on the run's summary page
+      - name: Coverage report
+        if: always()
+        run: |
+          {
+            echo "## Coverage"
+            echo
+            echo "### Backend"
+            (cd backend && python -m coverage report --format=markdown) || echo "Backend coverage unavailable."
+            echo
+            echo "### Frontend"
+            node -e '
+              const s = require("./frontend/coverage/coverage-summary.json");
+              const k = ["lines", "statements", "functions", "branches"];
+              console.log("| File | " + k.join(" | ") + " |");
+              console.log("|---|" + k.map(() => "---:").join("|") + "|");
+              const row = (n, v) => console.log(`| ${n} | ` + k.map((x) => v[x].pct + "%").join(" | ") + " |");
+              row("**Total**", s.total);
+              for (const [f, v] of Object.entries(s)) if (f !== "total") row(f.replace(/.*\/src\//, "src/"), v);
+            ' || echo "Frontend coverage unavailable."
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Keep the coverage files
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: coverage
+          path: |
+            backend/unit/coverage.xml
+            frontend/coverage/
+          if-no-files-found: ignore
+
   deploy:
+    needs: test
+    if: github.event_name != 'pull_request'
     runs-on: ubuntu-latest
     timeout-minutes: 30
     env:

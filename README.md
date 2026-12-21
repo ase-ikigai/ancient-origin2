@@ -25,3 +25,17 @@ Forgot-password emails (any SMTP provider; for Gmail use an App Password):
 - `backend/.env`: `FRONTEND_URL=https://your-site`, `SMTP_HOST`, `SMTP_PORT` (587 or 465), `SMTP_USER`, `SMTP_PASSWORD`, `MAIL_FROM`
 
 Without these, the Google button says sign-in isn't set up yet, and reset emails are skipped (a warning is logged).
+
+## Tests
+
+Unit tests run before every deploy, and the deploy stops unless every test passes with at least 95% coverage.
+
+```bash
+pip install -r backend/unit/requirements.txt      # once
+(cd frontend && npm ci --legacy-peer-deps)         # once
+scripts/test-report.sh                             # both suites + coverage summary
+```
+
+- Backend: `backend/unit/` (pytest, in-memory Mongo; payments, Google and email are faked).
+- Frontend: `frontend/src/__tests__/` (Jest + React Testing Library, API mocked).
+- Each GitHub Actions run shows the coverage table on its summary page and keeps the full reports as the `coverage` artifact.

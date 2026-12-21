@@ -93,3 +93,8 @@ android-sdk/
 credentials.json
 *.key
 .credentials
+
+# Unit-test coverage output
+.coverage
+backend/unit/coverage.xml
+__pycache__/

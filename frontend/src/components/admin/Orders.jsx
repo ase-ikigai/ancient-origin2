@@ -223,7 +223,7 @@ export function OrderDetail({ order, manufacturers, onChange }) {
           <h2 className="font-display text-[26px]">Order history</h2>
           <History timeline={order.timeline} />
         </div>
-        <Decision key={order.id + order.timeline.length} order={order} manufacturers={manufacturers} onChange={onChange} />
+        <Decision key={`${order.id}:${order.timeline.length}:${order.public_status}`} order={order} manufacturers={manufacturers} onChange={onChange} />
       </div>
     </div>
   );

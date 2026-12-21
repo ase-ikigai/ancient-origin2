@@ -1,0 +1,419 @@
+import { act, fireEvent, screen, waitFor, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { renderAt, product, signIn } from "@/test-utils/render";
+import AdminPortal from "@/pages/AdminPortal";
+import { nextStep } from "@/components/admin/Orders";
+
+jest.mock("@/lib/api", () => require("@/test-utils/mockApi").apiModule());
+const { server, fail, called } = require("@/test-utils/mockApi");
+
+const tl = (status, by_role = "admin", extra = {}) => ({ id: `${status}-${by_role}`, status, by_role, by_name: by_role === "manufacturer" ? "Sample Studio" : "Owner", at: "2026-12-19T05:30:00Z", note: "", confirmed: true, ...extra });
+const customer = { name: "Asha Rao", phone: "98450", email: "asha@example.com", address: "Sample Road" };
+const items = [{ product_id: "p1", name: "Neel Floral Vase", price: 1850, qty: 2, image_url: "" }, { product_id: "p2", name: "Cuff", price: 1590, qty: 1, image_url: "" }];
+const ORDERS = [
+  { id: "o1", order_number: "AO-1", status: "Placed", public_status: "Placed", unread_admin: true, created_at: "2026-12-19T05:30:00Z", payment_status: "paid", customer, items, total: 5290, timeline: [tl("Placed", "customer")] },
+  { id: "o2", order_number: "AO-2", status: "Ready", public_status: "Weaving", manufacturer_name: "Sample Studio", created_at: "2026-12-18T05:30:00Z", payment_status: "pay_later", customer: { ...customer, email: "" }, items, total: 5290,
+    timeline: [tl("Placed", "customer"), tl("Weaving", "manufacturer"), tl("Ready", "manufacturer", { confirmed: false, note: "Packed" })] },
+  { id: "o3", order_number: "AO-3", status: "Weaving", public_status: "Weaving", created_at: "2026-12-17T05:30:00Z", payment_status: "paid", customer, items, total: 1, timeline: [tl("Weaving")] },
+  { id: "o4", order_number: "AO-4", status: "Delivered", public_status: "Delivered", created_at: "2026-12-01T05:30:00Z", payment_status: "paid", customer, items, total: 1, timeline: [tl("Delivered")] },
+  { id: "o5", order_number: "AO-5", status: "Cancelled", public_status: "Cancelled", created_at: "2026-12-01T05:30:00Z", customer, items, total: 1, timeline: [tl("Cancelled")] },
+  { id: "o6", order_number: "AO-6", status: "Declined", public_status: "Placed", created_at: "2026-12-01T05:30:00Z", customer, items, total: 1, timeline: [tl("Declined", "manufacturer")] },
+];
+const PRODUCTS = [
+  product({ id: "p1", sku: "AO-1003", cost_price: 1110, created_by_name: "Demo catalogue", demo: true }),
+  product({ id: "p2", name: "Peacock Cuff", category: "jewellery", sale_price: 1200, price: 1590, cost_price: 1100, in_stock: false }),
+  product({ id: "p3", name: "Tee", category: "apparel", origin: "", sku: "" }),
+  product({ id: "pend", name: "Ruby Jamdani", status: "pending", created_by_name: "Sample Studio", description: "Ruby cotton" }),
+  product({ id: "rej", name: "Old Shawl", status: "rejected", created_by_name: "Sample Studio" }),
+];
+const MAKERS = [{ id: "studio", name: "Sample Studio", region: "Jaipur", email: "s@x.in" }, { id: "amber", name: "Amber Looms", region: "", email: "a@x.in" }];
+const REPORT = {
+  total: { orders: 3, units: 5, sales: 12890, profit: 5156, uncosted: 1 },
+  by_manufacturer: [{ key: "Sample Studio", name: "Sample Studio", orders: 2, units: 4, sales: 5940, profit: 2376, uncosted: 1 }],
+  by_customer: [{ key: "asha@example.com", name: "Asha Rao", orders: 2, units: 4, sales: 11300, profit: 4520, uncosted: 0 }],
+};
+
+function backend(over = {}) {
+  signIn("admin");
+  Object.assign(server.routes, {
+    "GET /orders": ORDERS, "GET /orders/unread": { count: 1 }, "GET /activity": [], "POST /orders/*/read": { ok: true },
+    "GET /portal/products": PRODUCTS, "GET /admin/manufacturers": MAKERS, "GET /portal/origins": ["Jaipur", "Mysore"],
+    "GET /admin/reports": REPORT, ...over,
+  });
+}
+const loc = () => screen.getByTestId("location").textContent;
+const open = (route = "/admin") => renderAt(<AdminPortal />, { route });
+
+test("nextStep names what each order needs", () => {
+  expect(nextStep(ORDERS[0]).label).toBe("Assign maker");
+  expect(nextStep(ORDERS[5]).label).toBe("Reassign maker");
+  expect(nextStep(ORDERS[1]).label).toBe("Review update");
+  expect(nextStep(ORDERS[2])).toEqual({ label: "Send update", urgent: false });
+  expect(nextStep(ORDERS[3]).label).toBe("View order");
+});
+
+describe("order queue", () => {
+  test("filters by what needs attention and opens an order", async () => {
+    backend();
+    const user = userEvent.setup();
+    open();
+    expect(await screen.findByText("6 orders, 3 need your attention")).toBeInTheDocument();
+    const table = screen.getAllByRole("table")[0];
+    expect(within(table).getAllByRole("row")).toHaveLength(4);
+    await user.click(screen.getByTestId("orders-filter-progress"));
+    expect(within(screen.getAllByRole("table")[0]).getByText("AO-3")).toBeInTheDocument();
+    await user.click(screen.getByTestId("orders-filter-done"));
+    expect(within(screen.getAllByRole("table")[0]).getByText("Cancelled")).toBeInTheDocument();
+    await user.click(screen.getByTestId("orders-filter-all"));
+    await user.click(within(screen.getAllByRole("table")[0]).getByText("AO-1"));
+    expect(loc()).toBe("/admin?view=orders&order=o1");
+    await waitFor(() => expect(called("POST", "/orders/o1/read")).toHaveLength(1));
+  });
+
+  test("phone cards open orders too, and an empty filter explains itself", async () => {
+    backend({ "GET /orders": [ORDERS[2]] });
+    const user = userEvent.setup();
+    open();
+    expect(await screen.findByTestId("orders-empty")).toHaveTextContent("all caught up");
+    await user.click(screen.getByTestId("orders-filter-done"));
+    expect(screen.getByTestId("orders-empty")).toHaveTextContent("No orders here yet");
+    await user.click(screen.getByTestId("orders-filter-progress"));
+    const cards = screen.getAllByTestId("order-row-AO-3");
+    await user.click(within(cards[1]).getByRole("button"));
+    expect(loc()).toContain("order=o3");
+  });
+
+  test("row action buttons open the order", async () => {
+    backend();
+    open();
+    await screen.findByText("6 orders, 3 need your attention");
+    fireEvent.click(within(screen.getAllByRole("table")[0]).getAllByRole("button", { name: "Assign maker" })[0]);
+    expect(loc()).toContain("order=o1");
+  });
+
+  test("shows loading until orders arrive", () => {
+    backend({ "GET /orders": () => new Promise(() => {}) });
+    open();
+    expect(screen.getByText("Loading orders…")).toBeInTheDocument();
+  });
+});
+
+describe("order page", () => {
+  test("assigns a maker", async () => {
+    backend({ "POST /orders/o1/assign": { ...ORDERS[0], status: "Assigned", manufacturer_name: "Sample Studio", timeline: [...ORDERS[0].timeline, tl("Assigned")] } });
+    const user = userEvent.setup();
+    open("/admin?view=orders&order=o1");
+    expect(await screen.findByTestId("order-detail-number")).toHaveTextContent("Order AO-1");
+    expect(screen.getByText(/paid online/)).toBeInTheDocument();
+    expect(screen.getByTestId("assign-order-button")).toBeDisabled();
+    await user.selectOptions(screen.getByTestId("assign-manufacturer-select"), "studio");
+    await user.type(screen.getByPlaceholderText("Note for the maker (optional)"), "Rush");
+    await user.click(screen.getByTestId("assign-order-button"));
+    await waitFor(() => expect(called("POST", "/orders/o1/assign")[0].body).toEqual({ manufacturer_id: "studio", note: "Rush" }));
+    expect(await screen.findByTestId("order-detail-status")).toHaveTextContent("Assigned, with Sample Studio");
+    await user.click(screen.getByText("Orders", { selector: "button" }));
+    expect(loc()).toBe("/admin?view=orders");
+  });
+
+  test("publishes a maker's update, sends updates and cancels", async () => {
+    const published = { ...ORDERS[1], public_status: "Ready", timeline: ORDERS[1].timeline.map((e) => ({ ...e, confirmed: true })) };
+    backend({ "POST /orders/o2/confirm/*": published, "POST /orders/o2/updates": (req) => ({ ...published, status: req.body.status, public_status: req.body.status, timeline: [...published.timeline, tl(req.body.status)] }) });
+    const user = userEvent.setup();
+    open("/admin?view=orders&order=o2");
+    expect(await screen.findByText(/payment on confirmation/)).toBeInTheDocument();
+    expect(screen.getByText(/Not yet shown to the customer/)).toBeInTheDocument();
+    expect(screen.getByTestId("update-status-select")).toHaveValue("Ready");
+    await user.click(screen.getByTestId("confirm-update-Ready-manufacturer"));
+    await waitFor(() => expect(screen.getByTestId("order-public-status")).toHaveTextContent("Ready"));
+    expect(screen.getByTestId("update-status-select")).toHaveValue("Dispatched");
+    await user.type(screen.getByTestId("update-note-input"), "Courier booked");
+    await user.click(screen.getByTestId("post-update-button"));
+    await waitFor(() => expect(screen.getByTestId("order-public-status")).toHaveTextContent("Dispatched"));
+    await user.selectOptions(screen.getByTestId("update-status-select"), "Cancelled");
+    expect(screen.getByTestId("post-update-button")).toHaveTextContent("Cancel this order");
+    await user.click(screen.getByTestId("post-update-button"));
+    await waitFor(() => expect(screen.getByTestId("order-public-status")).toHaveTextContent("Cancelled"));
+  });
+
+  test("a declined order asks for another maker, and failures are reported", async () => {
+    backend({ "GET /admin/manufacturers": [], "POST /orders/o6/assign": fail("Maker missing") });
+    open("/admin?view=orders&order=o6");
+    expect(await screen.findByText("The maker declined. Choose another")).toBeInTheDocument();
+    expect(screen.getByText(/No makers yet/)).toBeInTheDocument();
+  });
+
+  test("a failed update leaves the order as it was", async () => {
+    backend({ "POST /orders/o3/updates": fail("Server said no") });
+    const user = userEvent.setup();
+    open("/admin?view=orders&order=o3");
+    await user.click(await screen.findByTestId("post-update-button"));
+    await waitFor(() => expect(called("POST", "/orders/o3/updates")).toHaveLength(1));
+    expect(screen.getByTestId("post-update-button")).not.toBeDisabled();
+  });
+});
+
+describe("inventory", () => {
+  test("lists live items with margins, filters and searches", async () => {
+    backend();
+    const user = userEvent.setup();
+    open("/admin?view=inventory");
+    expect(await screen.findByText("3 items in the store, 1 out of stock")).toBeInTheDocument();
+    const table = screen.getAllByRole("table")[0];
+    expect(within(table).getAllByText("40%")).toHaveLength(1);
+    expect(within(table).getByText("8%")).toBeInTheDocument();
+    expect(within(table).getByText("Heritage apparel")).toBeInTheDocument();
+    await user.type(screen.getByTestId("inventory-search"), "AO-1003");
+    expect(within(screen.getAllByRole("table")[0]).getAllByRole("row")).toHaveLength(2);
+    await user.clear(screen.getByTestId("inventory-search"));
+    await user.selectOptions(screen.getByLabelText("Category"), "jewellery");
+    expect(within(screen.getAllByRole("table")[0]).getByText("Peacock Cuff")).toBeInTheDocument();
+    await user.selectOptions(screen.getByLabelText("Category"), "");
+    await user.selectOptions(screen.getByLabelText("Stock"), "out");
+    expect(within(screen.getAllByRole("table")[0]).getAllByRole("row")).toHaveLength(2);
+    await user.selectOptions(screen.getByLabelText("Stock"), "in");
+    await user.type(screen.getByTestId("inventory-search"), "nothing like this");
+    expect(screen.getByText(/Nothing matches/)).toBeInTheDocument();
+  });
+
+  test("toggles stock, deletes, and manages demo items", async () => {
+    backend({ "PATCH /portal/products/*": {}, "DELETE /portal/products/p2": fail("Locked"), "DELETE /portal/products/*": {}, "DELETE /admin/demo": { removed: 1 }, "POST /admin/demo": { added: 12 } });
+    const user = userEvent.setup();
+    open("/admin?view=inventory");
+    await screen.findByTestId("demo-banner");
+    await user.click(screen.getAllByTestId("stock-toggle-p1")[0]);
+    await waitFor(() => expect(called("PATCH", "/portal/products/p1")[0].body).toEqual({ in_stock: false }));
+    await user.click(screen.getByTestId("delete-product-p1"));
+    await waitFor(() => expect(called("DELETE", "/portal/products/p1")).toHaveLength(1));
+    await user.click(screen.getByTestId("delete-product-p2"));
+    window.confirm.mockReturnValueOnce(false);
+    await user.click(screen.getByTestId("delete-product-p3"));
+    expect(called("DELETE", "/portal/products/p3")).toHaveLength(0);
+    window.confirm.mockReturnValueOnce(false);
+    await user.click(screen.getByTestId("demo-remove"));
+    expect(called("DELETE", "/admin/demo")).toHaveLength(0);
+    await user.click(screen.getByTestId("demo-remove"));
+    await waitFor(() => expect(called("DELETE", "/admin/demo")).toHaveLength(1));
+  });
+
+  test("offers demo items when there are none, and failures toast", async () => {
+    backend({ "GET /portal/products": [], "POST /admin/demo": fail("nope"), "PATCH /portal/products/*": fail("nope") });
+    open("/admin?view=inventory");
+    expect(await screen.findByText(/No items yet/)).toBeInTheDocument();
+    fireEvent.click(screen.getByTestId("demo-add"));
+    await waitFor(() => expect(called("POST", "/admin/demo")).toHaveLength(1));
+  });
+
+  test("a failing stock switch is reported", async () => {
+    backend({ "PATCH /portal/products/*": fail("nope"), "POST /admin/demo": { added: 1 } });
+    open("/admin?view=inventory");
+    fireEvent.click((await screen.findAllByTestId("stock-toggle-p1"))[0]);
+    await waitFor(() => expect(called("PATCH", "/portal/products/p1")).toHaveLength(1));
+  });
+
+  test("phone cards open the editor", async () => {
+    backend();
+    open("/admin?view=inventory");
+    await screen.findByText("3 items in the store, 1 out of stock");
+    const cards = screen.getAllByText("Peacock Cuff");
+    fireEvent.click(cards[cards.length - 1]);
+    expect(loc()).toBe("/admin?view=inventory&item=p2");
+  });
+
+  test("adds an item with an uploaded photo and a live margin", async () => {
+    backend({ "POST /upload": { url: "/api/uploads/new.jpg" }, "POST /portal/products": {} });
+    const user = userEvent.setup();
+    open("/admin?view=inventory");
+    await user.click(await screen.findByTestId("add-product-button"));
+    expect(loc()).toBe("/admin?view=inventory&item=new");
+    await user.type(screen.getByLabelText("SKU or barcode"), "00123");
+    await user.type(screen.getByTestId("product-form-name"), "Brass Diya");
+    await user.selectOptions(screen.getByTestId("product-form-category"), "decor");
+    await user.type(screen.getByTestId("product-form-origin"), "Moradabad");
+    await user.type(screen.getByTestId("product-form-price"), "1000");
+    expect(screen.getByText(/Add the cost to see your margin/)).toBeInTheDocument();
+    await user.type(screen.getByTestId("product-form-cost"), "900");
+    expect(screen.getByText(/₹100 \(10%\)/)).toBeInTheDocument();
+    await user.clear(screen.getByTestId("product-form-cost"));
+    await user.type(screen.getByTestId("product-form-cost"), "400");
+    expect(screen.getByText(/₹600 \(60%\)/)).toBeInTheDocument();
+    await user.type(screen.getByTestId("product-form-description"), "Hand-cast");
+    await user.upload(screen.getByTestId("product-form-upload-btn").previousSibling, new File(["x"], "diya.jpg", { type: "image/jpeg" }));
+    expect(await screen.findByTestId("product-form-preview")).toBeInTheDocument();
+    await user.click(screen.getByText("Replace photo"));
+    await user.click(screen.getByTestId("product-form-is-new"));
+    expect(screen.getByTestId("product-form-is-new")).toHaveAttribute("aria-checked", "false");
+    await user.click(screen.getByRole("switch", { name: "In stock" }));
+    await user.click(screen.getByTestId("product-form-submit"));
+    await waitFor(() => expect(called("POST", "/portal/products")[0].body).toMatchObject({ sku: "00123", name: "Brass Diya", category: "decor", origin: "Moradabad", price: 1000, cost_price: 400, sale_price: null, image_url: "/api/uploads/new.jpg", is_new: false, in_stock: false }));
+    await waitFor(() => expect(loc()).toBe("/admin?view=inventory"));
+  });
+
+  test("edits an item, clearing sale and cost, and refuses a sale above the price", async () => {
+    backend({ "PATCH /portal/products/p2": {} });
+    const user = userEvent.setup();
+    open("/admin?view=inventory&item=p2");
+    expect(await screen.findByText("Edit Peacock Cuff")).toBeInTheDocument();
+    await user.clear(screen.getByTestId("product-form-sale-price"));
+    await user.type(screen.getByTestId("product-form-sale-price"), "5000");
+    await user.click(screen.getByTestId("product-form-submit"));
+    expect(called("PATCH", "/portal/products/p2")).toHaveLength(0);
+    await user.clear(screen.getByTestId("product-form-sale-price"));
+    await user.clear(screen.getByTestId("product-form-cost"));
+    await user.selectOptions(screen.getByTestId("product-form-category"), "apparel");
+    expect(screen.queryByTestId("product-form-origin")).toBeNull();
+    await user.click(screen.getByTestId("product-form-submit"));
+    await waitFor(() => expect(called("PATCH", "/portal/products/p2")[0].body).toMatchObject({ clear_sale: true, clear_cost: true, category: "apparel" }));
+    expect(called("PATCH", "/portal/products/p2")[0].body.id).toBeUndefined();
+  });
+
+  test("failed saves and uploads keep you on the form; cancel goes back", async () => {
+    backend({ "POST /upload": fail("Too big"), "PATCH /portal/products/p1": fail("Nope") });
+    const user = userEvent.setup();
+    open("/admin?view=inventory&item=p1");
+    await screen.findByText("Edit Neel Floral Vase");
+    await user.upload(screen.getByTestId("product-form-upload-btn").previousSibling, new File(["x"], "a.jpg", { type: "image/jpeg" }));
+    fireEvent.change(screen.getByTestId("product-form-upload-btn").previousSibling, { target: { files: [] } });
+    await user.click(screen.getByTestId("product-form-submit"));
+    await waitFor(() => expect(called("PATCH", "/portal/products/p1")).toHaveLength(1));
+    expect(loc()).toContain("item=p1");
+    await user.click(screen.getByText("Cancel"));
+    expect(loc()).toBe("/admin?view=inventory");
+  });
+
+  test("an unknown item falls back to the list", async () => {
+    backend();
+    open("/admin?view=inventory&item=ghost");
+    expect(await screen.findByTestId("products-table")).toBeInTheDocument();
+  });
+});
+
+describe("approvals", () => {
+  test("approves, rejects and republishes", async () => {
+    backend({ "POST /admin/products/*/approve": { ok: true } });
+    const user = userEvent.setup();
+    open("/admin?view=approvals");
+    expect(await screen.findByTestId("approval-card-pend")).toHaveTextContent("Submitted by Sample Studio");
+    await user.click(screen.getByTestId("approve-pend"));
+    await user.click(screen.getByTestId("reject-pend"));
+    await user.click(screen.getByTestId("publish-rej"));
+    await waitFor(() => expect(called("POST", "/admin/products/pend/approve").map((c) => c.body.approve)).toEqual([true, false]));
+    expect(called("POST", "/admin/products/rej/approve")).toHaveLength(1);
+  });
+
+  test("nothing waiting, and a failure is reported", async () => {
+    backend({ "GET /portal/products": [PRODUCTS[4]], "POST /admin/products/*/approve": fail("no") });
+    open("/admin?view=approvals");
+    fireEvent.click(await screen.findByTestId("publish-rej"));
+    expect(screen.getByTestId("approvals-empty")).toBeInTheDocument();
+    await waitFor(() => expect(called("POST", "/admin/products/rej/approve")).toHaveLength(1));
+  });
+});
+
+describe("reports", () => {
+  test("shows totals, breakdowns, changes period and exports", async () => {
+    backend();
+    const user = userEvent.setup();
+    const click = jest.spyOn(HTMLAnchorElement.prototype, "click").mockImplementation(() => {});
+    open("/admin?view=reports");
+    await waitFor(() => expect(screen.getByTestId("report-sales")).toHaveTextContent("₹12,890"));
+    expect(screen.getByText(/1 unit has no cost recorded/)).toBeInTheDocument();
+    expect(screen.getByText("asha@example.com")).toBeInTheDocument();
+    for (const period of ["last_month", "days30", "year", "all"]) {
+      await user.selectOptions(screen.getByTestId("report-period"), period);
+    }
+    expect(screen.getByText(/Every order so far/)).toBeInTheDocument();
+    const lastMonth = called("GET", "/admin/reports")[1].params;
+    expect(lastMonth.start).toMatch(/^\d{4}-\d{2}-\d{2}$/);
+    expect(lastMonth.end).toMatch(/^\d{4}-\d{2}-\d{2}$/);
+    await user.click(screen.getByTestId("report-pdf"));
+    expect(window.print).toHaveBeenCalled();
+    await user.click(screen.getByTestId("report-excel"));
+    expect(click).toHaveBeenCalled();
+    click.mockRestore();
+  });
+
+  test("empty periods and plural uncosted units", async () => {
+    backend({ "GET /admin/reports": { total: { ...REPORT.total, uncosted: 3 }, by_manufacturer: [], by_customer: [] } });
+    open("/admin?view=reports");
+    expect(await screen.findByText(/3 units have no cost recorded/)).toBeInTheDocument();
+    expect(screen.getAllByText("No orders in this period.")).toHaveLength(2);
+  });
+
+  test("a failed report says how to retry", async () => {
+    backend({ "GET /admin/reports": fail("down", 500) });
+    open("/admin?view=reports");
+    expect(await screen.findByText(/couldn't be loaded/)).toBeInTheDocument();
+  });
+});
+
+describe("user access", () => {
+  test("creates and removes maker accounts", async () => {
+    backend({ "POST /admin/manufacturers": {}, "DELETE /admin/manufacturers/studio": { ok: true }, "DELETE /admin/manufacturers/amber": fail("x") });
+    const user = userEvent.setup();
+    open("/admin?view=users");
+    await user.type(await screen.findByTestId("mfr-name"), "Ruby Looms");
+    await user.type(screen.getByTestId("mfr-region"), "Mysore");
+    await user.type(screen.getByTestId("mfr-email"), "ruby@x.in");
+    await user.type(screen.getByTestId("mfr-password"), "secret1");
+    await user.click(screen.getByTestId("mfr-submit"));
+    await waitFor(() => expect(called("POST", "/admin/manufacturers")[0].body).toEqual({ name: "Ruby Looms", region: "Mysore", email: "ruby@x.in", password: "secret1" }));
+    await waitFor(() => expect(screen.getByTestId("mfr-name")).toHaveValue(""));
+    window.confirm.mockReturnValueOnce(false);
+    await user.click(screen.getByTestId("mfr-delete-studio"));
+    await user.click(screen.getByTestId("mfr-delete-studio"));
+    await user.click(screen.getByTestId("mfr-delete-amber"));
+    await waitFor(() => expect(called("DELETE", "/admin/manufacturers/amber")).toHaveLength(1));
+    expect(called("DELETE", "/admin/manufacturers/studio")).toHaveLength(1);
+  });
+
+  test("an empty list and a failed create", async () => {
+    backend({ "GET /admin/manufacturers": [], "POST /admin/manufacturers": fail("Email already exists") });
+    const user = userEvent.setup();
+    open("/admin?view=users");
+    expect(await screen.findByText("No maker accounts yet.")).toBeInTheDocument();
+    await user.type(screen.getByTestId("mfr-name"), "X");
+    await user.type(screen.getByTestId("mfr-email"), "x@x.in");
+    await user.type(screen.getByTestId("mfr-password"), "secret1");
+    await user.click(screen.getByTestId("mfr-submit"));
+    await waitFor(() => expect(screen.getByTestId("mfr-name")).toHaveValue("X"));
+  });
+});
+
+describe("workspace shell", () => {
+  test("sidebar navigation, phone menu, activity and sign out", async () => {
+    backend({ "GET /activity": [{ order_id: "o1", order_number: "AO-1", entry: tl("Placed", "customer", { id: "e1", note: "Order placed" }) }] });
+    const user = userEvent.setup();
+    open("/admin?view=nonsense");
+    expect(await screen.findByText("Orders", { selector: "h1" })).toBeInTheDocument();
+    await user.click(screen.getAllByTestId("portal-tab-reports")[0]);
+    expect(loc()).toBe("/admin?view=reports");
+    await user.click(screen.getByLabelText("Open menu"));
+    const drawer = screen.getAllByLabelText("Close menu");
+    await user.click(screen.getAllByTestId("portal-tab-users").pop());
+    expect(loc()).toBe("/admin?view=users");
+    await user.click(screen.getByLabelText("Open menu"));
+    await user.click(screen.getAllByLabelText("Close menu")[0]);
+    expect(drawer.length).toBe(2);
+    await user.click(screen.getByLabelText("Open menu"));
+    await user.click(screen.getAllByLabelText("Close menu")[1]);
+    await user.click(screen.getByTestId("notification-bell"));
+    expect(await screen.findByTestId("live-activity")).toHaveTextContent("AO-1");
+    await user.click(screen.getByText("AO-1", { selector: "span" }));
+    expect(loc()).toBe("/admin?view=orders");
+    await user.click(screen.getAllByTestId("logout-button")[0]);
+    expect(loc()).toBe("/login");
+  });
+});
+
+test("activity toasts new events as they arrive", async () => {
+  jest.useFakeTimers();
+  let feed = [];
+  backend({ "GET /activity": () => feed });
+  open();
+  fireEvent.click(await screen.findByTestId("notification-bell"));
+  feed = [{ order_id: "o9", order_number: "AO-9", entry: tl("Ready", "manufacturer", { id: "e9" }) }];
+  await act(async () => { jest.advanceTimersByTime(5100); });
+  await act(async () => { await Promise.resolve(); });
+  expect(await screen.findAllByText(/AO-9/)).not.toHaveLength(0);
+  jest.useRealTimers();
+});

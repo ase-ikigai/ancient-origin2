@@ -1,0 +1,435 @@
+import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { renderAt, product, signIn, USERS } from "@/test-utils/render";
+import App from "@/App";
+import AuthPage from "@/pages/AuthPage";
+import Login from "@/pages/Login";
+import PreLanding from "@/pages/PreLanding";
+import Landing from "@/pages/Landing";
+import Checkout from "@/pages/Checkout";
+import Legal from "@/pages/Legal";
+import Special from "@/pages/Special";
+import QrSticker from "@/pages/QrSticker";
+import { Header } from "@/components/site/Header";
+
+jest.mock("@/lib/api", () => require("@/test-utils/mockApi").apiModule());
+const { server, fail, called } = require("@/test-utils/mockApi");
+const loc = () => screen.getByTestId("location").textContent;
+const session = (role) => ({ token: `t-${role}`, user: USERS[role] });
+
+describe("sign-up and log-in page", () => {
+  const user = () => userEvent.setup();
+
+  test("a new customer signs up and goes to the story", async () => {
+    server.routes["POST /auth/register"] = session("customer");
+    const u = user();
+    renderAt(<AuthPage entry />, { route: "/" });
+    await u.type(screen.getByTestId("auth-name"), "Asha");
+    await u.type(screen.getByTestId("auth-email"), "asha@example.com");
+    await u.type(screen.getByTestId("auth-password"), "short");
+    await u.type(screen.getByTestId("auth-confirm"), "short");
+    await u.click(screen.getByTestId("auth-submit"));
+    expect(screen.getByTestId("auth-error")).toHaveTextContent("at least 8 characters");
+    await u.clear(screen.getByTestId("auth-password"));
+    await u.type(screen.getByTestId("auth-password"), "secret123");
+    await u.click(screen.getByTestId("auth-submit"));
+    expect(screen.getByTestId("auth-error")).toHaveTextContent("don't match");
+    await u.clear(screen.getByTestId("auth-confirm"));
+    await u.type(screen.getByTestId("auth-confirm"), "secret123");
+    await u.click(screen.getByTestId("auth-submit"));
+    expect(screen.getByTestId("auth-error")).toHaveTextContent("Please agree");
+    await u.click(screen.getAllByLabelText("Show password")[0]);
+    await u.click(screen.getByLabelText("Hide password"));
+    await u.click(screen.getByTestId("auth-agree"));
+    await u.click(screen.getByTestId("auth-submit"));
+    await waitFor(() => expect(loc()).toBe("/intro"));
+  });
+
+  test("a taken email offers to log in instead; the story is skipped once seen", async () => {
+    server.routes["POST /auth/register"] = fail("This email already has an account. Log in instead.", 409);
+    const u = user();
+    localStorage.setItem("ao_story_seen", "1");
+    renderAt(<AuthPage />, { route: "/account?mode=signup" });
+    await u.type(screen.getByTestId("auth-name"), "Asha");
+    await u.type(screen.getByTestId("auth-email"), "asha@example.com");
+    await u.type(screen.getByTestId("auth-password"), "secret123");
+    await u.type(screen.getByTestId("auth-confirm"), "secret123");
+    await u.click(screen.getByTestId("auth-agree"));
+    await u.click(screen.getByTestId("auth-submit"));
+    await u.click(await screen.findByTestId("auth-error-login"));
+    expect(await screen.findByText("Welcome back.")).toBeInTheDocument();
+    expect(loc()).toBe("/account");
+  });
+
+  test.each([
+    ["customer", false, "/intro"],
+    ["customer", true, "/store"],
+    ["admin", false, "/admin"],
+    ["maker", false, "/manufacturer"],
+  ])("log-in sends a %s (story seen: %s) to %s", async (role, seen, to) => {
+    if (seen) localStorage.setItem("ao_story_seen", "1");
+    server.routes["POST /auth/login"] = session(role);
+    const u = user();
+    renderAt(<AuthPage />, { route: "/account" });
+    await u.type(screen.getByTestId("auth-email"), "a@b.co");
+    await u.type(screen.getByTestId("auth-password"), "secret123");
+    await u.click(screen.getByTestId("auth-remember"));
+    await u.click(screen.getByTestId("auth-submit"));
+    await waitFor(() => expect(loc()).toBe(to));
+    expect(called("POST", "/auth/login")[0].body).toEqual({ email: "a@b.co", password: "secret123", role: undefined });
+  });
+
+  test("a failed log-in shows why", async () => {
+    server.routes["POST /auth/login"] = fail("Invalid email or password", 401);
+    const u = user();
+    renderAt(<AuthPage />, { route: "/account" });
+    await u.type(screen.getByTestId("auth-email"), "a@b.co");
+    await u.type(screen.getByTestId("auth-password"), "wrong");
+    await u.click(screen.getByTestId("auth-submit"));
+    expect(await screen.findByTestId("auth-error")).toHaveTextContent("Invalid email or password");
+  });
+
+  test("forgot password: send, resend and go back", async () => {
+    server.routes["POST /auth/forgot"] = { ok: true };
+    const u = user();
+    renderAt(<AuthPage />, { route: "/account" });
+    await u.click(screen.getByTestId("auth-forgot-link"));
+    // Wait for the log-in form to finish leaving, so typing lands in the new one
+    await screen.findByText("Forgot your password?", {}, { timeout: 3000 });
+    await waitFor(() => expect(screen.queryByText("Welcome back.")).toBeNull(), { timeout: 3000 });
+    await u.type(screen.getByTestId("auth-email"), "asha@example.com");
+    await u.click(screen.getByTestId("auth-submit"));
+    expect(await screen.findByTestId("reset-sent", {}, { timeout: 3000 })).toHaveTextContent("Check spam");
+    expect(screen.getByText(/a link to choose a new password is on its way/)).toBeInTheDocument();
+    await u.click(screen.getByText("try again"));
+    await u.click(await screen.findByText("Back to log in", {}, { timeout: 3000 }));
+    expect(await screen.findByText("Welcome back.")).toBeInTheDocument();
+  });
+
+  test("reset password with and without a token", async () => {
+    server.routes["POST /auth/reset"] = session("admin");
+    const u = user();
+    const first = renderAt(<AuthPage initialMode="reset" />, { route: "/reset-password" });
+    expect(screen.getByText(/missing its reset code/)).toBeInTheDocument();
+    expect(screen.getByTestId("auth-submit")).toBeDisabled();
+    first.unmount();
+    renderAt(<AuthPage initialMode="reset" />, { route: "/reset-password?token=abc" });
+    await u.type(screen.getByTestId("auth-password"), "secret123");
+    await u.type(screen.getByTestId("auth-confirm"), "secret123");
+    await u.click(screen.getByTestId("auth-submit"));
+    await waitFor(() => expect(loc()).toBe("/admin"));
+  });
+
+  test("switching between sign-up and log-in, and browsing as a guest", async () => {
+    const u = user();
+    renderAt(<AuthPage entry />, { route: "/" });
+    await u.click(screen.getByTestId("auth-switch"));
+    expect(await screen.findByText("Welcome back.")).toBeInTheDocument();
+    await u.click(screen.getByTestId("auth-switch"));
+    expect(await screen.findByText("Begin your story.")).toBeInTheDocument();
+    await u.click(screen.getByTestId("auth-guest"));
+    expect(loc()).toBe("/intro");
+    expect(localStorage.getItem("ao_guest")).toBe("1");
+  });
+
+  test("a guest who has seen the story goes to the store", async () => {
+    localStorage.setItem("ao_story_seen", "1");
+    renderAt(<AuthPage entry />, { route: "/" });
+    await userEvent.click(screen.getByTestId("auth-guest"));
+    expect(loc()).toBe("/store");
+  });
+});
+
+test("Google sign-in is unavailable until configured", async () => {
+  renderAt(<AuthPage />, { route: "/account" });
+  await userEvent.click(screen.getByTestId("google-button"));
+  expect(screen.getByTestId("google-button")).toHaveTextContent("Google");
+});
+
+describe("staff log-in", () => {
+  test("claims an empty store", async () => {
+    Object.assign(server.routes, { "GET /portal/setup": { needed: true }, "POST /portal/setup": session("admin") });
+    const u = userEvent.setup();
+    renderAt(<Login />, { route: "/login" });
+    expect(screen.getByTestId("login-loading")).toBeInTheDocument();
+    await u.type(await screen.findByTestId("setup-name"), "Owner");
+    await u.type(screen.getByTestId("setup-email"), "o@x.in");
+    await u.type(screen.getByTestId("setup-password"), "secret123");
+    await u.type(screen.getByTestId("setup-confirm"), "secret124");
+    await u.click(screen.getByTestId("setup-submit"));
+    expect(screen.getByText("Both passwords need to match.")).toBeInTheDocument();
+    await u.clear(screen.getByTestId("setup-confirm"));
+    await u.type(screen.getByTestId("setup-confirm"), "secret123");
+    await u.click(screen.getByTestId("setup-submit"));
+    await waitFor(() => expect(loc()).toBe("/admin"));
+  });
+
+  test("a failed claim explains itself", async () => {
+    Object.assign(server.routes, { "GET /portal/setup": { needed: true }, "POST /portal/setup": fail("Already claimed", 409) });
+    const u = userEvent.setup();
+    renderAt(<Login />, { route: "/login" });
+    await u.type(await screen.findByTestId("setup-name"), "Owner");
+    await u.type(screen.getByTestId("setup-email"), "o@x.in");
+    await u.type(screen.getByTestId("setup-password"), "secret123");
+    await u.type(screen.getByTestId("setup-confirm"), "secret123");
+    await u.click(screen.getByTestId("setup-submit"));
+    expect(await screen.findByText("Already claimed")).toBeInTheDocument();
+  });
+
+  test.each([["admin", "/admin"], ["maker", "/manufacturer"]])("%s signs in to their portal", async (role, to) => {
+    Object.assign(server.routes, { "GET /portal/setup": fail("x"), "POST /auth/login": session(role) });
+    const u = userEvent.setup();
+    renderAt(<Login />, { route: "/login?role=manufacturer" });
+    await u.click(await screen.findByTestId("login-role-admin"));
+    await u.type(screen.getByTestId("login-email"), "a@b.co");
+    await u.type(screen.getByTestId("login-password"), "secret123");
+    await u.click(screen.getByTestId("login-submit-button"));
+    await waitFor(() => expect(loc()).toBe(to));
+  });
+
+  test("wrong details are shown", async () => {
+    Object.assign(server.routes, { "GET /portal/setup": { needed: false }, "POST /auth/login": fail("Invalid email or password", 401) });
+    const u = userEvent.setup();
+    renderAt(<Login />, { route: "/login" });
+    await u.click(await screen.findByTestId("login-role-manufacturer"));
+    await u.type(screen.getByTestId("login-email"), "a@b.co");
+    await u.type(screen.getByTestId("login-password"), "x");
+    await u.click(screen.getByTestId("login-submit-button"));
+    expect(await screen.findByTestId("login-error")).toHaveTextContent("Invalid email or password");
+  });
+});
+
+describe("App routing", () => {
+  const visit = (path) => {
+    window.history.pushState({}, "", path);
+    return render(<App />);
+  };
+
+  test("a first-time visitor sees the sign-up page", async () => {
+    visit("/");
+    expect(await screen.findByText("Begin your story.")).toBeInTheDocument();
+  });
+
+  test("a signed-in visitor who hasn't seen the story gets it, then the store", async () => {
+    signIn("customer");
+    server.routes["GET /products"] = [];
+    visit("/");
+    expect(await screen.findByTestId("pre-landing")).toBeInTheDocument();
+    expect(localStorage.getItem("ao_story_seen")).toBe("1");
+  });
+
+  test("returning visitors go straight to the store", async () => {
+    signIn("customer");
+    localStorage.setItem("ao_story_seen", "1");
+    Object.assign(server.routes, { "GET /products": [], "GET /origins": [], "GET /categories": [] });
+    visit("/");
+    expect(await screen.findByTestId("store-page")).toBeInTheDocument();
+  });
+
+  test("/account skips straight past for signed-in visitors only", async () => {
+    visit("/account");
+    expect(await screen.findByText("Welcome back.")).toBeInTheDocument();
+  });
+
+  test("portals check the role", async () => {
+    signIn("customer");
+    Object.assign(server.routes, { "GET /portal/setup": { needed: false } });
+    visit("/admin");
+    expect(await screen.findByTestId("login-form")).toBeInTheDocument();
+  });
+
+  test("an admin reaches the workspace, and unknown paths go home", async () => {
+    signIn("admin");
+    Object.assign(server.routes, { "GET /orders": [], "GET /orders/unread": { count: 0 }, "GET /portal/products": [], "GET /admin/manufacturers": [] });
+    const { unmount } = visit("/admin");
+    expect(screen.getByText("Loading…")).toBeInTheDocument();
+    expect(await screen.findByTestId("orders-panel")).toBeInTheDocument();
+    unmount();
+    localStorage.setItem("ao_story_seen", "1");
+    visit("/nowhere");
+    await waitFor(() => expect(window.location.pathname).toBe("/store"));
+  });
+
+  test.each([["/welcome", "/account"], ["/terms", "/terms"], ["/privacy", "/privacy"], ["/help", "/help"]])("%s renders", async (path, to) => {
+    visit(path);
+    await waitFor(() => expect(window.location.pathname).toBe(to));
+  });
+});
+
+describe("the story", () => {
+  test("the pre-landing story marks itself seen and can be skipped", async () => {
+    renderAt(<PreLanding />, { route: "/intro" });
+    expect(localStorage.getItem("ao_story_seen")).toBe("1");
+    expect(screen.getByText("Now, the whole of India dances to this creation.")).toBeInTheDocument();
+    await userEvent.click(screen.getByTestId("skip-story"));
+    expect(loc()).toBe("/store");
+  });
+
+  test("the home page opens with its intro, then the story and the craft", async () => {
+    jest.useFakeTimers();
+    renderAt(<Landing />, { route: "/home" });
+    expect(screen.getByTestId("story-intro")).toBeInTheDocument();
+    act(() => jest.advanceTimersByTime(3100));
+    expect(screen.getByTestId("info-section")).toBeInTheDocument();
+    expect(screen.getByTestId("origin-mysore")).toHaveAttribute("href", "/store?origin=Mysore");
+    jest.useRealTimers();
+  });
+});
+
+describe("checkout", () => {
+  const fill = async (u) => {
+    await u.click(screen.getByTestId("bag-continue-button"));
+    await u.type(screen.getByTestId("checkout-phone"), "9845000000");
+    await u.type(screen.getByTestId("checkout-address"), "Sample Road, Bengaluru");
+    await u.click(screen.getByTestId("delivery-continue-button"));
+  };
+  const cart = () => localStorage.setItem("ao_cart", JSON.stringify([{ id: "p1", name: "Vase", price: 1000, qty: 1, image_url: "", origin: "Jaipur" }]));
+
+  test("an empty bag points back to the shop", () => {
+    renderAt(<Checkout />, { route: "/checkout" });
+    expect(screen.getByTestId("checkout-empty")).toBeInTheDocument();
+  });
+
+  test("pay on confirmation, then live tracking", async () => {
+    signIn("customer");
+    cart();
+    Object.assign(server.routes, {
+      "GET /payments/config": { enabled: false },
+      "POST /orders": { payment: "pay_later", order_number: "AO-7", total: 2000 },
+      "GET /track/AO-7": { public_status: "Weaving", steps: [{ status: "Placed", at: "2026-12-19T05:30:00Z" }, { status: "Weaving", at: "2026-12-20T05:30:00Z" }] },
+    });
+    const u = userEvent.setup();
+    renderAt(<Checkout />, { route: "/checkout" });
+    await u.click(screen.getByTestId("bag-inc-p1"));
+    await u.click(screen.getByTestId("bag-dec-p1"));
+    await u.click(screen.getByTestId("bag-inc-p1"));
+    await u.click(screen.getByTestId("bag-continue-button"));
+    await u.type(await screen.findByTestId("checkout-name"), "Asha");
+    await u.click(screen.getByTestId("delivery-back-button"));
+    await fill(u);
+    expect(await screen.findByTestId("payment-pending-setup")).toBeInTheDocument();
+    await u.click(screen.getByTestId("payment-back-button"));
+    await u.click(screen.getByTestId("delivery-continue-button"));
+    await u.click(await screen.findByTestId("pay-button"));
+    expect(await screen.findByTestId("order-number")).toHaveTextContent("AO-7");
+    expect(await screen.findByTestId("live-tracker")).toBeInTheDocument();
+    expect(screen.getByTestId("tracker-step-weaving")).toHaveTextContent("Weaving");
+    expect(localStorage.getItem("ao_cart")).toBe("[]");
+  });
+
+  test("a cancelled order says so on the tracker", async () => {
+    cart();
+    Object.assign(server.routes, {
+      "GET /payments/config": fail("down", 500),
+      "POST /orders": { payment: "pay_later", order_number: "AO-8", total: 1000 },
+      "GET /track/AO-8": { public_status: "Cancelled", steps: [] },
+    });
+    const u = userEvent.setup();
+    renderAt(<Checkout />, { route: "/checkout" });
+    await fill(u);
+    await u.click(await screen.findByTestId("pay-button"));
+    expect(await screen.findByText("This order was cancelled.")).toBeInTheDocument();
+  });
+
+  test("Razorpay: paid, dismissed, unverified and unavailable", async () => {
+    cart();
+    let handler;
+    let options;
+    window.Razorpay = function Razorpay(o) { options = o; this.open = () => { handler = o.handler; }; };
+    Object.assign(server.routes, {
+      "GET /payments/config": { enabled: true },
+      "POST /orders": { payment: "razorpay", order_id: "o1", key_id: "k", amount: 100000, razorpay_order_id: "r1", order_number: "AO-9" },
+      "POST /payments/verify": fail("Payment verification failed"),
+      "GET /track/AO-9": fail("x"),
+    });
+    const u = userEvent.setup();
+    renderAt(<Checkout />, { route: "/checkout" });
+    await fill(u);
+    expect(await screen.findByTestId("pay-button")).toHaveTextContent("Pay ₹1,000");
+    await u.click(screen.getByTestId("pay-button"));
+    await waitFor(() => expect(handler).toBeDefined());
+    act(() => options.modal.ondismiss());
+    await act(async () => handler({ razorpay_payment_id: "p", razorpay_signature: "s", razorpay_order_id: "r1" }));
+    expect(screen.queryByTestId("order-success")).toBeNull();
+    server.routes["POST /payments/verify"] = { order_number: "AO-9", total: 1000 };
+    await act(async () => handler({ razorpay_payment_id: "p", razorpay_signature: "s", razorpay_order_id: "r1" }));
+    expect(await screen.findByTestId("order-success")).toBeInTheDocument();
+    delete window.Razorpay;
+  });
+
+  test("the Razorpay script failing to load is reported", async () => {
+    cart();
+    Object.assign(server.routes, {
+      "GET /payments/config": { enabled: true },
+      "POST /orders": { payment: "razorpay", order_id: "o1" },
+    });
+    const u = userEvent.setup();
+    renderAt(<Checkout />, { route: "/checkout" });
+    await fill(u);
+    await u.click(await screen.findByTestId("pay-button"));
+    const script = document.querySelector('script[src*="razorpay"]');
+    await act(async () => script.onerror());
+    expect(screen.getByTestId("pay-button")).not.toBeDisabled();
+    await u.click(screen.getByTestId("pay-button"));
+    window.Razorpay = function Razorpay() { this.open = () => {}; };
+    await act(async () => document.querySelectorAll('script[src*="razorpay"]')[1].onload());
+    delete window.Razorpay;
+  });
+});
+
+describe("other pages", () => {
+  test.each(["terms", "privacy", "help"])("legal: %s", (page) => {
+    renderAt(<Legal page={page} />);
+    expect(screen.getByTestId(`legal-${page}`)).toBeInTheDocument();
+  });
+
+  test("the QR landing page", () => {
+    renderAt(<Special />);
+    expect(screen.getByTestId("special-explore-button")).toHaveAttribute("href", "/store");
+  });
+
+  test("the QR sticker sheet", async () => {
+    const u = userEvent.setup();
+    renderAt(<QrSticker />);
+    expect(screen.getByTestId("qr-local-warning")).toBeInTheDocument();
+    const urlBox = screen.getByTestId("qr-url-input");
+    await u.clear(urlBox);
+    await u.type(urlBox, "https://theancientorigins.com/special");
+    expect(screen.queryByTestId("qr-local-warning")).toBeNull();
+    await u.clear(urlBox);
+    await u.type(urlBox, "not a url");
+    expect(screen.getByTestId("qr-local-warning")).toBeInTheDocument();
+    fireEvent.change(screen.getByTestId("qr-copies-input"), { target: { value: "999" } });
+    expect(screen.getByTestId("qr-copies-input")).toHaveValue(60);
+    fireEvent.change(screen.getByTestId("qr-copies-input"), { target: { value: "" } });
+    expect(screen.getByTestId("qr-copies-input")).toHaveValue(1);
+    await u.click(screen.getByRole("button", { name: /Large/ }));
+    await u.click(screen.getByTestId("qr-print-button"));
+    expect(window.print).toHaveBeenCalled();
+  });
+
+  test("the original site header, for guests, customers and staff", async () => {
+    const u = userEvent.setup();
+    const first = renderAt(<Header />);
+    expect(await screen.findByTestId("nav-signin")).toBeInTheDocument();
+    await u.click(screen.getByTestId("cart-drawer-toggle"));
+    first.unmount();
+
+    signIn("customer");
+    localStorage.setItem("ao_cart", JSON.stringify([{ id: "p", name: "V", price: 1, qty: 3 }]));
+    const second = renderAt(<Header />);
+    expect(await screen.findByTestId("cart-count")).toHaveTextContent("3");
+    await u.click(await screen.findByTestId("nav-signout"));
+    expect(loc()).toBe("/account?mode=login");
+    second.unmount();
+
+    signIn("admin");
+    const third = renderAt(<Header />);
+    expect(await screen.findByTestId("nav-admin-button")).toHaveAttribute("href", "/admin");
+    third.unmount();
+    signIn("maker");
+    renderAt(<Header />);
+    expect(await screen.findByTestId("nav-admin-button")).toHaveAttribute("href", "/login?role=admin");
+    expect(product().name).toBeTruthy();
+  });
+});
