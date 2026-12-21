@@ -467,13 +467,37 @@ describe("other pages", () => {
 
 describe("backdrop", () => {
   const { Backdrop } = require("@/components/site/Backdrop");
+  const { tile, asBackground, NEAR, FAR, NEAR_SIZE, FAR_SIZE } = require("@/components/site/blossoms");
 
-  test("the blue-and-green blend sits behind every page, out of the way of clicks and screen readers", () => {
+  test("the blend and its flowers sit behind every page, out of the way of clicks and screen readers", () => {
     render(<Backdrop />);
     const sky = screen.getByTestId("backdrop");
     expect(sky).toHaveAttribute("aria-hidden");
     expect(sky).toHaveClass("ao-backdrop", "no-print");
-    // No feathers any more
-    expect(sky).toBeEmptyDOMElement();
+    for (const id of ["blossoms", "blossoms-far"]) {
+      expect(screen.getByTestId(id)).toHaveClass("ao-blossoms");
+      expect(screen.getByTestId(id).style.getPropertyValue("--tile")).toContain("data:image/svg+xml");
+    }
+  });
+
+  test("every flower has three petals, and pieces crossing an edge are drawn again opposite", () => {
+    const flowers = (svg) => svg.split("<circle r=\"4.5\"").length - 1;
+    // One flower in the middle: drawn once, three petals
+    const one = tile([{ x: 200, y: 200, s: 1, r: 0, tone: "blue" }], 400);
+    expect(flowers(one)).toBe(1);
+    expect(one.split('fill="url(#p-blue)"').length - 1).toBe(3);
+    // In a corner: drawn in all four corners so the tiles join seamlessly
+    expect(flowers(tile([{ x: 10, y: 10, s: 1, r: 0, tone: "teal" }], 400))).toBe(4);
+    expect(flowers(tile([{ x: 390, y: 200, s: 1, r: 0, tone: "pale" }], 400))).toBe(2);
+    // Sprigs are drawn as leaves on a twig, not flowers
+    const sprig = tile([{ sprig: true, x: 200, y: 200, s: 1, r: 0 }], 400);
+    expect(flowers(sprig)).toBe(0);
+    expect(sprig.split('fill="url(#leaf)"').length - 1).toBe(5);
+    // The real tiles hold flowers in more than one colour and make valid backgrounds
+    for (const [pieces, size] of [[NEAR, NEAR_SIZE], [FAR, FAR_SIZE]]) {
+      expect(flowers(tile(pieces, size))).toBeGreaterThanOrEqual(pieces.filter((p) => !p.sprig).length);
+      expect(new Set(pieces.filter((p) => !p.sprig).map((p) => p.tone)).size).toBeGreaterThan(1);
+    }
+    expect(asBackground("<svg/>")).toBe('url("data:image/svg+xml,%3Csvg%2F%3E")');
   });
 });

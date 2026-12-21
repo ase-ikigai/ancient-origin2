@@ -21,8 +21,8 @@
 
 /* Deep royal blue and bottle green, matched in darkness so neither wins. Blue holds the top left,
    green the bottom right, and they meet through a teal middle with no line between them. Pages are
-   see-through, so the backdrop (the blend and two drifting glows, see Backdrop.jsx) sits behind
-   everything. */
+   see-through, so the backdrop (the blend, two drifting glows and the flowers, see Backdrop.jsx)
+   sits behind everything. */
 body {
     margin: 0;
     background: #08243A;
@@ -72,6 +72,22 @@ body {
 }
 @media (prefers-reduced-motion: reduce) {
     .ao-backdrop::before, .ao-backdrop::after { animation: none; }
+}
+
+/* Blue three-petalled flowers over the blend (tiles from blossoms.js). Two tiles of different
+   sizes, offset, so the repeat never lines up. Faint enough that text on top stays easy to read;
+   a little smaller on phones. */
+.ao-blossoms {
+    position: absolute;
+    inset: 0;
+    background-image: var(--tile);
+    background-repeat: repeat;
+    opacity: 0.45;
+}
+.ao-blossoms-far { opacity: 0.36; background-position: 130px 70px; }
+@media (max-width: 640px) {
+    .ao-blossoms { background-size: 546px 546px; }
+    .ao-blossoms-far { background-size: 343px 343px; }
 }
 
 /* Surfaces that sit on the blend wear it too: a bar runs blue to green across. */
