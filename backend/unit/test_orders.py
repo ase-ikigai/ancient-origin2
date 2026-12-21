@@ -228,3 +228,17 @@ def test_reports_totals_breakdowns_and_period(client, db, admin):
 
 def test_reports_are_owner_only(client, maker):
     assert client.get("/api/admin/reports", headers=maker).status_code == 403
+
+
+def test_orders_belong_to_the_signed_in_customer(client, db, shopper, product):
+    assert place(client).status_code == 200  # a guest's order has no owner
+    r = client.post("/api/orders", headers=shopper, json={**ORDER, "items": [{"product_id": "p1", "qty": 1}]})
+    mine = client.get("/api/my/orders", headers=shopper).json()
+    assert [o["order_number"] for o in mine] == [r.json()["order_number"]]
+    assert set(mine[0]) == {"order_number", "public_status", "payment_status", "total", "items", "created_at", "steps"}
+    assert client.get("/api/my/orders").status_code == 401
+
+
+def test_a_bad_session_still_lets_a_guest_order(client, product):
+    r = client.post("/api/orders", headers={"Authorization": "Bearer junk"}, json={**ORDER, "items": [{"product_id": "p1", "qty": 1}]})
+    assert r.status_code == 200

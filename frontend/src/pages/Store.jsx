@@ -6,15 +6,14 @@ import { BoutiqueHeader } from "@/components/site/BoutiqueHeader";
 import { BoutiqueFooter } from "@/components/site/BoutiqueFooter";
 import { ProductCard } from "@/components/site/ProductCard";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { CATEGORIES } from "@/constants/origins";
-import { api } from "@/lib/api";
+import { useCategories } from "@/context/CategoriesContext";
+import { api, img } from "@/lib/api";
 
 const SECTIONS = [
   { k: "all", l: "Everything" },
   { k: "fresh", l: "New arrivals" },
   { k: "clearance", l: "Clearance sale" },
   { k: "out", l: "Out of stock" },
-  { k: "other", l: "Heritage apparel" },
 ];
 
 const ease = [0.22, 1, 0.36, 1];
@@ -80,20 +79,26 @@ function StillLifeHero({ onShop }) {
   );
 }
 
-function Categories({ live, active, onPick }) {
-  const shown = CATEGORIES.filter((c) => live.includes(c.k));
+// The arches are the top-level categories that have pieces in them; each wears the photograph of
+// one of its own pieces.
+function Categories({ active, onPick, covers }) {
+  const { roots, subtree, path } = useCategories();
+  const shown = roots.filter((c) => c.total > 0);
   if (!shown.length) return null;
+  const top = active ? path(active)[0]?.id : null;
+  const cover = (id) => subtree(id).map((x) => covers[x]).find(Boolean);
   return (
     <section className="mx-auto max-w-[1240px] px-4 sm:px-8 pt-14 sm:pt-20" data-testid="category-strip">
       <h2 className="diamond-rule font-display text-[28px] sm:text-[34px] text-[#F3E6D3]">Shop by category</h2>
       <div className={`mt-9 grid grid-cols-3 gap-3 sm:gap-6 ${shown.length > 3 ? "md:grid-cols-6" : ""}`}>
         {shown.map((c) => {
-          const on = active === c.k;
+          const on = top === c.id;
+          const src = cover(c.id);
           return (
-            <button key={c.k} onClick={() => onPick(on ? "" : c.k)} aria-pressed={on} className="group text-center" data-testid={`category-${c.k}`}>
+            <button key={c.id} onClick={() => onPick(on ? "" : c.id)} aria-pressed={on} className="group text-center" data-testid={`category-${c.id}`}>
               <span className={`relative block rounded-t-full p-1 border transition-colors duration-300 ${on ? "border-[#E9C48C]" : "border-[#7A5A3E] group-hover:border-[#B48F63]"}`}>
                 <span className="block overflow-hidden rounded-t-full bg-[#33201A] aspect-[5/6]">
-                  <img src={c.img} alt="" loading="lazy" className="h-full w-full object-cover transition-transform duration-700 ease-out group-hover:scale-[1.06]" />
+                  {src ? <img src={src} alt="" loading="lazy" className="h-full w-full object-cover transition-transform duration-700 ease-out group-hover:scale-[1.06]" /> : <span className="h-full w-full grid place-items-center font-display text-4xl text-[#E9C48C]/70">{c.name[0]}</span>}
                 </span>
                 {on && (
                   <motion.span initial={{ scale: 0 }} animate={{ scale: 1 }} className="absolute top-2 right-2 h-6 w-6 rounded-full bg-[#E9C48C] text-[#2A170D] grid place-items-center">
@@ -101,12 +106,44 @@ function Categories({ live, active, onPick }) {
                   </motion.span>
                 )}
               </span>
-              <span className={`block mt-2.5 font-display text-[16px] sm:text-[19px] transition-colors ${on ? "text-[#E9C48C]" : "text-[#F3E6D3]"}`}>{c.l}</span>
+              <span className={`block mt-2.5 font-display text-[16px] sm:text-[19px] leading-tight transition-colors ${on ? "text-[#E9C48C]" : "text-[#F3E6D3]"}`}>{c.name}</span>
             </button>
           );
         })}
       </div>
     </section>
+  );
+}
+
+// Where you are in the tree, and the next level down to narrow it further
+function Shelf({ id, set }) {
+  const { path, byId } = useCategories();
+  const trail = path(id);
+  if (!trail.length) return null;
+  const kids = (byId[id]?.children || []).filter((k) => k.total > 0);
+  return (
+    <div className="mt-3" data-testid="shelf">
+      <nav aria-label="Category" className="flex flex-wrap items-center gap-1.5 text-[13px] text-[#BFA58A]">
+        {trail.map((n, i) => (
+          <span key={n.id} className="inline-flex items-center gap-1.5">
+            {i > 0 && <span aria-hidden>›</span>}
+            {i < trail.length - 1 ? <button onClick={() => set("category", n.id)} className="hover:text-[#F3E6D3]">{n.name}</button> : <span className="text-[#E9C48C]">{n.name}</span>}
+          </span>
+        ))}
+        <button onClick={() => set("category", "")} className="ml-2 inline-flex items-center gap-1 rounded-full border border-[#E9C48C]/60 pl-2.5 pr-1.5 py-0.5 text-[12px] text-[#E9C48C] hover:bg-[#E9C48C]/10" data-testid="category-clear">
+          Clear <X className="h-3 w-3" aria-hidden />
+        </button>
+      </nav>
+      {kids.length > 0 && (
+        <div className="mt-3 flex flex-wrap gap-2">
+          {kids.map((k) => (
+            <button key={k.id} onClick={() => set("category", k.id)} className="rounded-full border border-[#4A3226] px-3.5 py-1.5 text-[13px] text-[#E6D6C0] hover:border-[#E9C48C]/60 hover:text-[#F3E6D3]" data-testid={`subcategory-${k.id}`}>
+              {k.name} <span className="text-[#8F7A66] tabular-nums">{k.total}</span>
+            </button>
+          ))}
+        </div>
+      )}
+    </div>
   );
 }
 
@@ -133,18 +170,25 @@ export default function Store() {
   };
   const toCollection = () => collection.current?.scrollIntoView({ behavior: "smooth", block: "start" });
 
-  const [live, setLive] = useState([]);
+  const [covers, setCovers] = useState({});
 
   useEffect(() => {
     api.get("/origins").then((r) => setOrigins(r.data)).catch(() => {});
-    api.get("/categories").then((r) => setLive(r.data)).catch(() => {});
+    // One photograph per category, for the arches
+    api.get("/products").then((r) => {
+      const c = {};
+      r.data.forEach((p) => {
+        if (p.category_id && !c[p.category_id] && p.image_url) c[p.category_id] = img(p.image_url);
+      });
+      setCovers(c);
+    }).catch(() => {});
   }, []);
 
   useEffect(() => {
     setItems(null);
     setFailed(false);
     setExpanded(false);
-    api.get("/products", { params: { section, origin: section === "other" ? "" : origin, category: section === "other" ? "" : category, sort } })
+    api.get("/products", { params: { section, origin, category, sort } })
       .then((r) => setItems(r.data))
       .catch(() => setFailed(true));
   }, [section, origin, category, sort, attempt]);
@@ -164,20 +208,16 @@ export default function Store() {
     <div className="boutique min-h-screen" data-testid="store-page">
       <BoutiqueHeader />
       <StillLifeHero onShop={toCollection} />
-      {section !== "other" && <Categories live={live} active={category} onPick={pickCategory} />}
+      <Categories active={category} onPick={pickCategory} covers={covers} />
 
       <section id="collection" ref={collection} className="mx-auto max-w-[1240px] px-4 sm:px-8 pt-16 scroll-mt-24">
         <div className="border-t border-[#4A3226] pt-10 flex flex-col sm:flex-row sm:items-end justify-between gap-5">
           <div>
             <h2 className="font-display text-[34px] sm:text-[40px] leading-none text-[#F3E6D3]">The collection</h2>
-            {category && section !== "other" && (
-              <button onClick={() => set("category", "")} className="mt-3 inline-flex items-center gap-2 rounded-full border border-[#E9C48C]/60 pl-3 pr-2 py-1 text-[13px] text-[#E9C48C] hover:bg-[#E9C48C]/10" data-testid="category-clear">
-                {CATEGORIES.find((c) => c.k === category)?.l || category} <X className="h-3.5 w-3.5" aria-label="Show every category" />
-              </button>
-            )}
+            {category && <Shelf id={category} set={set} />}
           </div>
-          <div className={`grid gap-3 ${section !== "other" && origins.length ? "grid-cols-2 sm:grid-cols-3 sm:w-[540px]" : "grid-cols-2 sm:w-[380px]"}`}>
-            {section !== "other" && origins.length > 0 && (
+          <div className={`grid gap-3 ${origins.length ? "grid-cols-2 sm:grid-cols-3 sm:w-[540px]" : "grid-cols-2 sm:w-[380px]"}`}>
+            {origins.length > 0 && (
               <Select value={origin || "__all"} onValueChange={(v) => set("origin", v === "__all" ? "" : v)}>
                 <SelectTrigger className={`${trigger} col-span-2 sm:col-span-1`} aria-label="Region" data-testid="origin-select"><SelectValue /></SelectTrigger>
                 <SelectContent className="bg-[#2B1912] border-[#4A3226] text-[#F3E6D3]">

@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { toast } from "sonner";
 import { motion, AnimatePresence, animate, useReducedMotion } from "framer-motion";
 import { Trash2 } from "lucide-react";
-import { categoryLabel } from "@/constants/origins";
+import { useCategories } from "@/context/CategoriesContext";
 import { api, errMsg, img, inr } from "@/lib/api";
 
 const field = "h-10 w-full rounded-md border border-[#4A3226] bg-[#1C100B] px-3 text-[14px] text-[#F3E6D3] placeholder:text-[#8F7A66] outline-none focus:border-[#E9C48C]/70";
@@ -10,6 +10,7 @@ const label = "block text-[12px] text-[#BFA58A] mb-1.5";
 
 // ---------- approvals: items makers have submitted ----------
 export function Approvals({ products, reload }) {
+  const { label } = useCategories();
   const pending = products.filter((p) => p.status === "pending");
   const rejected = products.filter((p) => p.status === "rejected");
   const act = async (p, approve) => {
@@ -34,7 +35,7 @@ export function Approvals({ products, reload }) {
                 <img src={img(p.image_url)} alt="" className="h-28 w-28 rounded-md object-cover bg-[#33201A] shrink-0" />
                 <div className="flex-1 min-w-0">
                   <p className="font-display text-[24px] leading-tight">{p.name}</p>
-                  <p className="text-[13px] text-[#BFA58A] mt-1">{categoryLabel(p.category)}{p.origin ? `, ${p.origin}` : ""}. Submitted by {p.created_by_name}</p>
+                  <p className="text-[13px] text-[#BFA58A] mt-1">{[p.category_id && label(p.category_id), p.origin].filter(Boolean).join(", ") || "No category"}. Submitted by {p.created_by_name}</p>
                   <p className="text-[15px] text-[#E9C48C] mt-1">{inr(p.price)}</p>
                   {p.description && <p className="text-[13px] text-[#E6D6C0] mt-2 line-clamp-2 max-w-[60ch]">{p.description}</p>}
                 </div>

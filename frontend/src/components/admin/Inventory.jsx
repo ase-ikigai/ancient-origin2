@@ -2,7 +2,8 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
 import { Pencil, Search, Trash2, Upload } from "lucide-react";
 import { Switch } from "@/components/ui/switch";
-import { CATEGORIES, categoryLabel } from "@/constants/origins";
+import { useCategories } from "@/context/CategoriesContext";
+import { CategoryPicker } from "@/components/admin/CategoryPicker";
 import { api, errMsg, img, inr } from "@/lib/api";
 
 const field = "h-10 w-full rounded-md border border-[#4A3226] bg-[#1C100B] px-3 text-[14px] text-[#F3E6D3] placeholder:text-[#8F7A66] outline-none focus:border-[#E9C48C]/70";
@@ -13,16 +14,17 @@ export function Inventory({ products, reload, edit }) {
   const [q, setQ] = useState("");
   const [cat, setCat] = useState("");
   const [stock, setStock] = useState("");
+  const { subtree, label } = useCategories();
   const live = products.filter((p) => p.status !== "pending" && p.status !== "rejected");
   const demo = products.filter((p) => p.demo).length;
 
   const shown = useMemo(() => {
     const words = q.toLowerCase().split(/\s+/).filter(Boolean);
     return live.filter((p) =>
-      (!cat || (p.category || "saree") === cat) &&
+      (!cat || subtree(cat).includes(p.category_id)) &&
       (!stock || (stock === "in" ? p.in_stock : !p.in_stock)) &&
       words.every((w) => [p.name, p.sku, p.origin, p.created_by_name].join(" ").toLowerCase().includes(w)));
-  }, [live, q, cat, stock]);
+  }, [live, q, cat, stock, subtree]);
 
   const toggleStock = async (p, v) => {
     try {
@@ -77,11 +79,7 @@ export function Inventory({ products, reload, edit }) {
           <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-[#8F7A66]" />
           <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search name, SKU, region or maker" className={`${field} pl-9`} aria-label="Search inventory" data-testid="inventory-search" />
         </div>
-        <select value={cat} onChange={(e) => setCat(e.target.value)} className={field} aria-label="Category">
-          <option value="">All categories</option>
-          {CATEGORIES.map((c) => <option key={c.k} value={c.k}>{c.l}</option>)}
-          <option value="apparel">Heritage apparel</option>
-        </select>
+        <CategoryPicker value={cat} onChange={setCat} empty="All categories" className={field} aria-label="Category" />
         <select value={stock} onChange={(e) => setStock(e.target.value)} className={field} aria-label="Stock">
           <option value="">Any stock</option>
           <option value="in">In stock</option>
@@ -112,7 +110,7 @@ export function Inventory({ products, reload, edit }) {
                         <p className="text-[12px] text-[#8F7A66]">{p.origin || "No region"}</p>
                       </td>
                       <td className="px-3 py-2.5 text-[#BFA58A] tabular-nums">{p.sku || "–"}</td>
-                      <td className="px-3 py-2.5 text-[#BFA58A]">{categoryLabel(p.category)}</td>
+                      <td className="px-3 py-2.5 text-[#BFA58A] max-w-[200px] truncate" title={label(p.category_id)}>{p.category_id ? label(p.category_id).split(" › ").pop() : "–"}</td>
                       <td className="px-3 py-2.5 text-[#BFA58A]">{p.created_by_name || "–"}</td>
                       <td className="px-3 py-2.5 text-right tabular-nums">{p.sale_price ? <><span className="text-[#E9C48C]">{inr(p.sale_price)}</span><br /><span className="text-[12px] text-[#8F7A66] line-through">{inr(p.price)}</span></> : inr(p.price)}</td>
                       <td className="px-3 py-2.5 text-right tabular-nums text-[#BFA58A]">{p.cost_price != null ? inr(p.cost_price) : "–"}</td>
@@ -134,7 +132,7 @@ export function Inventory({ products, reload, edit }) {
                 <img src={img(p.image_url)} alt="" className="h-16 w-16 rounded-md object-cover bg-[#33201A]" />
                 <button onClick={() => edit(p.id)} className="flex-1 min-w-0 text-left">
                   <p className="font-display text-[20px] leading-tight truncate">{p.name}</p>
-                  <p className="text-[12px] text-[#BFA58A]">{[p.sku, categoryLabel(p.category)].filter(Boolean).join(", ")}</p>
+                  <p className="text-[12px] text-[#BFA58A]">{[p.sku, p.category_id && label(p.category_id).split(" › ").pop()].filter(Boolean).join(", ")}</p>
                   <p className="text-[13px] text-[#E9C48C]">{inr(p.sale_price || p.price)}{p.cost_price != null ? <span className="text-[#BFA58A]">, cost {inr(p.cost_price)}</span> : null}</p>
                 </button>
                 <Switch checked={p.in_stock} onCheckedChange={(v) => toggleStock(p, v)} aria-label={`${p.name} in stock`} />
@@ -147,10 +145,10 @@ export function Inventory({ products, reload, edit }) {
   );
 }
 
-const EMPTY = { sku: "", name: "", category: "saree", origin: "", price: "", sale_price: "", cost_price: "", description: "", image_url: "", is_new: true, in_stock: true };
+const EMPTY = { sku: "", name: "", category_id: "", origin: "", price: "", sale_price: "", cost_price: "", description: "", image_url: "", is_new: true, in_stock: true };
 
 export function ItemForm({ initial, done }) {
-  const [f, setF] = useState(() => (initial ? { ...EMPTY, ...initial, sale_price: initial.sale_price ?? "", cost_price: initial.cost_price ?? "" } : EMPTY));
+  const [f, setF] = useState(() => (initial ? { ...EMPTY, ...initial, sale_price: initial.sale_price ?? "", cost_price: initial.cost_price ?? "", category_id: initial.category_id || "" } : EMPTY));
   const [regions, setRegions] = useState([]);
   const [busy, setBusy] = useState(false);
   const [uploading, setUploading] = useState(false);
@@ -184,12 +182,12 @@ export function ItemForm({ initial, done }) {
   const save = async (e) => {
     e.preventDefault();
     if (f.sale_price !== "" && Number(f.sale_price) >= Number(f.price)) return toast.error("The sale price has to be lower than the price.");
-    const body = { ...f, price: Number(f.price), sale_price: f.sale_price === "" ? null : Number(f.sale_price), cost_price: cost };
+    const body = { ...f, price: Number(f.price), sale_price: f.sale_price === "" ? null : Number(f.sale_price), cost_price: cost, category_id: f.category_id || null };
     setBusy(true);
     try {
       if (initial) {
-        const { id, status, created_at, created_by, created_by_name, demo, ...rest } = body;
-        await api.patch(`/portal/products/${initial.id}`, { ...rest, clear_sale: body.sale_price === null, clear_cost: body.cost_price === null });
+        const { id, status, created_at, created_by, created_by_name, demo, category, ...rest } = body;
+        await api.patch(`/portal/products/${initial.id}`, { ...rest, clear_sale: body.sale_price === null, clear_cost: body.cost_price === null, clear_category: !body.category_id });
       } else {
         await api.post("/portal/products", body);
       }
@@ -218,17 +216,12 @@ export function ItemForm({ initial, done }) {
           <div><label className={label} htmlFor="sku">SKU or barcode</label><input id="sku" value={f.sku} onChange={ch("sku")} placeholder="AO-1013" className={field} /></div>
           <div><label className={label} htmlFor="name">Product name</label><input id="name" required minLength={2} value={f.name} onChange={ch("name")} className={field} data-testid="product-form-name" /></div>
           <div><label className={label} htmlFor="cat">Category</label>
-            <select id="cat" value={f.category} onChange={ch("category")} className={field} data-testid="product-form-category">
-              {CATEGORIES.map((c) => <option key={c.k} value={c.k}>{c.l}</option>)}
-              <option value="apparel">Heritage apparel</option>
-            </select>
+            <CategoryPicker id="cat" value={f.category_id} onChange={(v) => setF({ ...f, category_id: v })} empty="Choose a category" className={field} data-testid="product-form-category" />
           </div>
-          {f.category !== "apparel" && (
-            <div><label className={label} htmlFor="origin">Region</label>
-              <input id="origin" required list="regions" value={f.origin} onChange={ch("origin")} placeholder="Choose or type a new one" className={field} data-testid="product-form-origin" />
-              <datalist id="regions">{regions.map((r) => <option key={r} value={r} />)}</datalist>
-            </div>
-          )}
+          <div><label className={label} htmlFor="origin">Region, optional</label>
+            <input id="origin" list="regions" value={f.origin} onChange={ch("origin")} placeholder="Choose or type a new one" className={field} data-testid="product-form-origin" />
+            <datalist id="regions">{regions.map((r) => <option key={r} value={r} />)}</datalist>
+          </div>
         </>
       ) })}
       {Section({ title: "Pricing", children: (

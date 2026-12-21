@@ -10,17 +10,18 @@ from conftest import add_user, make_product, run
 
 def test_seed_backfills_old_products_and_wipes_once(db):
     add_user(db, "old-admin", "admin")
-    make_product(db, id="legacy", status=None, category="shoes", origin=" mysore ", created_at=None)
+    make_product(db, id="legacy", status=None, origin=" mysore ", created_at=None)
     run(server.seed())
     # The one-time reset empties a fresh store; the demo catalogue then fills it
     assert run(db.users.count_documents({"role": "admin"})) == 0
     assert run(db.products.count_documents({"id": "legacy"})) == 0
     assert run(db.products.count_documents({"demo": True})) == len(server.DEMO)
+    assert run(db.categories.count_documents({})) > 100
 
-    make_product(db, id="legacy", status="odd", category="shoes", origin=" mysore ", created_at="")
+    make_product(db, id="legacy", status="odd", origin=" mysore ", created_at="")
     run(server.seed())
     p = run(db.products.find_one({"id": "legacy"}))
-    assert (p["status"], p["category"], p["origin"]) == ("approved", "saree", "Mysore") and p["created_at"]
+    assert (p["status"], p["origin"]) == ("approved", "Mysore") and p["created_at"]
 
 
 def test_seed_with_retry_gives_up_after_five_tries(monkeypatch):

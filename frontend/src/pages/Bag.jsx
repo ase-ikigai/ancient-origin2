@@ -5,11 +5,13 @@ import { BoutiqueHeader } from "@/components/site/BoutiqueHeader";
 import { BoutiqueFooter } from "@/components/site/BoutiqueFooter";
 import { QtyStepper } from "@/components/site/QtyStepper";
 import { useCart } from "@/context/CartContext";
+import { useAuth } from "@/context/AuthContext";
 import { img, inr } from "@/lib/api";
 
 export default function Bag() {
   const { items, setQty, total } = useCart();
   const nav = useNavigate();
+  const { user } = useAuth();
 
   return (
     <div className="boutique min-h-screen" data-testid="bag-page">
@@ -68,6 +70,7 @@ export default function Bag() {
               </div>
               <p className="text-[13px] text-[#BFA58A] leading-[1.7] mt-4">Delivery is worked out on the next step, once we know where it's going.</p>
               <button onClick={() => nav("/checkout")} className="bq-btn w-full mt-5" data-testid="bag-checkout-button">Continue to delivery</button>
+              {!user && <p className="text-[12px] text-[#BFA58A] text-center" data-testid="checkout-login-note">You'll log in or create an account next. Your bag is kept.</p>}
               <Link to="/store#collection" className="bq-ghost w-full mt-3">Continue shopping</Link>
             </aside>
           </div>

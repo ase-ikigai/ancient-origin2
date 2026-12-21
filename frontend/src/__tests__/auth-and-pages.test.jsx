@@ -20,10 +20,11 @@ const session = (role) => ({ token: `t-${role}`, user: USERS[role] });
 describe("sign-up and log-in page", () => {
   const user = () => userEvent.setup();
 
-  test("a new customer signs up and goes to the story", async () => {
+  test("a new customer signs up and goes back to their checkout", async () => {
     server.routes["POST /auth/register"] = session("customer");
     const u = user();
-    renderAt(<AuthPage entry />, { route: "/" });
+    renderAt(<AuthPage />, { route: "/account?mode=signup&next=/checkout" });
+    expect(screen.getByText(/Create an account to place your order/)).toBeInTheDocument();
     await u.type(screen.getByTestId("auth-name"), "Asha");
     await u.type(screen.getByTestId("auth-email"), "asha@example.com");
     await u.type(screen.getByTestId("auth-password"), "short");
@@ -42,14 +43,27 @@ describe("sign-up and log-in page", () => {
     await u.click(screen.getByLabelText("Hide password"));
     await u.click(screen.getByTestId("auth-agree"));
     await u.click(screen.getByTestId("auth-submit"));
-    await waitFor(() => expect(loc()).toBe("/intro"));
+    await waitFor(() => expect(loc()).toBe("/checkout"));
   });
 
-  test("a taken email offers to log in instead; the story is skipped once seen", async () => {
+  test("signing up without a destination opens the shop", async () => {
+    server.routes["POST /auth/register"] = session("customer");
+    const u = user();
+    renderAt(<AuthPage />, { route: "/account?mode=signup" });
+    await u.type(screen.getByTestId("auth-name"), "Asha");
+    await u.type(screen.getByTestId("auth-email"), "asha@example.com");
+    await u.type(screen.getByTestId("auth-password"), "secret123");
+    await u.type(screen.getByTestId("auth-confirm"), "secret123");
+    await u.click(screen.getByTestId("auth-agree"));
+    await u.click(screen.getByTestId("auth-submit"));
+    await waitFor(() => expect(loc()).toBe("/store"));
+  });
+
+  test("a taken email offers to log in instead, keeping where they were going", async () => {
     server.routes["POST /auth/register"] = fail("This email already has an account. Log in instead.", 409);
     const u = user();
     localStorage.setItem("ao_story_seen", "1");
-    renderAt(<AuthPage />, { route: "/account?mode=signup" });
+    renderAt(<AuthPage />, { route: "/account?mode=signup&next=/checkout" });
     await u.type(screen.getByTestId("auth-name"), "Asha");
     await u.type(screen.getByTestId("auth-email"), "asha@example.com");
     await u.type(screen.getByTestId("auth-password"), "secret123");
@@ -58,19 +72,19 @@ describe("sign-up and log-in page", () => {
     await u.click(screen.getByTestId("auth-submit"));
     await u.click(await screen.findByTestId("auth-error-login"));
     expect(await screen.findByText("Welcome back.")).toBeInTheDocument();
-    expect(loc()).toBe("/account");
+    expect(loc()).toBe("/account?next=%2Fcheckout");
+    expect(screen.getByTestId("auth-lede")).toHaveTextContent("Log in to place your order");
   });
 
   test.each([
-    ["customer", false, "/intro"],
-    ["customer", true, "/store"],
-    ["admin", false, "/admin"],
-    ["maker", false, "/manufacturer"],
-  ])("log-in sends a %s (story seen: %s) to %s", async (role, seen, to) => {
-    if (seen) localStorage.setItem("ao_story_seen", "1");
+    ["customer", "", "/store"],
+    ["customer", "&next=/checkout", "/checkout"],
+    ["admin", "&next=/checkout", "/admin"],
+    ["maker", "", "/manufacturer"],
+  ])("log-in sends a %s (%s) to %s", async (role, next, to) => {
     server.routes["POST /auth/login"] = session(role);
     const u = user();
-    renderAt(<AuthPage />, { route: "/account" });
+    renderAt(<AuthPage />, { route: `/account?mode=login${next}` });
     await u.type(screen.getByTestId("auth-email"), "a@b.co");
     await u.type(screen.getByTestId("auth-password"), "secret123");
     await u.click(screen.getByTestId("auth-remember"));
@@ -120,23 +134,17 @@ describe("sign-up and log-in page", () => {
     await waitFor(() => expect(loc()).toBe("/admin"));
   });
 
-  test("switching between sign-up and log-in, and browsing as a guest", async () => {
+  test("switching between sign-up and log-in swaps the photograph", async () => {
     const u = user();
-    renderAt(<AuthPage entry />, { route: "/" });
+    renderAt(<AuthPage />, { route: "/account?mode=signup" });
+    expect(document.querySelector('img[src="/auth/arch.jpg"]')).toBeInTheDocument();
     await u.click(screen.getByTestId("auth-switch"));
     expect(await screen.findByText("Welcome back.")).toBeInTheDocument();
+    await waitFor(() => expect(document.querySelector('img[src="/auth/saree.jpg"]')).toBeInTheDocument());
+    expect(loc()).toBe("/account");
     await u.click(screen.getByTestId("auth-switch"));
     expect(await screen.findByText("Begin your story.")).toBeInTheDocument();
-    await u.click(screen.getByTestId("auth-guest"));
-    expect(loc()).toBe("/intro");
-    expect(localStorage.getItem("ao_guest")).toBe("1");
-  });
-
-  test("a guest who has seen the story goes to the store", async () => {
-    localStorage.setItem("ao_story_seen", "1");
-    renderAt(<AuthPage entry />, { route: "/" });
-    await userEvent.click(screen.getByTestId("auth-guest"));
-    expect(loc()).toBe("/store");
+    expect(loc()).toBe("/account?mode=signup");
   });
 });
 
@@ -205,21 +213,13 @@ describe("App routing", () => {
     return render(<App />);
   };
 
-  test("a first-time visitor sees the sign-up page", async () => {
-    visit("/");
-    expect(await screen.findByText("Begin your story.")).toBeInTheDocument();
-  });
-
-  test("a signed-in visitor who hasn't seen the story gets it, then the store", async () => {
-    signIn("customer");
-    server.routes["GET /products"] = [];
+  test("a first-time visitor gets the story, signed in or not", async () => {
     visit("/");
     expect(await screen.findByTestId("pre-landing")).toBeInTheDocument();
     expect(localStorage.getItem("ao_story_seen")).toBe("1");
   });
 
-  test("returning visitors go straight to the store", async () => {
-    signIn("customer");
+  test("returning visitors go straight to the shop, no sign-in needed", async () => {
     localStorage.setItem("ao_story_seen", "1");
     Object.assign(server.routes, { "GET /products": [], "GET /origins": [], "GET /categories": [] });
     visit("/");
@@ -227,8 +227,23 @@ describe("App routing", () => {
   });
 
   test("/account skips straight past for signed-in visitors only", async () => {
-    visit("/account");
+    const first = visit("/account");
     expect(await screen.findByText("Welcome back.")).toBeInTheDocument();
+    first.unmount();
+    signIn("customer");
+    Object.assign(server.routes, { "GET /products": [], "GET /origins": [], "GET /categories": [] });
+    visit("/account?next=/wishlist");
+    await waitFor(() => expect(window.location.pathname).toBe("/wishlist"));
+  });
+
+  test("checkout asks guests to log in first, and lets customers through", async () => {
+    const first = visit("/checkout");
+    await waitFor(() => expect(window.location.search).toBe("?mode=login&next=/checkout"));
+    expect(await screen.findByText(/Log in to place your order/)).toBeInTheDocument();
+    first.unmount();
+    signIn("customer");
+    visit("/checkout");
+    expect(await screen.findByTestId("checkout-page")).toBeInTheDocument();
   });
 
   test("portals check the role", async () => {

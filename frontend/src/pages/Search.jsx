@@ -6,12 +6,13 @@ import { BoutiqueHeader } from "@/components/site/BoutiqueHeader";
 import { BoutiqueFooter } from "@/components/site/BoutiqueFooter";
 import { ProductCard } from "@/components/site/ProductCard";
 import { api } from "@/lib/api";
+import { useCategories } from "@/context/CategoriesContext";
 
 const norm = (s) => String(s || "").toLowerCase();
 
-// Every word typed must appear somewhere in the piece's name, town, category or description
-const matches = (p, words) => {
-  const hay = [p.name, p.origin, p.category, p.description].map(norm).join(" ");
+// Every word typed must appear somewhere in the piece's name, town, categories or description
+const matches = (p, words, label) => {
+  const hay = [p.name, p.origin, p.category_id && label(p.category_id), p.description].map(norm).join(" ");
   return words.every((w) => hay.includes(w));
 };
 
@@ -21,11 +22,12 @@ export default function Search() {
   const [all, setAll] = useState(null);
   const [failed, setFailed] = useState(false);
   const input = useRef(null);
+  const { label } = useCategories();
 
   useEffect(() => {
     input.current?.focus();
-    Promise.all([api.get("/products"), api.get("/products", { params: { section: "other" } }).catch(() => ({ data: [] }))])
-      .then(([a, b]) => setAll([...a.data, ...b.data.filter((x) => !a.data.some((y) => y.id === x.id))]))
+    api.get("/products")
+      .then((r) => setAll(r.data))
       .catch(() => setFailed(true));
   }, []);
 
@@ -36,7 +38,7 @@ export default function Search() {
   }, [q, setSp]);
 
   const words = norm(q).split(/\s+/).filter(Boolean);
-  const results = useMemo(() => (all ? (words.length ? all.filter((p) => matches(p, words)) : all) : null), [all, q]); // eslint-disable-line react-hooks/exhaustive-deps
+  const results = useMemo(() => (all ? (words.length ? all.filter((p) => matches(p, words, label)) : all) : null), [all, q, label]); // eslint-disable-line react-hooks/exhaustive-deps
 
   return (
     <div className="boutique min-h-screen" data-testid="search-page">

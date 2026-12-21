@@ -1,6 +1,6 @@
 import { act, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { renderAt, product, signIn } from "@/test-utils/render";
+import { renderAt, product, signIn, CATS } from "@/test-utils/render";
 import AdminPortal from "@/pages/AdminPortal";
 import { nextStep } from "@/components/admin/Orders";
 
@@ -21,8 +21,8 @@ const ORDERS = [
 ];
 const PRODUCTS = [
   product({ id: "p1", sku: "AO-1003", cost_price: 1110, created_by_name: "Demo catalogue", demo: true }),
-  product({ id: "p2", name: "Peacock Cuff", category: "jewellery", sale_price: 1200, price: 1590, cost_price: 1100, in_stock: false }),
-  product({ id: "p3", name: "Tee", category: "apparel", origin: "", sku: "" }),
+  product({ id: "p2", name: "Peacock Cuff", category_id: "earrings", sale_price: 1200, price: 1590, cost_price: 1100, in_stock: false }),
+  product({ id: "p3", name: "Tee", category_id: null, origin: "", sku: "" }),
   product({ id: "pend", name: "Ruby Jamdani", status: "pending", created_by_name: "Sample Studio", description: "Ruby cotton" }),
   product({ id: "rej", name: "Old Shawl", status: "rejected", created_by_name: "Sample Studio" }),
 ];
@@ -38,7 +38,7 @@ function backend(over = {}) {
   Object.assign(server.routes, {
     "GET /orders": ORDERS, "GET /orders/unread": { count: 1 }, "GET /activity": [], "POST /orders/*/read": { ok: true },
     "GET /portal/products": PRODUCTS, "GET /admin/manufacturers": MAKERS, "GET /portal/origins": ["Jaipur", "Mysore"],
-    "GET /admin/reports": REPORT, ...over,
+    "GET /admin/reports": REPORT, "GET /categories": CATS, ...over,
   });
 }
 const loc = () => screen.getByTestId("location").textContent;
@@ -161,11 +161,13 @@ describe("inventory", () => {
     const table = screen.getAllByRole("table")[0];
     expect(within(table).getAllByText("40%")).toHaveLength(1);
     expect(within(table).getByText("8%")).toBeInTheDocument();
-    expect(within(table).getByText("Heritage apparel")).toBeInTheDocument();
+    expect(await within(table).findByText("Blue Art Pottery")).toBeInTheDocument();
+    expect(within(table).getByTitle("Jewellery › Earrings")).toHaveTextContent("Earrings");
     await user.type(screen.getByTestId("inventory-search"), "AO-1003");
     expect(within(screen.getAllByRole("table")[0]).getAllByRole("row")).toHaveLength(2);
     await user.clear(screen.getByTestId("inventory-search"));
-    await user.selectOptions(screen.getByLabelText("Category"), "jewellery");
+    // Filtering by a parent includes everything filed beneath it
+    await user.selectOptions(screen.getByLabelText("Category"), "jewel");
     expect(within(screen.getAllByRole("table")[0]).getByText("Peacock Cuff")).toBeInTheDocument();
     await user.selectOptions(screen.getByLabelText("Category"), "");
     await user.selectOptions(screen.getByLabelText("Stock"), "out");
@@ -227,7 +229,7 @@ describe("inventory", () => {
     expect(loc()).toBe("/admin?view=inventory&item=new");
     await user.type(screen.getByLabelText("SKU or barcode"), "00123");
     await user.type(screen.getByTestId("product-form-name"), "Brass Diya");
-    await user.selectOptions(screen.getByTestId("product-form-category"), "decor");
+    await user.selectOptions(screen.getByTestId("product-form-category"), "earrings");
     await user.type(screen.getByTestId("product-form-origin"), "Moradabad");
     await user.type(screen.getByTestId("product-form-price"), "1000");
     expect(screen.getByText(/Add the cost to see your margin/)).toBeInTheDocument();
@@ -244,7 +246,7 @@ describe("inventory", () => {
     expect(screen.getByTestId("product-form-is-new")).toHaveAttribute("aria-checked", "false");
     await user.click(screen.getByRole("switch", { name: "In stock" }));
     await user.click(screen.getByTestId("product-form-submit"));
-    await waitFor(() => expect(called("POST", "/portal/products")[0].body).toMatchObject({ sku: "00123", name: "Brass Diya", category: "decor", origin: "Moradabad", price: 1000, cost_price: 400, sale_price: null, image_url: "/api/uploads/new.jpg", is_new: false, in_stock: false }));
+    await waitFor(() => expect(called("POST", "/portal/products")[0].body).toMatchObject({ sku: "00123", name: "Brass Diya", category_id: "earrings", origin: "Moradabad", price: 1000, cost_price: 400, sale_price: null, image_url: "/api/uploads/new.jpg", is_new: false, in_stock: false }));
     await waitFor(() => expect(loc()).toBe("/admin?view=inventory"));
   });
 
@@ -259,10 +261,9 @@ describe("inventory", () => {
     expect(called("PATCH", "/portal/products/p2")).toHaveLength(0);
     await user.clear(screen.getByTestId("product-form-sale-price"));
     await user.clear(screen.getByTestId("product-form-cost"));
-    await user.selectOptions(screen.getByTestId("product-form-category"), "apparel");
-    expect(screen.queryByTestId("product-form-origin")).toBeNull();
+    await user.selectOptions(screen.getByTestId("product-form-category"), "");
     await user.click(screen.getByTestId("product-form-submit"));
-    await waitFor(() => expect(called("PATCH", "/portal/products/p2")[0].body).toMatchObject({ clear_sale: true, clear_cost: true, category: "apparel" }));
+    await waitFor(() => expect(called("PATCH", "/portal/products/p2")[0].body).toMatchObject({ clear_sale: true, clear_cost: true, clear_category: true, category_id: null }));
     expect(called("PATCH", "/portal/products/p2")[0].body.id).toBeUndefined();
   });
 
@@ -416,4 +417,125 @@ test("activity toasts new events as they arrive", async () => {
   await act(async () => { await Promise.resolve(); });
   expect(await screen.findAllByText(/AO-9/)).not.toHaveLength(0);
   jest.useRealTimers();
+});
+
+
+describe("categories", () => {
+  const editor = (over = {}) => {
+    backend(over);
+    open("/admin?view=categories");
+  };
+
+  test("shows the tree and expands branches", async () => {
+    editor();
+    const user = userEvent.setup();
+    expect(await screen.findByTestId("cat-tex")).toHaveTextContent("Handloom/Textiles1");
+    expect(screen.queryByTestId("cat-sarees")).toBeNull();
+    await user.click(screen.getByTestId("cat-toggle-tex"));
+    await user.click(await screen.findByTestId("cat-toggle-sarees"));
+    expect(await screen.findByTestId("cat-banaras")).toBeInTheDocument();
+    await user.click(screen.getByTestId("cat-toggle-tex"));
+    expect(screen.queryByTestId("cat-banaras")).toBeNull();
+    expect(screen.getByText("Choose a category on the left to edit it.")).toBeInTheDocument();
+  });
+
+  test("adds a top-level category and selects it", async () => {
+    const added = { id: "terra", name: "Terracotta", parent_id: null, position: 4, count: 0 };
+    let cats = CATS;
+    editor({ "GET /categories": () => cats, "POST /admin/categories": (req) => { cats = [...CATS, added]; return { ...added, name: req.body.name }; } });
+    const user = userEvent.setup();
+    await screen.findByTestId("cat-tex");
+    expect(screen.getByTestId("cat-add-top")).toBeDisabled();
+    await user.type(screen.getByTestId("cat-top"), "Terracotta");
+    await user.click(screen.getByTestId("cat-add-top"));
+    expect(await screen.findByTestId("category-detail")).toHaveTextContent("Terracotta");
+    expect(screen.getByText("No pieces yet")).toBeInTheDocument();
+    expect(screen.getByTestId("cat-top")).toHaveValue("");
+  });
+
+  test("a duplicate name is refused", async () => {
+    editor({ "POST /admin/categories": fail("Bidriware is already there", 409) });
+    const user = userEvent.setup();
+    await screen.findByTestId("cat-tex");
+    await user.type(screen.getByTestId("cat-top"), "Bidriware");
+    await user.click(screen.getByTestId("cat-add-top"));
+    await waitFor(() => expect(called("POST", "/admin/categories")).toHaveLength(1));
+    expect(screen.getByTestId("cat-top")).toHaveValue("Bidriware");
+  });
+
+  test("renames, moves, reorders and adds a subcategory", async () => {
+    editor({ "PATCH /admin/categories/*": {}, "POST /admin/categories/*/move": { ok: true }, "POST /admin/categories": { id: "new" } });
+    const user = userEvent.setup();
+    await user.click(await screen.findByTestId("cat-toggle-tex"));
+    await user.click(await screen.findByTestId("cat-sarees"));
+    const detail = await screen.findByTestId("category-detail");
+    expect(detail).toHaveTextContent("Handloom/Textiles");
+    expect(detail).toHaveTextContent("1 piece, 0 filed here directly. 2 subcategories");
+    expect(screen.getByTestId("cat-rename")).toBeDisabled();
+    await user.clear(screen.getByTestId("cat-name"));
+    await user.type(screen.getByTestId("cat-name"), "Saree types");
+    await user.click(screen.getByTestId("cat-rename"));
+    await waitFor(() => expect(called("PATCH", "/admin/categories/sarees")[0].body).toEqual({ name: "Saree types" }));
+
+    // A category can't be moved inside its own branch
+    const parent = screen.getByTestId("cat-parent");
+    expect(within(parent).queryByRole("option", { name: /Banaras/ })).toBeNull();
+    expect(screen.getByTestId("cat-move")).toBeDisabled();
+    await user.selectOptions(parent, "jewel");
+    await user.click(screen.getByTestId("cat-move"));
+    await waitFor(() => expect(called("PATCH", "/admin/categories/sarees")[1].body).toEqual({ parent_id: "jewel" }));
+    await user.selectOptions(screen.getByTestId("cat-parent"), "");
+    await user.click(screen.getByTestId("cat-move"));
+    await waitFor(() => expect(called("PATCH", "/admin/categories/sarees")[2].body).toEqual({ to_top: true }));
+
+    await user.click(screen.getByTestId("cat-up"));
+    await user.click(screen.getByTestId("cat-down"));
+    await waitFor(() => expect(called("POST", "/admin/categories/sarees/move").map((c) => c.body.direction)).toEqual(["up", "down"]));
+
+    await user.type(screen.getByTestId("cat-child"), "Kanjeevaram");
+    await user.click(screen.getByTestId("cat-add-child"));
+    await waitFor(() => expect(called("POST", "/admin/categories")[0].body).toEqual({ name: "Kanjeevaram", parent_id: "sarees" }));
+    expect(screen.getByText(/move or delete its subcategories first/)).toBeInTheDocument();
+  });
+
+  test("deletes a category after confirming, and reports a refusal", async () => {
+    editor({ "DELETE /admin/categories/banaras": { moved: 1 }, "DELETE /admin/categories/wood": fail("Still in use", 409) });
+    const user = userEvent.setup();
+    await user.click(await screen.findByTestId("cat-toggle-tex"));
+    await user.click(await screen.findByTestId("cat-toggle-sarees"));
+    await user.click(await screen.findByTestId("cat-banaras"));
+    window.confirm.mockReturnValueOnce(false);
+    await user.click(await screen.findByTestId("cat-delete"));
+    expect(window.confirm).toHaveBeenLastCalledWith("Delete Banaras? Its 1 piece moves to Sarees.");
+    expect(called("DELETE", "/admin/categories/banaras")).toHaveLength(0);
+    await user.click(screen.getByTestId("cat-delete"));
+    await waitFor(() => expect(called("DELETE", "/admin/categories/banaras")).toHaveLength(1));
+
+    await user.click(screen.getByTestId("cat-wood"));
+    await user.click(await screen.findByText("Delete Wooden handicrafts", {}, { timeout: 3000 }));
+    expect(window.confirm).toHaveBeenLastCalledWith("Delete Wooden handicrafts?");
+    await waitFor(() => expect(called("DELETE", "/admin/categories/wood")).toHaveLength(1));
+  });
+
+  test("a top-level category's pieces would go to no category; phones go back to the tree", async () => {
+    editor({ "GET /categories": [...CATS, { id: "solo", name: "Solo", parent_id: null, position: 9, count: 2 }] });
+    const user = userEvent.setup();
+    await user.click(await screen.findByTestId("cat-solo"));
+    expect(screen.getByTestId("category-detail")).toHaveTextContent("2 pieces");
+    window.confirm.mockReturnValueOnce(false);
+    await user.click(screen.getByTestId("cat-delete"));
+    expect(window.confirm).toHaveBeenLastCalledWith("Delete Solo? Its 2 pieces move to no category.");
+    await user.click(screen.getByText("Back to the tree"));
+    await waitFor(() => expect(screen.queryByTestId("category-detail")).toBeNull());
+  });
+
+  test("loading, and an empty tree", async () => {
+    editor({ "GET /categories": () => new Promise(() => {}) });
+    expect(await screen.findByText("Loading categories…")).toBeInTheDocument();
+  });
+
+  test("an empty tree invites the first category", async () => {
+    editor({ "GET /categories": [] });
+    expect(await screen.findByText(/No categories yet/)).toBeInTheDocument();
+  });
 });

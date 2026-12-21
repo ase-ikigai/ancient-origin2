@@ -1,8 +1,8 @@
 import { useState } from "react";
-import { Link, NavLink, useLocation, useNavigate } from "react-router-dom";
-import { motion, AnimatePresence, useReducedMotion } from "framer-motion";
-import { Heart, Menu, Search, ShoppingBag, UserRound, X } from "lucide-react";
-import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
+import { Link, NavLink, useLocation } from "react-router-dom";
+import { motion, useReducedMotion } from "framer-motion";
+import { Heart, Menu, Search, ShoppingBag, UserRound } from "lucide-react";
+import { SideMenu } from "@/components/site/SideMenu";
 import { useCart } from "@/context/CartContext";
 import { useWishlist } from "@/context/WishlistContext";
 import { useAuth } from "@/context/AuthContext";
@@ -35,24 +35,22 @@ const icon = "relative grid place-items-center h-9 w-9 sm:h-10 sm:w-10 rounded-f
 
 export function BoutiqueHeader() {
   const loc = useLocation();
-  const nav = useNavigate();
   const { count, bump, setOpen } = useCart();
   const { count: saved } = useWishlist();
-  const { user, logout } = useAuth();
+  const { user } = useAuth();
   const [menu, setMenu] = useState(false);
+  const [tab, setTab] = useState("categories");
   const staff = user && user.role !== "customer";
-
-  const signOut = () => {
-    logout();
-    localStorage.removeItem("ao_guest");
-    nav("/account?mode=login");
+  const openMenu = (t) => {
+    setTab(t);
+    setMenu(true);
   };
 
   return (
     <header className="sticky top-0 z-50 border-b border-[#4A3226] bg-[#22140E]/90 backdrop-blur-xl" data-testid="site-header">
       <nav className="mx-auto max-w-[1240px] h-[72px] px-3 sm:px-8 flex items-center gap-1.5 sm:gap-3">
-        <button onClick={() => setMenu((m) => !m)} className={`${icon} md:hidden -ml-2`} aria-label={menu ? "Close menu" : "Open menu"} aria-expanded={menu} data-testid="nav-menu">
-          {menu ? <X className="h-5 w-5" strokeWidth={1.5} /> : <Menu className="h-5 w-5" strokeWidth={1.5} />}
+        <button onClick={() => openMenu("categories")} className="-ml-2 h-10 px-2 sm:pr-3 inline-flex items-center gap-2 rounded-full text-[#F3E6D3] hover:bg-white/5" aria-label="Open menu: categories, account and orders" aria-expanded={menu} data-testid="nav-menu">
+          <Menu className="h-5 w-5" strokeWidth={1.5} /><span className="hidden sm:inline text-[14px]">Menu</span>
         </button>
         <span className="hidden sm:block"><Logo /></span>
         <span className="sm:hidden min-w-0 [&_span.block]:text-[17px]"><Logo compact /></span>
@@ -81,20 +79,9 @@ export function BoutiqueHeader() {
             <Heart className="h-[19px] w-[19px]" strokeWidth={1.5} />
             <Count n={saved} bump={saved} />
           </NavLink>
-          {user ? (
-            <DropdownMenu>
-              <DropdownMenuTrigger className={icon} aria-label="Your account" data-testid="nav-account"><UserRound className="h-[19px] w-[19px]" strokeWidth={1.5} /></DropdownMenuTrigger>
-              <DropdownMenuContent align="end" className="bg-[#2B1912] border-[#4A3226] text-[#F3E6D3] min-w-52">
-                <DropdownMenuLabel className="font-normal text-[#BFA58A]">Signed in as <span className="text-[#F3E6D3]">{user.name}</span></DropdownMenuLabel>
-                <DropdownMenuSeparator className="bg-[#4A3226]" />
-                <DropdownMenuItem asChild><Link to="/wishlist">Wishlist</Link></DropdownMenuItem>
-                <DropdownMenuItem asChild><Link to="/bag">Shopping bag</Link></DropdownMenuItem>
-                <DropdownMenuItem onSelect={signOut} data-testid="nav-signout">Sign out</DropdownMenuItem>
-              </DropdownMenuContent>
-            </DropdownMenu>
-          ) : (
-            <Link to="/account?mode=login" className={icon} aria-label="Log in or create an account" data-testid="nav-signin"><UserRound className="h-[19px] w-[19px]" strokeWidth={1.5} /></Link>
-          )}
+          <button onClick={() => openMenu("account")} className={icon} aria-label={user ? "Your account" : "Log in or create an account"} data-testid={user ? "nav-account" : "nav-signin"}>
+            <UserRound className="h-[19px] w-[19px]" strokeWidth={1.5} />
+          </button>
           <button onClick={() => setOpen(true)} className={icon} aria-label={`Open bag, ${count} items`} data-testid="cart-drawer-toggle">
             <ShoppingBag className="h-[19px] w-[19px]" strokeWidth={1.5} />
             <Count n={count} bump={bump} />
@@ -102,26 +89,7 @@ export function BoutiqueHeader() {
         </div>
       </nav>
 
-      <AnimatePresence>
-        {menu && (
-          <motion.div
-            initial={{ height: 0, opacity: 0 }}
-            animate={{ height: "auto", opacity: 1 }}
-            exit={{ height: 0, opacity: 0 }}
-            transition={{ duration: 0.28, ease: [0.4, 0, 0.2, 1] }}
-            className="md:hidden overflow-hidden border-t border-[#4A3226]"
-          >
-            <div className="px-4 py-3 flex flex-col">
-              {[...LINKS, { to: "/wishlist", label: `Wishlist${saved ? ` (${saved})` : ""}` }, { to: "/bag", label: "Shopping bag" }].map((l) => (
-                <Link key={l.label} to={l.to} onClick={() => setMenu(false)} className="py-3 font-display text-2xl text-[#F3E6D3] border-b border-[#4A3226]/60 last:border-0">
-                  {l.label}
-                </Link>
-              ))}
-              {staff && <Link to={user.role === "admin" ? "/admin" : "/manufacturer"} className="py-3 text-sm text-[#BFA58A]">Staff portal</Link>}
-            </div>
-          </motion.div>
-        )}
-      </AnimatePresence>
+      <SideMenu open={menu} setOpen={setMenu} tab={tab} setTab={setTab} />
     </header>
   );
 }

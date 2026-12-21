@@ -17,17 +17,16 @@ function withGoogle(response) {
 afterEach(() => { delete window.google; });
 
 test.each([
-  [{ access_token: "g" }, true, "/intro"],
-  [{ access_token: "g" }, false, "/store"],
-  [{}, false, "/account"],
-  ["error", false, "/account"],
-])("Google answer %j (new account: %s) leads to %s", async (resp, created, to) => {
+  [{ access_token: "g" }, "/account?next=/checkout", "/checkout"],
+  [{ access_token: "g" }, "/account", "/store"],
+  [{}, "/account", "/account"],
+  ["error", "/account", "/account"],
+])("Google answer %j from %s leads to %s", async (resp, from, to) => {
   withGoogle(resp);
-  if (!created) localStorage.setItem("ao_story_seen", "1");
-  server.routes["POST /auth/google"] = { token: "t", user: USERS.customer, created };
-  renderAt(<AuthPage />, { route: "/account" });
+  server.routes["POST /auth/google"] = { token: "t", user: USERS.customer, created: true };
+  renderAt(<AuthPage />, { route: from });
   await userEvent.click(screen.getByTestId("google-button"));
-  await waitFor(() => expect(loc()).toBe(to));
+  await waitFor(() => expect(loc().split("?")[0]).toBe(to));
   expect(screen.getByTestId("google-button")).not.toBeDisabled();
 });
 

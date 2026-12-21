@@ -1,8 +1,9 @@
 import "@/App.css";
 import { useRef } from "react";
-import { BrowserRouter, Routes, Route, Navigate } from "react-router-dom";
+import { BrowserRouter, Routes, Route, Navigate, useSearchParams } from "react-router-dom";
 import { Toaster } from "sonner";
-import { AuthProvider, useAuth, isReturning, storySeen } from "@/context/AuthContext";
+import { AuthProvider, useAuth, storySeen } from "@/context/AuthContext";
+import { CategoriesProvider } from "@/context/CategoriesContext";
 import { CartProvider } from "@/context/CartContext";
 import { WishlistProvider } from "@/context/WishlistContext";
 import PreLanding from "@/pages/PreLanding";
@@ -29,15 +30,27 @@ function Protected({ roles, children }) {
   return children;
 }
 
-// signedInOnly: guests may still open the sign-in page; only accounts skip it.
-// Decided once on arrival, so signing up on this page can still send the new customer to the intro.
-function Entry({ children, signedInOnly }) {
+// The front door: the story plays once on each device, then everyone goes to the shop.
+function Front() {
+  return <Navigate to={storySeen() ? "/store" : "/intro"} replace />;
+}
+
+// The sign-in page, unless already signed in on arrival; then straight on to wherever they were
+// going. Decided once, so signing in on this page lets the page itself send them onward.
+function SignIn({ children }) {
   const { user } = useAuth();
+  const [sp] = useSearchParams();
   const skip = useRef(null);
-  if (user === null) return <div className="min-h-screen bg-[#100F0D]" />;
-  if (skip.current === null) skip.current = signedInOnly ? Boolean(user) : isReturning(user);
-  // Someone already signed in still sees the story once on this device before the store
-  return skip.current ? <Navigate to={storySeen() ? "/store" : "/intro"} replace /> : children;
+  if (user === null) return <div className="min-h-screen bg-[#22140E]" />;
+  if (skip.current === null) skip.current = Boolean(user);
+  return skip.current ? <Navigate to={sp.get("next") || "/store"} replace /> : children;
+}
+
+// Browsing and filling a bag need no account; placing the order does.
+function NeedsAccount({ children }) {
+  const { user } = useAuth();
+  if (user === null) return <div className="min-h-screen bg-[#22140E]" />;
+  return user ? children : <Navigate to="/account?mode=login&next=/checkout" replace />;
 }
 
 function App() {
@@ -46,9 +59,10 @@ function App() {
       <AuthProvider>
         <CartProvider>
         <WishlistProvider>
+        <CategoriesProvider>
           <BrowserRouter>
             <Routes>
-              <Route path="/" element={<Entry><AuthPage entry /></Entry>} />
+              <Route path="/" element={<Front />} />
               <Route path="/intro" element={<PreLanding />} />
               <Route path="/home" element={<Landing />} />
               <Route path="/store" element={<Store />} />
@@ -56,9 +70,9 @@ function App() {
               <Route path="/bag" element={<Bag />} />
               <Route path="/search" element={<Search />} />
               <Route path="/wishlist" element={<Wishlist />} />
-              <Route path="/checkout" element={<Checkout />} />
+              <Route path="/checkout" element={<NeedsAccount><Checkout /></NeedsAccount>} />
               <Route path="/login" element={<Login />} />
-              <Route path="/account" element={<Entry signedInOnly><AuthPage /></Entry>} />
+              <Route path="/account" element={<SignIn><AuthPage /></SignIn>} />
               <Route path="/reset-password" element={<AuthPage initialMode="reset" />} />
               <Route path="/welcome" element={<Navigate to="/account" replace />} />
               <Route path="/special" element={<Special />} />
@@ -73,6 +87,7 @@ function App() {
             <CartDrawer />
           </BrowserRouter>
           <Toaster theme="dark" position="top-center" toastOptions={{ style: { background: "#181614", border: "1px solid rgba(196,165,116,0.3)", color: "#F2EDE4" } }} />
+        </CategoriesProvider>
         </WishlistProvider>
         </CartProvider>
       </AuthProvider>

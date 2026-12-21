@@ -1,6 +1,6 @@
 import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { renderAt, product, signIn } from "@/test-utils/render";
+import { renderAt, product, signIn, CATS } from "@/test-utils/render";
 import Store from "@/pages/Store";
 import ProductDetail from "@/pages/ProductDetail";
 import Bag from "@/pages/Bag";
@@ -11,15 +11,16 @@ jest.mock("@/lib/api", () => require("@/test-utils/mockApi").apiModule());
 const { server, fail } = require("@/test-utils/mockApi");
 
 const VASE = product();
-const SAREE = product({ id: "p2", name: "Banarasi Silk Saree", category: "saree", origin: "Banaras", price: 6950, sale_price: 5500, is_new: true });
-const GONE = product({ id: "p3", name: "Peacock Cuff", category: "jewellery", origin: "", in_stock: false });
+const SAREE = product({ id: "p2", name: "Banarasi Silk Saree", category_id: "banaras", origin: "Banaras", price: 6950, sale_price: 5500, is_new: true });
+const GONE = product({ id: "p3", name: "Peacock Cuff", category_id: "earrings", origin: "", in_stock: false });
+const UNDER = { tex: ["tex", "sarees", "banaras", "jamdani"], sarees: ["sarees", "banaras", "jamdani"], jewel: ["jewel", "earrings"] };
 const loc = () => screen.getByTestId("location").textContent;
 
 function stock(list = [VASE, SAREE, GONE]) {
   Object.assign(server.routes, {
     "GET /origins": ["Banaras", "Jaipur"],
-    "GET /categories": ["saree", "pottery", "jewellery"],
-    "GET /products": (req) => list.filter((p) => !req.params.category || p.category === req.params.category),
+    "GET /categories": CATS,
+    "GET /products": (req) => list.filter((p) => !req.params?.category || (UNDER[req.params.category] || [req.params.category]).includes(p.category_id)),
   });
 }
 
@@ -33,15 +34,26 @@ describe("Store", () => {
     expect(screen.getByText("Out of stock")).toBeInTheDocument();
     expect(screen.getByText("Sale")).toBeInTheDocument();
     expect(screen.getByText("New")).toBeInTheDocument();
-    expect(screen.queryByTestId("category-leather")).toBeNull();
+    // Only top-level categories with pieces get an arch; each wears one of its own photographs
+    expect(await screen.findByTestId("category-tex")).toBeInTheDocument();
+    expect(screen.queryByTestId("category-wood")).toBeNull();
+    await waitFor(() => expect(screen.getByTestId("category-pottery").querySelector("img")).toHaveAttribute("src", "/demo/neel-floral-vase.jpg"));
 
     await user.click(screen.getByTestId("category-pottery"));
     await waitFor(() => expect(loc()).toContain("category=pottery"));
     await waitFor(() => expect(screen.queryByText("Banarasi Silk Saree")).toBeNull());
     await user.click(screen.getByTestId("category-clear"));
     await waitFor(() => expect(loc()).not.toContain("category"));
-    await user.click(screen.getByTestId("category-saree"));
-    await user.click(screen.getByTestId("category-saree"));
+    // Drill down: Handloom/Textiles, then its Sarees, then back up through the trail
+    await user.click(screen.getByTestId("category-tex"));
+    expect(await screen.findByTestId("shelf")).toHaveTextContent("Handloom/Textiles");
+    await user.click(screen.getByTestId("subcategory-sarees"));
+    await waitFor(() => expect(loc()).toContain("category=sarees"));
+    expect(screen.getByTestId("subcategory-banaras")).toBeInTheDocument();
+    expect(screen.queryByTestId("subcategory-jamdani")).toBeNull();
+    await user.click(within(screen.getByTestId("shelf")).getByText("Handloom/Textiles"));
+    await waitFor(() => expect(loc()).toContain("category=tex"));
+    await user.click(screen.getByTestId("category-tex"));
     await waitFor(() => expect(loc()).not.toContain("category"));
     await user.click(screen.getByTestId("explore-store-button"));
   });
@@ -66,13 +78,20 @@ describe("Store", () => {
     await waitFor(() => expect(loc()).toBe("/store"));
   });
 
-  test("apparel hides the category and region controls", async () => {
-    stock([product({ id: "t", name: "Tee", category: "apparel", origin: "" })]);
-    renderAt(<Store />, { route: "/store?section=other" });
+  test("with no regions or categories the controls stay out of the way", async () => {
+    stock([product({ id: "t", name: "Tee", category_id: null, origin: "", image_url: "" })]);
+    Object.assign(server.routes, { "GET /origins": [], "GET /products": [product({ id: "t", name: "Tee", category_id: null, origin: "", image_url: "" })], "GET /categories": [{ id: "x", name: "Empty", parent_id: null, position: 0, count: 0 }] });
+    renderAt(<Store />, { route: "/store?category=gone" });
     await screen.findByText("Tee");
     expect(screen.queryByTestId("category-strip")).toBeNull();
     expect(screen.queryByTestId("origin-select")).toBeNull();
-    expect(screen.getAllByText("Heritage apparel").length).toBeGreaterThan(0);
+    expect(screen.queryByTestId("shelf")).toBeNull();
+  });
+
+  test("an arch with no photographed piece shows its initial", async () => {
+    stock([product({ id: "q", name: "Plain", image_url: "" })]);
+    renderAt(<Store />, { route: "/store" });
+    expect(await screen.findByTestId("category-pottery")).toHaveTextContent("B");
   });
 
   test("an empty shelf offers the whole collection", async () => {
@@ -150,11 +169,12 @@ describe("Product page", () => {
   test("shows the piece, adds a chosen quantity and suggests others", async () => {
     Object.assign(server.routes, {
       "GET /products/p1": VASE,
-      "GET /products": (req) => (req.params.category === "pottery" ? [VASE] : [VASE, SAREE, GONE, product({ id: "p4", name: "Mug" })]),
+      "GET /categories": CATS,
+      "GET /products": (req) => (req.params?.category === "pottery" ? [VASE] : [VASE, SAREE, GONE, product({ id: "p4", name: "Mug" })]),
     });
     at();
     expect(await screen.findByTestId("product-name")).toHaveTextContent("Neel Floral Vase");
-    expect(screen.getByText("Jaipur, blue pottery")).toBeInTheDocument();
+    expect(await screen.findByText("Jaipur, Blue Art Pottery")).toBeInTheDocument();
     expect(screen.getByText(/Not for the dishwasher/)).toBeInTheDocument();
     fireEvent.click(screen.getByTestId("qty-inc"));
     fireEvent.click(screen.getByTestId("qty-inc"));
@@ -173,21 +193,31 @@ describe("Product page", () => {
     expect(photo.style.transform).toBe("");
   });
 
-  test("sale, sold-out and apparel pieces", async () => {
-    Object.assign(server.routes, { "GET /products/p2": SAREE, "GET /products": fail("x") });
+  test("sale, sold-out and uncategorised pieces, and care by material", async () => {
+    Object.assign(server.routes, { "GET /categories": CATS, "GET /products/p2": SAREE, "GET /products": fail("x") });
     const { unmount } = at("p2");
     expect(await screen.findByText("Clearance")).toBeInTheDocument();
-    expect(screen.getByText(/Dry clean only/)).toBeInTheDocument();
+    expect(await screen.findByText(/Dry clean only/)).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Sarees" })).toHaveAttribute("href", "/store?category=sarees#collection");
     unmount();
     server.routes["GET /products/p3"] = GONE;
     server.routes["GET /products"] = [];
     const second = at("p3");
     expect(await screen.findByTestId("out-of-stock-label")).toBeInTheDocument();
+    expect(await screen.findByText(/Keep dry and store in the pouch/)).toBeInTheDocument();
     second.unmount();
-    server.routes["GET /products/t"] = product({ id: "t", name: "Tee", category: "apparel", origin: "", description: "" });
-    at("t");
+    server.routes["GET /products/t"] = product({ id: "t", name: "Tee", category_id: null, origin: "", description: "" });
+    const third = at("t");
     expect(await screen.findByTestId("product-name")).toHaveTextContent("Tee");
-    await waitFor(() => expect(server.calls.some((c) => c.url === "/products" && c.params.section === "other")).toBe(true));
+    expect(screen.getByText("Handmade in India")).toBeInTheDocument();
+    expect(screen.getByText(/Handle with care/)).toBeInTheDocument();
+    third.unmount();
+    for (const [name, care] of [["Brass lamp", /tamarind/], ["Tooled leather bag", /leather balm/], ["Carved wooden box", /Dust with a soft dry cloth/], ["Marble coaster", /harsh cleaners/], ["Sandal agarbathi", /Store sealed/], ["Cotton dupatta", /Wash cold/]]) {
+      server.routes["GET /products/m"] = product({ id: "m", name, category_id: null });
+      const r = at("m");
+      expect(await screen.findByText(care)).toBeInTheDocument();
+      r.unmount();
+    }
   });
 
   test("a missing piece says so", async () => {
@@ -207,6 +237,7 @@ describe("Bag page", () => {
     expect(screen.getByTestId("bag-subtotal")).toHaveTextContent("₹2,500");
     await user.click(screen.getByTestId("bag-remove-p2"));
     await waitFor(() => expect(screen.getByTestId("bag-subtotal")).toHaveTextContent("₹2,000"));
+    expect(screen.getByTestId("checkout-login-note")).toBeInTheDocument();
     await user.click(screen.getByTestId("bag-checkout-button"));
     expect(loc()).toBe("/checkout");
   });
@@ -214,7 +245,7 @@ describe("Bag page", () => {
 
 describe("Search", () => {
   test("matches every word, counts, clears and keeps the query in the address", async () => {
-    Object.assign(server.routes, { "GET /products": (req) => (req.params.section === "other" ? [product({ id: "t", name: "Tee", category: "apparel" }), VASE] : [VASE, SAREE]) });
+    Object.assign(server.routes, { "GET /categories": CATS, "GET /products": [VASE, SAREE, product({ id: "t", name: "Tee", category_id: null })] });
     const user = userEvent.setup();
     renderAt(<Search />, { route: "/search?q=banaras" });
     await waitFor(() => expect(screen.getByTestId("search-count")).toHaveTextContent("1 piece matches “banaras”"));
@@ -229,10 +260,10 @@ describe("Search", () => {
     expect(screen.getByTestId("search-count")).toHaveTextContent("pieces match");
   });
 
-  test("tolerates a missing apparel shelf and reports a dead connection", async () => {
-    server.routes["GET /products"] = (req) => (req.params.section === "other" ? fail("x") : [VASE]);
-    const { unmount } = renderAt(<Search />, { route: "/search" });
-    expect(await screen.findByText("All 1 pieces")).toBeInTheDocument();
+  test("finds pieces by their category, and reports a dead connection", async () => {
+    Object.assign(server.routes, { "GET /categories": CATS, "GET /products": [VASE, SAREE] });
+    const { unmount } = renderAt(<Search />, { route: "/search?q=sarees" });
+    await waitFor(() => expect(screen.getByTestId("search-count")).toHaveTextContent("1 piece matches “sarees”"));
     unmount();
     server.routes["GET /products"] = fail("down", 500);
     renderAt(<Search />, { route: "/search" });
@@ -253,30 +284,102 @@ describe("Wishlist", () => {
   });
 });
 
-describe("shop header", () => {
-  test("guests see sign-in; the menu opens and closes", async () => {
+describe("shop header and side menu", () => {
+  const closed = () => waitFor(() => expect(screen.queryByTestId("side-menu")).toBeNull());
+
+  test("guests browse the category tree from the menu", async () => {
     stock([]);
     const user = userEvent.setup();
     renderAt(<Store />, { route: "/store?section=fresh" });
-    expect(screen.getByTestId("nav-signin")).toBeInTheDocument();
     await user.click(screen.getByTestId("nav-menu"));
-    expect(screen.getByLabelText("Close menu")).toBeInTheDocument();
-    await user.click(screen.getAllByText("Our story").pop());
+    expect(await screen.findByTestId("menu-cat-tex")).toHaveTextContent("Handloom/Textiles1");
+    expect(screen.queryByTestId("menu-cat-sarees")).toBeNull();
+    await user.click(screen.getByTestId("menu-toggle-tex"));
+    await user.click(await screen.findByTestId("menu-toggle-sarees"));
+    expect(await screen.findByTestId("menu-cat-banaras")).toBeInTheDocument();
+    await user.click(screen.getByTestId("menu-toggle-sarees"));
+    await waitFor(() => expect(screen.queryByTestId("menu-cat-banaras")).toBeNull());
+    await user.click(screen.getByTestId("menu-toggle-sarees"));
+    await user.click(await screen.findByTestId("menu-cat-banaras"));
+    expect(loc()).toBe("/store?category=banaras#collection");
+    await closed();
+  });
+
+  test("the menu's shortcuts lead to new arrivals and our story", async () => {
+    stock([]);
+    const user = userEvent.setup();
+    renderAt(<Store />, { route: "/store" });
+    await user.click(screen.getByTestId("nav-menu"));
+    await user.click(within(await screen.findByTestId("side-menu")).getByText("New arrivals"));
+    expect(loc()).toBe("/store?section=fresh#collection");
+    await closed();
+    await user.click(screen.getByTestId("nav-menu"));
+    await user.click(within(await screen.findByTestId("side-menu")).getByText("Our story"));
     expect(loc()).toBe("/home");
   });
 
-  test("customers get an account menu that signs out", async () => {
+  test("guests are asked to log in for their account and orders", async () => {
+    stock([]);
+    const user = userEvent.setup();
+    renderAt(<Store />, { route: "/store" });
+    await user.click(screen.getByTestId("nav-signin"));
+    expect(await screen.findByTestId("menu-login")).toHaveAttribute("href", "/account?mode=login");
+    await user.click(screen.getByTestId("menu-tab-orders"));
+    expect(screen.getByText(/see your orders and where each one has got to/)).toBeInTheDocument();
+  });
+
+  test("an empty or failed category list says so", async () => {
+    stock([]);
+    server.routes["GET /categories"] = [];
+    const user = userEvent.setup();
+    renderAt(<Store />, { route: "/store" });
+    await user.click(screen.getByTestId("nav-menu"));
+    expect(await screen.findByText("No categories yet.")).toBeInTheDocument();
+  });
+
+  test("customers see their account and orders, and can sign out", async () => {
     signIn("customer");
     stock([]);
-    localStorage.setItem("ao_wishlist", JSON.stringify([VASE]));
-    localStorage.setItem("ao_guest", "1");
+    let orders = [];
+    server.routes["GET /my/orders"] = () => orders;
+    const user = userEvent.setup();
+    const { unmount } = renderAt(<Store />, { route: "/store" });
+    await user.click(await screen.findByTestId("nav-account"));
+    expect(await screen.findByText("asha@example.com")).toBeInTheDocument();
+    await user.click(screen.getByText("Your orders"));
+    expect(await screen.findByText(/No orders yet/)).toBeInTheDocument();
+    unmount();
+
+    orders = [
+      { order_number: "AO-7", created_at: "2026-12-19T05:30:00Z", total: 2000, public_status: "Weaving", items: [{ product_id: "p1", name: "Vase", price: 1000, qty: 2 }], steps: [{ status: "Placed", at: "2026-12-19T05:30:00Z" }, { status: "Weaving", at: "2026-12-20T05:30:00Z" }] },
+      { order_number: "AO-8", created_at: "2026-12-18T05:30:00Z", total: 500, public_status: "Cancelled", items: [{ product_id: "p2", name: "Cuff", price: 500, qty: 1 }], steps: [] },
+    ];
     renderAt(<Store />, { route: "/store" });
-    const account = await screen.findByTestId("nav-account");
-    account.focus();
-    fireEvent.keyDown(account, { key: "Enter" });
-    fireEvent.click(await screen.findByTestId("nav-signout"));
-    await waitFor(() => expect(loc()).toBe("/account?mode=login"));
-    expect(localStorage.getItem("ao_guest")).toBeNull();
+    await user.click(await screen.findByTestId("nav-account"));
+    await user.click(await screen.findByTestId("menu-tab-orders"));
+    const list = await screen.findByTestId("my-orders");
+    await user.click(within(within(list).getByTestId("my-order-AO-7")).getByRole("button"));
+    expect(await screen.findByLabelText("Progress")).toHaveTextContent("Weaving");
+    await user.click(within(within(list).getByTestId("my-order-AO-8")).getByRole("button"));
+    expect(await screen.findByText("This order was cancelled.")).toBeInTheDocument();
+    await user.click(screen.getByTestId("menu-tab-account"));
+    await user.click(within(screen.getByTestId("side-menu")).getAllByText("Wishlist")[0]);
+    expect(loc()).toBe("/wishlist");
+    await user.click(screen.getByTestId("nav-account"));
+    await user.click(await screen.findByTestId("nav-signout"));
+    await waitFor(() => expect(screen.getByTestId("nav-signin")).toBeInTheDocument());
+    expect(loc()).toBe("/store");
+  });
+
+  test("orders that won't load explain how to retry", async () => {
+    signIn("customer");
+    stock([]);
+    server.routes["GET /my/orders"] = fail("down", 500);
+    const user = userEvent.setup();
+    renderAt(<Store />, { route: "/store" });
+    await user.click(await screen.findByTestId("nav-account"));
+    await user.click(await screen.findByTestId("menu-tab-orders"));
+    expect(await screen.findByText(/couldn't be loaded/)).toBeInTheDocument();
   });
 
   test("staff see their portal links", async () => {
@@ -285,18 +388,18 @@ describe("shop header", () => {
     const user = userEvent.setup();
     renderAt(<ProductDetail />, { route: "/saree/x", path: "/saree/:id" });
     expect(await screen.findByTestId("nav-admin-button")).toBeInTheDocument();
-    await user.click(screen.getByTestId("nav-menu"));
-    expect(screen.getAllByText("Staff portal")[0]).toHaveAttribute("href", "/admin");
+    await user.click(screen.getByTestId("nav-account"));
+    expect(await screen.findByText("Owner workspace")).toHaveAttribute("href", "/admin");
   });
 
-  test("makers' menu points at their own portal", async () => {
+  test("makers see their own portal", async () => {
     signIn("maker");
     stock([]);
     const user = userEvent.setup();
     renderAt(<Wishlist />, { route: "/wishlist" });
     expect(await screen.findByTestId("nav-manufacturer-button")).toBeInTheDocument();
     expect(screen.queryByTestId("nav-admin-button")).toBeNull();
-    await user.click(screen.getByTestId("nav-menu"));
-    expect(screen.getAllByText("Staff portal")[0]).toHaveAttribute("href", "/manufacturer");
+    await user.click(screen.getByTestId("nav-account"));
+    expect(await screen.findByText("Maker portal")).toHaveAttribute("href", "/manufacturer");
   });
 });

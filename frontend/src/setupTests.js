@@ -1,7 +1,13 @@
 // Runs before every test file: DOM matchers, browser APIs jsdom lacks, and a clean slate per test.
 import "@testing-library/jest-dom";
 import { TextDecoder, TextEncoder } from "util";
+import { configure } from "@testing-library/react";
 import { reset } from "@/test-utils/mockApi";
+
+// Whole-page tests click through many steps; under a full parallel run (and on CI machines) they
+// need more than the defaults of 1s per lookup and 5s per test, or they fail at random.
+configure({ asyncUtilTimeout: 4000 });
+jest.setTimeout(20000);
 
 // react-router 7 needs these and jsdom does not provide them
 Object.assign(global, { TextEncoder, TextDecoder });

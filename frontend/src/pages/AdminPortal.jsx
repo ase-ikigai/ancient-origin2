@@ -5,6 +5,7 @@ import { AdminShell, VIEWS } from "@/components/admin/AdminShell";
 import { OrderDetail, OrderQueue, nextStep, useOrders } from "@/components/admin/Orders";
 import { Inventory, ItemForm } from "@/components/admin/Inventory";
 import { Approvals, Reports, UserAccess } from "@/components/admin/Workspace";
+import { CategoryEditor } from "@/components/admin/CategoryEditor";
 import { api } from "@/lib/api";
 
 // The owner's workspace. Where you are lives in the address (?view=orders&order=…), so a
@@ -50,6 +51,7 @@ export default function AdminPortal() {
       {view === "inventory" && (itemId && (itemId === "new" || item) ?
         <ItemForm key={itemId} initial={item} done={(saved) => { if (saved) loadProducts(); go("inventory"); }} /> :
         <Inventory products={products} reload={loadProducts} edit={(id) => go("inventory", { item: id })} />)}
+      {view === "categories" && <CategoryEditor />}
       {view === "approvals" && <Approvals products={products} reload={loadProducts} />}
       {view === "reports" && <Reports />}
       {view === "users" && <UserAccess list={mfrs} reload={loadMfrs} />}

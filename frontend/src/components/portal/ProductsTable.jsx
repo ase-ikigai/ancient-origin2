@@ -3,6 +3,7 @@ import { toast } from "sonner";
 import { Pencil, Plus, Trash2 } from "lucide-react";
 import { Switch } from "@/components/ui/switch";
 import { ProductForm } from "@/components/portal/ProductForm";
+import { useCategories } from "@/context/CategoriesContext";
 import { api, errMsg, img, inr } from "@/lib/api";
 
 const STATUS = {
@@ -12,6 +13,7 @@ const STATUS = {
 };
 
 export function ProductsTable({ products, isAdmin, reload }) {
+  const { label } = useCategories();
   const [form, setForm] = useState(null);
 
   const toggleStock = async (p, v) => {
@@ -49,12 +51,12 @@ export function ProductsTable({ products, isAdmin, reload }) {
             <div className="flex-1 min-w-0">
               <p className="text-sm font-medium truncate">{p.name}</p>
               <p className="text-xs text-[#6F685E] truncate">
-                {p.category === "apparel" ? "Other" : p.origin} · {p.sale_price ? <span className="text-[#C9915F]">{inr(p.sale_price)} sale</span> : inr(p.price)}
+                {[p.category_id && label(p.category_id).split(" › ").pop(), p.origin].filter(Boolean).join(", ") || "No category"} · {p.sale_price ? <span className="text-[#C9915F]">{inr(p.sale_price)} sale</span> : inr(p.price)}
                 {isAdmin && p.created_by_name ? ` · by ${p.created_by_name}` : ""}
               </p>
             </div>
             <span className={`hidden sm:inline text-[10px] uppercase tracking-[0.15em] ${(STATUS[p.status] || STATUS.approved)[1]}`} data-testid={`product-status-${p.id}`}>
-              {(STATUS[p.status] || STATUS.approved)[0]}{p.status === "approved" && p.category === "apparel" ? " · Other" : ""}
+              {(STATUS[p.status] || STATUS.approved)[0]}
             </span>
             <label className="flex items-center gap-2 text-[10px] uppercase tracking-[0.12em] text-[#A8A196]">
               <Switch checked={p.in_stock} onCheckedChange={(v) => toggleStock(p, v)} data-testid={`stock-toggle-${p.id}`} />

@@ -65,8 +65,14 @@ def shopper(db):
 
 
 def make_product(db, **kw):
-    doc = {"id": kw.pop("id", "p1"), "name": "Neel Vase", "category": "pottery", "origin": "Jaipur", "price": 1000.0,
+    doc = {"id": kw.pop("id", "p1"), "name": "Neel Vase", "category_id": "pottery", "origin": "Jaipur", "price": 1000.0,
            "sale_price": None, "cost_price": 600.0, "sku": "AO-1", "description": "", "image_url": "", "is_new": False,
            "in_stock": True, "status": "approved", "created_at": server.now_iso(), "created_by": "owner", "created_by_name": "Owner", **kw}
     run(db.products.insert_one(doc))
+    return doc
+
+
+def make_category(db, cid, name=None, parent=None, position=0):
+    doc = {"id": cid, "name": name or cid.title(), "parent_id": parent, "position": position, "created_at": server.now_iso()}
+    run(db.categories.insert_one(doc))
     return doc

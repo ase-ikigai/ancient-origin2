@@ -9,17 +9,22 @@ import { QtyStepper as Stepper } from "@/components/site/QtyStepper";
 import { ProductCard } from "@/components/site/ProductCard";
 import { useCart } from "@/context/CartContext";
 import { api, img, inr } from "@/lib/api";
-import { categoryLabel } from "@/constants/origins";
+import { useCategories } from "@/context/CategoriesContext";
 
-const CARE = {
-  saree: ["Handwoven", "Dry clean only. Store folded in muslin, away from direct sun."],
-  textiles: ["Hand block-printed", "Wash cold and separately, by hand. Dry in shade."],
-  jewellery: ["Handcrafted", "Keep dry and store in the pouch. Polish gently with a soft cloth."],
-  pottery: ["Hand-painted", "Wipe gently with a soft cloth. Not for the dishwasher or microwave."],
-  decor: ["Hand-cast", "Wipe with a dry cloth. Polish with tamarind or lemon to restore the shine."],
-  leather: ["Hand-tooled", "Keep away from water. Condition with leather balm twice a year."],
-  apparel: ["Handmade", "Wash cold, inside out. Dry in shade."],
-};
+// Care follows what the piece is made of, read from its place in the tree (most specific rule first)
+const CARE = [
+  [/jewel|bangle|earring|necklace|bracelet/i, "Handcrafted", "Keep dry and store in the pouch. Polish gently with a soft cloth."],
+  [/pottery|ceramic/i, "Hand-painted", "Wipe gently with a soft cloth. Not for the dishwasher or microwave."],
+  [/metal|bidri|brass|meenakari/i, "Hand-cast", "Wipe with a dry cloth. Polish with tamarind or lemon to restore the shine."],
+  [/leather/i, "Hand-tooled", "Keep away from water. Condition with leather balm twice a year."],
+  [/wood|lacquer|toy|channapatna/i, "Hand-carved", "Dust with a soft dry cloth. Keep away from damp and direct heat."],
+  [/stone|marble/i, "Hand-carved", "Wipe with a damp cloth. Avoid acids and harsh cleaners."],
+  [/perfum|agarbathi/i, "Hand-rolled", "Store sealed, away from heat and sunlight."],
+  [/saree|silk|kanjeevaram|banaras|paithani/i, "Handwoven", "Dry clean only. Store folded in muslin, away from direct sun."],
+  [/textile|linen|cotton|d[eé]cor|razai|dupatta|salwar|blouse|dhoti|pavadai|lehenga|jacket/i, "Handmade", "Wash cold and separately, by hand. Dry in shade."],
+];
+const careFor = (text) => CARE.find(([re]) => re.test(text)) || [null, "Handmade", "Handle with care and keep away from damp."];
+
 
 // The photograph follows the pointer like a loupe, so the weave can be read up close
 function Loupe({ p }) {
@@ -51,6 +56,7 @@ export default function ProductDetail() {
   const [added, setAdded] = useState(false);
   const [related, setRelated] = useState([]);
   const { add } = useCart();
+  const { path } = useCategories();
 
   useEffect(() => {
     setP(null);
@@ -63,7 +69,7 @@ export default function ProductDetail() {
   useEffect(() => {
     if (!p) return;
     const pickFrom = (list) => list.filter((x) => x.id !== p.id && x.in_stock).slice(0, 3);
-    api.get("/products", p.category === "apparel" ? { params: { section: "other" } } : { params: { category: p.category || "saree" } })
+    api.get("/products", { params: p.category_id ? { category: p.category_id } : {} })
       .then(async (r) => {
         let list = pickFrom(r.data);
         if (list.length < 3) {
@@ -74,6 +80,9 @@ export default function ProductDetail() {
       })
       .catch(() => setRelated([]));
   }, [p]);
+
+  const trail = p?.category_id ? path(p.category_id) : [];
+  const care = careFor([...trail.map((n) => n.name), p?.name || ""].reverse().join(" "));
 
   const addToBag = () => {
     add(p, qty, { open: false });
@@ -88,7 +97,7 @@ export default function ProductDetail() {
         <nav className="text-[13px] text-[#BFA58A] flex flex-wrap gap-1.5" aria-label="Breadcrumb">
           <Link to="/store" className="hover:text-[#F3E6D3]" data-testid="back-to-store">Home</Link>/
           <Link to="/store#collection" className="hover:text-[#F3E6D3]">Shop</Link>
-          {p && p.category !== "apparel" && <>/<Link to={`/store?category=${p.category || "saree"}#collection`} className="hover:text-[#F3E6D3]">{categoryLabel(p.category)}</Link></>}
+          {trail.map((n) => <span key={n.id} className="contents">/<Link to={`/store?category=${n.id}#collection`} className="hover:text-[#F3E6D3]">{n.name}</Link></span>)}
           {p && <>/<span className="text-[#F3E6D3]">{p.name}</span></>}
         </nav>
 
@@ -112,7 +121,7 @@ export default function ProductDetail() {
               <Loupe p={p} />
             </motion.div>
             <div className="md:pt-4 max-w-[480px]">
-              <p className="text-[13px] text-[#E9C48C]">{p.origin ? `${p.origin}, ${categoryLabel(p.category).toLowerCase()}` : "Heritage apparel"}</p>
+              <p className="text-[13px] text-[#E9C48C]">{[p.origin, trail.length ? trail[trail.length - 1].name : null].filter(Boolean).join(", ") || "Handmade in India"}</p>
               <h1 className="font-display text-[40px] sm:text-[48px] leading-[1.05] text-[#F3E6D3] mt-2" data-testid="product-name">{p.name}</h1>
               <div className="flex items-baseline gap-3 mt-3">
                 <span className="text-[22px] text-[#E9C48C]" data-testid="product-price">{inr(p.sale_price || p.price)}</span>
@@ -150,8 +159,8 @@ export default function ProductDetail() {
               <div className="border-b border-[#4A3226] pb-5 mt-7">
                 <p className="text-[14px] font-semibold text-[#F3E6D3]">Material &amp; care</p>
                 <p className="text-[13px] text-[#BFA58A] leading-[1.8] mt-2">
-                  {(CARE[p.category] || CARE.saree)[0]}{p.origin ? ` in ${p.origin}` : ""}. Small irregularities are the mark of the hand that made it.<br />
-                  {(CARE[p.category] || CARE.saree)[1]}
+                  {care[1]}{p.origin ? ` in ${p.origin}` : ""}. Small irregularities are the mark of the hand that made it.<br />
+                  {care[2]}
                 </p>
               </div>
             </div>

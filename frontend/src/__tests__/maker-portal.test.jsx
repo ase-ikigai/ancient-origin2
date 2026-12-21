@@ -1,6 +1,6 @@
 import { act, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { AfterSignIn, renderAt, product, signIn } from "@/test-utils/render";
+import { AfterSignIn, renderAt, product, signIn, CATS } from "@/test-utils/render";
 import ManufacturerPortal from "@/pages/ManufacturerPortal";
 import { OrdersPanel } from "@/components/portal/OrdersPanel";
 import { ProductsTable } from "@/components/portal/ProductsTable";
@@ -21,8 +21,8 @@ function maker(over = {}) {
   signIn("maker");
   Object.assign(server.routes, {
     "GET /orders": [order()], "GET /orders/unread": { count: 2 }, "GET /activity": [], "POST /orders/*/read": { ok: true },
-    "GET /portal/products": [product({ id: "s1", name: "Ruby Jamdani", status: "pending", category: "saree", origin: "Bishnupur" }), product({ id: "s2", status: "rejected" }), product({ id: "s3", name: "Old Tee", category: "apparel", sale_price: 5, status: "approved", in_stock: false })],
-    "GET /portal/origins": ["Bishnupur", "Jaipur"], ...over,
+    "GET /portal/products": [product({ id: "s1", name: "Ruby Jamdani", status: "pending", category_id: "jamdani", origin: "Bishnupur" }), product({ id: "s2", status: "rejected" }), product({ id: "s3", name: "Old Tee", category_id: null, origin: "", sale_price: 5, status: "approved", in_stock: false })],
+    "GET /portal/origins": ["Bishnupur", "Jaipur"], "GET /categories": CATS, ...over,
   });
 }
 
@@ -61,7 +61,9 @@ describe("maker portal", () => {
     await u.click(await screen.findByTestId("portal-tab-sarees"));
     expect(screen.getByTestId("product-status-s1")).toHaveTextContent("Awaiting approval");
     expect(screen.getByTestId("product-status-s2")).toHaveTextContent("Not approved");
-    expect(screen.getByTestId("product-status-s3")).toHaveTextContent("In store · Other");
+    expect(screen.getByTestId("product-status-s3")).toHaveTextContent("In store");
+    expect(await screen.findByText(/Jamdani, Bishnupur/)).toBeInTheDocument();
+    expect(screen.getByText(/No category/)).toBeInTheDocument();
     await u.click(screen.getByTestId("stock-toggle-s1"));
     await waitFor(() => expect(called("PATCH", "/portal/products/s1")).toHaveLength(1));
     await u.click(screen.getByTestId("delete-product-s1"));
@@ -89,21 +91,21 @@ describe("maker portal", () => {
     await waitFor(() => expect(called("POST", "/portal/products")[0].body).toMatchObject({ name: "Teal Jamdani", origin: "Chanderi", price: 3950, sale_price: null, image_url: "/api/uploads/u.jpg", is_new: false }));
   });
 
-  test("the item form also handles apparel, URLs and failures", async () => {
+  test("the item form also handles a chosen category, URLs and failures", async () => {
     maker({ "POST /portal/products": fail("Choose a region"), "POST /upload": fail("Too big") });
     const u = userEvent.setup();
     renderAt(<AfterSignIn><ManufacturerPortal /></AfterSignIn>, { route: "/manufacturer" });
     await u.click(await screen.findByTestId("portal-tab-sarees"));
     await u.click(screen.getByTestId("add-product-button"));
     const dialog = await screen.findByTestId("product-form-dialog");
-    await u.selectOptions(within(dialog).getByTestId("product-form-category"), "apparel");
-    expect(within(dialog).getByText(/Shown under "Other"/)).toBeInTheDocument();
+    await u.selectOptions(within(dialog).getByTestId("product-form-category"), "banaras");
     await u.type(within(dialog).getByTestId("product-form-name"), "Tee");
     await u.type(within(dialog).getByTestId("product-form-price"), "500");
     await u.type(within(dialog).getByTestId("product-form-image-url"), "https://x/t.jpg");
     await u.upload(dialog.querySelector('input[type="file"]'), new File(["x"], "t.png", { type: "image/png" }));
     await u.click(within(dialog).getByTestId("product-form-submit"));
     await waitFor(() => expect(called("POST", "/portal/products")).toHaveLength(1));
+    expect(called("POST", "/portal/products")[0].body.category_id).toBe("banaras");
     expect(screen.getByTestId("product-form-dialog")).toBeInTheDocument();
   });
 

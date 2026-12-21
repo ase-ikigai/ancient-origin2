@@ -113,6 +113,14 @@ async def current_user(request: Request) -> dict:
     return user
 
 
+async def optional_user(request: Request) -> Optional[dict]:
+    """The signed-in user if the request carries a valid session, else None (guests may still browse)."""
+    try:
+        return await current_user(request)
+    except HTTPException:
+        return None
+
+
 async def admin_only(user=Depends(current_user)):
     if user["role"] != "admin":
         raise HTTPException(403, "Admin only")
@@ -358,18 +366,15 @@ async def serve_upload(name: str):
 
 
 # ---------- products ----------
-# Every category but apparel is a handmade craft that must name the town it comes from
-CATEGORIES = ["saree", "jewellery", "pottery", "decor", "textiles", "leather", "apparel"]
-CATEGORY_PATTERN = "^(" + "|".join(CATEGORIES) + ")$"
-
 # Owner-only fields: what an item cost to source, and its barcode. Never sent to shoppers or makers.
 PRIVATE = {"_id": 0, "cost_price": 0}
+
 
 class ProductIn(BaseModel):
     name: str = Field(min_length=2, max_length=120)
     description: str = ""
     origin: str = ""
-    category: str = Field("saree", pattern=CATEGORY_PATTERN)
+    category_id: Optional[str] = None
     price: float = Field(gt=0)
     sale_price: Optional[float] = Field(None, gt=0)
     cost_price: Optional[float] = Field(None, ge=0)
@@ -383,7 +388,8 @@ class ProductPatch(BaseModel):
     name: Optional[str] = None
     description: Optional[str] = None
     origin: Optional[str] = None
-    category: Optional[str] = None
+    category_id: Optional[str] = None
+    clear_category: Optional[bool] = None
     price: Optional[float] = None
     sale_price: Optional[float] = None
     clear_sale: Optional[bool] = None
@@ -399,7 +405,7 @@ def fresh_cutoff():
     return (datetime.now(timezone.utc) - timedelta(days=30)).isoformat()
 
 
-# Anything the admin hasn't held back (pending) or turned down (rejected) is live; older items may lack a status or category
+# Anything the admin hasn't held back (pending) or turned down (rejected) is live; older items may lack a status
 LIVE = {"status": {"$nin": ["pending", "rejected"]}}
 
 
@@ -411,28 +417,38 @@ def clean_origin(o) -> str:
     return " ".join(str(o or "").split()).title()
 
 
-def check_saree_origin(category: str, origin: str):
-    if category != "apparel" and not origin:
-        raise HTTPException(422, "Choose a region for this saree, or add a new one")
+async def subtree_ids(cid: str) -> List[str]:
+    """A category and every category beneath it, so a shelf shows what its subcategories hold."""
+    cats = await db.categories.find({}, {"_id": 0, "id": 1, "parent_id": 1}).to_list(5000)
+    kids = {}
+    for c in cats:
+        kids.setdefault(c.get("parent_id"), []).append(c["id"])
+    out, todo = [], [cid]
+    while todo:
+        n = todo.pop()
+        out.append(n)
+        todo.extend(kids.get(n, []))
+    return out
+
+
+async def check_category(cid: Optional[str]):
+    if cid and not await db.categories.find_one({"id": cid}):
+        raise HTTPException(422, "That category no longer exists. Choose another.")
 
 
 @api.get("/products")
 async def list_products(section: str = "all", origin: str = "", sort: str = "newest", category: str = ""):
     q = dict(LIVE)
-    if section == "other":
-        q["category"] = "apparel"
-    else:
-        q["category"] = {"$ne": "apparel"}
-        if section == "fresh":
-            q["in_stock"] = True
-            q["$or"] = [{"is_new": True}, {"created_at": {"$gte": fresh_cutoff()}}]
-        elif section == "clearance":
-            q["sale_price"] = {"$ne": None}
-            q["in_stock"] = True
-        elif section == "out":
-            q["in_stock"] = False
-        if category in CATEGORIES and category != "apparel":
-            q["category"] = category
+    if section == "fresh":
+        q["in_stock"] = True
+        q["$or"] = [{"is_new": True}, {"created_at": {"$gte": fresh_cutoff()}}]
+    elif section == "clearance":
+        q["sale_price"] = {"$ne": None}
+        q["in_stock"] = True
+    elif section == "out":
+        q["in_stock"] = False
+    if category:
+        q["category_id"] = {"$in": await subtree_ids(category)}
     if origin.strip():
         q["origin"] = {"$regex": rf"^\s*{re.escape(origin.strip())}\s*$", "$options": "i"}
     items = await db.products.find(q, PRIVATE).to_list(1000)
@@ -448,14 +464,14 @@ async def list_products(section: str = "all", origin: str = "", sort: str = "new
 
 @api.get("/origins")
 async def origins():
-    found = await db.products.distinct("origin", {**LIVE, "category": {"$ne": "apparel"}})
+    found = await db.products.distinct("origin", LIVE)
     return sorted({clean_origin(o) for o in found if clean_origin(o)})
 
 
 @api.get("/portal/origins")
 async def portal_origins(_=Depends(staff_only)):
     # Every region in use plus the usual weaving towns, for the product form's region picker
-    found = await db.products.distinct("origin", {"category": {"$ne": "apparel"}})
+    found = await db.products.distinct("origin", {})
     return sorted({clean_origin(o) for o in [*found, *DEFAULT_ORIGINS] if clean_origin(o)})
 
 
@@ -465,13 +481,6 @@ async def get_product(pid: str):
     if not p:
         raise HTTPException(404, "Not found")
     return p
-
-
-@api.get("/categories")
-async def categories():
-    """Categories that have at least one live piece, in the store's own order."""
-    found = set(await db.products.distinct("category", {**LIVE, "category": {"$ne": "apparel"}}))
-    return [c for c in CATEGORIES if c in found]
 
 
 @api.get("/portal/products")
@@ -486,8 +495,8 @@ async def create_product(body: ProductIn, user=Depends(staff_only)):
     if user["role"] != "admin":
         doc["cost_price"] = None
     doc["sku"] = doc["sku"].strip()
-    doc["origin"] = clean_origin(doc["origin"]) if doc["category"] != "apparel" else ""
-    check_saree_origin(doc["category"], doc["origin"])
+    doc["origin"] = clean_origin(doc["origin"])
+    await check_category(doc["category_id"])
     doc.update({
         "id": str(uuid.uuid4()), "created_at": now_iso(), "created_by": user["id"], "created_by_name": user["name"],
         "status": "approved" if user["role"] == "admin" else "pending",
@@ -515,23 +524,114 @@ async def update_product(pid: str, body: ProductPatch, user=Depends(staff_only))
         data["sale_price"] = None
     if data.pop("clear_cost", None):
         data["cost_price"] = None
+    if data.pop("clear_category", None):
+        data["category_id"] = None
     if data.get("cost_price") is not None and data["cost_price"] < 0:
         raise HTTPException(400, "Cost can't be negative")
     if "sku" in data:
         data["sku"] = data["sku"].strip()[:40]
-    if "category" in data and data["category"] not in CATEGORIES:
-        raise HTTPException(422, "Unknown category")
+    if data.get("category_id"):
+        await check_category(data["category_id"])
     if "origin" in data:
         data["origin"] = clean_origin(data["origin"])
-    if "origin" in data or "category" in data:
-        category = data.get("category", p.get("category", "saree"))
-        if category == "apparel":
-            data["origin"] = ""
-        else:
-            check_saree_origin(category, data.get("origin", clean_origin(p.get("origin"))))
     if data:
         await db.products.update_one({"id": pid}, {"$set": data})
     return await db.products.find_one({"id": pid}, NO_ID if user["role"] == "admin" else PRIVATE)
+
+
+# ---------- categories ----------
+# An owner-edited tree (Handloom/Textiles > Sarees > Kanjeevaram > Pure Zari ...). Each node keeps
+# its parent and its place among its siblings; a product sits on any node.
+class CategoryIn(BaseModel):
+    name: str = Field(min_length=1, max_length=80)
+    parent_id: Optional[str] = None
+
+
+class CategoryPatch(BaseModel):
+    name: Optional[str] = Field(None, min_length=1, max_length=80)
+    parent_id: Optional[str] = None
+    to_top: Optional[bool] = None
+
+
+class MoveIn(BaseModel):
+    direction: str = Field(pattern="^(up|down)$")
+
+
+@api.get("/categories")
+async def list_categories():
+    """The whole tree, flat and in order, with how many live pieces sit on each node itself."""
+    cats = await db.categories.find({}, NO_ID).sort([("parent_id", 1), ("position", 1)]).to_list(5000)
+    counts = {}
+    async for p in db.products.find({**LIVE, "category_id": {"$ne": None}}, {"_id": 0, "category_id": 1}):
+        counts[p["category_id"]] = counts.get(p["category_id"], 0) + 1
+    return [{**c, "count": counts.get(c["id"], 0)} for c in cats]
+
+
+async def next_position(parent_id):
+    last = await db.categories.find({"parent_id": parent_id}).sort("position", -1).limit(1).to_list(1)
+    return (last[0]["position"] + 1) if last else 0
+
+
+@api.post("/admin/categories")
+async def create_category(body: CategoryIn, _=Depends(admin_only)):
+    name = " ".join(body.name.split())
+    if body.parent_id:
+        await check_category(body.parent_id)
+    if await db.categories.find_one({"parent_id": body.parent_id, "name": {"$regex": f"^{re.escape(name)}$", "$options": "i"}}):
+        raise HTTPException(409, f"{name} is already there")
+    doc = {"id": str(uuid.uuid4()), "name": name, "parent_id": body.parent_id, "position": await next_position(body.parent_id), "created_at": now_iso()}
+    await db.categories.insert_one(doc)
+    doc.pop("_id", None)
+    return doc
+
+
+@api.patch("/admin/categories/{cid}")
+async def update_category(cid: str, body: CategoryPatch, _=Depends(admin_only)):
+    c = await db.categories.find_one({"id": cid}, NO_ID)
+    if not c:
+        raise HTTPException(404, "Category not found")
+    upd = {}
+    if body.name is not None:
+        upd["name"] = " ".join(body.name.split())
+    new_parent = None if body.to_top else body.parent_id
+    if body.to_top or (body.parent_id and body.parent_id != c.get("parent_id")):
+        if new_parent:
+            await check_category(new_parent)
+            if new_parent in await subtree_ids(cid):
+                raise HTTPException(400, "A category can't go inside itself or one of its own subcategories")
+        upd["parent_id"] = new_parent
+        upd["position"] = await next_position(new_parent)
+    if upd:
+        await db.categories.update_one({"id": cid}, {"$set": upd})
+    return await db.categories.find_one({"id": cid}, NO_ID)
+
+
+@api.post("/admin/categories/{cid}/move")
+async def move_category(cid: str, body: MoveIn, _=Depends(admin_only)):
+    c = await db.categories.find_one({"id": cid}, NO_ID)
+    if not c:
+        raise HTTPException(404, "Category not found")
+    sibs = await db.categories.find({"parent_id": c.get("parent_id")}, NO_ID).sort("position", 1).to_list(5000)
+    i = next(n for n, s in enumerate(sibs) if s["id"] == cid)
+    j = i - 1 if body.direction == "up" else i + 1
+    if 0 <= j < len(sibs):
+        sibs[i], sibs[j] = sibs[j], sibs[i]
+        for n, s in enumerate(sibs):
+            await db.categories.update_one({"id": s["id"]}, {"$set": {"position": n}})
+    return {"ok": True}
+
+
+@api.delete("/admin/categories/{cid}")
+async def delete_category(cid: str, _=Depends(admin_only)):
+    """Removes an empty-of-subcategories node; its pieces move up to its parent so none go missing."""
+    c = await db.categories.find_one({"id": cid}, NO_ID)
+    if not c:
+        raise HTTPException(404, "Category not found")
+    if await db.categories.find_one({"parent_id": cid}):
+        raise HTTPException(409, "Move or delete its subcategories first")
+    moved = await db.products.update_many({"category_id": cid}, {"$set": {"category_id": c.get("parent_id")}})
+    await db.categories.delete_one({"id": cid})
+    return {"moved": moved.modified_count}
 
 
 @api.delete("/portal/products/{pid}")
@@ -611,7 +711,7 @@ def tl(user_role, name, status, note="", confirmed=False):
 
 
 @api.post("/orders")
-async def place_order(body: OrderIn):
+async def place_order(body: OrderIn, user=Depends(optional_user)):
     if not body.items:
         raise HTTPException(400, "Cart is empty")
     items, total = [], 0
@@ -627,6 +727,7 @@ async def place_order(body: OrderIn):
     order = {
         "id": str(uuid.uuid4()), "order_number": f"AO-{random.randint(100000, 999999)}", "created_at": now_iso(),
         "customer": {"name": body.name, "phone": body.phone, "email": body.email, "address": body.address},
+        "user_id": user["id"] if user else None,
         "items": items, "total": total, "status": "Awaiting payment" if online else "Placed",
         "public_status": "Awaiting payment" if online else "Placed",
         "payment_status": "pending" if online else "pay_later",
@@ -782,13 +883,25 @@ async def confirm_update(oid: str, eid: str, user=Depends(admin_only)):
     return await db.orders.find_one({"id": oid}, NO_ID)
 
 
+def public_order(o: dict) -> dict:
+    """What a customer may see of their order: no maker, notes or unpublished updates."""
+    steps = [{"status": e["status"], "at": e["at"]} for e in o["timeline"] if e["confirmed"] and e["status"] not in ("Declined", "Assigned", "Unassigned")]
+    return {"order_number": o["order_number"], "public_status": o["public_status"], "payment_status": o.get("payment_status"), "total": o["total"],
+            "items": o["items"], "created_at": o["created_at"], "steps": steps}
+
+
+@api.get("/my/orders")
+async def my_orders(user=Depends(current_user)):
+    orders = await db.orders.find({"user_id": user["id"]}, NO_ID).sort("created_at", -1).to_list(200)
+    return [public_order(o) for o in orders]
+
+
 @api.get("/track/{order_number}")
 async def track(order_number: str):
     o = await db.orders.find_one({"order_number": order_number.upper()}, NO_ID)
     if not o:
         raise HTTPException(404, "Order not found")
-    steps = [{"status": e["status"], "at": e["at"]} for e in o["timeline"] if e["confirmed"] and e["status"] not in ("Declined", "Assigned", "Unassigned")]
-    return {"order_number": o["order_number"], "public_status": o["public_status"], "payment_status": o.get("payment_status"), "total": o["total"], "items": o["items"], "created_at": o["created_at"], "steps": steps}
+    return public_order(o)
 
 
 @api.get("/admin/stats")
@@ -807,25 +920,25 @@ async def stats(_=Depends(admin_only)):
 # demo: True so the owner can clear them in one go from the admin portal (Inventory).
 DEMO_MARK = "demo_2026_12_21"
 DEMO = [
-    ("AO-1001", "Banarasi Silk Saree", "saree", "Banaras", 6950, 4170, "banarasi-silk-saree", "Crimson katan silk with gold zari peacocks along the pallu and a dense buti field. Six metres, with an unstitched blouse piece."),
-    ("AO-1002", "Gulab Jhumkas", "jewellery", "Jaipur", 1250, 750, "gulab-jhumkas", "Oxidised silver jhumkas with a rose-cut stud, a dome of birds and a fringe of tiny bells."),
-    ("AO-1003", "Neel Floral Vase", "pottery", "Jaipur", 1850, 1110, "neel-floral-vase", "Cobalt petals and curling leaves follow the curve of this ivory vase. The narrow neck holds a few dried stems upright."),
-    ("AO-1004", "Mayur Brass Diya", "decor", "Moradabad", 1490, 894, "mayur-brass-diya", "A hand-cast brass peacock fans its tail behind a single oil lamp. Lovely lit at dusk."),
-    ("AO-1005", "Block Print Razai", "textiles", "Jaipur", 3200, 1920, "block-print-razai", "A hand-quilted cotton razai, block printed in madder red, indigo and teal, with tasselled corners."),
-    ("AO-1006", "Floral Saddle Bag", "leather", "Jodhpur", 2750, 1650, "floral-saddle-bag", "Vegetable-tanned leather, hand-tooled with a vine of flowers. Brass buckle and an adjustable strap."),
-    ("AO-1007", "Jamdani Cotton Saree", "saree", "Bishnupur", 3950, 2370, "jamdani-cotton-saree", "Teal muslin with ivory jamdani motifs woven in on the loom, finished with a hand-knotted tassel border."),
-    ("AO-1008", "Peacock Cuff", "jewellery", "Jaipur", 1590, 954, "peacock-cuff", "A wide sterling cuff chased with two peacocks facing a lotus. Opens slightly to fit most wrists."),
-    ("AO-1009", "Neel Mug Set", "pottery", "Jaipur", 990, 590, "neel-mug-set", "Two blue pottery mugs, hand-painted in cobalt and turquoise. Glazed inside and out."),
-    ("AO-1010", "Marigold Brass Urli", "decor", "Moradabad", 2290, 1370, "marigold-brass-urli", "An engraved brass urli on three feet, made to float flowers and candles at the doorway."),
-    ("AO-1011", "Madder Cushion Cover", "textiles", "Jaipur", 790, 470, "madder-cushion-cover", "Hand block-printed cotton in madder red and ivory. 16 by 16 inches, with a hidden zip."),
-    ("AO-1012", "Embossed Journal", "leather", "Jodhpur", 1150, 690, "embossed-journal", "A tooled leather journal with a wrap tie and 200 pages of handmade cotton paper."),
+    ("AO-1001", "Banarasi Silk Saree", "Handloom/Textiles > Sarees > Banaras > Banaras silk", "Banaras", 6950, 4170, "banarasi-silk-saree", "Crimson katan silk with gold zari peacocks along the pallu and a dense buti field. Six metres, with an unstitched blouse piece."),
+    ("AO-1002", "Gulab Jhumkas", "Jewellery > Earrings", "Jaipur", 1250, 750, "gulab-jhumkas", "Oxidised silver jhumkas with a rose-cut stud, a dome of birds and a fringe of tiny bells."),
+    ("AO-1003", "Neel Floral Vase", "Blue Art Pottery", "Jaipur", 1850, 1110, "neel-floral-vase", "Cobalt petals and curling leaves follow the curve of this ivory vase. The narrow neck holds a few dried stems upright."),
+    ("AO-1004", "Mayur Brass Diya", "Metalcrafts", "Moradabad", 1490, 894, "mayur-brass-diya", "A hand-cast brass peacock fans its tail behind a single oil lamp. Lovely lit at dusk."),
+    ("AO-1005", "Block Print Razai", "Home Décor/Linen > Jaipuri Razai", "Jaipur", 3200, 1920, "block-print-razai", "A hand-quilted cotton razai, block printed in madder red, indigo and teal, with tasselled corners."),
+    ("AO-1006", "Floral Saddle Bag", "Leather Works > Bags & Purses", "Jodhpur", 2750, 1650, "floral-saddle-bag", "Vegetable-tanned leather, hand-tooled with a vine of flowers. Brass buckle and an adjustable strap."),
+    ("AO-1007", "Jamdani Cotton Saree", "Handloom/Textiles > Sarees > Jamdani", "Bishnupur", 3950, 2370, "jamdani-cotton-saree", "Teal muslin with ivory jamdani motifs woven in on the loom, finished with a hand-knotted tassel border."),
+    ("AO-1008", "Peacock Cuff", "Jewellery > Bracelets", "Jaipur", 1590, 954, "peacock-cuff", "A wide sterling cuff chased with two peacocks facing a lotus. Opens slightly to fit most wrists."),
+    ("AO-1009", "Neel Mug Set", "Blue Art Pottery", "Jaipur", 990, 590, "neel-mug-set", "Two blue pottery mugs, hand-painted in cobalt and turquoise. Glazed inside and out."),
+    ("AO-1010", "Marigold Brass Urli", "Metalcrafts", "Moradabad", 2290, 1370, "marigold-brass-urli", "An engraved brass urli on three feet, made to float flowers and candles at the doorway."),
+    ("AO-1011", "Madder Cushion Cover", "Home Décor/Linen", "Jaipur", 790, 470, "madder-cushion-cover", "Hand block-printed cotton in madder red and ivory. 16 by 16 inches, with a hidden zip."),
+    ("AO-1012", "Embossed Journal", "Leather Works", "Jodhpur", 1150, 690, "embossed-journal", "A tooled leather journal with a wrap tie and 200 pages of handmade cotton paper."),
 ]
 
 
-def demo_doc(row, i):
-    sku, name, category, origin, price, cost, img_name, desc = row
+def demo_doc(row, i, ids):
+    sku, name, path, origin, price, cost, img_name, desc = row
     return {
-        "id": str(uuid.uuid4()), "sku": sku, "name": name, "category": category, "origin": origin,
+        "id": str(uuid.uuid4()), "sku": sku, "name": name, "category_id": ids.get(path), "origin": origin,
         "price": price, "sale_price": None, "cost_price": cost, "description": desc,
         "image_url": f"/demo/{img_name}.jpg", "is_new": i < 4, "in_stock": True, "status": "approved",
         # Staggered so "newest first" keeps the mockup's order
@@ -835,8 +948,9 @@ def demo_doc(row, i):
 
 
 async def add_demo_items() -> int:
+    ids = await category_paths()
     have = set(await db.products.distinct("sku", {"demo": True}))
-    docs = [demo_doc(r, i) for i, r in enumerate(DEMO) if r[0] not in have]
+    docs = [demo_doc(r, i, ids) for i, r in enumerate(DEMO) if r[0] not in have]
     if docs:
         await db.products.insert_many(docs)
     return len(docs)
@@ -903,6 +1017,95 @@ async def reports(start: str = "", end: str = "", _=Depends(admin_only)):
     return {"total": total, "by_manufacturer": rank(by_mfr), "by_customer": rank(by_cust)}
 
 
+# ---------- starting category tree ----------
+# The owner's list, seeded once (flagged in db.meta) and edited from the admin portal after that.
+# Each entry is a name, or (name, [children]).
+SAREE_TYPES = [
+    "Timeless crafts", "Shaped by time",
+    ("Kanjeevaram", ["All Kanjeevaram", "Pure Zari", "Printed Kanjeevaram", "Blockprint Kanjeevaram", "Kanjeevaram Ikat", "Kanjeevaram Organza",
+                     "Kanjeevaram Shibori", "Kanjeevaram Twil", "Embroided Kanjeevaram", "Kanjeevaram pattu pettu (no zari)", "Khadi Kanjeevaram"]),
+    ("Banaras", ["Banaras silk", "Printed Banaras Silk", "Crèpe Banaras", "Banaras Tussar", "Banaras Georgètte", "Banaras Tussar Georgètte"]),
+    ("Tussar", ["Tussar Embroidery", "Printed Tussar", "Semi Tussar", "Shibori Tussar"]),
+    ("Organza", ["Organza Silk", "Organza Embroidery"]),
+    "Ikat - ikat silk", "Gadwal", "Eco-print", "Jamdani", "Mashru",
+    ("Mysore Silk", ["KSIC Mysore Silk", "Mysore Silk", "Printed Mysore Silk"]),
+    "Patola Silk", "Patan Patola", "Chanderi Silk", "Chaniya Silk", "Printed Chiffon",
+    ("Cotton", ["Silk Cotton"]),
+    "Bandhini", "Kota Silk", "Kalamkari Silk", "Kora", "Linen", "Munga Silk", "Paithani",
+    ("Crèpe", ["Printed Crèpe", "Crèpe embroidery"]),
+    ("Georgètte", ["Georgètte embroidery", "Printed Georgètte"]),
+    "Printed Silk", "Raw Silk", "Satin Silk", "Semi Kota", "Soft Silk",
+    ("Rajasthani", ["Bagru", "Dhabu", "Modal", "Maheshwari", "Bandhini Gottapatti Border", "Kota Duriya"]),
+]
+CATEGORY_TREE = [
+    "Wooden handicrafts",
+    "Perfumery and Agarbathi",
+    "Bidriware",
+    ("Handloom/Textiles", [
+        ("Sarees", SAREE_TYPES),
+        ("Pavadai", ["Adult Pavadai", "Kids Pavadai"]),
+        ("Dhoti", ["Silk Dhoti", "Silk Dhoti & Vastram", "Silk shirt material"]),
+        ("Dupatta", ["Bandhini Dupatta", "Kanjeevaram Dupatta"]),
+        ("Salwar Material", ["All Salwar material", "Banaras Silk Salwar Material", "Bandhini Salwar Material", "Chanderi Salwar Material",
+                             "Cotton Salwar Material", "Kota Salwar Material", "Linen Salwar Material"]),
+        ("Blouse Material", ["Kanjeevaram Silk", "Banaras Silk", "Bandhini", "Chanderi Silk", "Ikat Silk", "Mashru Silk", "Raw Silk", "Tussar Silk"]),
+    ]),
+    "Metalcrafts",
+    ("Handcrafted Jackets", ["Afreen", "Sujani", "Patchwork"]),
+    ("Lehengas", ["Rajasthani Lehengas"]),
+    "Other Wood handicrafts",
+    ("Handicraft Toys", ["Kinhal Toys", "Board Games"]),
+    "Channapatna Lacquerware",
+    "Blue Art Pottery",
+    ("Home Décor/Linen", ["Bathroom", "Beddings", "Floor & rugs", "Food & drink", "Coffee & tea makers", "Kitchenware", "Key holders and Wall Hangings",
+                          "Flower vases", "Patchwork Table runners", "Glasswork table runners", "Patchwork wall hangings", "Jaipuri Razai"]),
+    "Stone and Marble",
+    ("Jewellery", ["Body Jewellery", "Bracelets", "Brooches", "Pins & clips", "Earrings", "Cuff links & tie clips", "Necklaces", "Bangles"]),
+    ("Leather Works", ["Bags & Purses", "Banjara bags", "Boho bags", "Wallets", "Travel", "Passport", "Potli bags", "Belts", "Waist Pouches"]),
+    "Meenakari Arts & Crafts",
+]
+CATEGORY_MARK = "categories_2026_12_21"
+# Where products filed under the old fixed list go
+LEGACY_CATEGORY = {"saree": "Handloom/Textiles > Sarees", "jewellery": "Jewellery", "pottery": "Blue Art Pottery",
+                   "decor": "Home Décor/Linen", "textiles": "Handloom/Textiles", "leather": "Leather Works"}
+
+
+async def category_paths() -> dict:
+    """Every node by its full path, e.g. "Handloom/Textiles > Sarees" -> id."""
+    cats = {c["id"]: c for c in await db.categories.find({}, NO_ID).to_list(5000)}
+
+    def path(c):
+        parts = []
+        while c:
+            parts.append(c["name"])
+            c = cats.get(c.get("parent_id"))
+        return " > ".join(reversed(parts))
+    return {path(c): c["id"] for c in cats.values()}
+
+
+async def seed_categories_once():
+    res = await db.meta.update_one({"_id": CATEGORY_MARK}, {"$setOnInsert": {"at": now_iso()}}, upsert=True)
+    if res.upserted_id is None:
+        return
+    docs = []
+
+    def walk(nodes, parent):
+        for i, n in enumerate(nodes):
+            name, kids = (n, []) if isinstance(n, str) else n
+            cid = str(uuid.uuid4())
+            docs.append({"id": cid, "name": name, "parent_id": parent, "position": i, "created_at": now_iso()})
+            walk(kids, cid)
+    walk(CATEGORY_TREE, None)
+    await db.categories.insert_many(docs)
+    # File what's already in the store: demo pieces by their place in the mockups, the rest by their old category
+    ids = await category_paths()
+    demo = {r[0]: r[2] for r in DEMO}
+    async for p in db.products.find({"category_id": {"$exists": False}}, {"_id": 0, "id": 1, "sku": 1, "demo": 1, "category": 1}):
+        path = demo.get(p.get("sku")) if p.get("demo") else LEGACY_CATEGORY.get(p.get("category"))
+        await db.products.update_one({"id": p["id"]}, {"$set": {"category_id": ids.get(path)}, "$unset": {"category": ""}})
+    logger.info("category tree: seeded %d categories", len(docs))
+
+
 # ---------- first run ----------
 # The demo catalogue and the env-seeded accounts are gone. This runs once, flagged in db.meta,
 # so the store empties itself on the next restart and never refills behind the owner's back.
@@ -926,14 +1129,13 @@ async def seed():
     await db.password_resets.create_index("token_hash")
     await db.uploads.create_index("name", unique=True)
     await one_time_reset()
+    await seed_categories_once()
     await seed_demo_once()
-    # Older items may predate the status/category fields; without them they'd never reach the store
-    async for p in db.products.find({}, {"_id": 0, "id": 1, "status": 1, "category": 1, "origin": 1, "created_at": 1}):
+    # Older items may predate the status field; without it they'd never reach the store
+    async for p in db.products.find({}, {"_id": 0, "id": 1, "status": 1, "origin": 1, "created_at": 1}):
         fix = {}
         if p.get("status") not in ("approved", "pending", "rejected"):
             fix["status"] = "approved"
-        if p.get("category") not in CATEGORIES:
-            fix["category"] = "saree"
         if clean_origin(p.get("origin")) != (p.get("origin") or ""):
             fix["origin"] = clean_origin(p.get("origin"))
         if not p.get("created_at"):

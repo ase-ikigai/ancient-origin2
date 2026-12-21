@@ -1,9 +1,9 @@
 import { act, render, renderHook, screen, waitFor } from "@testing-library/react";
 import { errMsg, fmtDate, getToken, img, inr, setToken } from "@/lib/api";
-import { AuthProvider, isReturning, markStorySeen, storySeen, useAuth } from "@/context/AuthContext";
+import { AuthProvider, markStorySeen, storySeen, useAuth } from "@/context/AuthContext";
 import { CartProvider, useCart } from "@/context/CartContext";
 import { WishlistProvider, useWishlist } from "@/context/WishlistContext";
-import { categoryLabel, originImage } from "@/constants/origins";
+import { buildTree, CategoriesProvider, useCategories } from "@/context/CategoriesContext";
 
 describe("lib/api", () => {
   test("formats money, dates and image addresses", () => {
@@ -93,11 +93,7 @@ describe("AuthContext", () => {
     expect(localStorage.getItem("ao_act_as")).toBeNull();
   });
 
-  test("returning visitors and the story flag", () => {
-    expect(isReturning(false)).toBe(false);
-    localStorage.setItem("ao_guest", "1");
-    expect(isReturning(false)).toBe(true);
-    expect(isReturning({ id: 1 })).toBe(true);
+  test("the story flag", () => {
     expect(storySeen()).toBe(false);
     markStorySeen();
     expect(storySeen()).toBe(true);
@@ -150,13 +146,44 @@ describe("WishlistContext", () => {
   });
 });
 
-test("constants describe categories and regions", () => {
-  expect(categoryLabel("apparel")).toBe("Heritage apparel");
-  expect(categoryLabel("pottery")).toBe("Blue pottery");
-  expect(categoryLabel(undefined)).toBe("Sarees");
-  expect(originImage(" mysore ")).toMatch(/jpeg$/);
-  expect(originImage("Atlantis")).toBeNull();
-  expect(originImage(undefined)).toBeNull();
-  render(<span>ok</span>);
-  expect(screen.getByText("ok")).toBeInTheDocument();
+describe("category tree", () => {
+  const list = [
+    { id: "b", name: "Sarees", parent_id: "a", position: 0, count: 2 },
+    { id: "a", name: "Handloom/Textiles", parent_id: null, position: 1, count: 1 },
+    { id: "z", name: "Bidriware", parent_id: null, position: 0, count: 0 },
+    { id: "c", name: "Pure Zari", parent_id: "b", position: 0, count: 3 },
+    { id: "lost", name: "Orphan", parent_id: "gone", position: 2, count: 0 },
+  ];
+
+  test("orders siblings, totals branches and gives paths", () => {
+    const t = buildTree(list);
+    expect(t.roots.map((n) => n.name)).toEqual(["Bidriware", "Handloom/Textiles", "Orphan"]);
+    expect(t.byId.a.total).toBe(6);
+    expect(t.label("c")).toBe("Handloom/Textiles › Sarees › Pure Zari");
+    expect(t.path("nope")).toEqual([]);
+    expect(t.subtree("a")).toEqual(["a", "b", "c"]);
+    expect(t.subtree("nope")).toEqual([]);
+    expect(t.flat.map((n) => `${n.depth}:${n.name}`)).toEqual(["0:Bidriware", "0:Handloom/Textiles", "1:Sarees", "2:Pure Zari", "0:Orphan"]);
+  });
+
+  test("the provider loads once and survives a failed load", async () => {
+    server.routes["GET /categories"] = list;
+    const wrapper = ({ children }) => <CategoriesProvider>{children}</CategoriesProvider>;
+    const { result } = renderHook(() => useCategories(), { wrapper });
+    expect(result.current.loaded).toBe(false);
+    await waitFor(() => expect(result.current.loaded).toBe(true));
+    expect(result.current.roots).toHaveLength(3);
+    server.routes["GET /categories"] = () => Promise.reject(new Error("down"));
+    await act(async () => { await result.current.reload(); });
+    expect(result.current.roots).toHaveLength(3);
+  });
+
+  test("a failed first load leaves an empty tree", async () => {
+    const wrapper = ({ children }) => <CategoriesProvider>{children}</CategoriesProvider>;
+    const { result } = renderHook(() => useCategories(), { wrapper });
+    await waitFor(() => expect(result.current.loaded).toBe(true));
+    expect(result.current.roots).toEqual([]);
+    render(<span>ok</span>);
+    expect(screen.getByText("ok")).toBeInTheDocument();
+  });
 });

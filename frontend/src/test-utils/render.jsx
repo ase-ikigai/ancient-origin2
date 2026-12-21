@@ -3,6 +3,7 @@ import { MemoryRouter, Route, Routes, useLocation } from "react-router-dom";
 import { AuthProvider, useAuth } from "@/context/AuthContext";
 import { CartProvider } from "@/context/CartContext";
 import { WishlistProvider } from "@/context/WishlistContext";
+import { CategoriesProvider } from "@/context/CategoriesContext";
 import { CartDrawer } from "@/components/site/CartDrawer";
 import { server } from "@/test-utils/mockApi";
 
@@ -30,19 +31,33 @@ export function renderAt(ui, { route = "/", path } = {}) {
     <AuthProvider>
       <CartProvider>
         <WishlistProvider>
-          <MemoryRouter initialEntries={[route]}>
-            {path ? <Routes><Route path={path} element={ui} /><Route path="*" element={null} /></Routes> : ui}
-            <CartDrawer />
-            <Where />
-          </MemoryRouter>
+          <CategoriesProvider>
+            <MemoryRouter initialEntries={[route]}>
+              {path ? <Routes><Route path={path} element={ui} /><Route path="*" element={null} /></Routes> : ui}
+              <CartDrawer />
+              <Where />
+            </MemoryRouter>
+          </CategoriesProvider>
         </WishlistProvider>
       </CartProvider>
     </AuthProvider>,
   );
 }
 
+// A small tree like the real one: Handloom/Textiles > Sarees > Banaras, Jewellery > Earrings, Blue Art Pottery
+export const CATS = [
+  { id: "tex", name: "Handloom/Textiles", parent_id: null, position: 0, count: 0 },
+  { id: "sarees", name: "Sarees", parent_id: "tex", position: 0, count: 0 },
+  { id: "banaras", name: "Banaras", parent_id: "sarees", position: 0, count: 1 },
+  { id: "jamdani", name: "Jamdani", parent_id: "sarees", position: 1, count: 0 },
+  { id: "jewel", name: "Jewellery", parent_id: null, position: 1, count: 0 },
+  { id: "earrings", name: "Earrings", parent_id: "jewel", position: 0, count: 1 },
+  { id: "pottery", name: "Blue Art Pottery", parent_id: null, position: 2, count: 1 },
+  { id: "wood", name: "Wooden handicrafts", parent_id: null, position: 3, count: 0 },
+];
+
 export const product = (over = {}) => ({
-  id: "p1", name: "Neel Floral Vase", category: "pottery", origin: "Jaipur", price: 1850, sale_price: null,
+  id: "p1", name: "Neel Floral Vase", category_id: "pottery", origin: "Jaipur", price: 1850, sale_price: null,
   description: "Cobalt petals.", image_url: "/demo/neel-floral-vase.jpg", in_stock: true, is_new: false, status: "approved", ...over,
 });
 

@@ -4,11 +4,13 @@ import { X } from "lucide-react";
 import { Sheet, SheetContent, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import { QtyStepper } from "@/components/site/QtyStepper";
 import { useCart } from "@/context/CartContext";
+import { useAuth } from "@/context/AuthContext";
 import { img, inr } from "@/lib/api";
 
 export function CartDrawer() {
   const { items, setQty, total, open, setOpen } = useCart();
   const nav = useNavigate();
+  const { user } = useAuth();
   const go = (to) => {
     setOpen(false);
     nav(to);
@@ -53,6 +55,7 @@ export function CartDrawer() {
               <span className="text-[20px] font-semibold text-[#E9C48C] tabular-nums" data-testid="cart-subtotal">{inr(total)}</span>
             </div>
             <button onClick={() => go("/checkout")} className="bq-btn w-full" data-testid="cart-checkout-button">Continue to delivery</button>
+              {!user && <p className="text-[12px] text-[#BFA58A] text-center" data-testid="checkout-login-note">You'll log in or create an account next. Your bag is kept.</p>}
             <button onClick={() => go("/bag")} className="bq-ghost w-full" data-testid="cart-view-bag">Review your bag</button>
           </div>
         )}

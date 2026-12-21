@@ -1,0 +1,40 @@
+import { createContext, useCallback, useContext, useEffect, useMemo, useState } from "react";
+import { api } from "@/lib/api";
+
+const Ctx = createContext(null);
+
+// The owner's category tree (Handloom/Textiles > Sarees > Kanjeevaram > …), loaded once and shared.
+// `count` from the server is pieces on that node alone; `total` adds everything beneath it.
+export function buildTree(list) {
+  const byId = Object.fromEntries(list.map((c) => [c.id, { ...c, children: [] }]));
+  const roots = [];
+  list.forEach((c) => (byId[c.id].parent_id && byId[byId[c.id].parent_id] ? byId[byId[c.id].parent_id].children : roots).push(byId[c.id]));
+  const order = (nodes) => nodes.sort((a, b) => a.position - b.position).forEach((n) => order(n.children));
+  order(roots);
+  const sum = (n) => (n.total = n.count + n.children.reduce((s, k) => s + sum(k), 0));
+  roots.forEach(sum);
+  const path = (id) => {
+    const out = [];
+    for (let n = byId[id]; n; n = byId[n.parent_id]) out.unshift(n);
+    return out;
+  };
+  // Every node in reading order with its depth, for indented pickers
+  const flat = [];
+  const walk = (nodes, depth) => nodes.forEach((n) => { flat.push({ ...n, depth }); walk(n.children, depth + 1); });
+  walk(roots, 0);
+  const label = (id) => path(id).map((n) => n.name).join(" › ");
+  const subtree = (id) => (byId[id] ? [id, ...byId[id].children.flatMap((k) => subtree(k.id))] : []);
+  return { roots, byId, path, flat, label, subtree };
+}
+
+export function CategoriesProvider({ children }) {
+  const [list, setList] = useState(null);
+  const reload = useCallback(() => api.get("/categories").then((r) => setList(r.data)).catch(() => setList((l) => l || [])), []);
+  useEffect(() => {
+    reload();
+  }, [reload]);
+  const tree = useMemo(() => buildTree(list || []), [list]);
+  return <Ctx.Provider value={{ ...tree, loaded: list !== null, reload }}>{children}</Ctx.Provider>;
+}
+
+export const useCategories = () => useContext(Ctx);

@@ -2,7 +2,7 @@
 import pytest
 
 import server
-from conftest import make_product, run
+from conftest import make_category, make_product, run
 
 
 def names(r):
@@ -17,31 +17,33 @@ def test_public_listing_hides_owner_only_fields(client, db):
 
 
 def test_sections_filters_and_sorting(client, db):
-    make_product(db, id="a", name="Old silk", category="saree", origin="Mysore", price=5000, created_at="2020-01-01T00:00:00+00:00")
+    make_category(db, "textiles")
+    make_category(db, "saree", parent="textiles")
+    make_category(db, "jewellery")
+    make_product(db, id="a", name="Old silk", category_id="saree", origin="Mysore", price=5000, created_at="2020-01-01T00:00:00+00:00")
     make_product(db, id="b", name="New vase", is_new=True, price=900)
-    make_product(db, id="c", name="Sale cuff", category="jewellery", price=2000, sale_price=1500)
-    make_product(db, id="d", name="Gone bag", category="leather", origin="Jodhpur", in_stock=False)
-    make_product(db, id="e", name="Tee", category="apparel", origin="")
+    make_product(db, id="c", name="Sale cuff", category_id="jewellery", price=2000, sale_price=1500)
+    make_product(db, id="d", name="Gone bag", category_id=None, origin="Jodhpur", in_stock=False)
     make_product(db, id="f", name="Hidden", status="pending")
     assert set(names(client.get("/api/products"))) == {"Old silk", "New vase", "Sale cuff", "Gone bag"}
     assert "Old silk" not in names(client.get("/api/products", params={"section": "fresh"}))
     assert names(client.get("/api/products", params={"section": "clearance"})) == ["Sale cuff"]
     assert names(client.get("/api/products", params={"section": "out"})) == ["Gone bag"]
-    assert names(client.get("/api/products", params={"section": "other"})) == ["Tee"]
     assert names(client.get("/api/products", params={"origin": " mysore "})) == ["Old silk"]
+    # A shelf includes everything filed in its subcategories
+    assert names(client.get("/api/products", params={"category": "textiles"})) == ["Old silk"]
     assert names(client.get("/api/products", params={"category": "jewellery"})) == ["Sale cuff"]
-    assert len(names(client.get("/api/products", params={"category": "shoes"}))) == 4  # unknown category is ignored
+    assert names(client.get("/api/products", params={"category": "nothing"})) == []
     assert names(client.get("/api/products", params={"sort": "price_asc"}))[0] == "New vase"
     assert names(client.get("/api/products", params={"sort": "price_desc"}))[0] == "Old silk"
     assert names(client.get("/api/products", params={"sort": "newest"}))[-1] == "Old silk"
 
 
-def test_origins_and_categories_list_only_live_items(client, db):
-    make_product(db, id="a", origin="Jaipur", category="pottery")
-    make_product(db, id="b", origin="Mysore", category="saree", status="pending")
-    make_product(db, id="c", origin="", category="apparel")
+def test_origins_list_only_live_items(client, db):
+    make_product(db, id="a", origin="Jaipur")
+    make_product(db, id="b", origin="Mysore", status="pending")
+    make_product(db, id="c", origin="")
     assert client.get("/api/origins").json() == ["Jaipur"]
-    assert client.get("/api/categories").json() == ["pottery"]
 
 
 def test_unknown_or_pending_product_is_404(client, db):
@@ -72,26 +74,25 @@ def test_maker_items_wait_for_approval_and_never_carry_cost(client, db, maker):
     assert all("cost_price" not in p for p in client.get("/api/portal/products", headers=maker).json())
 
 
-def test_create_validates_region_and_category(client, admin):
-    assert client.post("/api/portal/products", headers=admin, json={"name": "Silk", "category": "saree", "origin": "", "price": 10}).status_code == 422
-    assert client.post("/api/portal/products", headers=admin, json={"name": "Silk", "category": "shoes", "origin": "A", "price": 10}).status_code == 422
-    r = client.post("/api/portal/products", headers=admin, json={"name": "Tee", "category": "apparel", "origin": "Jaipur", "price": 10})
-    assert r.json()["origin"] == ""
+def test_create_checks_the_category_and_allows_no_region(client, db, admin):
+    make_category(db, "saree")
+    assert client.post("/api/portal/products", headers=admin, json={"name": "Silk", "category_id": "gone", "price": 10}).status_code == 422
+    r = client.post("/api/portal/products", headers=admin, json={"name": "Silk", "category_id": "saree", "origin": "", "price": 10})
+    assert r.status_code == 200 and r.json()["category_id"] == "saree" and r.json()["origin"] == ""
+    assert client.post("/api/portal/products", headers=admin, json={"name": "Loose", "price": 10}).json()["category_id"] is None
 
 
 def test_admin_patch_covers_every_field_rule(client, db, admin):
+    make_category(db, "jewellery")
     make_product(db)
     url = "/api/portal/products/p1"
     assert client.patch(url, headers=admin, json={"price": 0}).status_code == 400
     assert client.patch(url, headers=admin, json={"cost_price": -1}).status_code == 400
-    assert client.patch(url, headers=admin, json={"category": "shoes"}).status_code == 422
-    assert client.patch(url, headers=admin, json={"origin": ""}).status_code == 422
-    p = client.patch(url, headers=admin, json={"sale_price": 800, "cost_price": 500, "sku": "  AO-9  ", "origin": " jaipur "}).json()
-    assert (p["sale_price"], p["cost_price"], p["sku"], p["origin"]) == (800, 500, "AO-9", "Jaipur")
-    p = client.patch(url, headers=admin, json={"clear_sale": True, "clear_cost": True}).json()
-    assert p["sale_price"] is None and p["cost_price"] is None
-    p = client.patch(url, headers=admin, json={"category": "apparel"}).json()
-    assert p["origin"] == ""
+    assert client.patch(url, headers=admin, json={"category_id": "gone"}).status_code == 422
+    p = client.patch(url, headers=admin, json={"sale_price": 800, "cost_price": 500, "sku": "  AO-9  ", "origin": " jaipur ", "category_id": "jewellery"}).json()
+    assert (p["sale_price"], p["cost_price"], p["sku"], p["origin"], p["category_id"]) == (800, 500, "AO-9", "Jaipur", "jewellery")
+    p = client.patch(url, headers=admin, json={"clear_sale": True, "clear_cost": True, "clear_category": True}).json()
+    assert p["sale_price"] is None and p["cost_price"] is None and p["category_id"] is None
     assert client.patch(url, headers=admin, json={}).status_code == 200
     assert client.patch("/api/portal/products/nope", headers=admin, json={}).status_code == 404
 
@@ -144,10 +145,15 @@ def test_old_uploads_on_disk_are_still_served(client, tmp_path):
 
 # ---------- demo catalogue ----------
 def test_demo_seeds_once_and_can_be_cleared_and_restored(client, db, admin):
+    run(server.seed_categories_once())
     run(server.seed_demo_once())
     run(server.seed_demo_once())
     assert run(db.products.count_documents({"demo": True})) == len(server.DEMO)
-    assert client.get("/api/products").json()[0]["name"] == "Banarasi Silk Saree"
+    first = client.get("/api/products").json()[0]
+    assert first["name"] == "Banarasi Silk Saree"
+    paths = {v: k for k, v in run(server.category_paths()).items()}
+    assert paths[first["category_id"]] == "Handloom/Textiles > Sarees > Banaras > Banaras silk"
+    assert all(p["category_id"] for p in client.get("/api/products").json())
     assert client.delete("/api/admin/demo", headers=admin).json() == {"removed": len(server.DEMO)}
     assert client.post("/api/admin/demo", headers=admin).json() == {"added": len(server.DEMO)}
     assert client.post("/api/admin/demo", headers=admin).json() == {"added": 0}
@@ -156,3 +162,84 @@ def test_demo_seeds_once_and_can_be_cleared_and_restored(client, db, admin):
 def test_helpers():
     assert server.clean_origin("  kanchi   puram ") == "Kanchi Puram"
     assert server.clean_origin(None) == ""
+
+
+# ---------- the category tree ----------
+def tree(client):
+    return {c["name"]: c for c in client.get("/api/categories").json()}
+
+
+def test_seeded_tree_follows_the_owners_list(client, db):
+    run(server.seed_categories_once())
+    run(server.seed_categories_once())
+    t = tree(client)
+    paths = run(server.category_paths())
+    for p in ["Wooden handicrafts", "Handloom/Textiles > Sarees > Kanjeevaram > Pure Zari", "Handloom/Textiles > Blouse Material > Tussar Silk",
+              "Jewellery > Bangles", "Leather Works > Potli bags", "Home Décor/Linen > Jaipuri Razai", "Meenakari Arts & Crafts"]:
+        assert p in paths
+    tops = [c["name"] for c in client.get("/api/categories").json() if c["parent_id"] is None]
+    assert tops[:4] == ["Wooden handicrafts", "Perfumery and Agarbathi", "Bidriware", "Handloom/Textiles"]
+
+
+def test_seeding_files_existing_products(client, db):
+    make_product(db, id="old", category="saree")
+    run(db.products.update_one({"id": "old"}, {"$unset": {"category_id": ""}}))
+    make_product(db, id="tee", category="apparel")
+    run(db.products.update_one({"id": "tee"}, {"$unset": {"category_id": ""}}))
+    run(server.seed_categories_once())
+    paths = {v: k for k, v in run(server.category_paths()).items()}
+    old = run(db.products.find_one({"id": "old"}))
+    assert paths[old["category_id"]] == "Handloom/Textiles > Sarees" and "category" not in old
+    assert run(db.products.find_one({"id": "tee"}))["category_id"] is None
+
+
+def test_counts_cover_live_pieces_only(client, db):
+    make_category(db, "jewellery")
+    make_product(db, id="a", category_id="jewellery")
+    make_product(db, id="b", category_id="jewellery", status="pending")
+    make_product(db, id="c", category_id=None)
+    assert tree(client)["Jewellery"]["count"] == 1
+
+
+def test_owner_builds_renames_moves_and_reorders(client, db, admin):
+    r = client.post("/api/admin/categories", headers=admin, json={"name": "  Wooden   handicrafts "})
+    wood = r.json()
+    assert wood["name"] == "Wooden handicrafts" and wood["position"] == 0
+    assert client.post("/api/admin/categories", headers=admin, json={"name": "wooden HANDICRAFTS"}).status_code == 409
+    toys = client.post("/api/admin/categories", headers=admin, json={"name": "Toys"}).json()
+    assert toys["position"] == 1
+    board = client.post("/api/admin/categories", headers=admin, json={"name": "Board games", "parent_id": toys["id"]}).json()
+    assert board["parent_id"] == toys["id"]
+    assert client.post("/api/admin/categories", headers=admin, json={"name": "X", "parent_id": "gone"}).status_code == 422
+
+    assert client.patch(f"/api/admin/categories/{board['id']}", headers=admin, json={"name": "Board Games"}).json()["name"] == "Board Games"
+    moved = client.patch(f"/api/admin/categories/{board['id']}", headers=admin, json={"parent_id": wood["id"]}).json()
+    assert moved["parent_id"] == wood["id"]
+    assert client.patch(f"/api/admin/categories/{wood['id']}", headers=admin, json={"parent_id": board["id"]}).status_code == 400
+    assert client.patch(f"/api/admin/categories/{wood['id']}", headers=admin, json={"parent_id": "gone"}).status_code == 422
+    top = client.patch(f"/api/admin/categories/{board['id']}", headers=admin, json={"to_top": True}).json()
+    assert top["parent_id"] is None and top["position"] == 2
+    assert client.patch(f"/api/admin/categories/{board['id']}", headers=admin, json={"parent_id": None}).json()["parent_id"] is None
+    assert client.patch("/api/admin/categories/gone", headers=admin, json={"name": "x"}).status_code == 404
+
+    assert client.post(f"/api/admin/categories/{toys['id']}/move", headers=admin, json={"direction": "up"}).json() == {"ok": True}
+    assert [c["name"] for c in client.get("/api/categories").json() if c["parent_id"] is None] == ["Toys", "Wooden handicrafts", "Board Games"]
+    client.post(f"/api/admin/categories/{toys['id']}/move", headers=admin, json={"direction": "up"})  # already first: no change
+    client.post(f"/api/admin/categories/{board['id']}/move", headers=admin, json={"direction": "down"})  # already last
+    assert [c["name"] for c in client.get("/api/categories").json() if c["parent_id"] is None] == ["Toys", "Wooden handicrafts", "Board Games"]
+    assert client.post("/api/admin/categories/gone/move", headers=admin, json={"direction": "up"}).status_code == 404
+    assert client.post(f"/api/admin/categories/{toys['id']}/move", headers=admin, json={"direction": "sideways"}).status_code == 422
+
+
+def test_deleting_moves_pieces_up_and_protects_subcategories(client, db, admin):
+    make_category(db, "home", "Home")
+    make_category(db, "rugs", "Rugs", parent="home")
+    make_product(db, id="r", category_id="rugs")
+    assert client.delete("/api/admin/categories/home", headers=admin).status_code == 409
+    assert client.delete("/api/admin/categories/rugs", headers=admin).json() == {"moved": 1}
+    assert run(db.products.find_one({"id": "r"}))["category_id"] == "home"
+    assert client.delete("/api/admin/categories/rugs", headers=admin).status_code == 404
+
+
+def test_only_the_owner_edits_categories(client, maker):
+    assert client.post("/api/admin/categories", headers=maker, json={"name": "X"}).status_code == 403

@@ -1,99 +1,65 @@
 import { useState } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
-import { motion, AnimatePresence } from "framer-motion";
+import { motion, AnimatePresence, useReducedMotion } from "framer-motion";
 import { ArrowLeft, ArrowRight, Eye, EyeOff, Lock, MailCheck } from "lucide-react";
 import { toast } from "sonner";
-import { Header } from "@/components/site/Header";
-import { FooterBar } from "@/components/site/Footer";
+import { BoutiqueHeader } from "@/components/site/BoutiqueHeader";
 import { GoogleButton } from "@/components/site/GoogleButton";
-import { useAuth, storySeen } from "@/context/AuthContext";
+import { useAuth } from "@/context/AuthContext";
 import { errMsg } from "@/lib/api";
-import { DancerSunsetArt, NatarajaArt, AMBIENT } from "@/components/site/AuthArt";
 
-// Each scene is original SVG art (components/site/AuthArt), drawn twice over. A soft CSS wash
-// in the scene's own colours (`ambient`) fills the viewport whatever its shape, so there is never
-// a letterbox or an edge to see; the drawing is laid over it at its own `ratio`, scaled to the
-// viewport's height, and alpha-masked so it has no edges of its own — it dissolves into the wash.
-// `x` is where its middle sits across the screen, clear of the sign-in card.
+// Two photographs, one per door. Signing up opens on the carved arch with the gold spire beyond
+// it; logging in on the saree resting on the lawn. Neither is framed: each photo's own shadows
+// are the page colour, and a gradient mask lets the picture dissolve into it, so the form sits in
+// the empty part of the photograph itself (the stone on one side, the grass on the other).
 const SCENES = {
-  dancer: {
-    Art: DancerSunsetArt,
-    ambient: AMBIENT.dancer,
-    ratio: "16 / 9",
-    x: "60%",
-    xSm: "26%",
-    caption: "Tradition, in every movement",
-    title: "Wear a story. Carry a legacy.",
-    lines: ["Inspired by the art of India. Woven by its artisans.", "Treasured by you, anywhere in the world."],
+  arch: {
+    src: "/auth/arch.jpg",
+    bg: "#1A110B",
+    alt: "A carved sandstone arch framing a gold temple spire at sunset",
+    side: "left",
+    photo: "lg:left-auto lg:right-0 lg:w-[60vw] [mask-image:linear-gradient(to_bottom,#000_55%,transparent)] lg:[mask-image:linear-gradient(to_right,transparent_0%,#000_34%,#000_88%,transparent_100%)]",
+    fit: "object-[50%_72%]",
   },
-  nataraja: {
-    Art: NatarajaArt,
-    ambient: AMBIENT.nataraja,
-    ratio: "1000 / 1056",
-    x: "66%",
-    xSm: "50%",
-    caption: "The art of eternal grace",
-    title: "Every weave, a legacy.",
-    lines: ["Timeless sarees. Extraordinary craftsmanship.", "A little of India, wherever you call home."],
+  lawn: {
+    src: "/auth/saree.jpg",
+    bg: "#10110A",
+    alt: "A maroon silk saree with a gold zari border, its wearer seated on a sunlit lawn",
+    side: "right",
+    photo: "lg:right-auto lg:left-0 lg:w-full [mask-image:linear-gradient(to_bottom,#000_55%,transparent)] lg:[mask-image:none]",
+    fit: "object-[18%_50%] lg:object-left",
   },
 };
 
 const ease = [0.22, 1, 0.36, 1];
 
 // Full-screen layout shared by the shop's sign-in pages and the staff portal login.
-// The scene is the page: its colour wash fills the whole viewport, the drawing dissolves into
-// that, and the card and verse lie over the scene.
 export function AuthShell({ scene, children }) {
   const s = SCENES[scene];
-  const vars = { "--auth-x": s.x, "--auth-x-sm": s.xSm, aspectRatio: s.ratio };
+  const still = useReducedMotion();
   return (
-    <div className="relative min-h-screen flex flex-col overflow-hidden bg-[#0E0D0B]" data-testid="auth-page">
-      <Header />
-      {/* Pinned to the viewport, not the page: a long form must not stretch and crop the scene */}
-      <div className="fixed inset-0" aria-hidden>
-        <AnimatePresence>
-          <motion.div key={scene} initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={{ duration: 1.1, ease }} className="absolute inset-0">
-            {/* The scene's own colours as a wash: fills any viewport shape, so the drawing
-                never has a background it can look pasted onto. */}
-            <div className="auth-ambient absolute inset-0" style={{ background: s.ambient }} />
-            <motion.div
-              initial={{ scale: 1.07, opacity: 0 }}
-              animate={{ scale: 1, opacity: 1 }}
-              transition={{ duration: 2.4, ease }}
-              className="auth-subject"
-              style={vars}
-            >
-              <s.Art />
-            </motion.div>
-            <div className="auth-vignette absolute inset-0" />
+    <div className="boutique relative min-h-screen flex flex-col transition-colors duration-700" style={{ background: s.bg }} data-testid="auth-page">
+      <BoutiqueHeader />
+      <div className="relative flex-1 flex flex-col lg:block">
+        <AnimatePresence initial={false}>
+          <motion.div
+            key={scene}
+            initial={still ? false : { opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            transition={{ duration: 0.8, ease }}
+            className={`relative h-[38vh] w-full lg:absolute lg:inset-y-0 lg:h-auto overflow-hidden ${s.photo}`}
+            aria-hidden
+          >
+            <img src={s.src} alt={s.alt} className={`h-full w-full object-cover ${s.fit}`} />
+            {scene === "lawn" && <div className="absolute inset-0 hidden lg:block bg-[linear-gradient(to_left,rgba(16,17,10,0.95)_0%,rgba(16,17,10,0.88)_44%,rgba(16,17,10,0.35)_64%,transparent_80%)]" />}
+            {scene === "arch" && <div className="absolute inset-0 hidden lg:block bg-[radial-gradient(ellipse_at_60%_45%,transparent_40%,rgba(26,17,11,0.55)_100%)]" />}
           </motion.div>
         </AnimatePresence>
-        <div className="liquid absolute -left-40 top-1/4 h-[560px] w-[560px] bg-[#8B1E1E]/20 blur-[120px]" />
-        <div className="liquid absolute left-[30%] -bottom-48 h-[520px] w-[520px] bg-[#C4A574]/[0.10] blur-[120px]" style={{ animationDelay: "-6s" }} />
+        <main className={`relative z-10 w-full max-w-[1240px] mx-auto px-5 sm:px-8 -mt-16 lg:mt-0 pb-16 lg:py-16 lg:min-h-[calc(100vh-72px)] flex items-center ${s.side === "right" ? "lg:justify-end" : ""}`}>
+          <div className="w-full max-w-[460px]">{children}</div>
+        </main>
       </div>
-
-      <main className="relative z-10 flex-1 w-full max-w-[1500px] mx-auto flex items-center px-4 sm:px-8 lg:px-[6vw] pt-[36vh] sm:pt-[34vh] lg:pt-32 pb-16">
-        <div className="relative w-full max-w-[560px]">
-          <div className="liquid absolute -inset-8 bg-[#C4A574]/[0.06] blur-3xl" aria-hidden />
-          <div className="relative rounded-[32px] border border-white/[0.09] bg-[#17140F]/60 backdrop-blur-2xl shadow-[0_40px_120px_-30px_rgba(0,0,0,0.85)] p-7 sm:p-11 lg:p-12">
-            <div className="absolute inset-x-12 top-0 h-px bg-gradient-to-r from-transparent via-[#C4A574]/60 to-transparent" />
-            {children}
-          </div>
-        </div>
-      </main>
-
-      <AnimatePresence mode="wait">
-        <motion.div key={scene} initial={{ opacity: 0, y: 14 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0 }} transition={{ duration: 0.9, delay: 0.3, ease }} className="hidden lg:block absolute right-[6vw] bottom-36 z-10 max-w-[25rem] text-right">
-          <p className="inline-flex items-center gap-3 rounded-full border border-white/10 bg-black/30 backdrop-blur-md px-4 py-2 text-[11px] uppercase tracking-[0.14em] text-[#E8D5AE]">
-            <span className="h-px w-5 bg-[#C4A574]" /> {s.caption}
-          </p>
-          <h2 className="font-display text-[clamp(2.1rem,2.8vw,2.9rem)] leading-[1.12] text-[#F2EDE4] mt-6 drop-shadow-[0_4px_24px_rgba(0,0,0,0.8)]">{s.title}</h2>
-          <div className="text-[16px] text-[#D8D0C3] leading-[1.8] mt-5 space-y-1 drop-shadow-[0_2px_12px_rgba(0,0,0,0.9)]">
-            {s.lines.map((l) => <p key={l}>{l}</p>)}
-          </div>
-        </motion.div>
-      </AnimatePresence>
-      <div className="relative z-10"><FooterBar /></div>
     </div>
   );
 }
@@ -132,20 +98,19 @@ function OrDivider() {
 
 // Staff who log in through the shop's form go straight to their portal
 const homeFor = (u) => (u?.role === "admin" ? "/admin" : u?.role === "manufacturer" ? "/manufacturer" : "/store");
-// A customer's first sign-in on this device opens with the story, which then hands them to the store
-const firstStop = (u) => (u?.role === "customer" && !storySeen() ? "/intro" : homeFor(u));
 
 const strong = (p) => p.length >= 8 && /\d/.test(p);
 
-// entry: shown at "/" before the intro, so new accounts and guests continue to the intro afterwards
-export default function AuthPage({ entry = false, initialMode }) {
+// ?next= is where to go once signed in; the bag sends shoppers here with next=/checkout
+export default function AuthPage({ initialMode }) {
   const [sp, setSp] = useSearchParams();
   const resetToken = sp.get("token");
-  const mode = initialMode === "reset" ? "reset" : sp.get("mode") || (entry ? "signup" : "login");
+  const mode = initialMode === "reset" ? "reset" : sp.get("mode") || "login";
+  const next = sp.get("next");
   const setMode = (m) => {
     setErr("");
     setSent(false);
-    setSp(m === (entry ? "signup" : "login") ? {} : { mode: m }, { replace: true });
+    setSp({ ...(m === "login" ? {} : { mode: m }), ...(next ? { next } : {}) }, { replace: true });
   };
   const { login, register, loginWithGoogle, requestReset, resetPassword } = useAuth();
   const nav = useNavigate();
@@ -154,7 +119,8 @@ export default function AuthPage({ entry = false, initialMode }) {
   const [busy, setBusy] = useState(false);
   const [sent, setSent] = useState(false);
   const ch = (k) => (e) => setF({ ...f, [k]: e.target.type === "checkbox" ? e.target.checked : e.target.value });
-  const afterNew = () => nav(storySeen() ? "/store" : "/intro", { replace: true });
+  // Shoppers go back to what they were doing; staff to their portal
+  const onward = (u) => nav(u?.role === "customer" && next ? next : homeFor(u), { replace: true });
 
   const run = async (fn) => {
     setErr("");
@@ -175,11 +141,10 @@ export default function AuthPage({ entry = false, initialMode }) {
     if (mode === "signup" && !f.agree) return setErr("Please agree to the Terms of service and Privacy policy.");
     run(async () => {
       if (mode === "signup") {
-        await register(f.name, f.email, f.password);
-        afterNew();
+        onward(await register(f.name, f.email, f.password));
       } else if (mode === "login") {
         const u = await login(f.email, f.password, undefined, f.remember);
-        nav(firstStop(u), { replace: true });
+        onward(u);
       } else if (mode === "forgot") {
         await requestReset(f.email);
         setSent(true);
@@ -193,16 +158,12 @@ export default function AuthPage({ entry = false, initialMode }) {
 
   const google = (token) =>
     run(async () => {
-      const { user, created } = await loginWithGoogle(token);
-      created ? afterNew() : nav(firstStop(user), { replace: true });
+      const { user } = await loginWithGoogle(token);
+      onward(user);
     });
 
-  const browseAsGuest = () => {
-    localStorage.setItem("ao_guest", "1");
-    nav(storySeen() ? "/store" : "/intro", { replace: true });
-  };
 
-  const scene = mode === "signup" ? "dancer" : "nataraja";
+  const scene = mode === "signup" ? "arch" : "lawn";
   const submitLabel = { signup: "Create account", login: "Log in", forgot: "Send reset link", reset: "Save new password" }[mode];
 
   return (
@@ -221,13 +182,13 @@ export default function AuthPage({ entry = false, initialMode }) {
               {mode === "signup" && (
                 <>
                   <h1 className="font-display text-[clamp(2.3rem,3.4vw,3.1rem)] leading-[1.1] tracking-[-0.015em] text-[#F2EDE4]">Begin your story.</h1>
-                  <p className="max-w-[44ch] text-[17px] text-[#BDB5A8] leading-[1.8] mt-6">Create an account to save the sarees you love, track your orders and discover new heirlooms.</p>
+                  <p className="max-w-[44ch] text-[17px] text-[#BDB5A8] leading-[1.8] mt-6">{next ? "Create an account to place your order. Your bag is saved." : "Create an account to save the sarees you love, track your orders and discover new heirlooms."}</p>
                 </>
               )}
               {mode === "login" && (
                 <>
                   <h1 className="font-display text-[clamp(2.3rem,3.4vw,3.1rem)] leading-[1.1] tracking-[-0.015em] text-[#F2EDE4]">Welcome back.</h1>
-                  <p className="max-w-[44ch] text-[17px] text-[#BDB5A8] leading-[1.8] mt-6">Prepare yourself for the journey ahead!</p>
+                  <p className="max-w-[44ch] text-[17px] text-[#BDB5A8] leading-[1.8] mt-6" data-testid="auth-lede">{next ? "Log in to place your order. Your bag is saved." : "Prepare yourself for the journey ahead!"}</p>
                 </>
               )}
               {mode === "forgot" && (
@@ -316,11 +277,6 @@ export default function AuthPage({ entry = false, initialMode }) {
               )}
               {mode === "login" && (
                 <p className="flex items-center justify-center gap-2 text-[13px] text-[#A8A196] mt-7"><Lock className="h-3.5 w-3.5" strokeWidth={1.6} /> Your details, always held with care.</p>
-              )}
-              {entry && (mode === "signup" || mode === "login") && (
-                <p className="text-center mt-7">
-                  <button type="button" onClick={browseAsGuest} className="text-sm text-[#A8A196] hover:text-[#F2EDE4] underline-offset-4 hover:underline" data-testid="auth-guest">Just looking? Browse as a guest</button>
-                </p>
               )}
             </motion.form>
           </AnimatePresence>

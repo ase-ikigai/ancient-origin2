@@ -6,13 +6,13 @@ import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { Switch } from "@/components/ui/switch";
 import { api, errMsg, img } from "@/lib/api";
-import { CATEGORIES } from "@/constants/origins";
+import { CategoryPicker } from "@/components/admin/CategoryPicker";
 
-const EMPTY = { name: "", origin: "", category: "saree", price: "", sale_price: "", description: "", image_url: "", is_new: true };
+const EMPTY = { name: "", origin: "", category_id: "", price: "", sale_price: "", description: "", image_url: "", is_new: true };
 const fc = "bg-[#100F0D] border-[#C4A574]/20";
 
 export function ProductForm({ open, onOpenChange, initial, isAdmin, onSaved }) {
-  const [f, setF] = useState(initial ? { ...initial, sale_price: initial.sale_price ?? "" } : EMPTY);
+  const [f, setF] = useState(initial ? { ...initial, sale_price: initial.sale_price ?? "", category_id: initial.category_id || "" } : EMPTY);
   const [busy, setBusy] = useState(false);
   const [uploading, setUploading] = useState(false);
   const fileRef = useRef(null);
@@ -50,12 +50,12 @@ export function ProductForm({ open, onOpenChange, initial, isAdmin, onSaved }) {
 
   const save = async (e) => {
     e.preventDefault();
-    const body = { ...f, price: Number(f.price), sale_price: f.sale_price === "" ? null : Number(f.sale_price) };
+    const body = { ...f, price: Number(f.price), sale_price: f.sale_price === "" ? null : Number(f.sale_price), category_id: f.category_id || null };
     setBusy(true);
     try {
       if (initial) {
-        const { id, status, created_at, created_by, created_by_name, ...rest } = body;
-        await api.patch(`/portal/products/${initial.id}`, { ...rest, clear_sale: body.sale_price === null });
+        const { id, status, created_at, created_by, created_by_name, category, ...rest } = body;
+        await api.patch(`/portal/products/${initial.id}`, { ...rest, clear_sale: body.sale_price === null, clear_category: !body.category_id });
       } else {
         await api.post("/portal/products", body);
       }
@@ -76,20 +76,15 @@ export function ProductForm({ open, onOpenChange, initial, isAdmin, onSaved }) {
         <form onSubmit={save} className="space-y-3">
           <Input required placeholder="Name" value={f.name} onChange={ch("name")} className={fc} data-testid="product-form-name" />
           <div className="grid grid-cols-2 gap-3">
-            <select value={f.category} onChange={ch("category")} className={`h-9 rounded-md border px-3 text-sm ${fc}`} data-testid="product-form-category">
-              {CATEGORIES.map((c) => <option key={c.k} value={c.k}>{c.l}</option>)}
-              <option value="apparel">Other (t-shirts etc.)</option>
-            </select>
-            {f.category === "apparel" ? (
-              <p className="h-9 flex items-center text-xs text-[#6F685E]">Shown under "Other" in the store</p>
-            ) : newRegion ? (
+            <CategoryPicker value={f.category_id} onChange={(v) => setF({ ...f, category_id: v })} empty="Choose a category" className={`h-9 rounded-md border px-3 text-sm ${fc}`} data-testid="product-form-category" />
+            {newRegion ? (
               <div className="flex gap-2">
                 <Input required autoFocus placeholder="New region, e.g. Chanderi" value={f.origin} onChange={ch("origin")} className={fc} data-testid="product-form-origin-new" />
                 <button type="button" onClick={() => { setNewRegion(false); setF({ ...f, origin: "" }); }} className="text-xs text-[#A8A196] hover:text-[#F2EDE4] shrink-0">Cancel</button>
               </div>
             ) : (
-              <select required value={f.origin || ""} onChange={pickRegion} className={`h-9 rounded-md border px-3 text-sm ${fc}`} data-testid="product-form-origin">
-                <option value="" disabled>Choose a region…</option>
+              <select value={f.origin || ""} onChange={pickRegion} className={`h-9 rounded-md border px-3 text-sm ${fc}`} data-testid="product-form-origin">
+                <option value="">Region (optional)</option>
                 {[...new Set([...regions, ...(f.origin ? [f.origin] : [])])].sort().map((r) => <option key={r} value={r}>{r}</option>)}
                 <option value="__new">+ Add a new region…</option>
               </select>
