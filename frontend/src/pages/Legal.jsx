@@ -14,8 +14,8 @@ export default function Legal({ page }) {
       <Header />
       <section className="mx-auto max-w-3xl px-4 sm:px-8 pt-40 pb-10">
         <p className="eyebrow">{p.eyebrow}</p>
-        <h1 className="font-display text-5xl sm:text-6xl text-[#F2EDE4] mt-4 leading-tight">{p.title}</h1>
-        <p className="text-[17px] text-[#BDB5A8] leading-relaxed mt-8">{p.body}</p>
+        <h1 className="font-display text-5xl sm:text-6xl text-[#EEF3FC] mt-4 leading-tight">{p.title}</h1>
+        <p className="text-[17px] text-[#B5C2E2] leading-relaxed mt-8">{p.body}</p>
       </section>
       <Footer />
     </div>

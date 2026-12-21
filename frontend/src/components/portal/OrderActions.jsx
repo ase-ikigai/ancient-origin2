@@ -5,7 +5,7 @@ import { api, errMsg } from "@/lib/api";
 
 const ADMIN_STATUSES = ["Weaving", "Ready", "Dispatched", "Delivered", "Cancelled"];
 const MFR_STATUSES = ["Weaving", "Ready", "Dispatched"];
-const sel = "h-10 rounded-md border border-[#C4A574]/20 bg-[#100F0D] px-3 text-sm";
+const sel = "h-10 rounded-md border border-[#2CC4A5]/20 bg-[#08133A] px-3 text-sm";
 
 export function OrderActions({ order, isAdmin, manufacturers, onChange }) {
   const [mid, setMid] = useState("");
@@ -27,10 +27,10 @@ export function OrderActions({ order, isAdmin, manufacturers, onChange }) {
   if (!isAdmin && order.status === "Assigned")
     return (
       <div className="space-y-3" data-testid="order-respond">
-        <Input placeholder="Note for admin (optional)" value={note} onChange={(e) => setNote(e.target.value)} className="bg-[#100F0D] border-[#C4A574]/20" data-testid="order-note-input" />
+        <Input placeholder="Note for admin (optional)" value={note} onChange={(e) => setNote(e.target.value)} className="bg-[#08133A] border-[#2CC4A5]/20" data-testid="order-note-input" />
         <div className="flex gap-3">
-          <button onClick={() => post("Accepted")} className="btn-glow flex-1 rounded-full bg-[#C4A574] py-2.5 text-xs font-semibold uppercase tracking-[0.15em] text-[#100F0D]" data-testid="accept-order-button">Accept order</button>
-          <button onClick={() => post("Declined")} className="flex-1 rounded-full border border-[#C9915F]/50 py-2.5 text-xs uppercase tracking-[0.15em] text-[#C9915F]" data-testid="decline-order-button">Decline</button>
+          <button onClick={() => post("Accepted")} className="btn-glow flex-1 rounded-full bg-[#2CC4A5] py-2.5 text-xs font-semibold uppercase tracking-[0.15em] text-[#08133A]" data-testid="accept-order-button">Accept order</button>
+          <button onClick={() => post("Declined")} className="flex-1 rounded-full border border-[#1E90FF]/50 py-2.5 text-xs uppercase tracking-[0.15em] text-[#1E90FF]" data-testid="decline-order-button">Decline</button>
         </div>
       </div>
     );
@@ -43,7 +43,7 @@ export function OrderActions({ order, isAdmin, manufacturers, onChange }) {
             <option value="">Choose manufacturer…</option>
             {manufacturers.map((m) => <option key={m.id} value={m.id}>{m.name}{m.region ? ` (${m.region})` : ""}</option>)}
           </select>
-          <button disabled={!mid} onClick={() => run(() => api.post(`/orders/${order.id}/assign`, { manufacturer_id: mid, note }), "Order assigned")} className="btn-glow rounded-full bg-[#C4A574] px-5 text-xs font-semibold uppercase tracking-[0.15em] text-[#100F0D] disabled:opacity-40" data-testid="assign-order-button">Assign</button>
+          <button disabled={!mid} onClick={() => run(() => api.post(`/orders/${order.id}/assign`, { manufacturer_id: mid, note }), "Order assigned")} className="btn-glow rounded-full bg-[#2CC4A5] px-5 text-xs font-semibold uppercase tracking-[0.15em] text-[#08133A] disabled:opacity-40" data-testid="assign-order-button">Assign</button>
         </div>
       )}
       {(isAdmin || order.status !== "Declined") && (
@@ -51,8 +51,8 @@ export function OrderActions({ order, isAdmin, manufacturers, onChange }) {
           <select value={status} onChange={(e) => setStatus(e.target.value)} className={sel} data-testid="update-status-select">
             {(isAdmin ? ADMIN_STATUSES : MFR_STATUSES).map((s) => <option key={s}>{s}</option>)}
           </select>
-          <Input placeholder="Add a note…" value={note} onChange={(e) => setNote(e.target.value)} className="bg-[#100F0D] border-[#C4A574]/20 flex-1" data-testid="update-note-input" />
-          <button onClick={() => post(status)} className="btn-glow rounded-full border border-[#C4A574]/50 px-5 py-2 text-xs uppercase tracking-[0.15em] text-[#E8D5AE] hover:bg-[#C4A574] hover:text-[#100F0D]" data-testid="post-update-button">Send update</button>
+          <Input placeholder="Add a note…" value={note} onChange={(e) => setNote(e.target.value)} className="bg-[#08133A] border-[#2CC4A5]/20 flex-1" data-testid="update-note-input" />
+          <button onClick={() => post(status)} className="btn-glow rounded-full border border-[#2CC4A5]/50 px-5 py-2 text-xs uppercase tracking-[0.15em] text-[#A6ECDD] hover:bg-[#2CC4A5] hover:text-[#08133A]" data-testid="post-update-button">Send update</button>
         </div>
       )}
     </div>

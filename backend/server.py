@@ -85,12 +85,18 @@ def verify_password(p: str, h: str) -> bool:
     return bcrypt.checkpw(p.encode(), h.encode())
 
 
+# A session lasts six months, and every visit renews it (POST /auth/refresh), so a device that's
+# used at least that often never has to sign in again. Signing out ends it at once on that device.
+SESSION_DAYS = 180
+
+
 def make_token(user: dict) -> str:
-    payload = {"sub": user["id"], "role": user["role"], "type": "access", "exp": datetime.now(timezone.utc) + timedelta(days=30)}
+    payload = {"sub": user["id"], "role": user["role"], "type": "access", "exp": datetime.now(timezone.utc) + timedelta(days=SESSION_DAYS)}
     return jwt.encode(payload, os.environ["JWT_SECRET"], algorithm=JWT_ALG)
 
 
-async def current_user(request: Request) -> dict:
+async def token_user(request: Request) -> dict:
+    """Whoever the bearer token belongs to, ignoring any act-as header."""
     auth = request.headers.get("Authorization", "")
     if not auth.startswith("Bearer "):
         raise HTTPException(401, "Not authenticated")
@@ -103,6 +109,11 @@ async def current_user(request: Request) -> dict:
     user = await db.users.find_one({"id": payload["sub"]}, {"_id": 0, "password_hash": 0})
     if not user:
         raise HTTPException(401, "User not found")
+    return user
+
+
+async def current_user(request: Request) -> dict:
+    user = await token_user(request)
     act_as = request.headers.get("X-Act-As-Manufacturer")
     if act_as and user["role"] == "admin":
         m = await db.users.find_one({"id": act_as, "role": "manufacturer"}, {"_id": 0, "password_hash": 0})
@@ -294,6 +305,12 @@ async def reset_password(body: ResetIn):
 @api.get("/auth/me")
 async def me(user=Depends(current_user)):
     return user
+
+
+@api.post("/auth/refresh")
+async def refresh(user=Depends(token_user)):
+    """A fresh six-month token for the signed-in account itself, never for a maker being acted as."""
+    return {"token": make_token(user)}
 
 
 # ---------- first-run setup ----------

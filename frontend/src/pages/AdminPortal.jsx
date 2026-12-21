@@ -15,6 +15,8 @@ export default function AdminPortal() {
   const view = VIEWS.some((v) => v.k === sp.get("view")) ? sp.get("view") : "orders";
   const orderId = sp.get("order");
   const itemId = sp.get("item");
+  // Opened from a category: the new item is filed there, and saving goes back to the categories
+  const from = sp.get("category");
   const [products, setProducts] = useState([]);
   const [mfrs, setMfrs] = useState([]);
   const [, refreshUnread] = useUnread();
@@ -45,13 +47,13 @@ export default function AdminPortal() {
 
   return (
     <AdminShell view={view} go={go} counts={counts} crumb={crumb}>
-      {view === "orders" && (orders === null ? <p className="text-[#BFA58A]">Loading orders…</p> :
+      {view === "orders" && (orders === null ? <p className="text-[#A3B2D6]">Loading orders…</p> :
         order ? <OrderDetail order={order} manufacturers={mfrs} onChange={replace} /> :
         <OrderQueue orders={orders} open={(o) => go("orders", { order: o.id })} />)}
       {view === "inventory" && (itemId && (itemId === "new" || item) ?
-        <ItemForm key={itemId} initial={item} done={(saved) => { if (saved) loadProducts(); go("inventory"); }} /> :
+        <ItemForm key={itemId} initial={item} category={sp.get("category") || ""} done={(saved) => { if (saved) loadProducts(); from ? go("categories", { cat: from }) : go("inventory"); }} /> :
         <Inventory products={products} reload={loadProducts} edit={(id) => go("inventory", { item: id })} />)}
-      {view === "categories" && <CategoryEditor />}
+      {view === "categories" && <CategoryEditor products={products} reloadProducts={loadProducts} go={go} selected={sp.get("cat")} />}
       {view === "approvals" && <Approvals products={products} reload={loadProducts} />}
       {view === "reports" && <Reports />}
       {view === "users" && <UserAccess list={mfrs} reload={loadMfrs} />}

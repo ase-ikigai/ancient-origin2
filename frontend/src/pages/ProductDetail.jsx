@@ -37,7 +37,7 @@ function Loupe({ p }) {
     setAt({ x: ((e.clientX - r.left) / r.width) * 100, y: ((e.clientY - r.top) / r.height) * 100 });
   };
   return (
-    <div ref={box} onPointerMove={move} onPointerLeave={() => setAt(null)} className="relative overflow-hidden rounded-md bg-[#33201A] aspect-square cursor-zoom-in">
+    <div ref={box} onPointerMove={move} onPointerLeave={() => setAt(null)} className="relative overflow-hidden rounded-md bg-[#142659] aspect-square cursor-zoom-in">
       <img
         src={img(p.image_url)}
         alt={p.name}
@@ -94,24 +94,24 @@ export default function ProductDetail() {
     <div className="boutique min-h-screen" data-testid="product-detail-page">
       <BoutiqueHeader />
       <div className="mx-auto max-w-[1240px] px-4 sm:px-8 pt-7">
-        <nav className="text-[13px] text-[#BFA58A] flex flex-wrap gap-1.5" aria-label="Breadcrumb">
-          <Link to="/store" className="hover:text-[#F3E6D3]" data-testid="back-to-store">Home</Link>/
-          <Link to="/store#collection" className="hover:text-[#F3E6D3]">Shop</Link>
-          {trail.map((n) => <span key={n.id} className="contents">/<Link to={`/store?category=${n.id}#collection`} className="hover:text-[#F3E6D3]">{n.name}</Link></span>)}
-          {p && <>/<span className="text-[#F3E6D3]">{p.name}</span></>}
+        <nav className="text-[13px] text-[#A3B2D6] flex flex-wrap gap-1.5" aria-label="Breadcrumb">
+          <Link to="/store" className="hover:text-[#EEF3FC]" data-testid="back-to-store">Home</Link>/
+          <Link to="/store#collection" className="hover:text-[#EEF3FC]">Shop</Link>
+          {trail.map((n) => <span key={n.id} className="contents">/<Link to={`/store?category=${n.id}#collection`} className="hover:text-[#EEF3FC]">{n.name}</Link></span>)}
+          {p && <>/<span className="text-[#EEF3FC]">{p.name}</span></>}
         </nav>
 
         {missing && (
           <div className="py-20">
-            <p className="font-display text-4xl text-[#F3E6D3]">This piece isn't in the collection any more.</p>
+            <p className="font-display text-4xl text-[#EEF3FC]">This piece isn't in the collection any more.</p>
             <Link to="/store#collection" className="bq-btn mt-8">Browse the collection</Link>
           </div>
         )}
 
         {!p && !missing && (
           <div className="grid md:grid-cols-2 gap-10 lg:gap-16 mt-7">
-            <div className="aspect-square rounded-md bg-[#33201A] animate-pulse" />
-            <div className="space-y-4 pt-4"><div className="h-4 w-28 rounded bg-[#33201A]" /><div className="h-10 w-72 rounded bg-[#33201A]" /><div className="h-6 w-24 rounded bg-[#33201A]" /></div>
+            <div className="aspect-square rounded-md bg-[#142659] animate-pulse" />
+            <div className="space-y-4 pt-4"><div className="h-4 w-28 rounded bg-[#142659]" /><div className="h-10 w-72 rounded bg-[#142659]" /><div className="h-6 w-24 rounded bg-[#142659]" /></div>
           </div>
         )}
 
@@ -121,20 +121,20 @@ export default function ProductDetail() {
               <Loupe p={p} />
             </motion.div>
             <div className="md:pt-4 max-w-[480px]">
-              <p className="text-[13px] text-[#E9C48C]">{[p.origin, trail.length ? trail[trail.length - 1].name : null].filter(Boolean).join(", ") || "Handmade in India"}</p>
-              <h1 className="font-display text-[40px] sm:text-[48px] leading-[1.05] text-[#F3E6D3] mt-2" data-testid="product-name">{p.name}</h1>
+              <p className="text-[13px] text-[#2CC4A5]">{[p.origin, trail.length ? trail[trail.length - 1].name : null].filter(Boolean).join(", ") || "Handmade in India"}</p>
+              <h1 className="font-display text-[40px] sm:text-[48px] leading-[1.05] text-[#EEF3FC] mt-2" data-testid="product-name">{p.name}</h1>
               <div className="flex items-baseline gap-3 mt-3">
-                <span className="text-[22px] text-[#E9C48C]" data-testid="product-price">{inr(p.sale_price || p.price)}</span>
-                {p.sale_price && <span className="text-[#8F7A66] line-through">{inr(p.price)}</span>}
-                {p.sale_price && <span className="text-[11px] font-medium bg-[#8B1E1E] text-white px-2 py-0.5 rounded-sm">Clearance</span>}
+                <span className="text-[22px] text-[#2CC4A5]" data-testid="product-price">{inr(p.sale_price || p.price)}</span>
+                {p.sale_price && <span className="text-[#7486B5] line-through">{inr(p.price)}</span>}
+                {p.sale_price && <span className="text-[11px] font-medium bg-[#2B4FD8] text-white px-2 py-0.5 rounded-sm">Clearance</span>}
               </div>
-              <p className="text-[15px] text-[#D9C6AE] leading-[1.8] mt-5 whitespace-pre-line" data-testid="product-description">{p.description}</p>
+              <p className="text-[15px] text-[#C9D4EE] leading-[1.8] mt-5 whitespace-pre-line" data-testid="product-description">{p.description}</p>
 
-              <div className="border-t border-[#4A3226] mt-7 pt-5">
+              <div className="border-t border-[#26407F] mt-7 pt-5">
                 {p.in_stock ? (
                   <>
                     <div className="flex items-center justify-between">
-                      <span className="text-[14px] text-[#F3E6D3]">Quantity</span>
+                      <span className="text-[14px] text-[#EEF3FC]">Quantity</span>
                       <Stepper qty={qty} setQty={setQty} />
                     </div>
                     <div className="flex gap-3 mt-5">
@@ -145,20 +145,20 @@ export default function ProductDetail() {
                           </motion.span>
                         </AnimatePresence>
                       </button>
-                      <HeartButton p={p} size="h-5 w-5" className="relative h-12 w-12 !rounded-md border border-[#4A3226] hover:border-[#E9C48C]/60" testid="product-wish" />
+                      <HeartButton p={p} size="h-5 w-5" className="relative h-12 w-12 !rounded-md border border-[#26407F] hover:border-[#2CC4A5]/60" testid="product-wish" />
                     </div>
                   </>
                 ) : (
                   <div className="flex items-center gap-3">
-                    <p className="flex-1 font-display text-2xl text-[#8F7A66]" data-testid="out-of-stock-label">Out of stock</p>
-                    <HeartButton p={p} size="h-5 w-5" className="relative h-12 w-12 !rounded-md border border-[#4A3226]" testid="product-wish" />
+                    <p className="flex-1 font-display text-2xl text-[#7486B5]" data-testid="out-of-stock-label">Out of stock</p>
+                    <HeartButton p={p} size="h-5 w-5" className="relative h-12 w-12 !rounded-md border border-[#26407F]" testid="product-wish" />
                   </div>
                 )}
               </div>
 
-              <div className="border-b border-[#4A3226] pb-5 mt-7">
-                <p className="text-[14px] font-semibold text-[#F3E6D3]">Material &amp; care</p>
-                <p className="text-[13px] text-[#BFA58A] leading-[1.8] mt-2">
+              <div className="border-b border-[#26407F] pb-5 mt-7">
+                <p className="text-[14px] font-semibold text-[#EEF3FC]">Material &amp; care</p>
+                <p className="text-[13px] text-[#A3B2D6] leading-[1.8] mt-2">
                   {care[1]}{p.origin ? ` in ${p.origin}` : ""}. Small irregularities are the mark of the hand that made it.<br />
                   {care[2]}
                 </p>
@@ -169,7 +169,7 @@ export default function ProductDetail() {
 
         {related.length > 0 && (
           <section className="mt-20" data-testid="related">
-            <h2 className="font-display text-[28px] text-[#F3E6D3]">You may also like</h2>
+            <h2 className="font-display text-[28px] text-[#EEF3FC]">You may also like</h2>
             <div className="mt-6 grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-x-3 sm:gap-x-6 gap-y-9">
               {related.map((r) => <ProductCard key={r.id} p={r} />)}
             </div>

@@ -28,12 +28,12 @@ export function HeartButton({ p, className = "", size = "h-4 w-4", testid }) {
             animate={{ scale: 2.2, opacity: 0 }}
             exit={{ opacity: 0 }}
             transition={{ duration: 0.55, ease: "easeOut" }}
-            className="absolute inset-0 rounded-full border border-[#E9C48C]"
+            className="absolute inset-0 rounded-full border border-[#2CC4A5]"
           />
         )}
       </AnimatePresence>
       <motion.span key={String(on)} initial={still ? false : { scale: on ? 0.4 : 1.15 }} animate={{ scale: 1 }} transition={{ type: "spring", stiffness: 600, damping: 15 }}>
-        <Heart className={`${size} transition-colors ${on ? "fill-[#E9C48C] text-[#E9C48C]" : "text-[#F3E6D3]"}`} strokeWidth={1.6} />
+        <Heart className={`${size} transition-colors ${on ? "fill-[#2CC4A5] text-[#2CC4A5]" : "text-[#EEF3FC]"}`} strokeWidth={1.6} />
       </motion.span>
     </button>
   );

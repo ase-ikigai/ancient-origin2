@@ -83,6 +83,33 @@ def test_admin_can_act_as_a_maker_and_is_audited(client, db, admin, maker):
     assert client.get("/api/auth/me", headers={**admin, "X-Act-As-Manufacturer": "nobody"}).status_code == 404
 
 
+def test_sessions_last_six_months(client, db):
+    add_user(db, "u1", "customer", email="asha@example.com", password="secret123")
+    token = client.post("/api/auth/login", json={"email": "asha@example.com", "password": "secret123"}).json()["token"]
+    exp = jwt.decode(token, server.os.environ["JWT_SECRET"], algorithms=["HS256"])["exp"]
+    days = (datetime.fromtimestamp(exp, timezone.utc) - datetime.now(timezone.utc)).days
+    assert 178 <= days <= 180
+
+
+def test_refresh_renews_the_session_for_the_same_account(client, db, admin):
+    r = client.post("/api/auth/refresh", headers=admin)
+    assert r.status_code == 200
+    fresh = jwt.decode(r.json()["token"], server.os.environ["JWT_SECRET"], algorithms=["HS256"])
+    assert fresh["sub"] == "owner" and fresh["role"] == "admin"
+    assert client.get("/api/auth/me", headers={"Authorization": f"Bearer {r.json()['token']}"}).json()["id"] == "owner"
+
+
+def test_refresh_ignores_acting_as_a_maker(client, db, admin, maker):
+    r = client.post("/api/auth/refresh", headers={**admin, "X-Act-As-Manufacturer": "studio"})
+    assert jwt.decode(r.json()["token"], server.os.environ["JWT_SECRET"], algorithms=["HS256"])["sub"] == "owner"
+    assert run(db.audit.count_documents({})) == 0
+
+
+def test_refresh_needs_a_valid_session(client):
+    assert client.post("/api/auth/refresh").status_code == 401
+    assert client.post("/api/auth/refresh", headers={"Authorization": "Bearer junk"}).status_code == 401
+
+
 def test_role_guards(client, shopper, maker):
     assert client.get("/api/admin/manufacturers", headers=maker).status_code == 403
     assert client.get("/api/portal/products", headers=shopper).status_code == 403

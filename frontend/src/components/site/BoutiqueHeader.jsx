@@ -24,14 +24,14 @@ function Count({ n, bump = 0 }) {
       initial={still ? false : { scale: 1.6 }}
       animate={{ scale: 1 }}
       transition={{ type: "spring", stiffness: 500, damping: 14 }}
-      className="absolute -top-1.5 -right-2 h-4 min-w-4 px-1 rounded-full bg-[#E9C48C] text-[10px] font-semibold text-[#2A170D] grid place-items-center"
+      className="absolute -top-1.5 -right-2 h-4 min-w-4 px-1 rounded-full bg-[#2CC4A5] text-[10px] font-semibold text-[#051230] grid place-items-center"
     >
       {n}
     </motion.span>
   );
 }
 
-const icon = "relative grid place-items-center h-9 w-9 sm:h-10 sm:w-10 rounded-full text-[#F3E6D3] hover:bg-white/5 transition-colors";
+const icon = "relative grid place-items-center h-9 w-9 sm:h-10 sm:w-10 rounded-full text-[#EEF3FC] hover:bg-white/5 transition-colors";
 
 export function BoutiqueHeader() {
   const loc = useLocation();
@@ -47,9 +47,9 @@ export function BoutiqueHeader() {
   };
 
   return (
-    <header className="sticky top-0 z-50 border-b border-[#4A3226] bg-[#22140E]/90 backdrop-blur-xl" data-testid="site-header">
+    <header className="sticky top-0 z-50 border-b border-[#26407F] bg-[#0C1A47]/90 backdrop-blur-xl" data-testid="site-header">
       <nav className="mx-auto max-w-[1240px] h-[72px] px-3 sm:px-8 flex items-center gap-1.5 sm:gap-3">
-        <button onClick={() => openMenu("categories")} className="-ml-2 h-10 px-2 sm:pr-3 inline-flex items-center gap-2 rounded-full text-[#F3E6D3] hover:bg-white/5" aria-label="Open menu: categories, account and orders" aria-expanded={menu} data-testid="nav-menu">
+        <button onClick={() => openMenu("categories")} className="-ml-2 h-10 px-2 sm:pr-3 inline-flex items-center gap-2 rounded-full text-[#EEF3FC] hover:bg-white/5" aria-label="Open menu: categories, account and orders" aria-expanded={menu} data-testid="nav-menu">
           <Menu className="h-5 w-5" strokeWidth={1.5} /><span className="hidden sm:inline text-[14px]">Menu</span>
         </button>
         <span className="hidden sm:block"><Logo /></span>
@@ -59,9 +59,9 @@ export function BoutiqueHeader() {
           {LINKS.map((l) => {
             const on = l.match(loc);
             return (
-              <Link key={l.label} to={l.to} className={`relative py-2 text-[14px] transition-colors ${on ? "text-[#E9C48C]" : "text-[#E6D6C0] hover:text-white"}`} data-testid={l.label === "Home" ? "nav-store" : undefined}>
+              <Link key={l.label} to={l.to} className={`relative py-2 text-[14px] transition-colors ${on ? "text-[#2CC4A5]" : "text-[#D3DCF2] hover:text-white"}`} data-testid={l.label === "Home" ? "nav-store" : undefined}>
                 {l.label}
-                {on && <motion.span layoutId="nav-underline" className="absolute left-0 right-0 -bottom-0.5 h-px bg-[#E9C48C]" />}
+                {on && <motion.span layoutId="nav-underline" className="absolute left-0 right-0 -bottom-0.5 h-px bg-[#2CC4A5]" />}
               </Link>
             );
           })}
@@ -69,9 +69,9 @@ export function BoutiqueHeader() {
 
         <div className="ml-auto md:ml-0 flex items-center gap-0.5 sm:gap-1.5">
           {staff && (
-            <span className="hidden lg:flex items-center gap-4 mr-3 text-[13px] text-[#BFA58A]">
-              {user.role === "admin" && <Link to="/admin" className="hover:text-[#E9C48C]" data-testid="nav-admin-button">Admin</Link>}
-              <Link to="/manufacturer" className="hover:text-[#E9C48C]" data-testid="nav-manufacturer-button">Manufacturer</Link>
+            <span className="hidden lg:flex items-center gap-4 mr-3 text-[13px] text-[#A3B2D6]">
+              {user.role === "admin" && <Link to="/admin" className="hover:text-[#2CC4A5]" data-testid="nav-admin-button">Admin</Link>}
+              <Link to="/manufacturer" className="hover:text-[#2CC4A5]" data-testid="nav-manufacturer-button">Manufacturer</Link>
             </span>
           )}
           <NavLink to="/search" className={icon} aria-label="Search the collection" data-testid="nav-search"><Search className="h-[19px] w-[19px]" strokeWidth={1.5} /></NavLink>

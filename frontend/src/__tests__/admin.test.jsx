@@ -534,6 +534,63 @@ describe("categories", () => {
     expect(await screen.findByText("Loading categories…")).toBeInTheDocument();
   });
 
+  test("lists a category's own items and moves an existing one in", async () => {
+    editor({ "PATCH /portal/products/p2": {} });
+    const user = userEvent.setup();
+    await user.click(await screen.findByTestId("cat-pottery"));
+    const items = await screen.findByTestId("cat-items");
+    expect(items).toHaveTextContent("Items in Blue Art Pottery");
+    // Live items only: the pending and rejected ones filed here aren't in the shop
+    expect(within(screen.getByTestId("cat-item-list")).getAllByRole("listitem")).toHaveLength(1);
+    expect(within(items).getByText("Neel Floral Vase")).toBeInTheDocument();
+    expect(within(items).getByRole("option", { name: "Peacock Cuff (now in Earrings)" })).toBeInTheDocument();
+    expect(within(items).getByRole("option", { name: "Tee" })).toBeInTheDocument();
+    expect(screen.getByTestId("cat-move-item-submit")).toBeDisabled();
+    await user.selectOptions(screen.getByTestId("cat-move-item"), "p2");
+    await user.click(screen.getByTestId("cat-move-item-submit"));
+    await waitFor(() => expect(called("PATCH", "/portal/products/p2")[0].body).toEqual({ category_id: "pottery" }));
+    await waitFor(() => expect(screen.getByTestId("cat-move-item")).toHaveValue(""));
+  });
+
+  test("a failed move is reported and the choice kept", async () => {
+    editor({ "PATCH /portal/products/p3": fail("nope") });
+    const user = userEvent.setup();
+    await user.click(await screen.findByTestId("cat-wood"));
+    expect(screen.getByText("Nothing filed here yet.")).toBeInTheDocument();
+    await user.selectOptions(screen.getByTestId("cat-move-item"), "p3");
+    await user.click(screen.getByTestId("cat-move-item-submit"));
+    await waitFor(() => expect(called("PATCH", "/portal/products/p3")).toHaveLength(1));
+    expect(screen.getByTestId("cat-move-item")).toHaveValue("p3");
+  });
+
+  test("adds a new item straight into a category and comes back to it", async () => {
+    editor({ "POST /portal/products": {} });
+    const user = userEvent.setup();
+    await user.click(await screen.findByTestId("cat-toggle-jewel"));
+    await user.click(await screen.findByTestId("cat-earrings"));
+    await user.click(screen.getByTestId("cat-add-item"));
+    expect(loc()).toBe("/admin?view=inventory&item=new&category=earrings");
+    expect(screen.getByTestId("product-form-category")).toHaveValue("earrings");
+    await user.type(screen.getByTestId("product-form-name"), "Jhumka");
+    await user.type(screen.getByTestId("product-form-price"), "900");
+    await user.click(screen.getByTestId("product-form-submit"));
+    await waitFor(() => expect(called("POST", "/portal/products")[0].body).toMatchObject({ name: "Jhumka", category_id: "earrings" }));
+    await waitFor(() => expect(loc()).toBe("/admin?view=categories&cat=earrings"));
+    expect(await screen.findByTestId("category-detail")).toHaveTextContent("Earrings");
+    expect(screen.getByTestId("cat-earrings")).toBeInTheDocument();
+  });
+
+  test("edits an item from its category and returns there", async () => {
+    editor();
+    const user = userEvent.setup();
+    await user.click(await screen.findByTestId("cat-pottery"));
+    await user.click(await screen.findByTestId("cat-edit-item-p1"));
+    expect(loc()).toBe("/admin?view=inventory&item=p1&category=pottery");
+    expect(await screen.findByText("Edit Neel Floral Vase")).toBeInTheDocument();
+    await user.click(screen.getByText("Cancel"));
+    expect(loc()).toBe("/admin?view=categories&cat=pottery");
+  });
+
   test("an empty tree invites the first category", async () => {
     editor({ "GET /categories": [] });
     expect(await screen.findByText(/No categories yet/)).toBeInTheDocument();

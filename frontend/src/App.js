@@ -22,10 +22,11 @@ import QrSticker from "@/pages/QrSticker";
 import AdminPortal from "@/pages/AdminPortal";
 import ManufacturerPortal from "@/pages/ManufacturerPortal";
 import { CartDrawer } from "@/components/site/CartDrawer";
+import { Backdrop } from "@/components/site/Backdrop";
 
 function Protected({ roles, children }) {
   const { user } = useAuth();
-  if (user === null) return <div className="min-h-screen grid place-items-center text-[#A8A196]">Loading…</div>;
+  if (user === null) return <div className="min-h-screen grid place-items-center text-[#A3B2D6]">Loading…</div>;
   if (!user || !roles.includes(user.role)) return <Navigate to="/login" replace />;
   return children;
 }
@@ -41,7 +42,7 @@ function SignIn({ children }) {
   const { user } = useAuth();
   const [sp] = useSearchParams();
   const skip = useRef(null);
-  if (user === null) return <div className="min-h-screen bg-[#22140E]" />;
+  if (user === null) return <div className="min-h-screen bg-[#0C1A47]" />;
   if (skip.current === null) skip.current = Boolean(user);
   return skip.current ? <Navigate to={sp.get("next") || "/store"} replace /> : children;
 }
@@ -49,13 +50,14 @@ function SignIn({ children }) {
 // Browsing and filling a bag need no account; placing the order does.
 function NeedsAccount({ children }) {
   const { user } = useAuth();
-  if (user === null) return <div className="min-h-screen bg-[#22140E]" />;
+  if (user === null) return <div className="min-h-screen bg-[#0C1A47]" />;
   return user ? children : <Navigate to="/account?mode=login&next=/checkout" replace />;
 }
 
 function App() {
   return (
     <div className="App grain">
+      <Backdrop />
       <AuthProvider>
         <CartProvider>
         <WishlistProvider>
@@ -86,7 +88,7 @@ function App() {
             </Routes>
             <CartDrawer />
           </BrowserRouter>
-          <Toaster theme="dark" position="top-center" toastOptions={{ style: { background: "#181614", border: "1px solid rgba(196,165,116,0.3)", color: "#F2EDE4" } }} />
+          <Toaster theme="dark" position="top-center" toastOptions={{ style: { background: "#10204F", border: "1px solid rgba(44,196,165,0.3)", color: "#EEF3FC" } }} />
         </CategoriesProvider>
         </WishlistProvider>
         </CartProvider>

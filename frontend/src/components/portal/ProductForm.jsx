@@ -9,7 +9,7 @@ import { api, errMsg, img } from "@/lib/api";
 import { CategoryPicker } from "@/components/admin/CategoryPicker";
 
 const EMPTY = { name: "", origin: "", category_id: "", price: "", sale_price: "", description: "", image_url: "", is_new: true };
-const fc = "bg-[#100F0D] border-[#C4A574]/20";
+const fc = "bg-[#08133A] border-[#2CC4A5]/20";
 
 export function ProductForm({ open, onOpenChange, initial, isAdmin, onSaved }) {
   const [f, setF] = useState(initial ? { ...initial, sale_price: initial.sale_price ?? "", category_id: initial.category_id || "" } : EMPTY);
@@ -71,7 +71,7 @@ export function ProductForm({ open, onOpenChange, initial, isAdmin, onSaved }) {
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="bg-[#181614] border-[#C4A574]/25 text-[#F2EDE4] max-h-[90vh] overflow-y-auto scrollbar-thin" data-testid="product-form-dialog">
+      <DialogContent className="bg-[#10204F] border-[#2CC4A5]/25 text-[#EEF3FC] max-h-[90vh] overflow-y-auto scrollbar-thin" data-testid="product-form-dialog">
         <DialogHeader><DialogTitle className="font-display tracking-wide">{initial ? "Edit item" : "Add a new item"}</DialogTitle></DialogHeader>
         <form onSubmit={save} className="space-y-3">
           <Input required placeholder="Name" value={f.name} onChange={ch("name")} className={fc} data-testid="product-form-name" />
@@ -80,7 +80,7 @@ export function ProductForm({ open, onOpenChange, initial, isAdmin, onSaved }) {
             {newRegion ? (
               <div className="flex gap-2">
                 <Input required autoFocus placeholder="New region, e.g. Chanderi" value={f.origin} onChange={ch("origin")} className={fc} data-testid="product-form-origin-new" />
-                <button type="button" onClick={() => { setNewRegion(false); setF({ ...f, origin: "" }); }} className="text-xs text-[#A8A196] hover:text-[#F2EDE4] shrink-0">Cancel</button>
+                <button type="button" onClick={() => { setNewRegion(false); setF({ ...f, origin: "" }); }} className="text-xs text-[#A3B2D6] hover:text-[#EEF3FC] shrink-0">Cancel</button>
               </div>
             ) : (
               <select value={f.origin || ""} onChange={pickRegion} className={`h-9 rounded-md border px-3 text-sm ${fc}`} data-testid="product-form-origin">
@@ -103,21 +103,21 @@ export function ProductForm({ open, onOpenChange, initial, isAdmin, onSaved }) {
             type="button"
             disabled={uploading}
             onClick={() => fileRef.current?.click()}
-            className={`w-full flex items-center justify-center gap-2 rounded-md border border-dashed border-[#C4A574]/30 py-3 text-sm text-[#A8A196] hover:border-[#C4A574]/60 hover:text-[#E8D5AE] transition-colors ${uploading ? "opacity-50" : ""}`}
+            className={`w-full flex items-center justify-center gap-2 rounded-md border border-dashed border-[#2CC4A5]/30 py-3 text-sm text-[#A3B2D6] hover:border-[#2CC4A5]/60 hover:text-[#A6ECDD] transition-colors ${uploading ? "opacity-50" : ""}`}
             data-testid="product-form-upload-btn"
           >
             <Upload className="h-4 w-4" />
             {uploading ? "Uploading..." : f.image_url ? "Change image" : "Upload image from computer"}
           </button>
           <div className="relative">
-            <div className="absolute inset-0 flex items-center"><span className="w-full border-t border-[#C4A574]/10" /></div>
-            <div className="relative flex justify-center text-xs"><span className="bg-[#181614] px-2 text-[#A8A196]/60">or paste URL</span></div>
+            <div className="absolute inset-0 flex items-center"><span className="w-full border-t border-[#2CC4A5]/10" /></div>
+            <div className="relative flex justify-center text-xs"><span className="bg-[#10204F] px-2 text-[#A3B2D6]/60">or paste URL</span></div>
           </div>
           <Input placeholder="Paste image URL" value={f.image_url} onChange={ch("image_url")} className={fc} data-testid="product-form-image-url" />
-          <label className="flex items-center gap-3 text-sm text-[#A8A196]">
+          <label className="flex items-center gap-3 text-sm text-[#A3B2D6]">
             <Switch checked={f.is_new} onCheckedChange={(v) => setF({ ...f, is_new: v })} data-testid="product-form-is-new" /> Mark as fresh arrival
           </label>
-          <button disabled={busy} className="btn-glow w-full rounded-full bg-[#C4A574] py-3 font-semibold text-sm text-[#100F0D] hover:bg-[#E8D5AE] disabled:opacity-50" data-testid="product-form-submit">
+          <button disabled={busy} className="btn-glow w-full rounded-full bg-[#2CC4A5] py-3 font-semibold text-sm text-[#08133A] hover:bg-[#A6ECDD] disabled:opacity-50" data-testid="product-form-submit">
             {initial ? "Save changes" : isAdmin ? "Add to store" : "Submit for approval"}
           </button>
         </form>

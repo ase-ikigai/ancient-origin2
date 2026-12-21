@@ -10,13 +10,19 @@ export function ArchMark({ className = "h-12 w-10" }) {
   );
 }
 
+// The peacock medallion, in blue-pottery glaze. The wordmark beside it stays, because the
+// medallion's own lettering is too small to read at header size.
+export function Medallion({ className = "h-12 w-12" }) {
+  return <img src="/brand/logo-96.png" srcSet="/brand/logo-96.png 1x, /brand/logo-256.png 2.5x" alt="" className={`${className} rounded-full shrink-0 shadow-[0_0_0_1px_rgba(44,196,165,0.35),0_6px_22px_-6px_rgba(30,144,255,0.55)]`} />;
+}
+
 export function Logo({ to = "/store", compact = false }) {
   return (
-    <Link to={to} className="flex items-center gap-3 text-[#C4A574] shrink-0" data-testid="nav-logo">
-      <ArchMark className={compact ? "h-9 w-8" : "h-11 w-9"} />
+    <Link to={to} className="flex items-center gap-3 text-[#2CC4A5] shrink-0" data-testid="nav-logo">
+      <Medallion className={compact ? "h-10 w-10" : "h-[52px] w-[52px]"} />
       <span className="leading-none">
-        <span className={`block font-display text-[#F2EDE4] tracking-[0.04em] ${compact ? "text-xl" : "text-2xl sm:text-[28px]"}`}>ANCIENT ORIGIN</span>
-        {!compact && <span className="block mt-1.5 text-[10px] tracking-[0.14em] text-[#C4A574]">WOVEN IN HERITAGE</span>}
+        <span className={`block font-display text-[#EEF3FC] tracking-[0.04em] ${compact ? "text-xl" : "text-2xl sm:text-[28px]"}`}>ANCIENT ORIGIN</span>
+        {!compact && <span className="block mt-1.5 text-[10px] tracking-[0.14em] text-[#2CC4A5]">WOVEN IN HERITAGE</span>}
       </span>
     </Link>
   );

@@ -44,26 +44,26 @@ export default function Search() {
     <div className="boutique min-h-screen" data-testid="search-page">
       <BoutiqueHeader />
       <div className="mx-auto max-w-[1240px] px-4 sm:px-8 pt-10 sm:pt-14">
-        <h1 className="font-display text-[36px] sm:text-[48px] leading-none text-[#F3E6D3]">Search the collection</h1>
+        <h1 className="font-display text-[36px] sm:text-[48px] leading-none text-[#EEF3FC]">Search the collection</h1>
         <form onSubmit={(e) => { e.preventDefault(); input.current?.blur(); }} role="search" className="mt-7 relative max-w-[820px]">
-          <SearchIcon className="absolute left-4 top-1/2 -translate-y-1/2 h-[18px] w-[18px] text-[#BFA58A]" strokeWidth={1.6} />
+          <SearchIcon className="absolute left-4 top-1/2 -translate-y-1/2 h-[18px] w-[18px] text-[#A3B2D6]" strokeWidth={1.6} />
           <input
             ref={input}
             value={q}
             onChange={(e) => setQ(e.target.value)}
             placeholder="Try Banarasi, Mysore silk or red"
             aria-label="Search by name, town, craft or material"
-            className="w-full h-[52px] rounded-md bg-[#1C100B] border border-[#4A3226] pl-12 pr-12 text-[16px] text-[#F3E6D3] placeholder:text-[#8F7A66] outline-none focus:border-[#E9C48C]/70 transition-colors"
+            className="w-full h-[52px] rounded-md bg-[#081438] border border-[#26407F] pl-12 pr-12 text-[16px] text-[#EEF3FC] placeholder:text-[#7486B5] outline-none focus:border-[#2CC4A5]/70 transition-colors"
             data-testid="search-input"
           />
           {q && (
-            <button type="button" onClick={() => { setQ(""); input.current?.focus(); }} className="absolute right-2 top-1/2 -translate-y-1/2 h-9 w-9 grid place-items-center rounded-full text-[#BFA58A] hover:text-[#F3E6D3] hover:bg-white/5" aria-label="Clear search" data-testid="search-clear">
+            <button type="button" onClick={() => { setQ(""); input.current?.focus(); }} className="absolute right-2 top-1/2 -translate-y-1/2 h-9 w-9 grid place-items-center rounded-full text-[#A3B2D6] hover:text-[#EEF3FC] hover:bg-white/5" aria-label="Clear search" data-testid="search-clear">
               <X className="h-4 w-4" />
             </button>
           )}
         </form>
 
-        <p className="text-[14px] text-[#BFA58A] mt-5 h-5" aria-live="polite" data-testid="search-count">
+        <p className="text-[14px] text-[#A3B2D6] mt-5 h-5" aria-live="polite" data-testid="search-count">
           {failed ? "The collection couldn't be loaded. Refresh the page to try again." :
             results === null ? "Loading the collection…" :
             !words.length ? `All ${results.length} pieces` :
@@ -72,8 +72,8 @@ export default function Search() {
 
         {results?.length === 0 && words.length > 0 && (
           <div className="py-10" data-testid="search-empty">
-            <p className="font-display text-3xl text-[#F3E6D3]">Nothing matches “{q.trim()}”.</p>
-            <p className="text-[#BFA58A] mt-3">Check the spelling, or search by a town such as Kanchipuram or a material such as silk.</p>
+            <p className="font-display text-3xl text-[#EEF3FC]">Nothing matches “{q.trim()}”.</p>
+            <p className="text-[#A3B2D6] mt-3">Check the spelling, or search by a town such as Kanchipuram or a material such as silk.</p>
           </div>
         )}
 

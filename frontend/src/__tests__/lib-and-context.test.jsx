@@ -1,6 +1,6 @@
 import { act, render, renderHook, screen, waitFor } from "@testing-library/react";
 import { errMsg, fmtDate, getToken, img, inr, setToken } from "@/lib/api";
-import { AuthProvider, markStorySeen, storySeen, useAuth } from "@/context/AuthContext";
+import { AuthProvider, markStorySeen, retryDelay, storySeen, useAuth } from "@/context/AuthContext";
 import { CartProvider, useCart } from "@/context/CartContext";
 import { WishlistProvider, useWishlist } from "@/context/WishlistContext";
 import { buildTree, CategoriesProvider, useCategories } from "@/context/CategoriesContext";
@@ -50,7 +50,7 @@ describe("lib/api", () => {
 });
 
 jest.mock("@/lib/api", () => require("@/test-utils/mockApi").apiModule());
-const { server } = require("@/test-utils/mockApi");
+const { server, fail, offline } = require("@/test-utils/mockApi");
 
 describe("AuthContext", () => {
   const wrapper = ({ children }) => <AuthProvider>{children}</AuthProvider>;
@@ -60,11 +60,77 @@ describe("AuthContext", () => {
     await waitFor(() => expect(result.current.user).toBe(false));
   });
 
-  test("a stale token is dropped", async () => {
+  test("a token the server rejects is dropped", async () => {
     localStorage.setItem("ao_token", "old");
+    server.routes["GET /auth/me"] = fail("Session expired", 401);
     const { result } = renderHook(() => useAuth(), { wrapper });
     await waitFor(() => expect(result.current.user).toBe(false));
     expect(localStorage.getItem("ao_token")).toBeNull();
+  });
+
+  test("each visit renews the session where it was kept", async () => {
+    const me = { id: "owner", role: "admin", name: "Owner" };
+    localStorage.setItem("ao_token", "old");
+    Object.assign(server.routes, { "GET /auth/me": me, "POST /auth/refresh": { token: "fresh" } });
+    const { result, unmount } = renderHook(() => useAuth(), { wrapper });
+    await waitFor(() => expect(result.current.user).toEqual(me));
+    await waitFor(() => expect(localStorage.getItem("ao_token")).toBe("fresh"));
+    unmount();
+    // A session that ends with the browser stays that way when renewed
+    localStorage.clear();
+    sessionStorage.setItem("ao_token", "old");
+    renderHook(() => useAuth(), { wrapper });
+    await waitFor(() => expect(sessionStorage.getItem("ao_token")).toBe("fresh"));
+    expect(localStorage.getItem("ao_token")).toBeNull();
+  });
+
+  test("a failed renewal keeps the session it has", async () => {
+    localStorage.setItem("ao_token", "old");
+    Object.assign(server.routes, { "GET /auth/me": { id: "u", role: "customer" }, "POST /auth/refresh": offline() });
+    const { result } = renderHook(() => useAuth(), { wrapper });
+    await waitFor(() => expect(result.current.user).toEqual({ id: "u", role: "customer" }));
+    await waitFor(() => expect(server.calls.some((c) => c.url === "/auth/refresh")).toBe(true));
+    expect(localStorage.getItem("ao_token")).toBe("old");
+  });
+
+  test("an unreachable server keeps the session and asks again", async () => {
+    jest.useFakeTimers();
+    try {
+      localStorage.setItem("ao_token", "old");
+      let n = 0;
+      Object.assign(server.routes, { "GET /auth/me": () => (++n < 3 ? (n === 1 ? offline() : fail("Bad gateway", 502)) : { id: "u", role: "admin" }), "POST /auth/refresh": { token: "old" } });
+      const { result } = renderHook(() => useAuth(), { wrapper });
+      await act(async () => { await Promise.resolve(); });
+      expect(result.current.user).toBeNull();
+      expect(localStorage.getItem("ao_token")).toBe("old");
+      await act(async () => { jest.advanceTimersByTime(retryDelay(0)); });
+      await act(async () => { jest.advanceTimersByTime(retryDelay(1)); });
+      await waitFor(() => expect(result.current.user).toEqual({ id: "u", role: "admin" }));
+      expect(n).toBe(3);
+    } finally {
+      jest.useRealTimers();
+    }
+  });
+
+  test("waits longer between each try, up to fifteen seconds", () => {
+    expect([0, 1, 2, 3, 9].map(retryDelay)).toEqual([2000, 4000, 8000, 15000, 15000]);
+  });
+
+  test("stops asking once the page has gone", async () => {
+    localStorage.setItem("ao_token", "old");
+    let answer;
+    server.routes["GET /auth/me"] = () => new Promise((r) => { answer = r; });
+    const { unmount } = renderHook(() => useAuth(), { wrapper });
+    unmount();
+    await act(async () => { answer({ id: "u", role: "admin" }); });
+    expect(server.calls.some((c) => c.url === "/auth/refresh")).toBe(false);
+    // and a failure after leaving schedules nothing
+    let reject;
+    server.routes["GET /auth/me"] = () => new Promise((_, r) => { reject = r; });
+    const second = renderHook(() => useAuth(), { wrapper });
+    second.unmount();
+    await act(async () => { reject(fail("x", 401)); });
+    expect(localStorage.getItem("ao_token")).toBe("old");
   });
 
   test("every sign-in route stores the token and user", async () => {

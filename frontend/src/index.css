@@ -5,29 +5,114 @@
 @tailwind utilities;
 
 :root {
-    --ao-bg: #100F0D;
-    --ao-card: #181614;
-    --ao-card-hover: #201D1A;
-    --ao-gold: #C4A574;
-    --ao-gold-soft: #E8D5AE;
-    --ao-crimson: #8B1E1E;
-    --ao-ember: #C9915F;
-    --ao-ivory: #F2EDE4;
-    --ao-muted: #A8A196;
-    --ao-faint: #6F685E;
-    --ao-line: #35312B;
-    --ao-input: #1A1816;
+    --ao-bg: #08133A;
+    --ao-card: #10204F;
+    --ao-card-hover: #142659;
+    --ao-gold: #2CC4A5;
+    --ao-gold-soft: #A6ECDD;
+    --ao-crimson: #2B4FD8;
+    --ao-ember: #1E90FF;
+    --ao-ivory: #EEF3FC;
+    --ao-muted: #A3B2D6;
+    --ao-faint: #7486B5;
+    --ao-line: #26407F;
+    --ao-input: #081438;
 }
 
+/* Royal night, as deep as the glaze on Jaipur blue pottery. Pages are see-through, so the
+   backdrop (two soft glows and the falling feathers, see Backdrop.jsx) sits behind everything. */
 body {
     margin: 0;
-    background: var(--ao-bg);
+    background: #0C1A47;
     color: var(--ao-ivory);
     font-family: 'Inter', sans-serif;
     -webkit-font-smoothing: antialiased;
 }
 
-::selection { background: rgba(196, 165, 116, 0.35); color: #fff; }
+.ao-backdrop {
+    position: fixed;
+    inset: 0;
+    z-index: -1;
+    overflow: hidden;
+    pointer-events: none;
+    background:
+        radial-gradient(60vw 50vh at 12% 8%, rgba(30, 144, 255, 0.16), transparent 70%),
+        radial-gradient(55vw 55vh at 92% 70%, rgba(44, 196, 165, 0.12), transparent 70%),
+        radial-gradient(80vw 60vh at 50% 110%, rgba(43, 79, 216, 0.22), transparent 70%),
+        #0C1A47;
+}
+
+/* A feather falls straight down at its own pace; inside it, the feather sways and turns like
+   something light caught in still air. --x, --dur, --delay, --sway and --size come from Backdrop.jsx. */
+@keyframes feather-fall {
+    from { transform: translate3d(0, -18vh, 0); }
+    to { transform: translate3d(var(--drift, 0px), 112vh, 0); }
+}
+@keyframes feather-sway {
+    0% { transform: translateX(calc(var(--sway) * -1)) rotate(-22deg); }
+    50% { transform: translateX(var(--sway)) rotate(18deg); }
+    100% { transform: translateX(calc(var(--sway) * -1)) rotate(-22deg); }
+}
+.ao-feather {
+    position: absolute;
+    top: 0;
+    left: var(--x);
+    width: var(--size);
+    animation: feather-fall var(--dur) linear var(--delay) infinite;
+    will-change: transform;
+}
+.ao-feather > svg {
+    display: block;
+    width: 100%;
+    height: auto;
+    transform-origin: 50% 8%;
+    animation: feather-sway calc(var(--dur) / 3.2) ease-in-out var(--delay) infinite;
+}
+@media (prefers-reduced-motion: reduce) {
+    .ao-feather { display: none; }
+}
+
+/* ---------- photographs that belong to the page ----------
+   A blended photo has no edge: a blurred copy of itself sits underneath as a halo, the sharp
+   picture fades into that halo, and the whole thing fades into the royal night. A tint pulls the
+   photo's shadows towards the page colour so the two read as one surface.
+   Shape it with --bx/--by (where the photo is sharpest) and --rx/--ry (how far the sharp part reaches). */
+.ao-blend {
+    position: relative;
+    overflow: hidden;
+    isolation: isolate;
+    -webkit-mask-image: radial-gradient(var(--ox, 72%) var(--oy, 78%) at var(--bx, 50%) var(--by, 50%), #000 55%, transparent 100%);
+    mask-image: radial-gradient(var(--ox, 72%) var(--oy, 78%) at var(--bx, 50%) var(--by, 50%), #000 55%, transparent 100%);
+}
+.ao-blend > .ao-blend-halo,
+.ao-blend > .ao-blend-sharp {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+}
+.ao-blend > .ao-blend-halo { inset: -8%; width: 116%; height: 116%; filter: blur(34px) saturate(1.15); opacity: 0.85; }
+.ao-blend > .ao-blend-sharp {
+    -webkit-mask-image: radial-gradient(var(--rx, 52%) var(--ry, 60%) at var(--bx, 50%) var(--by, 50%), #000 50%, transparent 100%);
+    mask-image: radial-gradient(var(--rx, 52%) var(--ry, 60%) at var(--bx, 50%) var(--by, 50%), #000 50%, transparent 100%);
+}
+.ao-blend > .ao-blend-tint {
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    background: radial-gradient(var(--rx, 52%) var(--ry, 60%) at var(--bx, 50%) var(--by, 50%), transparent 35%, rgba(12, 26, 71, 0.75) 100%);
+    mix-blend-mode: multiply;
+}
+.ao-blend > .ao-blend-wash {
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    background: linear-gradient(160deg, rgba(30, 144, 255, 0.28), rgba(44, 196, 165, 0.18) 55%, rgba(43, 79, 216, 0.3));
+    mix-blend-mode: soft-light;
+}
+
+::selection { background: rgba(44, 196, 165, 0.35); color: #fff; }
 
 .font-display { font-family: 'Cormorant Garamond', serif; font-weight: 500; letter-spacing: -0.005em; }
 .font-serif-it { font-family: 'Cormorant Garamond', serif; font-style: italic; }
@@ -45,7 +130,7 @@ body {
 
 .zari-divider {
     height: 1px;
-    background: linear-gradient(90deg, transparent, rgba(196, 165, 116, 0.6), transparent);
+    background: linear-gradient(90deg, transparent, rgba(44, 196, 165, 0.6), transparent);
     position: relative;
 }
 .zari-divider::after {
@@ -61,14 +146,14 @@ body {
 }
 
 .gold-text {
-    background: linear-gradient(180deg, #E8D5AE 0%, #C4A574 55%, #9C7A22 100%);
+    background: linear-gradient(180deg, #A6ECDD 0%, #2CC4A5 55%, #148A78 100%);
     -webkit-background-clip: text;
     background-clip: text;
     color: transparent;
 }
 
 .btn-glow { transition: box-shadow 0.4s ease, background-color 0.3s ease, color 0.3s ease, transform 0.2s ease; }
-.btn-glow:hover { box-shadow: 0 0 28px -4px rgba(196, 165, 116, 0.55); }
+.btn-glow:hover { box-shadow: 0 0 28px -4px rgba(44, 196, 165, 0.55); }
 
 @keyframes ember-rise {
     0% { transform: translate3d(0, 0, 0) scale(1); opacity: 0; }
@@ -79,7 +164,7 @@ body {
     position: absolute;
     bottom: -10px;
     border-radius: 9999px;
-    background: radial-gradient(circle, #E8D5AE 0%, #C9915F 60%, transparent 70%);
+    background: radial-gradient(circle, #A6ECDD 0%, #1E90FF 60%, transparent 70%);
     animation: ember-rise linear infinite;
     filter: blur(0.5px);
 }
@@ -104,7 +189,7 @@ body {
     right: 0;
     top: -22px;
     height: 1px;
-    background: linear-gradient(90deg, transparent, rgba(196, 165, 116, 0.28) 25%, rgba(196, 165, 116, 0.28) 75%, transparent);
+    background: linear-gradient(90deg, transparent, rgba(44, 196, 165, 0.28) 25%, rgba(44, 196, 165, 0.28) 75%, transparent);
 }
 
 .field {
@@ -120,8 +205,8 @@ body {
     transition: border-color 0.2s ease, background-color 0.2s ease;
 }
 textarea.field { height: auto; min-height: 112px; padding: 16px 20px; }
-.field::placeholder { color: #6F685E; }
-.field:focus { border-color: rgba(196, 165, 116, 0.7); background: #1E1C19; }
+.field::placeholder { color: #7486B5; }
+.field:focus { border-color: rgba(44, 196, 165, 0.7); background: #0B1A45; }
 .btn-primary {
     display: inline-flex;
     align-items: center;
@@ -131,12 +216,12 @@ textarea.field { height: auto; min-height: 112px; padding: 16px 20px; }
     padding: 0 26px;
     border-radius: 9999px;
     background: var(--ao-gold);
-    color: #14110D;
+    color: #051230;
     font-weight: 600;
     font-size: 17px;
     transition: background-color 0.25s ease, transform 0.15s ease;
 }
-.btn-primary:hover { background: #D4B98C; }
+.btn-primary:hover { background: #6EDCC6; }
 .btn-primary:active { transform: translateY(1px); }
 .btn-primary:disabled { opacity: 0.5; pointer-events: none; }
 .btn-outline {
@@ -153,36 +238,36 @@ textarea.field { height: auto; min-height: 112px; padding: 16px 20px; }
     font-size: 16px;
     transition: border-color 0.25s ease, background-color 0.25s ease;
 }
-.btn-outline:hover { border-color: rgba(196, 165, 116, 0.6); background: rgba(196, 165, 116, 0.05); }
-.link-gold { color: var(--ao-gold-soft); text-decoration: underline; text-underline-offset: 4px; text-decoration-thickness: 1px; }
+.btn-outline:hover { border-color: rgba(44, 196, 165, 0.6); background: rgba(44, 196, 165, 0.05); }
+.link-gold { color: #6FB8FF; text-decoration: underline; text-underline-offset: 4px; text-decoration-thickness: 1px; }
 .link-gold:hover { color: #fff; }
 .diamond-rule { display: flex; align-items: center; justify-content: center; gap: 14px; color: var(--ao-gold); }
-.diamond-rule::before, .diamond-rule::after { content: ""; width: 64px; height: 1px; background: rgba(196, 165, 116, 0.35); }
+.diamond-rule::before, .diamond-rule::after { content: ""; width: 64px; height: 1px; background: rgba(44, 196, 165, 0.35); }
 
 .scrollbar-thin::-webkit-scrollbar { width: 6px; height: 6px; }
-.scrollbar-thin::-webkit-scrollbar-thumb { background: rgba(196, 165, 116, 0.25); border-radius: 9999px; }
+.scrollbar-thin::-webkit-scrollbar-thumb { background: rgba(44, 196, 165, 0.25); border-radius: 9999px; }
 
 @layer base {
     :root {
-        --background: 40 10% 6%;
-        --foreground: 36 45% 93%;
-        --card: 30 18% 7%;
-        --card-foreground: 36 45% 93%;
-        --popover: 30 18% 7%;
-        --popover-foreground: 36 45% 93%;
-        --primary: 37 40% 61%;
-        --primary-foreground: 30 22% 4%;
-        --secondary: 30 12% 12%;
-        --secondary-foreground: 36 45% 93%;
-        --muted: 30 12% 12%;
-        --muted-foreground: 36 10% 62%;
-        --accent: 30 12% 14%;
-        --accent-foreground: 36 45% 93%;
+        --background: 226 71% 16%;
+        --foreground: 220 70% 96%;
+        --card: 224 66% 19%;
+        --card-foreground: 220 70% 96%;
+        --popover: 224 66% 19%;
+        --popover-foreground: 220 70% 96%;
+        --primary: 168 63% 47%;
+        --primary-foreground: 224 81% 10%;
+        --secondary: 224 63% 22%;
+        --secondary-foreground: 220 70% 96%;
+        --muted: 224 63% 22%;
+        --muted-foreground: 222 38% 74%;
+        --accent: 224 63% 26%;
+        --accent-foreground: 220 70% 96%;
         --destructive: 0 65% 40%;
         --destructive-foreground: 0 0% 98%;
-        --border: 40 30% 18%;
-        --input: 40 30% 20%;
-        --ring: 37 40% 61%;
+        --border: 223 52% 32%;
+        --input: 223 52% 32%;
+        --ring: 210 100% 56%;
         --radius: 0.5rem;
     }
 }
@@ -214,16 +299,17 @@ textarea.field { height: auto; min-height: 112px; padding: 16px 20px; }
 }
 
 /* ---------- boutique (store, product, bag, search, wishlist) ----------
-   The shop pages sit in the warm wall colour of the still life rather than the story's black,
-   so the hero photograph has no edge where it meets the page. */
+   The shop pages are see-through: the royal night and the falling feathers behind them are the
+   page colour, and photographs blend into it (see .ao-blend). */
 .boutique {
-    --bq-wall: #22140E;
-    --bq-raised: #33201A;
-    --bq-line: #4A3226;
-    --bq-cream: #F3E6D3;
-    --bq-muted: #BFA58A;
-    --bq-gold: #E9C48C;
-    background: var(--bq-wall);
+    --bq-wall: #0C1A47;
+    --bq-raised: #142659;
+    --bq-line: #26407F;
+    --bq-cream: #EEF3FC;
+    --bq-muted: #A3B2D6;
+    --bq-gold: #2CC4A5;
+    --bq-dodger: #1E90FF;
+    background: transparent;
     color: var(--bq-cream);
     overflow-x: clip;
 }
@@ -236,12 +322,12 @@ textarea.field { height: auto; min-height: 112px; padding: 16px 20px; }
     padding: 0 24px;
     border-radius: 6px;
     background: var(--bq-gold);
-    color: #2A170D;
+    color: #051230;
     font-weight: 600;
     font-size: 15px;
     transition: background-color 0.2s ease, transform 0.12s ease;
 }
-.boutique .bq-btn:hover { background: #F2D3A3; }
+.boutique .bq-btn:hover { background: #6EDCC6; }
 .boutique .bq-btn:active { transform: translateY(1px); }
 .boutique .bq-btn:disabled { opacity: 0.45; pointer-events: none; }
 .boutique .bq-ghost {
@@ -257,8 +343,8 @@ textarea.field { height: auto; min-height: 112px; padding: 16px 20px; }
     font-size: 15px;
     transition: border-color 0.2s ease, background-color 0.2s ease;
 }
-.boutique .bq-ghost:hover { border-color: rgba(233, 196, 140, 0.55); background: rgba(233, 196, 140, 0.05); }
-.boutique :focus-visible { outline: 2px solid var(--bq-gold); outline-offset: 3px; border-radius: 4px; }
+.boutique .bq-ghost:hover { border-color: rgba(44, 196, 165, 0.55); background: rgba(44, 196, 165, 0.05); }
+.boutique :focus-visible { outline: 2px solid var(--bq-dodger); outline-offset: 3px; border-radius: 4px; }
 .bq-place { font-size: 12px; color: var(--bq-muted); letter-spacing: 0.01em; }
 
 /* Window light: a soft pool that follows the pointer across the still life */
@@ -267,10 +353,10 @@ textarea.field { height: auto; min-height: 112px; padding: 16px 20px; }
     inset: 0;
     pointer-events: none;
     mix-blend-mode: soft-light;
-    background: radial-gradient(520px circle at var(--lx, 62%) var(--ly, 35%), rgba(255, 214, 150, 0.75), rgba(255, 190, 110, 0.18) 40%, transparent 70%);
+    background: radial-gradient(520px circle at var(--lx, 62%) var(--ly, 35%), rgba(150, 205, 255, 0.75), rgba(60, 150, 255, 0.18) 40%, transparent 70%);
 }
 @media (prefers-reduced-motion: reduce) {
-    .bq-light { background: radial-gradient(520px circle at 62% 35%, rgba(255, 214, 150, 0.5), transparent 70%); }
+    .bq-light { background: radial-gradient(520px circle at 62% 35%, rgba(150, 205, 255, 0.5), transparent 70%); }
 }
 
 /* Export PDF prints the report alone, in the workspace's own colours */

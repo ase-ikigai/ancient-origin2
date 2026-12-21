@@ -140,7 +140,9 @@ describe("sign-up and log-in page", () => {
     expect(document.querySelector('img[src="/auth/arch.jpg"]')).toBeInTheDocument();
     await u.click(screen.getByTestId("auth-switch"));
     expect(await screen.findByText("Welcome back.")).toBeInTheDocument();
-    await waitFor(() => expect(document.querySelector('img[src="/auth/saree.jpg"]')).toBeInTheDocument());
+    // Logging in shows the saree from the chest down, blended into the page
+    await waitFor(() => expect(screen.getByTestId("auth-photo-lawn")).toBeInTheDocument());
+    expect(screen.getByAltText(/maroon silk saree/)).toHaveAttribute("src", "/auth/saree-lap.jpg");
     expect(loc()).toBe("/account");
     await u.click(screen.getByTestId("auth-switch"));
     expect(await screen.findByText("Begin your story.")).toBeInTheDocument();
@@ -155,6 +157,20 @@ test("Google sign-in is unavailable until configured", async () => {
 });
 
 describe("staff log-in", () => {
+  test.each([["admin", "/admin"], ["maker", "/manufacturer"]])("a signed-in %s goes straight to their portal", async (role, to) => {
+    signIn(role);
+    renderAt(<Login />, { route: "/login" });
+    await waitFor(() => expect(loc()).toBe(to));
+    expect(screen.queryByTestId("login-form")).toBeNull();
+  });
+
+  test("a signed-in shopper still sees the staff form", async () => {
+    signIn("customer");
+    server.routes["GET /portal/setup"] = { needed: false };
+    renderAt(<Login />, { route: "/login" });
+    expect(await screen.findByTestId("login-form")).toBeInTheDocument();
+  });
+
   test("claims an empty store", async () => {
     Object.assign(server.routes, { "GET /portal/setup": { needed: true }, "POST /portal/setup": session("admin") });
     const u = userEvent.setup();
@@ -446,5 +462,26 @@ describe("other pages", () => {
     renderAt(<Header />);
     expect(await screen.findByTestId("nav-admin-button")).toHaveAttribute("href", "/login?role=admin");
     expect(product().name).toBeTruthy();
+  });
+});
+
+describe("backdrop", () => {
+  const { Backdrop, FEATHERS } = require("@/components/site/Backdrop");
+
+  test("feathers fall behind every page, out of the way of clicks and screen readers", () => {
+    render(<Backdrop />);
+    const sky = screen.getByTestId("backdrop");
+    expect(sky).toHaveAttribute("aria-hidden");
+    expect(sky).toHaveClass("ao-backdrop", "no-print");
+    const feathers = screen.getAllByTestId("feather");
+    expect(feathers).toHaveLength(FEATHERS.length);
+    // Each falls from its own place at its own pace; the far ones are fainter and phones get fewer
+    expect(feathers[0].style.getPropertyValue("--x")).toBe("6%");
+    expect(feathers[0].style.getPropertyValue("--dur")).toBe("26s");
+    expect(feathers[0].style.opacity).toBe("0.6");
+    expect(feathers[1].style.opacity).toBe("0.34");
+    expect(feathers[1].style.filter).toBe("blur(0.6px)");
+    expect(feathers[7]).toHaveClass("hidden", "sm:block");
+    expect(sky.querySelector("symbol#ao-feather")).not.toBeNull();
   });
 });

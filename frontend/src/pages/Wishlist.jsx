@@ -11,11 +11,11 @@ export default function Wishlist() {
     <div className="boutique min-h-screen" data-testid="wishlist-page">
       <BoutiqueHeader />
       <div className="mx-auto max-w-[1240px] px-4 sm:px-8 pt-10 sm:pt-14">
-        <h1 className="font-display text-[40px] sm:text-[52px] leading-none text-[#F3E6D3]">Wishlist</h1>
-        <p className="text-[14px] text-[#BFA58A] mt-3">{items.length ? `${items.length} saved ${items.length === 1 ? "piece" : "pieces"}` : "Nothing saved yet"}</p>
+        <h1 className="font-display text-[40px] sm:text-[52px] leading-none text-[#EEF3FC]">Wishlist</h1>
+        <p className="text-[14px] text-[#A3B2D6] mt-3">{items.length ? `${items.length} saved ${items.length === 1 ? "piece" : "pieces"}` : "Nothing saved yet"}</p>
         {items.length === 0 ? (
           <div className="py-12" data-testid="wishlist-empty">
-            <p className="text-[17px] text-[#D9C6AE] max-w-[46ch]">Tap the heart on any piece to keep it here. Your saved pieces stay on this device.</p>
+            <p className="text-[17px] text-[#C9D4EE] max-w-[46ch]">Tap the heart on any piece to keep it here. Your saved pieces stay on this device.</p>
             <Link to="/store#collection" className="bq-btn mt-7">Browse the collection</Link>
           </div>
         ) : (

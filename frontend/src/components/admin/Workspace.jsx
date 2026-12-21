@@ -5,8 +5,8 @@ import { Trash2 } from "lucide-react";
 import { useCategories } from "@/context/CategoriesContext";
 import { api, errMsg, img, inr } from "@/lib/api";
 
-const field = "h-10 w-full rounded-md border border-[#4A3226] bg-[#1C100B] px-3 text-[14px] text-[#F3E6D3] placeholder:text-[#8F7A66] outline-none focus:border-[#E9C48C]/70";
-const label = "block text-[12px] text-[#BFA58A] mb-1.5";
+const field = "h-10 w-full rounded-md border border-[#26407F] bg-[#081438] px-3 text-[14px] text-[#EEF3FC] placeholder:text-[#7486B5] outline-none focus:border-[#2CC4A5]/70";
+const label = "block text-[12px] text-[#A3B2D6] mb-1.5";
 
 // ---------- approvals: items makers have submitted ----------
 export function Approvals({ products, reload }) {
@@ -25,19 +25,19 @@ export function Approvals({ products, reload }) {
   return (
     <div data-testid="approvals-panel">
       <h1 className="font-display text-[40px] leading-none">Approvals</h1>
-      <p className="text-[14px] text-[#BFA58A] mt-3">Items your makers have submitted. Nothing reaches the store until you approve it.</p>
-      {pending.length === 0 && <p className="py-12 text-[15px] text-[#BFA58A]" data-testid="approvals-empty">Nothing waiting for you.</p>}
+      <p className="text-[14px] text-[#A3B2D6] mt-3">Items your makers have submitted. Nothing reaches the store until you approve it.</p>
+      {pending.length === 0 && <p className="py-12 text-[15px] text-[#A3B2D6]" data-testid="approvals-empty">Nothing waiting for you.</p>}
       <ul className="mt-6">
         <AnimatePresence initial={false}>
           {pending.map((p) => (
-            <motion.li key={p.id} layout exit={{ opacity: 0, height: 0 }} className="border-b border-[#4A3226] overflow-hidden" data-testid={`approval-card-${p.id}`}>
+            <motion.li key={p.id} layout exit={{ opacity: 0, height: 0 }} className="border-b border-[#26407F] overflow-hidden" data-testid={`approval-card-${p.id}`}>
               <div className="flex flex-col sm:flex-row gap-5 py-5">
-                <img src={img(p.image_url)} alt="" className="h-28 w-28 rounded-md object-cover bg-[#33201A] shrink-0" />
+                <img src={img(p.image_url)} alt="" className="h-28 w-28 rounded-md object-cover bg-[#142659] shrink-0" />
                 <div className="flex-1 min-w-0">
                   <p className="font-display text-[24px] leading-tight">{p.name}</p>
-                  <p className="text-[13px] text-[#BFA58A] mt-1">{[p.category_id && label(p.category_id), p.origin].filter(Boolean).join(", ") || "No category"}. Submitted by {p.created_by_name}</p>
-                  <p className="text-[15px] text-[#E9C48C] mt-1">{inr(p.price)}</p>
-                  {p.description && <p className="text-[13px] text-[#E6D6C0] mt-2 line-clamp-2 max-w-[60ch]">{p.description}</p>}
+                  <p className="text-[13px] text-[#A3B2D6] mt-1">{[p.category_id && label(p.category_id), p.origin].filter(Boolean).join(", ") || "No category"}. Submitted by {p.created_by_name}</p>
+                  <p className="text-[15px] text-[#2CC4A5] mt-1">{inr(p.price)}</p>
+                  {p.description && <p className="text-[13px] text-[#D3DCF2] mt-2 line-clamp-2 max-w-[60ch]">{p.description}</p>}
                 </div>
                 <div className="flex sm:flex-col gap-2 sm:w-36">
                   <button onClick={() => act(p, true)} className="bq-btn flex-1 !h-10" data-testid={`approve-${p.id}`}>Approve</button>
@@ -51,12 +51,12 @@ export function Approvals({ products, reload }) {
       {rejected.length > 0 && (
         <div className="mt-12" data-testid="rejected-list">
           <h2 className="font-display text-[26px]">Turned down</h2>
-          <p className="text-[13px] text-[#BFA58A] mt-1">Hidden from the store. Publish one if you change your mind.</p>
+          <p className="text-[13px] text-[#A3B2D6] mt-1">Hidden from the store. Publish one if you change your mind.</p>
           <ul className="mt-3">
             {rejected.map((p) => (
-              <li key={p.id} className="flex items-center gap-4 border-b border-[#4A3226] py-3" data-testid={`rejected-${p.id}`}>
-                <img src={img(p.image_url)} alt="" className="h-12 w-12 rounded object-cover bg-[#33201A]" />
-                <div className="flex-1 min-w-0"><p className="truncate">{p.name}</p><p className="text-[12px] text-[#8F7A66]">{inr(p.price)}, by {p.created_by_name}</p></div>
+              <li key={p.id} className="flex items-center gap-4 border-b border-[#26407F] py-3" data-testid={`rejected-${p.id}`}>
+                <img src={img(p.image_url)} alt="" className="h-12 w-12 rounded object-cover bg-[#142659]" />
+                <div className="flex-1 min-w-0"><p className="truncate">{p.name}</p><p className="text-[12px] text-[#7486B5]">{inr(p.price)}, by {p.created_by_name}</p></div>
                 <button onClick={() => act(p, true)} className="bq-ghost !h-9 !px-4 !text-[13px]" data-testid={`publish-${p.id}`}>Publish</button>
               </li>
             ))}
@@ -119,17 +119,17 @@ export function Reports() {
   const Table = ({ title, rows, first, contact }) => (
     <section className="mt-10">
       <h2 className="font-display text-[26px]">{title}</h2>
-      {rows.length === 0 ? <p className="text-[14px] text-[#BFA58A] mt-2">No orders in this period.</p> : (
+      {rows.length === 0 ? <p className="text-[14px] text-[#A3B2D6] mt-2">No orders in this period.</p> : (
         <table className="w-full mt-3 text-[14px]">
-          <thead><tr className="text-left text-[12px] text-[#E9C48C] bg-[#33201A]">{[first, "Orders", "Units", "Sales", "Gross profit"].map((h) => <th key={h} className={`font-semibold px-3 sm:px-4 py-3 ${h === first ? "" : "text-right"}`}>{h}</th>)}</tr></thead>
+          <thead><tr className="text-left text-[12px] text-[#2CC4A5] bg-[#142659]">{[first, "Orders", "Units", "Sales", "Gross profit"].map((h) => <th key={h} className={`font-semibold px-3 sm:px-4 py-3 ${h === first ? "" : "text-right"}`}>{h}</th>)}</tr></thead>
           <tbody>
             {rows.map((r) => (
-              <tr key={r.key} className="border-b border-[#4A3226]">
-                <td className="px-3 sm:px-4 py-3">{r.name}{contact && <span className="block text-[12px] text-[#8F7A66]">{r.key}</span>}</td>
+              <tr key={r.key} className="border-b border-[#26407F]">
+                <td className="px-3 sm:px-4 py-3">{r.name}{contact && <span className="block text-[12px] text-[#7486B5]">{r.key}</span>}</td>
                 <td className="px-3 sm:px-4 py-3 text-right tabular-nums">{r.orders}</td>
                 <td className="px-3 sm:px-4 py-3 text-right tabular-nums">{r.units}</td>
                 <td className="px-3 sm:px-4 py-3 text-right tabular-nums">{inr(r.sales)}</td>
-                <td className="px-3 sm:px-4 py-3 text-right tabular-nums">{inr(r.profit)}{r.uncosted > 0 && <span className="text-[#8F7A66]">*</span>}</td>
+                <td className="px-3 sm:px-4 py-3 text-right tabular-nums">{inr(r.profit)}{r.uncosted > 0 && <span className="text-[#7486B5]">*</span>}</td>
               </tr>
             ))}
           </tbody>
@@ -143,7 +143,7 @@ export function Reports() {
       <div className="flex flex-wrap items-end justify-between gap-4">
         <div>
           <h1 className="font-display text-[40px] leading-none">Sales and gross profit</h1>
-          <p className="text-[14px] text-[#BFA58A] mt-3">{range}. Paid and confirmed orders, cancellations left out.</p>
+          <p className="text-[14px] text-[#A3B2D6] mt-3">{range}. Paid and confirmed orders, cancellations left out.</p>
         </div>
         <div className="no-print flex flex-wrap gap-2">
           <select value={period} onChange={(e) => setPeriod(e.target.value)} className={`${field} !w-auto`} aria-label="Period" data-testid="report-period">
@@ -154,21 +154,21 @@ export function Reports() {
         </div>
       </div>
 
-      {failed && <p className="mt-8 text-[#E8B4A2]">The report couldn't be loaded. Change the period or refresh to try again.</p>}
+      {failed && <p className="mt-8 text-[#F5B3C0]">The report couldn't be loaded. Change the period or refresh to try again.</p>}
       {data && (
         <>
           <div className="mt-8 grid sm:grid-cols-3 gap-4">
             {[["Orders", data.total.orders, false], ["Sales", data.total.sales, true], ["Gross profit", data.total.profit, true]].map(([l, v, money]) => (
-              <div key={l} className="rounded-md border border-[#4A3226] bg-[#2B1912] px-5 py-5">
-                <p className="text-[13px] text-[#BFA58A]">{l}</p>
-                <p className="font-display text-[40px] leading-none mt-3 text-[#E9C48C] [font-variant-numeric:lining-nums_tabular-nums]" data-testid={`report-${l.toLowerCase().replace(" ", "-")}`}><Figure value={v} money={money} /></p>
+              <div key={l} className="rounded-md border border-[#26407F] bg-[#10204F] px-5 py-5">
+                <p className="text-[13px] text-[#A3B2D6]">{l}</p>
+                <p className="font-display text-[40px] leading-none mt-3 text-[#2CC4A5] [font-variant-numeric:lining-nums_tabular-nums]" data-testid={`report-${l.toLowerCase().replace(" ", "-")}`}><Figure value={v} money={money} /></p>
               </div>
             ))}
           </div>
-          {data.total.uncosted > 0 && <p className="text-[13px] text-[#BFA58A] mt-3">* {data.total.uncosted} {data.total.uncosted === 1 ? "unit has" : "units have"} no cost recorded, so {data.total.uncosted === 1 ? "it counts" : "they count"} in sales but not in gross profit. Add costs in Inventory.</p>}
+          {data.total.uncosted > 0 && <p className="text-[13px] text-[#A3B2D6] mt-3">* {data.total.uncosted} {data.total.uncosted === 1 ? "unit has" : "units have"} no cost recorded, so {data.total.uncosted === 1 ? "it counts" : "they count"} in sales but not in gross profit. Add costs in Inventory.</p>}
           <Table title="By maker" rows={data.by_manufacturer} first="Maker" />
           <Table title="By customer" rows={data.by_customer} first="Customer" contact />
-          <p className="text-[13px] text-[#8F7A66] mt-8">Gross profit is sales after any sale price, less each item's current cost to source.</p>
+          <p className="text-[13px] text-[#7486B5] mt-8">Gross profit is sales after any sale price, less each item's current cost to source.</p>
         </>
       )}
     </div>
@@ -211,30 +211,30 @@ export function UserAccess({ list, reload }) {
   return (
     <div data-testid="manufacturers-panel">
       <h1 className="font-display text-[40px] leading-none">User access</h1>
-      <p className="text-[14px] text-[#BFA58A] mt-3">Only you can create maker accounts. Customers register themselves in the store.</p>
+      <p className="text-[14px] text-[#A3B2D6] mt-3">Only you can create maker accounts. Customers register themselves in the store.</p>
       <div className="mt-8 grid lg:grid-cols-[1fr_320px] gap-8 items-start">
         <form onSubmit={create} className="space-y-4" data-testid="manufacturer-form">
           <h2 className="font-display text-[26px]">Create a maker account</h2>
           <div><label className={label} htmlFor="m-name">Maker or studio name</label><input id="m-name" required value={f.name} onChange={ch("name")} className={field} data-testid="mfr-name" /></div>
           <div><label className={label} htmlFor="m-region">Region</label><input id="m-region" value={f.region} onChange={ch("region")} placeholder="Kanchipuram" className={field} data-testid="mfr-region" /></div>
           <div><label className={label} htmlFor="m-email">Sign-in email</label><input id="m-email" required type="email" value={f.email} onChange={ch("email")} className={field} data-testid="mfr-email" /></div>
-          <div><label className={label} htmlFor="m-pass">First password</label><input id="m-pass" required minLength={6} type="text" autoComplete="off" value={f.password} onChange={ch("password")} className={field} data-testid="mfr-password" /><p className="text-[12px] text-[#8F7A66] mt-1.5">At least 6 characters. Share it privately; they can change it with "Forgot password".</p></div>
+          <div><label className={label} htmlFor="m-pass">First password</label><input id="m-pass" required minLength={6} type="text" autoComplete="off" value={f.password} onChange={ch("password")} className={field} data-testid="mfr-password" /><p className="text-[12px] text-[#7486B5] mt-1.5">At least 6 characters. Share it privately; they can change it with "Forgot password".</p></div>
           <button disabled={busy} className="bq-btn w-full sm:w-auto sm:min-w-[200px]" data-testid="mfr-submit">{busy ? "Creating…" : "Create account"}</button>
         </form>
-        <aside className="rounded-md border border-[#4A3226] bg-[#2B1912] p-5 text-[13px] text-[#E6D6C0] leading-[1.7]">
-          <p className="font-semibold text-[#E9C48C]">What a maker can do</p>
+        <aside className="rounded-md border border-[#26407F] bg-[#10204F] p-5 text-[13px] text-[#D3DCF2] leading-[1.7]">
+          <p className="font-semibold text-[#2CC4A5]">What a maker can do</p>
           <p className="mt-2">Submit items for your approval, see the orders you assign them, and post progress updates.</p>
           <p className="mt-2">They never see customer details, costs, other makers' orders or reports. Their updates reach the customer only after you publish them.</p>
         </aside>
       </div>
 
       <h2 className="font-display text-[26px] mt-14">Makers</h2>
-      {list.length === 0 ? <p className="text-[14px] text-[#BFA58A] mt-2">No maker accounts yet.</p> : (
+      {list.length === 0 ? <p className="text-[14px] text-[#A3B2D6] mt-2">No maker accounts yet.</p> : (
         <ul className="mt-3">
           {list.map((m) => (
-            <li key={m.id} className="flex items-center gap-4 border-b border-[#4A3226] py-3.5" data-testid={`mfr-row-${m.id}`}>
-              <div className="flex-1 min-w-0"><p>{m.name}{m.region && <span className="text-[#BFA58A]">, {m.region}</span>}</p><p className="text-[13px] text-[#8F7A66] truncate">{m.email}</p></div>
-              <button onClick={() => remove(m)} className="p-2 text-[#BFA58A] hover:text-[#E8B4A2]" aria-label={`Remove ${m.name}`} data-testid={`mfr-delete-${m.id}`}><Trash2 className="h-4 w-4" /></button>
+            <li key={m.id} className="flex items-center gap-4 border-b border-[#26407F] py-3.5" data-testid={`mfr-row-${m.id}`}>
+              <div className="flex-1 min-w-0"><p>{m.name}{m.region && <span className="text-[#A3B2D6]">, {m.region}</span>}</p><p className="text-[13px] text-[#7486B5] truncate">{m.email}</p></div>
+              <button onClick={() => remove(m)} className="p-2 text-[#A3B2D6] hover:text-[#F5B3C0]" aria-label={`Remove ${m.name}`} data-testid={`mfr-delete-${m.id}`}><Trash2 className="h-4 w-4" /></button>
             </li>
           ))}
         </ul>

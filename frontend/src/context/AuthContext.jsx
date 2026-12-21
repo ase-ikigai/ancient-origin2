@@ -3,18 +3,43 @@ import { api, getToken, setToken } from "@/lib/api";
 
 const AuthCtx = createContext(null);
 
+// How long to wait before asking again when the server can't be reached: short at first, then
+// every 15 seconds, for as long as it takes (it restarts for a minute or so on every deploy).
+export const retryDelay = (attempt) => Math.min(2000 * 2 ** attempt, 15000);
+
 export function AuthProvider({ children }) {
   const [user, setUser] = useState(null);
 
+  // Signed in once on a device means signed in there until signing out. The saved session is only
+  // dropped when the server says it's no good (401); a deploy, a timeout or a lost connection just
+  // means asking again a little later. Each visit renews the session for another six months.
   useEffect(() => {
     if (!getToken()) {
       setUser(false);
       return;
     }
-    api.get("/auth/me").then((r) => setUser(r.data)).catch(() => {
-      setToken(null);
-      setUser(false);
-    });
+    let timer;
+    let gone = false;
+    const check = (attempt) =>
+      api.get("/auth/me").then((r) => {
+        if (gone) return;
+        setUser(r.data);
+        const remembered = Boolean(localStorage.getItem("ao_token"));
+        api.post("/auth/refresh").then((x) => setToken(x.data.token, remembered)).catch(() => {});
+      }).catch((e) => {
+        if (gone) return;
+        if (e?.response?.status === 401) {
+          setToken(null);
+          setUser(false);
+        } else {
+          timer = setTimeout(() => check(attempt + 1), retryDelay(attempt));
+        }
+      });
+    check(0);
+    return () => {
+      gone = true;
+      clearTimeout(timer);
+    };
   }, []);
 
   const signedIn = (data, remember = true) => {
