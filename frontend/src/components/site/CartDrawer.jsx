@@ -39,7 +39,7 @@ export function CartDrawer() {
                         <p className="font-display text-[24px] leading-tight truncate">{i.name}</p>
                         <button onClick={() => setQty(i.id, 0)} className="text-ao-muted hover:text-ao-ink" aria-label={`Remove ${i.name}`} data-testid={`cart-remove-${i.id}`}><X className="h-4 w-4" /></button>
                       </div>
-                      <p className="text-[13px] text-ao-accent">{inr(i.price)}</p>
+                      <p className="text-[15px] text-ao-accent">{inr(i.price)}</p>
                       <div className="mt-2" data-testid={`cart-qty-${i.id}`}><QtyStepper small qty={i.qty} setQty={(q) => setQty(i.id, q)} /></div>
                     </div>
                   </div>
@@ -51,11 +51,11 @@ export function CartDrawer() {
         {items.length > 0 && (
           <div className="pt-5 space-y-3">
             <div className="flex justify-between items-baseline">
-              <span className="text-[15px]">Subtotal</span>
+              <span className="text-[17px]">Subtotal</span>
               <span className="text-[20px] font-semibold text-ao-accent tabular-nums" data-testid="cart-subtotal">{inr(total)}</span>
             </div>
             <button onClick={() => go("/checkout")} className="bq-btn w-full" data-testid="cart-checkout-button">Continue to delivery</button>
-              {!user && <p className="text-[12px] text-ao-muted text-center" data-testid="checkout-login-note">You'll log in or create an account next. Your bag is kept.</p>}
+              {!user && <p className="text-[14px] text-ao-muted text-center" data-testid="checkout-login-note">You'll log in or create an account next. Your bag is kept.</p>}
             <button onClick={() => go("/bag")} className="bq-ghost w-full" data-testid="cart-view-bag">Review your bag</button>
           </div>
         )}

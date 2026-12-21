@@ -43,7 +43,7 @@ export default function Search() {
   return (
     <div className="boutique min-h-screen" data-testid="search-page">
       <BoutiqueHeader />
-      <div className="mx-auto max-w-[1240px] px-4 sm:px-8 pt-10 sm:pt-14">
+      <div className="mx-auto max-w-[1520px] px-4 sm:px-8 xl:px-12 pt-10 sm:pt-14">
         <h1 className="font-display text-[36px] sm:text-[48px] leading-none text-ao-ink">Search the collection</h1>
         <form onSubmit={(e) => { e.preventDefault(); input.current?.blur(); }} role="search" className="mt-7 relative max-w-[820px]">
           <SearchIcon className="absolute left-4 top-1/2 -translate-y-1/2 h-[18px] w-[18px] text-ao-muted" strokeWidth={1.6} />
@@ -63,7 +63,7 @@ export default function Search() {
           )}
         </form>
 
-        <p className="text-[14px] text-ao-muted mt-5 h-5" aria-live="polite" data-testid="search-count">
+        <p className="text-[16px] text-ao-muted mt-5 h-5" aria-live="polite" data-testid="search-count">
           {failed ? "The collection couldn't be loaded. Refresh the page to try again." :
             results === null ? "Loading the collection…" :
             !words.length ? `All ${results.length} pieces` :

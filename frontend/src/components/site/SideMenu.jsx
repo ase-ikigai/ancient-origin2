@@ -15,7 +15,7 @@ export const MENU_TABS = [
 ];
 
 const FLOW = ["Placed", "Accepted", "Weaving", "Ready", "Dispatched", "Delivered"];
-const btn = "inline-flex items-center justify-center h-11 px-5 rounded-md text-[14px] font-semibold";
+const btn = "inline-flex items-center justify-center h-11 px-5 rounded-md text-[16px] font-semibold";
 
 // One branch of the tree. A thin gold thread runs down the left of each open branch, like a warp
 // thread, so it's clear which parent a long list of saree types belongs to.
@@ -27,7 +27,7 @@ function Branch({ node, depth, open, toggle, go }) {
       <div className="flex items-center" style={{ paddingLeft: depth * 14 }}>
         <button onClick={() => go(node.id)} className={`flex-1 min-w-0 text-left py-2 pr-2 truncate ${depth === 0 ? "font-display text-[24px] text-ao-ink" : "text-[24px] text-ao-ink-2"} hover:text-ao-accent`} data-testid={`menu-cat-${node.id}`}>
           {node.name}
-          {node.total > 0 && <span className="ml-2 text-[12px] font-sans text-ao-faint tabular-nums">{node.total}</span>}
+          {node.total > 0 && <span className="ml-2 text-[14px] font-sans text-ao-faint tabular-nums">{node.total}</span>}
         </button>
         {has && (
           <button onClick={() => toggle(node.id)} aria-expanded={isOpen} aria-label={`${isOpen ? "Hide" : "Show"} ${node.name} types`} className="h-8 w-8 grid place-items-center rounded-full text-ao-muted hover:bg-ao-ink/5" data-testid={`menu-toggle-${node.id}`}>
@@ -53,12 +53,12 @@ function Categories({ go, close, show }) {
   return (
     <div>
       <div className="grid grid-cols-3 gap-2 mb-4">
-        <Link to="/store#collection" onClick={close} className="rounded-md border border-ao-line px-1 py-2 text-center text-[14px] hover:border-ao-accent/60">Everything</Link>
-        <Link to="/store?section=fresh#collection" onClick={close} className="rounded-md border border-ao-line px-1 py-2 text-center text-[14px] hover:border-ao-accent/60">New arrivals</Link>
-        <button onClick={() => show("states")} className="rounded-md border border-ao-accent/60 px-1 py-2 text-center text-[14px] text-ao-accent hover:bg-ao-accent/10" data-testid="menu-by-state">By state</button>
+        <Link to="/store#collection" onClick={close} className="rounded-md border border-ao-line px-1 py-2 text-center text-[16px] hover:border-ao-accent/60">Everything</Link>
+        <Link to="/store?section=fresh#collection" onClick={close} className="rounded-md border border-ao-line px-1 py-2 text-center text-[16px] hover:border-ao-accent/60">New arrivals</Link>
+        <button onClick={() => show("states")} className="rounded-md border border-ao-accent/60 px-1 py-2 text-center text-[16px] text-ao-accent hover:bg-ao-accent/10" data-testid="menu-by-state">By state</button>
       </div>
-      {!loaded ? <p className="text-[14px] text-ao-muted">Loading categories…</p> : roots.length === 0 ? (
-        <p className="text-[14px] text-ao-muted">No categories yet.</p>
+      {!loaded ? <p className="text-[16px] text-ao-muted">Loading categories…</p> : roots.length === 0 ? (
+        <p className="text-[16px] text-ao-muted">No categories yet.</p>
       ) : (
         <ul data-testid="menu-categories">{roots.map((n) => <Branch key={n.id} node={n} depth={0} open={open} toggle={toggle} go={go} />)}</ul>
       )}
@@ -73,18 +73,18 @@ function States({ close }) {
   useEffect(() => {
     api.get("/states").then((r) => setList(r.data.filter((s) => s.count > 0))).catch(() => setFailed(true));
   }, []);
-  if (failed) return <p className="text-[14px] text-ao-alert">The states couldn't be loaded. Close the menu and open it again to retry.</p>;
-  if (!list) return <p className="text-[14px] text-ao-muted">Loading states…</p>;
-  if (!list.length) return <p className="text-[14px] text-ao-muted">No pieces are filed under a state yet.</p>;
+  if (failed) return <p className="text-[16px] text-ao-alert">The states couldn't be loaded. Close the menu and open it again to retry.</p>;
+  if (!list) return <p className="text-[16px] text-ao-muted">Loading states…</p>;
+  if (!list.length) return <p className="text-[16px] text-ao-muted">No pieces are filed under a state yet.</p>;
   return (
     <div>
-      <p className="text-[13px] text-ao-muted mb-3">Pieces from each state, made where the craft was born.</p>
+      <p className="text-[15px] text-ao-muted mb-3">Pieces from each state, made where the craft was born.</p>
       <ul data-testid="menu-states">
         {list.map((s) => (
           <li key={s.name}>
             <Link to={`/store?state=${encodeURIComponent(s.name)}#collection`} onClick={close} className="flex items-baseline justify-between gap-3 py-2 font-display text-[24px] text-ao-ink hover:text-ao-accent" data-testid={`menu-state-${s.name.toLowerCase().replace(/\s+/g, "-")}`}>
               <span className="truncate">{s.name}</span>
-              <span className="text-[12px] font-sans text-ao-faint tabular-nums">{s.count}</span>
+              <span className="text-[14px] font-sans text-ao-faint tabular-nums">{s.count}</span>
             </Link>
           </li>
         ))}
@@ -96,7 +96,7 @@ function States({ close }) {
 function SignInPrompt({ why, close }) {
   return (
     <div className="py-2">
-      <p className="text-[15px] text-ao-ink-2 leading-[1.7]">{why}</p>
+      <p className="text-[17px] text-ao-ink-2 leading-[1.7]">{why}</p>
       <div className="flex gap-2 mt-5">
         <Link to="/account?mode=login" onClick={close} className={`${btn} bg-ao-btn text-ao-btn-ink`} data-testid="menu-login">Log in</Link>
         <Link to="/account?mode=signup" onClick={close} className={`${btn} border border-ao-line text-ao-ink font-normal`}>Create an account</Link>
@@ -118,7 +118,7 @@ function Account({ close, show }) {
   return (
     <div>
       <p className="font-display text-[26px] leading-tight">{user.name}</p>
-      <p className="text-[14px] text-ao-muted mt-1">{user.email}</p>
+      <p className="text-[16px] text-ao-muted mt-1">{user.email}</p>
       <ul className="mt-6 border-t border-ao-line">
         {[
           { l: "Your orders", on: () => show("orders") },
@@ -127,11 +127,11 @@ function Account({ close, show }) {
           ...(staff ? [{ l: user.role === "admin" ? "Owner workspace" : "Maker portal", to: user.role === "admin" ? "/admin" : "/manufacturer" }] : []),
         ].map((r) => (
           <li key={r.l} className="border-b border-ao-line">
-            {r.to ? <Link to={r.to} onClick={close} className="block py-3.5 text-[15px] hover:text-ao-accent">{r.l}</Link> : <button onClick={r.on} className="w-full text-left py-3.5 text-[15px] hover:text-ao-accent">{r.l}</button>}
+            {r.to ? <Link to={r.to} onClick={close} className="block py-3.5 text-[17px] hover:text-ao-accent">{r.l}</Link> : <button onClick={r.on} className="w-full text-left py-3.5 text-[17px] hover:text-ao-accent">{r.l}</button>}
           </li>
         ))}
       </ul>
-      <button onClick={signOut} className="mt-6 text-[14px] text-ao-muted underline underline-offset-4 hover:text-ao-ink" data-testid="nav-signout">Sign out</button>
+      <button onClick={signOut} className="mt-6 text-[16px] text-ao-muted underline underline-offset-4 hover:text-ao-ink" data-testid="nav-signout">Sign out</button>
     </div>
   );
 }
@@ -145,15 +145,15 @@ function Order({ o }) {
       <button onClick={() => setOpen((v) => !v)} aria-expanded={open} className="w-full text-left py-4 flex items-start gap-3">
         <div className="flex-1 min-w-0">
           <p className="font-display text-[24px] leading-tight">{o.order_number}</p>
-          <p className="text-[13px] text-ao-muted mt-0.5">{new Date(o.created_at).toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric" })}, {inr(o.total)}</p>
+          <p className="text-[15px] text-ao-muted mt-0.5">{new Date(o.created_at).toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric" })}, {inr(o.total)}</p>
         </div>
-        <span className={`text-[13px] mt-1 ${cancelled ? "text-ao-alert" : "text-ao-accent"}`}>{o.public_status}</span>
+        <span className={`text-[15px] mt-1 ${cancelled ? "text-ao-alert" : "text-ao-accent"}`}>{o.public_status}</span>
         <ChevronRight className={`h-4 w-4 mt-1.5 text-ao-muted transition-transform ${open ? "rotate-90" : ""}`} />
       </button>
       <AnimatePresence initial={false}>
         {open && (
           <motion.div initial={{ height: 0, opacity: 0 }} animate={{ height: "auto", opacity: 1 }} exit={{ height: 0, opacity: 0 }} transition={{ duration: 0.22 }} className="overflow-hidden">
-            <ul className="text-[13px] text-ao-ink-2 space-y-1">
+            <ul className="text-[15px] text-ao-ink-2 space-y-1">
               {o.items.map((i) => <li key={i.product_id} className="flex justify-between gap-3"><span className="truncate">{i.name} × {i.qty}</span><span className="tabular-nums">{inr(i.price * i.qty)}</span></li>)}
             </ul>
             {!cancelled && (
@@ -166,7 +166,7 @@ function Order({ o }) {
                 ))}
               </ol>
             )}
-            {cancelled && <p className="text-[13px] text-ao-alert mt-3 mb-5">This order was cancelled.</p>}
+            {cancelled && <p className="text-[15px] text-ao-alert mt-3 mb-5">This order was cancelled.</p>}
           </motion.div>
         )}
       </AnimatePresence>
@@ -182,12 +182,12 @@ function Orders({ close }) {
     if (user) api.get("/my/orders").then((r) => setOrders(r.data)).catch(() => setFailed(true));
   }, [user]);
   if (!user) return <SignInPrompt why="Log in to see your orders and where each one has got to." close={close} />;
-  if (failed) return <p className="text-[14px] text-ao-alert">Your orders couldn't be loaded. Close the menu and open it again to retry.</p>;
-  if (!orders) return <p className="text-[14px] text-ao-muted">Loading your orders…</p>;
+  if (failed) return <p className="text-[16px] text-ao-alert">Your orders couldn't be loaded. Close the menu and open it again to retry.</p>;
+  if (!orders) return <p className="text-[16px] text-ao-muted">Loading your orders…</p>;
   if (!orders.length)
     return (
       <div>
-        <p className="text-[15px] text-ao-ink-2">No orders yet. Orders you place while logged in will show here.</p>
+        <p className="text-[17px] text-ao-ink-2">No orders yet. Orders you place while logged in will show here.</p>
         <Link to="/store#collection" onClick={close} className={`${btn} bg-ao-btn text-ao-btn-ink mt-5`}>Browse the collection</Link>
       </div>
     );
@@ -209,7 +209,7 @@ export function SideMenu({ open, setOpen, tab, setTab }) {
         <div className="px-6 pt-6 border-b border-ao-line" role="tablist">
           <div className="flex gap-5 overflow-x-auto scrollbar-thin whitespace-nowrap">
             {MENU_TABS.map((t) => (
-              <button key={t.k} role="tab" aria-selected={tab === t.k} onClick={() => setTab(t.k)} className={`relative shrink-0 pb-3 text-[14px] ${tab === t.k ? "text-ao-ink" : "text-ao-muted hover:text-ao-ink"}`} data-testid={`menu-tab-${t.k}`}>
+              <button key={t.k} role="tab" aria-selected={tab === t.k} onClick={() => setTab(t.k)} className={`relative shrink-0 pb-3 text-[16px] ${tab === t.k ? "text-ao-ink" : "text-ao-muted hover:text-ao-ink"}`} data-testid={`menu-tab-${t.k}`}>
                 {t.l}
                 {tab === t.k && <motion.span layoutId="menu-tab" className="absolute inset-x-0 -bottom-px h-0.5 bg-ao-btn" />}
               </button>
@@ -222,7 +222,7 @@ export function SideMenu({ open, setOpen, tab, setTab }) {
           {tab === "account" && <Account close={close} show={setTab} />}
           {tab === "orders" && <Orders close={close} />}
         </div>
-        <nav className="px-6 py-4 border-t border-ao-line flex gap-5 text-[13px] text-ao-muted">
+        <nav className="px-6 py-4 border-t border-ao-line flex gap-5 text-[15px] text-ao-muted">
           <Link to="/home" onClick={close} className="hover:text-ao-ink">Our story</Link>
           <Link to="/wishlist" onClick={close} className="hover:text-ao-ink">Wishlist</Link>
           <Link to="/help" onClick={close} className="hover:text-ao-ink">Need help?</Link>

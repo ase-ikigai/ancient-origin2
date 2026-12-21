@@ -38,7 +38,7 @@ export function LookDock() {
     return (
       <button
         onClick={() => setDockOpen(true)}
-        className="no-print fixed bottom-4 left-4 z-40 inline-flex items-center gap-2 h-11 pl-3 pr-4 rounded-full bg-ao-btn text-ao-btn-ink text-[15px] font-bold shadow-lg hover:bg-ao-btn-hover"
+        className="no-print fixed bottom-4 left-4 z-40 inline-flex items-center gap-2 h-11 pl-3 pr-4 rounded-full bg-ao-btn text-ao-btn-ink text-[17px] font-bold shadow-lg hover:bg-ao-btn-hover"
         data-testid="looks-show"
       >
         <Palette className="h-[18px] w-[18px]" strokeWidth={1.8} /> Themes
@@ -48,7 +48,7 @@ export function LookDock() {
   return (
     <nav aria-label="Themes" className="no-print fixed bottom-3 inset-x-3 sm:inset-x-auto sm:left-1/2 sm:-translate-x-1/2 z-40" data-testid="look-dock">
       <div className="flex items-center gap-1 sm:gap-2 p-1.5 sm:p-2 rounded-2xl sm:rounded-full bg-ao-raised/95 border border-ao-line-strong shadow-[0_12px_36px_-10px_rgba(0,0,0,0.45)] backdrop-blur-md">
-        <span className="hidden lg:block pl-3 pr-1 text-[14px] font-bold text-ao-ink whitespace-nowrap">Try a theme</span>
+        <span className="hidden lg:block pl-3 pr-1 text-[16px] font-bold text-ao-ink whitespace-nowrap">Try a theme</span>
         <div role="radiogroup" aria-label="Theme" className="flex flex-1 min-w-0 gap-1 overflow-x-auto scrollbar-thin">
           {MODES.map((m) => {
             const on = mode === m.k;
@@ -59,7 +59,7 @@ export function LookDock() {
                 aria-checked={on}
                 title={m.d}
                 onClick={() => setMode(m.k)}
-                className={`shrink-0 flex flex-col sm:flex-row items-center gap-1 sm:gap-2 rounded-xl sm:rounded-full px-2 sm:pl-1.5 sm:pr-4 py-1.5 text-[11px] sm:text-[14px] font-bold transition-colors ${on ? "bg-ao-btn text-ao-btn-ink" : "text-ao-ink hover:bg-ao-ink/10"}`}
+                className={`shrink-0 flex flex-col sm:flex-row items-center gap-1 sm:gap-2 rounded-xl sm:rounded-full px-2 sm:pl-1.5 sm:pr-4 py-1.5 text-[13px] sm:text-[16px] font-bold transition-colors ${on ? "bg-ao-btn text-ao-btn-ink" : "text-ao-ink hover:bg-ao-ink/10"}`}
                 data-testid={`look-${m.k}`}
               >
                 <Swatch colors={m.swatch} small />
@@ -82,7 +82,7 @@ export function ModePicker({ className = "" }) {
   const { dockOpen, setDockOpen } = useMode();
   return (
     <button onClick={() => setDockOpen(!dockOpen)} className={className} aria-label={dockOpen ? "Hide the themes" : "Show the themes"} aria-pressed={dockOpen} data-testid="mode-picker">
-      <Palette className="h-[19px] w-[19px]" strokeWidth={1.5} />
+      <Palette className="h-[22px] w-[22px]" strokeWidth={1.6} />
     </button>
   );
 }

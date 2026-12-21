@@ -54,7 +54,7 @@ export function AuthShell({ scene, children }) {
             <BlendedPhoto src={s.src} alt={s.alt} fit={s.fit} className={`h-full w-full lg:absolute lg:inset-y-0 ${s.photo}`} testId={`auth-photo-${scene}`} />
           </motion.div>
         </AnimatePresence>
-        <main className={`relative z-10 w-full max-w-[1240px] mx-auto px-5 sm:px-8 -mt-20 lg:mt-0 pb-16 lg:py-16 lg:min-h-[calc(100vh-122px)] flex items-center ${s.side === "right" ? "lg:justify-end" : ""}`}>
+        <main className={`relative z-10 w-full max-w-[1520px] mx-auto px-5 sm:px-8 xl:px-12 -mt-20 lg:mt-0 pb-16 lg:py-16 lg:min-h-[calc(100vh-122px)] flex items-center ${s.side === "right" ? "lg:justify-end" : ""}`}>
           <div className="w-full max-w-[460px]">{children}</div>
         </main>
       </div>

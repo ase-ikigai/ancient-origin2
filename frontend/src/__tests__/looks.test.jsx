@@ -226,10 +226,11 @@ describe("the shop's hero follows the look", () => {
     return renderAt(<ModeProvider><Store /></ModeProvider>, { route: "/store" });
   };
 
-  test("default shows the jewellery drawer", async () => {
+  test("default shows the craftsman painting a blue pottery vase", async () => {
     shop("default");
     expect(await screen.findByTestId("store-hero")).toBeInTheDocument();
-    expect(screen.getByTestId("hero-scene")).toBeInTheDocument();
+    expect(screen.getByTestId("pottery-scene")).toBeInTheDocument();
+    expect(screen.queryByTestId("hero-scene")).toBeNull();
     expect(screen.getByTestId("hero-title")).toHaveClass("ao-hero-title");
     sameWords();
   });
@@ -254,6 +255,13 @@ describe("the shop's hero follows the look", () => {
     shop("handicrafts");
     expect(await screen.findByTestId("workshop-scene")).toBeInTheDocument();
     expect(screen.queryByTestId("hero-scene")).toBeNull();
+    sameWords();
+  });
+
+  test("fun keeps the open jewellery drawer", async () => {
+    shop("fun");
+    expect(await screen.findByTestId("hero-scene")).toBeInTheDocument();
+    expect(screen.queryByTestId("pottery-scene")).toBeNull();
     sameWords();
   });
 

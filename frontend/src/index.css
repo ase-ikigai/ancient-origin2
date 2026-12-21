@@ -21,8 +21,8 @@
     --ao-line-strong: 168 176 196;
     --ao-ink: 20 33 94;
     --ao-ink-2: 40 52 108;
-    --ao-muted: 82 90 122;
-    --ao-faint: 112 118 142;
+    --ao-muted: 66 74 108;
+    --ao-faint: 92 98 126;
     --ao-accent: 31 63 166;
     --ao-accent-soft: 30 128 136;
     --ao-btn: 25 50 145;
@@ -613,6 +613,7 @@ textarea.field { height: auto; min-height: 112px; padding: 16px 20px; }
 .boutique {
     background: transparent;
     color: rgb(var(--ao-ink));
+    font-size: 17px;
     overflow-x: clip;
 }
 .boutique .bq-btn {
@@ -620,13 +621,13 @@ textarea.field { height: auto; min-height: 112px; padding: 16px 20px; }
     align-items: center;
     justify-content: center;
     gap: 10px;
-    height: 48px;
-    padding: 0 24px;
+    height: 52px;
+    padding: 0 28px;
     border-radius: 6px;
     background: rgb(var(--ao-btn));
     color: rgb(var(--ao-btn-ink));
     font-weight: 600;
-    font-size: 15px;
+    font-size: 17px;
     transition: background-color 0.2s ease, transform 0.12s ease;
 }
 .boutique .bq-btn:hover { background: rgb(var(--ao-btn-hover)); }
@@ -637,17 +638,17 @@ textarea.field { height: auto; min-height: 112px; padding: 16px 20px; }
     align-items: center;
     justify-content: center;
     gap: 10px;
-    height: 48px;
-    padding: 0 22px;
+    height: 52px;
+    padding: 0 26px;
     border-radius: 6px;
     border: 1px solid rgb(var(--ao-line-strong));
     color: rgb(var(--ao-ink));
-    font-size: 15px;
+    font-size: 17px;
     transition: border-color 0.2s ease, background-color 0.2s ease;
 }
 .boutique .bq-ghost:hover { border-color: rgb(var(--ao-accent) / 0.55); background: rgb(var(--ao-accent) / 0.06); }
 .boutique :focus-visible { outline: 2px solid rgb(var(--ao-pop)); outline-offset: 3px; border-radius: 4px; }
-.bq-place { font-size: 12px; color: rgb(var(--ao-muted)); letter-spacing: 0.01em; }
+.bq-place { font-size: 14px; color: rgb(var(--ao-muted)); letter-spacing: 0.01em; }
 
 /* Export PDF prints the report alone, in the workspace's own colours */
 @media print {

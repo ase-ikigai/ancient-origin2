@@ -26,14 +26,14 @@ function Count({ n, bump = 0 }) {
       initial={still ? false : { scale: 1.6 }}
       animate={{ scale: 1 }}
       transition={{ type: "spring", stiffness: 500, damping: 14 }}
-      className="absolute -top-1.5 -right-2 h-4 min-w-4 px-1 rounded-full bg-ao-btn text-[10px] font-semibold text-ao-btn-ink grid place-items-center"
+      className="absolute -top-1.5 -right-2 h-4 min-w-4 px-1 rounded-full bg-ao-btn text-[12px] font-semibold text-ao-btn-ink grid place-items-center"
     >
       {n}
     </motion.span>
   );
 }
 
-const icon = "relative grid place-items-center h-9 w-9 sm:h-10 sm:w-10 rounded-full text-ao-ink hover:bg-ao-ink/5 transition-colors";
+const icon = "relative grid place-items-center h-9 w-9 sm:h-11 sm:w-11 rounded-full text-ao-ink hover:bg-ao-ink/5 transition-colors";
 
 export function BoutiqueHeader() {
   const loc = useLocation();
@@ -50,43 +50,48 @@ export function BoutiqueHeader() {
 
   return (
     <header className="sticky top-0 z-50 border-b border-ao-line ao-sheen backdrop-blur-xl" data-testid="site-header">
-      <nav className="mx-auto max-w-[1240px] h-[72px] px-3 sm:px-8 flex items-center gap-1.5 sm:gap-3">
-        <button onClick={() => openMenu("categories")} className="-ml-2 h-10 px-2 sm:pr-3 inline-flex items-center gap-2 rounded-full text-ao-ink hover:bg-ao-ink/5" aria-label="Open menu: categories, account and orders" aria-expanded={menu} data-testid="nav-menu">
-          <Menu className="h-5 w-5" strokeWidth={1.5} /><span className="hidden sm:inline text-[14px]">Menu</span>
-        </button>
-        <span className="hidden sm:block"><Logo /></span>
-        <span className="sm:hidden min-w-0"><Logo compact /></span>
-
-        <div className="hidden md:flex flex-1 justify-center items-center gap-9">
-          {LINKS.map((l) => {
+      {/* Three columns with the logo in the middle one, so the name sits at the centre of the bar.
+          The page links fit beside the menu only on very wide screens; the menu holds them too. */}
+      <nav className="mx-auto max-w-[1520px] h-[72px] md:h-[96px] px-3 sm:px-8 xl:px-12 flex md:grid md:grid-cols-[1fr_auto_1fr] items-center gap-1.5 sm:gap-3">
+        <div className="flex items-center gap-8 min-w-0">
+          <button onClick={() => openMenu("categories")} className="-ml-2 h-11 px-2 lg:pr-3 inline-flex items-center gap-2 rounded-full text-ao-ink hover:bg-ao-ink/5" aria-label="Open menu: categories, account and orders" aria-expanded={menu} data-testid="nav-menu">
+            <Menu className="h-6 w-6" strokeWidth={1.6} /><span className="hidden lg:inline text-[17px]">Menu</span>
+          </button>
+          <div className="hidden 2xl:flex items-center gap-7">
+            {LINKS.map((l) => {
             const on = l.match(loc);
             return (
-              <Link key={l.label} to={l.to} className={`relative py-2 text-[14px] transition-colors ${on ? "text-ao-accent" : "text-ao-ink-2 hover:text-ao-ink"}`} data-testid={l.label === "Home" ? "nav-store" : undefined}>
+              <Link key={l.label} to={l.to} className={`relative py-2 text-[17px] whitespace-nowrap transition-colors ${on ? "text-ao-accent" : "text-ao-ink-2 hover:text-ao-ink"}`} data-testid={l.label === "Home" ? "nav-store" : undefined}>
                 {l.label}
                 {on && <motion.span layoutId="nav-underline" className="absolute left-0 right-0 -bottom-0.5 h-px bg-ao-btn" />}
               </Link>
             );
-          })}
+            })}
+          </div>
         </div>
 
-        <div className="ml-auto md:ml-0 flex items-center gap-0.5 sm:gap-1.5">
+        <span className="hidden md:block"><Logo /></span>
+        <span className="md:hidden min-w-0"><Logo compact /></span>
+
+        <div className="ml-auto md:ml-0 flex items-center justify-end gap-0.5 sm:gap-1.5">
           {staff && (
-            <span className="hidden lg:flex items-center gap-4 mr-3 text-[13px] text-ao-muted">
+            <span className="hidden 2xl:flex items-center gap-4 mr-3 text-[15px] text-ao-muted">
               {user.role === "admin" && <Link to="/admin" className="hover:text-ao-accent" data-testid="nav-admin-button">Admin</Link>}
               <Link to="/manufacturer" className="hover:text-ao-accent" data-testid="nav-manufacturer-button">Manufacturer</Link>
             </span>
           )}
-          <ModePicker className={icon} />
-          <NavLink to="/search" className={icon} aria-label="Search the collection" data-testid="nav-search"><Search className="h-[19px] w-[19px]" strokeWidth={1.5} /></NavLink>
+          {/* phones switch themes from the bar along the bottom, which leaves room for the name */}
+          <ModePicker className={`${icon} max-sm:hidden`} />
+          <NavLink to="/search" className={icon} aria-label="Search the collection" data-testid="nav-search"><Search className="h-[22px] w-[22px]" strokeWidth={1.6} /></NavLink>
           <NavLink to="/wishlist" className={`${icon} hidden sm:grid`} aria-label={`Wishlist, ${saved} saved`} data-testid="nav-wishlist">
-            <Heart className="h-[19px] w-[19px]" strokeWidth={1.5} />
+            <Heart className="h-[22px] w-[22px]" strokeWidth={1.6} />
             <Count n={saved} bump={saved} />
           </NavLink>
           <button onClick={() => openMenu("account")} className={icon} aria-label={user ? "Your account" : "Log in or create an account"} data-testid={user ? "nav-account" : "nav-signin"}>
-            <UserRound className="h-[19px] w-[19px]" strokeWidth={1.5} />
+            <UserRound className="h-[22px] w-[22px]" strokeWidth={1.6} />
           </button>
           <button onClick={() => setOpen(true)} className={icon} aria-label={`Open bag, ${count} items`} data-testid="cart-drawer-toggle">
-            <ShoppingBag className="h-[19px] w-[19px]" strokeWidth={1.5} />
+            <ShoppingBag className="h-[22px] w-[22px]" strokeWidth={1.6} />
             <Count n={count} bump={bump} />
           </button>
         </div>

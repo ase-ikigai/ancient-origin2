@@ -24,7 +24,7 @@ export function ProductCard({ p }) {
         {p.in_stock && (
           <button
             onClick={() => add(p)}
-            className="absolute inset-x-2.5 bottom-2.5 h-10 rounded-[5px] bg-ao-btn text-ao-btn-ink text-sm font-semibold items-center justify-center gap-2 hidden [@media(hover:hover)]:flex translate-y-[calc(100%+12px)] group-hover:translate-y-0 focus-visible:translate-y-0 transition-transform duration-300 ease-out"
+            className="absolute inset-x-2.5 bottom-2.5 h-10 rounded-[5px] bg-ao-btn text-ao-btn-ink text-base font-semibold items-center justify-center gap-2 hidden [@media(hover:hover)]:flex translate-y-[calc(100%+12px)] group-hover:translate-y-0 focus-visible:translate-y-0 transition-transform duration-300 ease-out"
             data-testid={`quick-add-${p.id}`}
           >
             <ShoppingBag className="h-4 w-4" strokeWidth={1.7} /> Add to bag
@@ -39,7 +39,7 @@ export function ProductCard({ p }) {
       <Link to={`/saree/${p.id}`} className="block pt-3">
         <p className="bq-place">{place(p) || "Heritage apparel"}</p>
         <p className="font-display text-[24px] leading-[1.15] text-ao-ink mt-1 line-clamp-2">{p.name}</p>
-        <p className="text-[13px] mt-0.5 text-ao-accent" data-testid="saree-card-price">
+        <p className="text-[15px] mt-0.5 text-ao-accent" data-testid="saree-card-price">
           {inr(onSale ? p.sale_price : p.price)}
           {onSale && <span className="ml-2 text-ao-faint line-through">{inr(p.price)}</span>}
         </p>
@@ -49,5 +49,5 @@ export function ProductCard({ p }) {
 }
 
 function Tag({ cls, children }) {
-  return <span className={`text-[11px] font-medium px-2 py-0.5 rounded-sm ${cls}`}>{children}</span>;
+  return <span className={`text-[13px] font-medium px-2 py-0.5 rounded-sm ${cls}`}>{children}</span>;
 }
