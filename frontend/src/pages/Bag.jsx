@@ -43,7 +43,7 @@ export default function Bag() {
                       <Link to={`/saree/${i.id}`} className="shrink-0"><img src={img(i.image_url)} alt="" className="h-20 w-20 sm:h-24 sm:w-24 rounded-md object-cover bg-ao-well" /></Link>
                       <div className="flex-1 min-w-0">
                         <div className="flex justify-between gap-3">
-                          <Link to={`/saree/${i.id}`} className="font-display text-[20px] sm:text-[22px] leading-tight text-ao-ink hover:text-ao-ink truncate">{i.name}</Link>
+                          <Link to={`/saree/${i.id}`} className="font-display text-[24px] leading-tight text-ao-ink hover:text-ao-ink truncate">{i.name}</Link>
                           <button onClick={() => setQty(i.id, 0)} className="h-8 w-8 -mt-1 -mr-1 grid place-items-center rounded-full text-ao-muted hover:text-ao-ink hover:bg-ao-ink/5" aria-label={`Remove ${i.name}`} data-testid={`bag-remove-${i.id}`}><X className="h-4 w-4" /></button>
                         </div>
                         <p className="text-[13px] text-ao-accent mt-0.5">{inr(i.price)}</p>

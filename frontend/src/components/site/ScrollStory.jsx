@@ -91,7 +91,7 @@ export function ScrollStory() {
         <Chapter o={c1} num="I" className="inset-x-0 bottom-24 text-center">In the beginning, there was the dance.</Chapter>
         <Chapter o={c2} num="II" color="rgb(var(--ao-pop))" className="inset-x-0 bottom-20 text-center">
           Then there was the creation.
-          <span className="block font-serif-it not-italic text-base sm:text-xl text-ao-ink/75 mt-3 max-w-2xl mx-auto">Sage Bharata wrote the Natya Shastra, and India carved its first dance into stone.</span>
+          <span className="block font-sans text-base sm:text-xl text-ao-ink/75 mt-3 max-w-2xl mx-auto">Sage Bharata wrote the Natya Shastra, and India carved its first dance into stone.</span>
         </Chapter>
         <Chapter o={c3} num="III" className="left-0 md:left-10 bottom-24 max-w-md">Now, the whole of India dances to this creation.</Chapter>
 
@@ -100,7 +100,7 @@ export function ScrollStory() {
           <h1 className="font-display font-medium text-5xl sm:text-6xl lg:text-8xl leading-[0.95] tracking-tight max-w-6xl drop-shadow-[0_6px_30px_rgba(0,0,0,0.9)]" data-testid="hero-title">
             Tales of Indian <span className="italic font-medium gold-text">heritage,</span><br /> redefined.
           </h1>
-          <p className="font-serif-it text-xl sm:text-2xl text-ao-ink/80 mt-6" data-testid="hero-subtitle">Sarees that speak for their own.</p>
+          <p className="font-serif-it text-2xl sm:text-3xl text-ao-ink/80 mt-6" data-testid="hero-subtitle">Sarees that speak for their own.</p>
           <Link to="/store" className="btn-primary mt-10 min-w-[280px]" data-testid="explore-store-button">
             Explore our store <ArrowRight className="h-4 w-4" />
           </Link>

@@ -84,7 +84,7 @@ export function OrderQueue({ orders, open }) {
               const step = nextStep(o);
               return (
                 <li key={o.id} className="border-b border-ao-line py-5" data-testid={`order-row-${o.order_number}`}>
-                  <div className="flex justify-between items-baseline"><span className="font-display text-[22px] flex items-center gap-2">{o.unread_admin && <span className="h-2 w-2 rounded-full bg-ao-btn" />}{o.order_number}</span><span className="text-ao-accent tabular-nums">{inr(o.total)}</span></div>
+                  <div className="flex justify-between items-baseline"><span className="font-display text-[24px] flex items-center gap-2">{o.unread_admin && <span className="h-2 w-2 rounded-full bg-ao-btn" />}{o.order_number}</span><span className="text-ao-accent tabular-nums">{inr(o.total)}</span></div>
                   <p className="text-[13px] text-ao-muted mt-1">{o.customer.name}, <StatusText o={o} /></p>
                   <button onClick={() => open(o)} className={`${step.urgent ? "bq-btn" : "bq-ghost"} w-full !h-10 mt-3`}>{step.label}</button>
                 </li>
@@ -148,7 +148,7 @@ function Decision({ order, manufacturers, onChange }) {
     <div className="rounded-md border border-ao-line bg-ao-raised p-5 sm:p-6 space-y-6" data-testid="order-decision">
       {pending.length > 0 && (
         <div>
-          <p className="text-[13px] font-semibold text-ao-accent">Maker updates to review</p>
+          <p className="font-display text-[24px] text-ao-accent">Maker updates to review</p>
           <ul className="mt-3 space-y-3">
             {pending.map((e) => (
               <li key={e.id} className="flex items-start gap-3">
@@ -166,7 +166,7 @@ function Decision({ order, manufacturers, onChange }) {
 
       {needsMaker ? (
         <div data-testid="assign-section">
-          <p className="text-[13px] font-semibold text-ao-accent">{order.status === "Declined" ? "The maker declined. Choose another" : "Choose who makes this order"}</p>
+          <p className="font-display text-[24px] text-ao-accent">{order.status === "Declined" ? "The maker declined. Choose another" : "Choose who makes this order"}</p>
           <select value={mid} onChange={(e) => setMid(e.target.value)} className={`${field} mt-3`} data-testid="assign-manufacturer-select">
             <option value="">Choose a maker…</option>
             {manufacturers.map((m) => <option key={m.id} value={m.id}>{m.name}{m.region ? `, ${m.region}` : ""}</option>)}
@@ -177,7 +177,7 @@ function Decision({ order, manufacturers, onChange }) {
         </div>
       ) : (
         <div data-testid="post-update-section">
-          <p className="text-[13px] font-semibold text-ao-accent">Update the customer</p>
+          <p className="font-display text-[24px] text-ao-accent">Update the customer</p>
           <p className="text-[13px] text-ao-muted mt-1">They currently see <span className="text-ao-ink" data-testid="order-public-status">{order.public_status}</span>.</p>
           <select value={status} onChange={(e) => setStatus(e.target.value)} className={`${field} mt-3`} data-testid="update-status-select">
             {UPDATE_STATUSES.map((s) => <option key={s}>{s}</option>)}
@@ -209,7 +209,7 @@ export function OrderDetail({ order, manufacturers, onChange }) {
           <li key={i.product_id} className="flex items-center gap-4">
             <img src={img(i.image_url)} alt="" className="h-16 w-16 rounded-md object-cover bg-ao-well" />
             <div className="flex-1 min-w-0">
-              <p className="font-display text-[20px] leading-tight truncate">{i.name}</p>
+              <p className="font-display text-[24px] leading-tight truncate">{i.name}</p>
               <p className="text-[13px] text-ao-muted">{i.qty} {i.qty === 1 ? "piece" : "pieces"}, {inr(i.price)} each</p>
             </div>
             <span className="text-ao-accent tabular-nums">{inr(i.price * i.qty)}</span>

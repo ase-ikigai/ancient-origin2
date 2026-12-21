@@ -36,7 +36,7 @@ export function CartDrawer() {
                     <img src={img(i.image_url)} alt="" className="h-20 w-20 object-cover rounded-md bg-ao-well" />
                     <div className="flex-1 min-w-0">
                       <div className="flex justify-between gap-2">
-                        <p className="font-display text-[20px] leading-tight truncate">{i.name}</p>
+                        <p className="font-display text-[24px] leading-tight truncate">{i.name}</p>
                         <button onClick={() => setQty(i.id, 0)} className="text-ao-muted hover:text-ao-ink" aria-label={`Remove ${i.name}`} data-testid={`cart-remove-${i.id}`}><X className="h-4 w-4" /></button>
                       </div>
                       <p className="text-[13px] text-ao-accent">{inr(i.price)}</p>

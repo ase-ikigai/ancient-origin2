@@ -38,7 +38,7 @@ export function ProductCard({ p }) {
       </div>
       <Link to={`/saree/${p.id}`} className="block pt-3">
         <p className="bq-place">{place(p) || "Heritage apparel"}</p>
-        <p className="font-display text-[19px] sm:text-[21px] leading-snug text-ao-ink mt-0.5 truncate">{p.name}</p>
+        <p className="font-display text-[24px] leading-[1.15] text-ao-ink mt-1 line-clamp-2">{p.name}</p>
         <p className="text-[13px] mt-0.5 text-ao-accent" data-testid="saree-card-price">
           {inr(onSale ? p.sale_price : p.price)}
           {onSale && <span className="ml-2 text-ao-faint line-through">{inr(p.price)}</span>}

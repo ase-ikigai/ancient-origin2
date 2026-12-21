@@ -46,7 +46,7 @@ function Detail({ st, products, reloadProducts, reload, go, close }) {
 
       <div data-testid="state-items">
         <div className="flex items-center justify-between gap-3">
-          <p className="text-[13px] font-semibold text-ao-accent">Items from {st.name}</p>
+          <p className="font-display text-[24px] text-ao-accent">Items from {st.name}</p>
           <button onClick={() => go("inventory", { item: "new", state: st.id })} className="bq-btn !h-9 !px-3.5 !text-[13px] shrink-0" data-testid="state-add-item"><Plus className="h-4 w-4" /> Add a new item here</button>
         </div>
         {here.length === 0 ? (

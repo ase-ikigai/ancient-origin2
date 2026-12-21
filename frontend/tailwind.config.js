@@ -9,6 +9,10 @@ module.exports = {
   ],
   theme: {
     extend: {
+      fontFamily: {
+        sans: ['Lato', 'Helvetica Neue', 'Arial', 'sans-serif'],
+        serif: ['"Times New Roman"', 'Times', 'Tinos', 'serif'],
+      },
       borderRadius: {
         lg: 'var(--radius)',
         md: 'calc(var(--radius) - 2px)',

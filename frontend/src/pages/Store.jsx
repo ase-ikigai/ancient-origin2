@@ -34,7 +34,7 @@ function SceneHero({ onShop }) {
       </div>
 
       <div className="order-1 relative z-10 w-full mx-auto max-w-[1240px] md:h-full px-5 sm:px-8 pt-10 pb-6 md:py-0 flex flex-col justify-center items-center text-center md:items-start md:text-left">
-        <motion.p {...line(0.5)} className="font-serif-it text-lg text-ao-accent">Handcrafted in India</motion.p>
+        <motion.p {...line(0.5)} className="font-serif-it text-[24px] text-ao-accent">Handcrafted in India</motion.p>
         <motion.h1 {...line(0.7)} className="ao-hero-title font-display text-[clamp(2.6rem,5.6vw,4.6rem)] leading-[1.02] tracking-[-0.01em] text-ao-ink mt-3" data-testid="hero-title">
           Wear a story,
           <span className="block font-serif-it text-ao-accent">carry a legacy.</span>
@@ -122,7 +122,7 @@ function Categories({ active, onPick, covers }) {
                   </motion.span>
                 )}
               </span>
-              <span className={`block mt-2.5 font-display text-[16px] sm:text-[19px] leading-tight transition-colors ${on ? "text-ao-accent" : "text-ao-ink"}`}>{c.name}</span>
+              <span className={`block mt-2.5 font-display text-[24px] leading-tight transition-colors ${on ? "text-ao-accent" : "text-ao-ink"}`}>{c.name}</span>
             </button>
           );
         })}

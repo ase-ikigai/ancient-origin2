@@ -10,7 +10,7 @@ export function OrderTimeline({ timeline, onConfirm }) {
         <li key={e.id} className="pl-6 relative" data-testid={`timeline-entry-${e.id}`}>
           <span className={`absolute -left-[5px] top-1.5 h-2.5 w-2.5 rounded-full ${ROLE_CLS[e.by_role]}`} />
           <div className="flex flex-wrap items-center gap-2">
-            <span className="font-display text-sm">{e.status}</span>
+            <span className="font-display text-[24px]">{e.status}</span>
             <span className="text-[10px] uppercase tracking-[0.15em] text-ao-faint">{e.by_role} · {e.by_name}</span>
             {e.by_role === "manufacturer" && (e.confirmed ? (
               <span className="text-[10px] uppercase tracking-[0.15em] text-emerald-400 inline-flex items-center gap-1"><Check className="h-3 w-3" /> confirmed</span>

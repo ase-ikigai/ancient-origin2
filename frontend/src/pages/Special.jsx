@@ -50,7 +50,7 @@ export default function Special() {
             </p>
           </motion.div>
 
-          <motion.p {...rise(0.35)} className="mt-10 text-right font-serif-it text-ao-muted text-lg" data-testid="special-signature">
+          <motion.p {...rise(0.35)} className="mt-10 text-right italic text-ao-muted text-lg" data-testid="special-signature">
             &mdash; Chiku, editor
           </motion.p>
 

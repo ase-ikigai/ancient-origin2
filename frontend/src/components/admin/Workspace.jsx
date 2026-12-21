@@ -222,7 +222,7 @@ export function UserAccess({ list, reload }) {
           <button disabled={busy} className="bq-btn w-full sm:w-auto sm:min-w-[200px]" data-testid="mfr-submit">{busy ? "Creating…" : "Create account"}</button>
         </form>
         <aside className="rounded-md border border-ao-line bg-ao-raised p-5 text-[13px] text-ao-ink-2 leading-[1.7]">
-          <p className="font-semibold text-ao-accent">What a maker can do</p>
+          <p className="font-display text-[24px] text-ao-accent">What a maker can do</p>
           <p className="mt-2">Submit items for your approval, see the orders you assign them, and post progress updates.</p>
           <p className="mt-2">They never see customer details, costs, other makers' orders or reports. Their updates reach the customer only after you publish them.</p>
         </aside>

@@ -66,13 +66,13 @@ export function StylistChat() {
         <div className="fixed bottom-4 right-4 left-4 sm:left-auto z-50 sm:w-[380px] h-[70vh] max-h-[560px] flex flex-col rounded-sm border border-ao-accent/30 bg-ao-sunk/95 backdrop-blur-xl fade-up" data-testid="stylist-panel">
           <div className="flex items-center justify-between px-5 py-4 border-b border-ao-accent/15">
             <div>
-              <p className="font-display text-sm tracking-[0.2em] text-ao-accent-soft">SAREE STYLIST</p>
-              <p className="font-serif-it text-ao-muted text-sm">Tell me the occasion, region or budget.</p>
+              <p className="font-display text-[24px] text-ao-accent-soft">Saree stylist</p>
+              <p className="italic text-ao-muted text-sm">Tell me the occasion, region or budget.</p>
             </div>
             <button onClick={() => setOpen(false)} className="text-ao-muted hover:text-ao-accent-soft" data-testid="stylist-close-button" aria-label="Close"><X className="h-4 w-4" /></button>
           </div>
           <div className="flex-1 overflow-y-auto scrollbar-thin px-5 py-4 space-y-3" data-testid="stylist-messages">
-            {msgs.length === 0 && <p className="font-serif-it text-lg text-ao-faint">"A Kanjeevaram for my sister's wedding under ₹60,000?"</p>}
+            {msgs.length === 0 && <p className="italic text-lg text-ao-faint">"A Kanjeevaram for my sister's wedding under ₹60,000?"</p>}
             {msgs.map((m, i) => (
               <div key={i} className={`text-sm leading-relaxed whitespace-pre-line ${m.role === "user" ? "ml-8 rounded-sm bg-ao-well px-3 py-2 text-ao-ink" : "mr-4 text-ao-muted"}`} data-testid={`stylist-msg-${m.role}`}>
                 {m.text ? <Rich text={m.text} /> : <span className="animate-pulse">…</span>}

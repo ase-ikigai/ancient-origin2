@@ -25,7 +25,7 @@ export function LiveActivity({ onOpenOrders }) {
   return (
     <div className="rounded-sm border border-ao-accent/15 bg-ao-raised p-5" data-testid="live-activity">
       <div className="flex items-center justify-between mb-4">
-        <p className="font-display text-lg flex items-center gap-2"><Radio className="h-4 w-4 text-ao-pop" /> Live activity</p>
+        <p className="font-display text-[24px] flex items-center gap-2"><Radio className="h-4 w-4 text-ao-pop" /> Live activity</p>
         <span className="flex items-center gap-2 text-[10px] uppercase tracking-[0.2em] text-emerald-400"><span className="h-2 w-2 rounded-full bg-emerald-400 animate-pulse" /> live</span>
       </div>
       {items.length === 0 && <p className="text-sm text-ao-faint">No activity yet. New orders and updates appear here instantly.</p>}

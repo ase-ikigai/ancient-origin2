@@ -45,7 +45,7 @@ function BagStep({ next }) {
       {items.map((i) => (
         <div key={i.id} className="flex items-center gap-4 border-b border-ao-hilite pb-4">
           <img src={img(i.image_url)} alt="" className="h-20 w-16 object-cover rounded" />
-          <div className="flex-1 min-w-0"><p className="font-display text-xl truncate">{i.name}</p><p className="text-sm text-ao-muted">{i.origin}</p></div>
+          <div className="flex-1 min-w-0"><p className="font-display text-[24px] truncate">{i.name}</p><p className="text-sm text-ao-muted">{i.origin}</p></div>
           <div className="flex items-center gap-2">
             <button onClick={() => setQty(i.id, i.qty - 1)} className="p-1 border border-ao-accent/30 rounded-full" data-testid={`bag-dec-${i.id}`}><Minus className="h-3 w-3" /></button>
             <span className="w-5 text-center text-sm">{i.qty}</span>
@@ -121,9 +121,9 @@ function PaymentStep({ f, done, back }) {
       <div className="rounded border border-ao-line bg-ao-sunk p-5 flex gap-4">
         <CreditCard className="h-6 w-6 text-ao-accent shrink-0" />
         {cfg?.enabled ? (
-          <div><p className="font-display text-xl">Pay securely with Razorpay</p><p className="text-sm text-ao-muted mt-1">UPI, cards, net banking and wallets.</p></div>
+          <div><p className="font-display text-[24px]">Pay securely with Razorpay</p><p className="text-sm text-ao-muted mt-1">UPI, cards, net banking and wallets.</p></div>
         ) : (
-          <div data-testid="payment-pending-setup"><p className="font-display text-xl">Pay on confirmation</p><p className="text-sm text-ao-muted mt-1">Online payment (Razorpay) switches on once the store adds its keys. For now, our team will call you to collect payment.</p></div>
+          <div data-testid="payment-pending-setup"><p className="font-display text-[24px]">Pay on confirmation</p><p className="text-sm text-ao-muted mt-1">Online payment (Razorpay) switches on once the store adds its keys. For now, our team will call you to collect payment.</p></div>
         )}
       </div>
       <p className="flex items-center gap-2 text-[13px] text-ao-muted"><ShieldCheck className="h-4 w-4" /> Delivering to {f.name}, {f.phone}</p>

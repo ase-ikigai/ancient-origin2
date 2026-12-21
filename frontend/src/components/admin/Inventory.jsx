@@ -131,7 +131,7 @@ export function Inventory({ products, reload, edit }) {
               <li key={p.id} className="flex gap-4 border-b border-ao-line py-4">
                 <img src={img(p.image_url)} alt="" className="h-16 w-16 rounded-md object-cover bg-ao-well" />
                 <button onClick={() => edit(p.id)} className="flex-1 min-w-0 text-left">
-                  <p className="font-display text-[20px] leading-tight truncate">{p.name}</p>
+                  <p className="font-display text-[24px] leading-tight truncate">{p.name}</p>
                   <p className="text-[12px] text-ao-muted">{[p.sku, p.category_id && label(p.category_id).split(" › ").pop()].filter(Boolean).join(", ")}</p>
                   <p className="text-[13px] text-ao-accent">{inr(p.sale_price || p.price)}{p.cost_price != null ? <span className="text-ao-muted">, cost {inr(p.cost_price)}</span> : null}</p>
                 </button>
@@ -210,7 +210,7 @@ export function ItemForm({ initial, done, category = "", stateId = "" }) {
   const Section = ({ title, children }) => (
     <fieldset className="border-t border-ao-line pt-6 mt-8 first:mt-6">
       <legend className="sr-only">{title}</legend>
-      <p className="text-[13px] font-semibold text-ao-accent mb-4">{title}</p>
+      <p className="font-display text-[24px] text-ao-accent mb-4">{title}</p>
       <div className="grid sm:grid-cols-3 gap-4">{children}</div>
     </fieldset>
   );

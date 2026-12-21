@@ -25,7 +25,7 @@ function Branch({ node, depth, open, toggle, go }) {
   return (
     <li>
       <div className="flex items-center" style={{ paddingLeft: depth * 14 }}>
-        <button onClick={() => go(node.id)} className={`flex-1 min-w-0 text-left py-2 pr-2 truncate ${depth === 0 ? "font-display text-[20px] text-ao-ink" : "text-[14px] text-ao-ink-2"} hover:text-ao-accent`} data-testid={`menu-cat-${node.id}`}>
+        <button onClick={() => go(node.id)} className={`flex-1 min-w-0 text-left py-2 pr-2 truncate ${depth === 0 ? "font-display text-[24px] text-ao-ink" : "text-[24px] text-ao-ink-2"} hover:text-ao-accent`} data-testid={`menu-cat-${node.id}`}>
           {node.name}
           {node.total > 0 && <span className="ml-2 text-[12px] font-sans text-ao-faint tabular-nums">{node.total}</span>}
         </button>
@@ -82,7 +82,7 @@ function States({ close }) {
       <ul data-testid="menu-states">
         {list.map((s) => (
           <li key={s.name}>
-            <Link to={`/store?state=${encodeURIComponent(s.name)}#collection`} onClick={close} className="flex items-baseline justify-between gap-3 py-2 font-display text-[20px] text-ao-ink hover:text-ao-accent" data-testid={`menu-state-${s.name.toLowerCase().replace(/\s+/g, "-")}`}>
+            <Link to={`/store?state=${encodeURIComponent(s.name)}#collection`} onClick={close} className="flex items-baseline justify-between gap-3 py-2 font-display text-[24px] text-ao-ink hover:text-ao-accent" data-testid={`menu-state-${s.name.toLowerCase().replace(/\s+/g, "-")}`}>
               <span className="truncate">{s.name}</span>
               <span className="text-[12px] font-sans text-ao-faint tabular-nums">{s.count}</span>
             </Link>
@@ -144,7 +144,7 @@ function Order({ o }) {
     <li className="border-b border-ao-line" data-testid={`my-order-${o.order_number}`}>
       <button onClick={() => setOpen((v) => !v)} aria-expanded={open} className="w-full text-left py-4 flex items-start gap-3">
         <div className="flex-1 min-w-0">
-          <p className="font-display text-[20px] leading-tight">{o.order_number}</p>
+          <p className="font-display text-[24px] leading-tight">{o.order_number}</p>
           <p className="text-[13px] text-ao-muted mt-0.5">{new Date(o.created_at).toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric" })}, {inr(o.total)}</p>
         </div>
         <span className={`text-[13px] mt-1 ${cancelled ? "text-ao-alert" : "text-ao-accent"}`}>{o.public_status}</span>

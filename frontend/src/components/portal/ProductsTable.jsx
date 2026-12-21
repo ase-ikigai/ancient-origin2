@@ -39,7 +39,7 @@ export function ProductsTable({ products, isAdmin, reload }) {
   return (
     <div data-testid="products-table">
       <div className="flex items-center justify-between mb-6">
-        <h2 className="font-display text-xl">{isAdmin ? "Catalogue" : "My sarees"} <span className="text-ao-faint text-sm">({products.length})</span></h2>
+        <h2 className="font-display text-[24px]">{isAdmin ? "Catalogue" : "My sarees"} <span className="text-ao-faint text-[24px]">({products.length})</span></h2>
         <button onClick={() => setForm({})} className="btn-glow inline-flex items-center gap-2 rounded-full bg-ao-btn px-5 py-2.5 text-xs font-semibold uppercase tracking-[0.15em] text-ao-btn-ink" data-testid="add-product-button">
           <Plus className="h-4 w-4" /> Add item
         </button>

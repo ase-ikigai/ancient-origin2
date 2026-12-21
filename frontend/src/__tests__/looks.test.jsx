@@ -1,7 +1,7 @@
 import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { renderAt } from "@/test-utils/render";
-import { FONTS, MODES, ModeProvider, loadFont, readMode, useMode } from "@/context/ModeContext";
+import { MODES, ModeProvider, readMode, useMode } from "@/context/ModeContext";
 import { ModePicker, Swatch } from "@/components/site/ModePicker";
 import { Backdrop } from "@/components/site/Backdrop";
 import { ART, TOYS_AT, TREES } from "@/components/site/LookArt";
@@ -17,7 +17,6 @@ const { server } = require("@/test-utils/mockApi");
 const at = (search) => window.history.replaceState(null, "", `/store${search}`);
 afterEach(() => {
   at("");
-  document.head.querySelectorAll("link[id^=ao-font-]").forEach((l) => l.remove());
   delete document.documentElement.dataset.mode;
 });
 
@@ -40,19 +39,10 @@ describe("choosing a look", () => {
     expect(readMode()).toBe("christmas");
   });
 
-  test("the four looks are default, Christmas, festive and fun, each with its own font where needed", () => {
+  test("the four looks are default, Christmas, festive and fun, and none loads a typeface of its own", () => {
     expect(MODES.map((m) => m.k)).toEqual(["default", "christmas", "festive", "fun"]);
-    expect(Object.keys(FONTS)).toEqual(["christmas", "festive", "fun"]);
-  });
-
-  test("a look's typeface is fetched once, and the default look needs none", () => {
-    loadFont("default");
-    expect(document.getElementById("ao-font-default")).toBeNull();
-    loadFont("festive");
-    loadFont("festive");
-    const links = document.head.querySelectorAll("#ao-font-festive");
-    expect(links).toHaveLength(1);
-    expect(links[0].href).toContain("Yatra+One");
+    render(<ModeProvider><Show /></ModeProvider>);
+    expect(document.head.querySelectorAll("link[id^=ao-font-]")).toHaveLength(0);
   });
 
   test("the provider marks the page with the look and ignores unknown ones", () => {

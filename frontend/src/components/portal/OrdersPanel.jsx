@@ -43,7 +43,7 @@ export function OrdersPanel({ isAdmin, manufacturers = [], onRead }) {
         {orders.map((o) => (
           <button key={o.id} onClick={() => open(o)} className={`w-full text-left rounded-sm border p-4 transition-colors ${selId === o.id ? "border-ao-accent/60 bg-ao-well" : "border-ao-accent/10 bg-ao-raised hover:bg-ao-well"}`} data-testid={`order-row-${o.order_number}`}>
             <div className="flex items-center justify-between gap-2">
-              <span className="font-display text-sm flex items-center gap-2">{o[unreadKey] && <span className="h-2 w-2 rounded-full bg-ao-pop" data-testid="order-unread-dot" />}{o.order_number}</span>
+              <span className="font-display text-[24px] flex items-center gap-2">{o[unreadKey] && <span className="h-2 w-2 rounded-full bg-ao-pop" data-testid="order-unread-dot" />}{o.order_number}</span>
               <span className="text-[10px] uppercase tracking-[0.15em] text-ao-accent">{o.status}</span>
             </div>
             <p className="text-xs text-ao-faint mt-1">{o.customer.name} · {inr(o.total)} · {fmtDate(o.created_at)}</p>
@@ -53,7 +53,7 @@ export function OrdersPanel({ isAdmin, manufacturers = [], onRead }) {
       </div>
       <div className="lg:col-span-3">
         {!sel ? (
-          <p className="font-serif-it text-xl text-ao-faint">Select an order to see its story.</p>
+          <p className="italic text-xl text-ao-faint">Select an order to see its story.</p>
         ) : (
           <div className="rounded-sm border border-ao-accent/15 bg-ao-raised p-6 space-y-6" data-testid="order-detail">
             <div className="flex flex-wrap items-start justify-between gap-3">

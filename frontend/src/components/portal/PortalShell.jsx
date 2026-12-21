@@ -25,7 +25,7 @@ export function PortalShell({ title, tabs, active, setActive, unread, children }
         <div className="mx-auto max-w-7xl px-5 py-4 flex items-center justify-between gap-4">
           <div className="flex items-center gap-4 min-w-0">
             <Logo to="/store" compact />
-            <span className="hidden sm:inline font-display text-xl text-ao-muted truncate">{title}</span>
+            <span className="hidden sm:inline font-display text-[24px] text-ao-muted truncate">{title}</span>
             {user?.role === "admin" && (
               <Link to={title === "Admin portal" ? "/manufacturer" : "/admin"} className="rounded border border-ao-line px-3 py-1.5 text-xs text-ao-accent-soft hover:border-ao-accent/60" data-testid="portal-switch-button">
                 {title === "Admin portal" ? "Manufacturer view" : "Admin view"}

@@ -60,7 +60,7 @@ function ItemsHere({ n, products, reloadProducts, go }) {
   return (
     <div data-testid="cat-items">
       <div className="flex items-center justify-between gap-3">
-        <p className="text-[13px] font-semibold text-ao-accent">Items in {n.name}</p>
+        <p className="font-display text-[24px] text-ao-accent">Items in {n.name}</p>
         <button onClick={() => go("inventory", { item: "new", category: n.id })} className="bq-btn !h-9 !px-3.5 !text-[13px] shrink-0" data-testid="cat-add-item"><Plus className="h-4 w-4" /> Add a new item here</button>
       </div>
       {here.length === 0 ? (
@@ -133,7 +133,7 @@ function Detail({ n, done, select, reveal, products, reloadProducts, go }) {
       </form>
 
       <div>
-        <p className="text-[13px] font-semibold text-ao-accent">Place in the tree</p>
+        <p className="font-display text-[24px] text-ao-accent">Place in the tree</p>
         <div className="flex gap-2 mt-3">
           <CategoryPicker value={parent} onChange={setParent} empty="Top level" exclude={subtree(n.id)} className={field} aria-label="Sits under" data-testid="cat-parent" />
           <button disabled={busy || parent === (n.parent_id || "")} onClick={() => run(() => api.patch(`/admin/categories/${n.id}`, parent ? { parent_id: parent } : { to_top: true }), parent ? `Moved under ${byId[parent].name}` : "Moved to the top level", () => reveal(parent))} className="bq-ghost !h-10 shrink-0" data-testid="cat-move">Move</button>
@@ -148,7 +148,7 @@ function Detail({ n, done, select, reveal, products, reloadProducts, go }) {
       </div>
 
       <form onSubmit={(e) => { e.preventDefault(); run(() => api.post("/admin/categories", { name: child, parent_id: n.id }), `Added ${child.trim()} under ${n.name}`, () => { setChild(""); reveal(n.id); }); }}>
-        <p className="text-[13px] font-semibold text-ao-accent">Add a subcategory</p>
+        <p className="font-display text-[24px] text-ao-accent">Add a subcategory</p>
         <div className="flex gap-2 mt-3">
           <label className="sr-only" htmlFor="cat-child">Subcategory name</label>
           <input id="cat-child" value={child} onChange={(e) => setChild(e.target.value)} placeholder={`Inside ${n.name}`} className={field} data-testid="cat-child" />
