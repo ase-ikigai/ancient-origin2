@@ -4,6 +4,7 @@ import { Pencil, Search, Trash2, Upload } from "lucide-react";
 import { Switch } from "@/components/ui/switch";
 import { useCategories } from "@/context/CategoriesContext";
 import { CategoryPicker } from "@/components/admin/CategoryPicker";
+import { AddInline } from "@/components/admin/Suggestions";
 import { api, errMsg, img, inr, place } from "@/lib/api";
 
 const field = "h-10 w-full rounded-md border border-ao-line bg-ao-sunk px-3 text-[14px] text-ao-ink placeholder:text-ao-faint outline-none focus:border-ao-accent/70";
@@ -151,6 +152,8 @@ export function ItemForm({ initial, done, category = "", stateId = "" }) {
   const [f, setF] = useState(() => (initial ? { ...EMPTY, ...initial, sale_price: initial.sale_price ?? "", cost_price: initial.cost_price ?? "", category_id: initial.category_id || "" } : { ...EMPTY, category_id: category }));
   const [regions, setRegions] = useState([]);
   const [states, setStates] = useState([]);
+  const { reload: reloadCategories } = useCategories();
+  const [under, setUnder] = useState("");
   const [busy, setBusy] = useState(false);
   const [uploading, setUploading] = useState(false);
   const fileRef = useRef(null);
@@ -165,6 +168,21 @@ export function ItemForm({ initial, done, category = "", stateId = "" }) {
       if (pre) setF((x) => ({ ...x, state: pre.name }));
     }).catch(() => {});
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
+
+  // A category or state that isn't there yet, added without leaving the item and chosen for it
+  const addCategory = async (name) => {
+    const { data } = await api.post("/admin/categories", { name, parent_id: under || null });
+    await reloadCategories();
+    setF((x) => ({ ...x, category_id: data.id }));
+    setUnder("");
+    toast.success(`Added ${data.name}`);
+  };
+  const addState = async (name) => {
+    const { data } = await api.post("/admin/states", { name });
+    setStates((s) => [...s, data.name].sort((a, b) => a.localeCompare(b)));
+    setF((x) => ({ ...x, state: data.name }));
+    toast.success(`Added ${data.name}`);
+  };
 
   const price = Number(f.sale_price || f.price) || 0;
   const cost = f.cost_price === "" ? null : Number(f.cost_price);
@@ -224,6 +242,9 @@ export function ItemForm({ initial, done, category = "", stateId = "" }) {
           <div><label className={label} htmlFor="name">Product name</label><input id="name" required minLength={2} value={f.name} onChange={ch("name")} className={field} data-testid="product-form-name" /></div>
           <div><label className={label} htmlFor="cat">Category</label>
             <CategoryPicker id="cat" value={f.category_id} onChange={(v) => setF({ ...f, category_id: v })} empty="Choose a category" className={field} data-testid="product-form-category" />
+            <AddInline id="new-category" what="category" placeholder="e.g. Terracotta" onAdd={addCategory}>
+              <CategoryPicker value={under} onChange={setUnder} empty="At the top level" className={field} aria-label="Put it inside" data-testid="new-category-under" />
+            </AddInline>
           </div>
           <div><label className={label} htmlFor="origin">Region, optional</label>
             <input id="origin" list="regions" value={f.origin} onChange={ch("origin")} placeholder="Choose or type a new one" className={field} data-testid="product-form-origin" />
@@ -234,6 +255,7 @@ export function ItemForm({ initial, done, category = "", stateId = "" }) {
               <option value="">No state</option>
               {states.map((s) => <option key={s} value={s}>{s}</option>)}
             </select>
+            <AddInline id="new-state" what="state" placeholder="e.g. Gujarat" onAdd={addState} />
           </div>
         </>
       ) })}

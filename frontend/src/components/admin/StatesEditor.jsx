@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { toast } from "sonner";
 import { Pencil, Plus } from "lucide-react";
+import { SuggestionPicker, useSuggestions } from "@/components/admin/Suggestions";
 import { api, errMsg, img, inr } from "@/lib/api";
 
 const field = "h-10 w-full rounded-md border border-ao-line bg-ao-sunk px-3 text-[14px] text-ao-ink placeholder:text-ao-faint outline-none focus:border-ao-accent/70";
@@ -107,6 +108,7 @@ export function StatesEditor({ products = [], reloadProducts, go, selected = nul
   const [sel, setSel] = useState(selected);
   const [name, setName] = useState("");
   const [busy, setBusy] = useState(false);
+  const { states: usual } = useSuggestions();
   const reload = () => api.get("/states").then((r) => setList(r.data)).catch(() => setFailed(true));
   useEffect(() => {
     reload();
@@ -115,15 +117,21 @@ export function StatesEditor({ products = [], reloadProducts, go, selected = nul
   const count = (n) => usable(products).filter((p) => p.state === n).length;
   const st = list?.find((s) => s.id === sel);
 
+  const have = new Set((list || []).map((s) => s.name.toLowerCase()));
+  const offered = usual.filter((n) => !have.has(n.toLowerCase()));
+
+  const create = async (n) => {
+    const { data } = await api.post("/admin/states", { name: n });
+    toast.success(`Added ${data.name}`);
+    await reload();
+    setSel(data.id);
+  };
   const add = async (e) => {
     e.preventDefault();
     setBusy(true);
     try {
-      const { data } = await api.post("/admin/states", { name });
-      toast.success(`Added ${data.name}`);
+      await create(name);
       setName("");
-      await reload();
-      setSel(data.id);
     } catch (err) {
       toast.error(errMsg(err));
     } finally {
@@ -134,7 +142,7 @@ export function StatesEditor({ products = [], reloadProducts, go, selected = nul
   return (
     <div data-testid="states-editor">
       <h1 className="font-display text-[40px] leading-none">States</h1>
-      <p className="text-[14px] text-ao-muted mt-3 max-w-[64ch]">Shoppers browse by state from the shop menu; a state shows there once it has a piece. Add your own, choose one to file pieces under it, rename it or remove it.</p>
+      <p className="text-[14px] text-ao-muted mt-3 max-w-[64ch]">Shoppers browse by state from the shop menu; a state shows there once it has a piece. Add only the states you have pieces from: pick one from the list or type your own. Choose one to file pieces under it, rename it or remove it.</p>
       <div className="mt-8 grid lg:grid-cols-[1fr_400px] gap-8 items-start">
         <div className={st ? "hidden lg:block" : ""}>
           <form onSubmit={add} className="flex gap-2 mb-4">
@@ -142,7 +150,10 @@ export function StatesEditor({ products = [], reloadProducts, go, selected = nul
             <input id="state-new" value={name} onChange={(e) => setName(e.target.value)} placeholder="Add a state or region, e.g. Kutch" className={field} data-testid="state-new" />
             <button disabled={busy || !name.trim()} className="bq-btn !h-10 shrink-0" data-testid="state-add"><Plus className="h-4 w-4" /> Add</button>
           </form>
-          {failed ? <p className="text-ao-alert">The states couldn't be loaded. Refresh the page to try again.</p> : !list ? <p className="text-ao-muted">Loading states…</p> : (
+          {list && <SuggestionPicker id="state-usual" label="Or pick an Indian state or territory" options={offered} onAdd={create} />}
+          {failed ? <p className="text-ao-alert">The states couldn't be loaded. Refresh the page to try again.</p> : !list ? <p className="text-ao-muted">Loading states…</p> : list.length === 0 ? (
+            <p className="text-[15px] text-ao-muted py-6">No states yet. Add the first one above.</p>
+          ) : (
             <ul className="rounded-md border border-ao-line p-2 grid sm:grid-cols-2" data-testid="state-list">
               {list.map((s) => (
                 <li key={s.id}>

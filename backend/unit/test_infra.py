@@ -5,7 +5,7 @@ import pytest
 from pymongo.errors import PyMongoError, ServerSelectionTimeoutError
 
 import server
-from conftest import add_user, make_product, run
+from conftest import add_user, make_category, make_product, run
 
 
 def test_seed_backfills_old_products_and_wipes_once(db):
@@ -16,7 +16,11 @@ def test_seed_backfills_old_products_and_wipes_once(db):
     assert run(db.users.count_documents({"role": "admin"})) == 0
     assert run(db.products.count_documents({"id": "legacy"})) == 0
     assert run(db.products.count_documents({"demo": True})) == len(server.DEMO)
-    assert run(db.categories.count_documents({})) > 100
+    # Only the categories and states its pieces are filed under are there to begin with
+    paths = set(run(server.category_paths()))
+    assert paths >= {"Handloom/Textiles > Sarees > Jamdani", "Blue Art Pottery"} and "Bidriware" not in paths and len(paths) < 20
+    assert set(run(db.states.distinct("name"))) == {"Uttar Pradesh", "Rajasthan", "West Bengal"}
+    run(db.states.insert_one({"id": "ka", "name": "Karnataka"}))
 
     make_product(db, id="legacy", status="odd", origin=" mysore ", created_at="")
     run(server.seed())
@@ -30,6 +34,30 @@ def test_seed_backfills_old_products_and_wipes_once(db):
     run(server.seed())
     assert run(db.products.find_one({"id": "set"}))["state"] == "Gujarat"
     assert "state" not in run(db.products.find_one({"id": "far"}))
+    # A state the owner took off the list isn't put back on its pieces at the next restart
+    run(db.states.delete_one({"id": "ka"}))
+    run(db.products.update_one({"id": "legacy"}, {"$set": {"state": ""}}))
+    run(server.seed())
+    assert run(db.products.find_one({"id": "legacy"}))["state"] == ""
+
+
+def test_unused_defaults_go_once_and_the_owners_own_stay(db):
+    run(server.seed_categories_once())
+    run(server.seed_states_once())
+    paths = run(server.category_paths())
+    make_product(db, id="ring", category_id=paths["Jewellery > Earrings"], state="Goa")
+    make_product(db, id="wait", category_id=paths["Bidriware"], state="", status="pending")
+    # Empty, but the owner's own: one added inside a starting category, one renamed
+    make_category(db, "mine", "Rumals", parent=paths["Handloom/Textiles"])
+    run(db.categories.update_one({"id": paths["Metalcrafts"]}, {"$set": {"name": "Brass"}}))
+    run(db.states.insert_one({"id": "kutch", "name": "Kutch"}))
+    run(server.drop_unused_defaults())
+    assert set(run(server.category_paths())) == {"Jewellery", "Jewellery > Earrings", "Bidriware", "Handloom/Textiles", "Handloom/Textiles > Rumals", "Brass"}
+    assert set(run(db.states.distinct("name"))) == {"Goa", "Kutch"}
+    # It never runs again, so what the owner picks later stays even while it's empty
+    run(db.states.insert_one({"id": "assam", "name": "Assam"}))
+    run(server.drop_unused_defaults())
+    assert run(db.states.count_documents({"name": "Assam"})) == 1
 
 
 def test_seed_with_retry_gives_up_after_five_tries(monkeypatch):

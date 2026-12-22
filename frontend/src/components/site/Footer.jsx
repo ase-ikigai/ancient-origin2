@@ -38,6 +38,7 @@ export function Footer() {
           </div>
           <div className={col}>
             <p className="eyebrow mb-5">About</p>
+            <Link to="/who-we-are" className={a}>Who we are</Link>
             <a href="/home#about" className={a}>Our story</a>
             <a href="/home#origins" className={a}>The craft</a>
             <Link to="/intro" className={a}>Watch the intro</Link>

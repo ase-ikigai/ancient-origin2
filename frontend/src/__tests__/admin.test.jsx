@@ -710,3 +710,95 @@ describe("states", () => {
     expect(await screen.findByText("The states couldn't be loaded. Refresh the page to try again.")).toBeInTheDocument();
   });
 });
+
+describe("choosing categories and states instead of starting with them all", () => {
+  const usual = { categories: [["Bidriware"], ["Jewellery"], ["Jewellery", "Bangles"]], states: ["Goa", "Rajasthan"] };
+
+  test("picks a ready-made category that isn't in the tree yet", async () => {
+    let cats = CATS;
+    backend({
+      "GET /admin/suggestions": usual, "GET /categories": () => cats,
+      "POST /admin/categories/suggested": () => { const c = { id: "bangles", name: "Bangles", parent_id: "jewel", position: 5, count: 0 }; cats = [...CATS, c]; return c; },
+    });
+    const user = userEvent.setup();
+    open("/admin?view=categories");
+    const pick = await screen.findByTestId("cat-usual");
+    // Jewellery is there already, so only the other two are offered
+    expect(within(pick).getAllByRole("option").map((o) => o.textContent)).toEqual(["Or pick a ready-made category", "Bidriware", "Jewellery › Bangles"]);
+    expect(screen.getByTestId("cat-usual-add")).toBeDisabled();
+    await user.selectOptions(pick, "Jewellery › Bangles");
+    await user.click(screen.getByTestId("cat-usual-add"));
+    await waitFor(() => expect(called("POST", "/admin/categories/suggested")[0].body).toEqual({ path: ["Jewellery", "Bangles"] }));
+    // It opens for editing, its branch unfolded, and is no longer offered
+    expect(await screen.findByTestId("category-detail")).toHaveTextContent("Bangles");
+    expect(await screen.findByTestId("cat-bangles")).toBeInTheDocument();
+    expect(within(screen.getByTestId("cat-usual")).queryByRole("option", { name: "Jewellery › Bangles" })).toBeNull();
+  });
+
+  test("starts with no states and picks one; a refusal keeps the choice", async () => {
+    let list = [];
+    backend({ "GET /admin/suggestions": usual, "GET /states": () => list, "POST /admin/states": fail("Try later", 500) });
+    const user = userEvent.setup();
+    open("/admin?view=states");
+    expect(await screen.findByText("No states yet. Add the first one above.")).toBeInTheDocument();
+    await user.selectOptions(await screen.findByTestId("state-usual"), "Goa");
+    await user.click(screen.getByTestId("state-usual-add"));
+    await waitFor(() => expect(called("POST", "/admin/states")).toHaveLength(1));
+    await waitFor(() => expect(screen.getByTestId("state-usual-add")).toBeEnabled());
+    expect(screen.getByTestId("state-usual")).toHaveValue("Goa");
+    server.routes["POST /admin/states"] = () => { const s = { id: "goa", name: "Goa", count: 0 }; list = [s]; return s; };
+    await user.click(screen.getByTestId("state-usual-add"));
+    expect(await screen.findByTestId("state-detail")).toHaveTextContent("Goa");
+    expect(within(screen.getByTestId("state-usual")).queryByRole("option", { name: "Goa" })).toBeNull();
+  });
+
+  test("a new category and state can be added from the item itself", async () => {
+    let cats = CATS;
+    backend({
+      "GET /categories": () => cats, "POST /portal/products": {},
+      "POST /admin/categories": (req) => { const c = { id: "studs", name: req.body.name, parent_id: req.body.parent_id, position: 9, count: 0 }; cats = [...CATS, c]; return c; },
+      "POST /admin/states": fail("Rajasthan is already on the list.", 409),
+    });
+    const user = userEvent.setup();
+    open("/admin?view=inventory&item=new");
+    await user.type(await screen.findByTestId("product-form-name"), "Rose studs");
+    await user.type(screen.getByTestId("product-form-price"), "900");
+
+    await user.click(screen.getByTestId("new-category-open"));
+    await user.click(screen.getByTestId("new-category-cancel"));
+    expect(screen.queryByTestId("new-category-box")).toBeNull();
+    await user.click(screen.getByTestId("new-category-open"));
+    expect(screen.getByTestId("new-category-add")).toBeDisabled();
+    await user.type(screen.getByTestId("new-category-name"), "Studs");
+    await user.selectOptions(screen.getByTestId("new-category-under"), "jewel");
+    await user.click(screen.getByTestId("new-category-add"));
+    await waitFor(() => expect(screen.getByTestId("product-form-category")).toHaveValue("studs"));
+    expect(called("POST", "/admin/categories")[0].body).toEqual({ name: "Studs", parent_id: "jewel" });
+    expect(screen.queryByTestId("new-category-box")).toBeNull();
+
+    // Enter adds the state rather than saving the item, and a refusal keeps what was typed
+    await user.click(screen.getByTestId("new-state-open"));
+    await user.type(screen.getByTestId("new-state-name"), "{Enter}Rajasthan{Enter}");
+    await waitFor(() => expect(called("POST", "/admin/states")).toHaveLength(1));
+    await waitFor(() => expect(screen.getByTestId("new-state-add")).toBeEnabled());
+    expect(screen.getByTestId("new-state-name")).toHaveValue("Rajasthan");
+    server.routes["POST /admin/states"] = (req) => ({ id: "guj", name: req.body.name });
+    await user.clear(screen.getByTestId("new-state-name"));
+    await user.type(screen.getByTestId("new-state-name"), "Gujarat{Enter}");
+    await waitFor(() => expect(screen.getByTestId("product-form-state")).toHaveValue("Gujarat"));
+    expect(called("POST", "/portal/products")).toHaveLength(0);
+
+    await user.click(screen.getByTestId("product-form-submit"));
+    await waitFor(() => expect(called("POST", "/portal/products")[0].body).toMatchObject({ name: "Rose studs", category_id: "studs", state: "Gujarat" }));
+  });
+
+  test("a new category can go at the top level", async () => {
+    backend({ "POST /admin/categories": { id: "wood", name: "Wooden handicrafts" } });
+    const user = userEvent.setup();
+    open("/admin?view=inventory&item=new");
+    await user.click(await screen.findByTestId("new-category-open"));
+    await user.type(screen.getByTestId("new-category-name"), "Terracotta{Enter}");
+    await waitFor(() => expect(called("POST", "/admin/categories")[0].body).toEqual({ name: "Terracotta", parent_id: null }));
+    await waitFor(() => expect(screen.queryByTestId("new-category-box")).toBeNull());
+  });
+});

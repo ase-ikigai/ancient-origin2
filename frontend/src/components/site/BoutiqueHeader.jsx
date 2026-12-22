@@ -44,6 +44,7 @@ function TopBar({ user }) {
         <nav aria-label="About and help" className="hidden lg:flex items-center gap-7">
           {staff && user.role === "admin" && <Link to="/admin" className="hover:underline underline-offset-4" data-testid="nav-admin-button">Admin</Link>}
           {staff && <Link to="/manufacturer" className="hover:underline underline-offset-4" data-testid="nav-manufacturer-button">Manufacturer</Link>}
+          <Link to="/who-we-are" className="hover:underline underline-offset-4" data-testid="nav-who-we-are">Who we are</Link>
           <Link to="/home" className="hover:underline underline-offset-4">Our story</Link>
           <Link to="/help" className="hover:underline underline-offset-4">Need help?</Link>
         </nav>

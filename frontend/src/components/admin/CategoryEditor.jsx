@@ -1,9 +1,10 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { toast } from "sonner";
 import { motion, AnimatePresence } from "framer-motion";
 import { ArrowDown, ArrowUp, ChevronRight, Pencil, Plus } from "lucide-react";
 import { useCategories } from "@/context/CategoriesContext";
 import { CategoryPicker } from "@/components/admin/CategoryPicker";
+import { SuggestionPicker, useSuggestions } from "@/components/admin/Suggestions";
 import { api, errMsg, img, inr } from "@/lib/api";
 
 const field = "h-10 w-full rounded-md border border-ao-line bg-ao-sunk px-3 text-[14px] text-ao-ink placeholder:text-ao-faint outline-none focus:border-ao-accent/70";
@@ -180,7 +181,8 @@ function Detail({ n, done, select, reveal, products, reloadProducts, go }) {
 }
 
 export function CategoryEditor({ products = [], reloadProducts, go, selected = null }) {
-  const { roots, byId, path, loaded, reload } = useCategories();
+  const { roots, byId, flat, path, label, loaded, reload } = useCategories();
+  const { categories: usual } = useSuggestions();
   const [sel, setSel] = useState(selected);
   // Coming back from an item opened here: that category is chosen and its branch is open
   const [open, setOpen] = useState(() => new Set(selected ? path(selected).map((x) => x.id) : []));
@@ -190,6 +192,19 @@ export function CategoryEditor({ products = [], reloadProducts, go, selected = n
   // Open every ancestor so a moved or new node is in view
   const reveal = (id) => id && setOpen((s) => new Set([...s, ...path(id).map((x) => x.id)]));
   const node = sel && byId[sel];
+  // One just added may sit inside closed branches
+  useEffect(() => {
+    if (node) reveal(node.parent_id);
+  }, [node?.id]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  const have = new Set(flat.map((n) => label(n.id).toLowerCase()));
+  const offered = usual.map((p) => p.join(" › ")).filter((l) => !have.has(l.toLowerCase()));
+  const addUsual = async (l) => {
+    const { data } = await api.post("/admin/categories/suggested", { path: l.split(" › ") });
+    toast.success(`Added ${data.name}`);
+    await reload();
+    setSel(data.id);
+  };
 
   const addTop = async (e) => {
     e.preventDefault();
@@ -210,7 +225,7 @@ export function CategoryEditor({ products = [], reloadProducts, go, selected = n
   return (
     <div data-testid="category-editor">
       <h1 className="font-display text-[40px] leading-none">Categories</h1>
-      <p className="text-[14px] text-ao-muted mt-3 max-w-[64ch]">What shoppers see in the menu and on the shop's arches. Choose a category to add items to it, rename it, move it, add types inside it or delete it.</p>
+      <p className="text-[14px] text-ao-muted mt-3 max-w-[64ch]">What shoppers see in the menu and on the shop's arches. Add only the categories you have: pick one from the list or type your own. Choose a category to add items to it, rename it, move it, add types inside it or delete it.</p>
       <div className="mt-8 grid lg:grid-cols-[1fr_400px] gap-8 items-start">
         <div className={node ? "hidden lg:block" : ""}>
           <form onSubmit={addTop} className="flex gap-2 mb-4">
@@ -218,6 +233,7 @@ export function CategoryEditor({ products = [], reloadProducts, go, selected = n
             <input id="cat-top" value={top} onChange={(e) => setTop(e.target.value)} placeholder="New top-level category, e.g. Terracotta" className={field} data-testid="cat-top" />
             <button disabled={busy || !top.trim()} className="bq-btn !h-10 shrink-0" data-testid="cat-add-top"><Plus className="h-4 w-4" /> Add</button>
           </form>
+          {loaded && <SuggestionPicker id="cat-usual" label="Or pick a ready-made category" options={offered} onAdd={addUsual} />}
           {!loaded ? <p className="text-ao-muted">Loading categories…</p> : roots.length === 0 ? (
             <p className="text-[15px] text-ao-muted py-6">No categories yet. Add the first one above.</p>
           ) : (

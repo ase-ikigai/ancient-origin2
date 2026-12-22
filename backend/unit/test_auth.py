@@ -21,6 +21,9 @@ def test_register_logs_the_new_customer_in(client, db):
 @pytest.mark.parametrize("email,password,status", [
     ("not-an-email", "secret123", 422),
     ("a@b.co", "short1", 422),
+    ("a@b.co", "1234567890", 422),
+    ("a@b.co", "1234 5678", 422),
+    ("a@b.co", "1234567!", 200),
     ("a@b.co", "longbutnodigit", 422),
 ])
 def test_register_rejects_bad_input(client, email, password, status):

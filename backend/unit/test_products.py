@@ -241,6 +241,23 @@ def test_deleting_moves_pieces_up_and_protects_subcategories(client, db, admin):
     assert client.delete("/api/admin/categories/rugs", headers=admin).status_code == 404
 
 
+def test_owner_picks_from_the_suggestions(client, db, admin, maker):
+    got = client.get("/api/admin/suggestions", headers=admin).json()
+    assert got["states"] == server.STATES
+    assert ["Handloom/Textiles", "Sarees", "Banaras"] in got["categories"] and ["Bidriware"] in got["categories"]
+    make_category(db, "tex", "handloom/textiles")
+    r = client.post("/api/admin/categories/suggested", headers=admin, json={"path": ["Handloom/Textiles", "Sarees", "Banaras"]})
+    assert r.status_code == 200 and r.json()["name"] == "Banaras"
+    # The level already there is used, the missing one is added, and choosing it again adds nothing
+    assert set(run(server.category_paths())) == {"handloom/textiles", "handloom/textiles > Sarees", "handloom/textiles > Sarees > Banaras"}
+    again = client.post("/api/admin/categories/suggested", headers=admin, json={"path": ["Handloom/Textiles", "Sarees", "Banaras"]})
+    assert again.json()["id"] == r.json()["id"] and run(db.categories.count_documents({})) == 3
+    for bad in (["Made up"], []):
+        assert client.post("/api/admin/categories/suggested", headers=admin, json={"path": bad}).status_code == 422
+    assert client.get("/api/admin/suggestions", headers=maker).status_code == 403
+    assert client.post("/api/admin/categories/suggested", headers=maker, json={"path": ["Bidriware"]}).status_code == 403
+
+
 def test_only_the_owner_edits_categories(client, maker):
     assert client.post("/api/admin/categories", headers=maker, json={"name": "X"}).status_code == 403
 

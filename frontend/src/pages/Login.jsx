@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { Navigate, useNavigate, useSearchParams } from "react-router-dom";
 import { ArrowRight } from "lucide-react";
-import { AuthShell } from "@/pages/AuthPage";
+import { AuthShell, PASSWORD_RULE, strong } from "@/pages/AuthPage";
 import { useAuth } from "@/context/AuthContext";
 import { api, errMsg } from "@/lib/api";
 
@@ -17,6 +17,7 @@ function ClaimStore({ onDone }) {
   const submit = async (e) => {
     e.preventDefault();
     setErr("");
+    if (!strong(f.password)) return setErr(PASSWORD_RULE);
     if (f.password !== f.confirm) return setErr("Both passwords need to match.");
     setBusy(true);
     try {
@@ -46,7 +47,7 @@ function ClaimStore({ onDone }) {
         </div>
         <div>
           <label htmlFor="spass" className="field-label">Password</label>
-          <input id="spass" required type="password" placeholder="At least 8 characters, including a number" autoComplete="new-password" value={f.password} onChange={ch("password")} className="field" data-testid="setup-password" />
+          <input id="spass" required type="password" placeholder="8+ characters, a number and a letter or symbol" autoComplete="new-password" value={f.password} onChange={ch("password")} className="field" data-testid="setup-password" />
         </div>
         <div>
           <label htmlFor="sconf" className="field-label">Confirm password</label>

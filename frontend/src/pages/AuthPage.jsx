@@ -58,7 +58,9 @@ function OrDivider() {
 // Staff who log in through the shop's form go straight to their portal
 const homeFor = (u) => (u?.role === "admin" ? "/admin" : u?.role === "manufacturer" ? "/manufacturer" : "/store");
 
-const strong = (p) => p.length >= 8 && /\d/.test(p);
+// The same rule the server checks: a number, and a letter or symbol beside it
+export const PASSWORD_RULE = "Use at least 8 characters, with a number and a letter or symbol.";
+export const strong = (p) => p.length >= 8 && /\d/.test(p) && /[^\d\s]/.test(p);
 
 // ?next= is where to go once signed in; the bag sends shoppers here with next=/checkout
 export default function AuthPage({ initialMode }) {
@@ -95,7 +97,7 @@ export default function AuthPage({ initialMode }) {
 
   const submit = (e) => {
     e.preventDefault();
-    if ((mode === "signup" || mode === "reset") && !strong(f.password)) return setErr("Use at least 8 characters, including a number.");
+    if ((mode === "signup" || mode === "reset") && !strong(f.password)) return setErr(PASSWORD_RULE);
     if ((mode === "signup" || mode === "reset") && f.password !== f.confirm) return setErr("The two passwords don't match.");
     if (mode === "signup" && !f.agree) return setErr("Please agree to the Terms of service and Privacy policy.");
     run(async () => {
@@ -183,7 +185,7 @@ export default function AuthPage({ initialMode }) {
                       required
                       value={f.password}
                       onChange={ch("password")}
-                      hint={mode !== "login" ? "Use at least 8 characters, including a number." : undefined}
+                      hint={mode !== "login" ? PASSWORD_RULE : undefined}
                       data-testid="auth-password"
                     />
                   )}

@@ -34,6 +34,7 @@ export function BoutiqueFooter() {
           <Link to="/bag" className={link}>Shopping bag</Link>
         </Column>
         <Column title="About us">
+          <Link to="/who-we-are" className={link} data-testid="footer-who-we-are">Who we are</Link>
           <Link to="/home" className={link}>Our story</Link>
           <Link to="/intro" className={link} data-testid="footer-story">Watch the story</Link>
           <Link to="/help" className={link}>Need help?</Link>

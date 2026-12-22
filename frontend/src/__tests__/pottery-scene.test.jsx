@@ -1,4 +1,4 @@
-import { act, render, screen } from "@testing-library/react";
+import { act, render, screen, within } from "@testing-library/react";
 import { useReducedMotion } from "framer-motion";
 import { FRIEZE, PIECES, PotteryScene, STAGES, STROKES, TAGS } from "@/components/site/PotteryScene";
 
@@ -17,13 +17,18 @@ describe("the blue pottery picture", () => {
     const { unmount } = render(<PotteryScene className="w-full" />);
     const fig = screen.getByTestId("pottery-scene");
     expect(fig).toHaveClass("w-full");
-    expect(screen.getByRole("img", { name: /craftsman painting a Jaipur blue pottery vase and firing it in a kiln, from which comes a collection of blue pottery/ })).toBeInTheDocument();
+    expect(screen.getByRole("img", { name: /Rajasthani craftsman in a pagadi painting a Jaipur blue pottery vase and firing it in a kiln, from which comes a collection of blue pottery/ })).toBeInTheDocument();
 
     // painting at the wheel, with the kiln waiting beside him
     expect(fig).toHaveAttribute("data-stage", "paint");
     for (const id of ["craftsman", "painting-arm", "wheel", "kiln", "kiln-door", "carrier", "vase"]) expect(screen.getByTestId(id)).toBeInTheDocument();
     for (const s of STROKES) expect(screen.getByTestId(`stroke-${s.k}`)).toBeInTheDocument();
     expect(screen.queryByTestId("piece-surahi")).toBeNull();
+    // he is Rajasthani at the wheel and on the walk to the kiln alike: a pagadi and a moustache
+    for (const id of ["craftsman", "carrier"]) {
+      expect(within(screen.getByTestId(id)).getByTestId("pagadi")).toBeInTheDocument();
+      expect(within(screen.getByTestId(id)).getByTestId("moustache")).toBeInTheDocument();
+    }
 
     // then he carries it to the kiln, it fires, and the kiln opens
     act(() => jest.advanceTimersByTime(at("carry")));

@@ -2,10 +2,11 @@ import { act, fireEvent, render, screen, waitFor } from "@testing-library/react"
 import userEvent from "@testing-library/user-event";
 import { renderAt, product, signIn, USERS } from "@/test-utils/render";
 import App from "@/App";
-import AuthPage from "@/pages/AuthPage";
+import AuthPage, { strong } from "@/pages/AuthPage";
 import Login from "@/pages/Login";
 import PreLanding from "@/pages/PreLanding";
 import Landing from "@/pages/Landing";
+import WhoWeAre from "@/pages/WhoWeAre";
 import Checkout from "@/pages/Checkout";
 import Legal from "@/pages/Legal";
 import Special from "@/pages/Special";
@@ -31,6 +32,12 @@ describe("sign-up and log-in page", () => {
     await u.type(screen.getByTestId("auth-confirm"), "short");
     await u.click(screen.getByTestId("auth-submit"));
     expect(screen.getByTestId("auth-error")).toHaveTextContent("at least 8 characters");
+    // Digits alone aren't enough: a letter or a symbol is compulsory
+    await u.clear(screen.getByTestId("auth-password"));
+    await u.type(screen.getByTestId("auth-password"), "1234567890");
+    await u.click(screen.getByTestId("auth-submit"));
+    expect(screen.getByTestId("auth-error")).toHaveTextContent("a number and a letter or symbol");
+    expect(called("POST", "/auth/register")).toHaveLength(0);
     await u.clear(screen.getByTestId("auth-password"));
     await u.type(screen.getByTestId("auth-password"), "secret123");
     await u.click(screen.getByTestId("auth-submit"));
@@ -44,6 +51,10 @@ describe("sign-up and log-in page", () => {
     await u.click(screen.getByTestId("auth-agree"));
     await u.click(screen.getByTestId("auth-submit"));
     await waitFor(() => expect(loc()).toBe("/checkout"));
+  });
+
+  test.each([["1234567!", true], ["abcdefg1", true], ["12345678", false], ["1234 5678", false], ["abcdefgh", false], ["a1", false]])("password %s is strong: %s", (p, ok) => {
+    expect(strong(p)).toBe(ok);
   });
 
   test("signing up without a destination opens the shop", async () => {
@@ -179,8 +190,12 @@ describe("staff log-in", () => {
     expect(screen.getByTestId("login-loading")).toBeInTheDocument();
     await u.type(await screen.findByTestId("setup-name"), "Owner");
     await u.type(screen.getByTestId("setup-email"), "o@x.in");
-    await u.type(screen.getByTestId("setup-password"), "secret123");
+    await u.type(screen.getByTestId("setup-password"), "12345678");
     await u.type(screen.getByTestId("setup-confirm"), "secret124");
+    await u.click(screen.getByTestId("setup-submit"));
+    expect(screen.getByTestId("setup-error")).toHaveTextContent("a letter or symbol");
+    await u.clear(screen.getByTestId("setup-password"));
+    await u.type(screen.getByTestId("setup-password"), "secret123");
     await u.click(screen.getByTestId("setup-submit"));
     expect(screen.getByText("Both passwords need to match.")).toBeInTheDocument();
     await u.clear(screen.getByTestId("setup-confirm"));
@@ -282,13 +297,27 @@ describe("App routing", () => {
     await waitFor(() => expect(window.location.pathname).toBe("/store"));
   });
 
-  test.each([["/welcome", "/account"], ["/terms", "/terms"], ["/privacy", "/privacy"], ["/help", "/help"]])("%s renders", async (path, to) => {
+  test.each([["/welcome", "/account"], ["/terms", "/terms"], ["/privacy", "/privacy"], ["/help", "/help"], ["/who-we-are", "/who-we-are"]])("%s renders", async (path, to) => {
     visit(path);
     await waitFor(() => expect(window.location.pathname).toBe(to));
   });
 });
 
 describe("the story", () => {
+  test("Who we are carries the founders' words exactly as written", () => {
+    renderAt(<WhoWeAre />, { route: "/who-we-are" });
+    expect(screen.getByRole("heading", { level: 1 }).textContent).toBe("he ancient origins - Just another company?!");
+    const paras = [...screen.getByTestId("who-we-are-text").children].map((p) => p.textContent);
+    expect(paras).toEqual([
+      "About 3 months ago, in my Dad’s mind sparked an idea that gave birth to this app - “What if, and only if, we could sell Indian traditions to people all over the world, and not only limit it to the common people ?” It looked like just another random thought that most people get at 4pm everyday. But not this time. We immediatly got to work. And after 4 months of Hard work came to life an app that was not only a website - a tradition, a lifestyle, an emotion.",
+      "The sound of handicrafters somewhere in India, The Ancient origins brings sarees, blue pottery,earrings, woodwork, leather, handmade textiles and even a Chess Board right to your doorstep! So, why are you waiting any further? Get ready to immerse yourself into a world that you’ve never seen before, including you, everyday shoppers!",
+      "- Chiku, editor.",
+    ]);
+    expect(screen.getByText("an emotion").tagName).toBe("STRONG");
+    expect(screen.getByTestId("nav-who-we-are")).toHaveAttribute("href", "/who-we-are");
+    expect(screen.getByTestId("footer-who-we-are")).toHaveAttribute("href", "/who-we-are");
+  });
+
   test("the pre-landing story marks itself seen and can be skipped", async () => {
     renderAt(<PreLanding />, { route: "/intro" });
     expect(localStorage.getItem("ao_story_seen")).toBe("1");
@@ -303,6 +332,7 @@ describe("the story", () => {
     expect(screen.getByTestId("story-intro")).toBeInTheDocument();
     act(() => jest.advanceTimersByTime(3100));
     expect(screen.getByTestId("info-section")).toBeInTheDocument();
+    expect(screen.getByTestId("info-who-we-are")).toHaveAttribute("href", "/who-we-are");
     expect(screen.getByTestId("origin-mysore")).toHaveAttribute("href", "/store?origin=Mysore");
     jest.useRealTimers();
   });

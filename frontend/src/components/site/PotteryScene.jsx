@@ -3,7 +3,7 @@ import { motion, useReducedMotion } from "framer-motion";
 
 // The default theme's opening picture tells how a piece of Jaipur blue pottery is made, in four
 // stages:
-//   paint:  a craftsman sits at a turntable painting a glaze-white vase; the cobalt and turquoise
+//   paint:  a Rajasthani craftsman sits at a turntable painting a glaze-white vase; the cobalt and turquoise
 //           bands and flowers appear one after another under his brush while the vase turns
 //   carry:  he gets up and carries the vase across to a brick kiln, and sets it inside
 //   fire:   he steps back, the kiln door closes and the fire glows through it
@@ -23,6 +23,11 @@ const SKIN = "#A86B45";
 const SKIN_DEEP = "#8E5634";
 const KURTA = "#F1E8D4";
 const SEAM = "#CDBE9C";
+const PAGADI = "#D8382B";
+const PAGADI_DEEP = "#A3231F";
+const SAFFRON = "#F39A1E";
+const GOLD = "#F2C66D";
+const HAIR = "#2A1E18";
 const SADRI = "#1E8088";
 const WOOD = "#8A5A36";
 const WOOD_DEEP = "#6A4226";
@@ -319,19 +324,39 @@ function Grid() {
 
 // ---------- the workshop ----------
 
-// The craftsman's head, centred on 0 0: a coral safa wound with an ochre fold, its tail behind,
-// and a moustache
+// The craftsman's head, centred on 0 0: a Rajasthani potter in a big red and saffron pagadi, its
+// cloth twisted round and round and dotted with bandhani, a pleated turra standing up from it and
+// its tail down his back; a thick moustache curled up at both ends, a tilak and a gold ear stud.
+// He is clean-shaven under the moustache.
 function Head() {
   return (
-    <g>
+    <g data-testid="craftsman-head">
+      <path d="M-26-10Q-42 14-34 46" stroke={PAGADI_DEEP} strokeWidth="13" strokeLinecap="round" fill="none" />
+      <path d="M-27-8Q-41 14-34 44" stroke={PAGADI} strokeWidth="8" strokeLinecap="round" fill="none" />
+      <path d="M-40 38l12 3" stroke={GOLD} strokeWidth="3" />
       <circle r="26" fill={SKIN} />
-      <path d="M24-2l8 7-8 3" fill={SKIN} />
-      <circle cx="14" cy="-6" r="2.6" fill="#2A1E18" />
-      <path d="M8 14q8 5 16 0" stroke="#2A1E18" strokeWidth="3.5" strokeLinecap="round" fill="none" />
-      <path d="M-22 10q6 22 28 18" stroke="#2A1E18" strokeWidth="3" fill="none" opacity=".55" />
-      <path d="M-30-6C-34-36-8-46 18-38C34-32 32-16 28-12C10-20-12-20-30-6Z" fill={CORAL} />
-      <path d="M-26-16C-10-26 12-26 28-20" stroke="#F2C66D" strokeWidth="3" fill="none" />
-      <path d="M-28-12Q-44 10-36 36" stroke={CORAL} strokeWidth="9" strokeLinecap="round" fill="none" />
+      <path d="M24-3l9 8-9 4" fill={SKIN} />
+      <path d="M-24-4q-2 10 3 14l5-14Z" fill={HAIR} />
+      <ellipse cx="-10" cy="4" rx="5" ry="7" fill={SKIN_DEEP} />
+      <circle cx="-10" cy="11" r="2.8" fill={GOLD} />
+      <path d="M8-11q6-4 12-1" stroke={HAIR} strokeWidth="2.6" strokeLinecap="round" fill="none" />
+      <circle cx="14" cy="-4" r="2.6" fill={HAIR} />
+      <path d="M13 19q5 2 9-1" stroke={SKIN_DEEP} strokeWidth="2.2" strokeLinecap="round" fill="none" />
+      <g fill={HAIR} data-testid="moustache">
+        <path d="M22 8C14 7 7 17-1 13C-6 10-5 3 0 3C-2 7 1 9 4 7C10 2 18 3 22 8Z" />
+        <path d="M22 8C26 6 29 14 35 11C39 8 38 2 34 2C36 6 33 8 31 6C28 3 24 4 22 8Z" />
+      </g>
+      <g data-testid="pagadi">
+        <path d="M-12-46C-22-66-14-76-4-72C0-80 12-78 12-68C18-66 16-54 8-46Z" fill={SAFFRON} />
+        <path d="M-5-46L-10-68M0-46L0-73M4-46L10-68" stroke={PAGADI_DEEP} strokeWidth="1.8" />
+        <path d="M-34-10C-46-34-28-54 0-54C28-54 44-36 34-14C14-22-14-22-34-10Z" fill={PAGADI} />
+        <path d="M-37-20C-20-34 16-38 37-26" stroke={SAFFRON} strokeWidth="8" fill="none" />
+        <path d="M-31-38C-14-50 14-50 29-41" stroke={SAFFRON} strokeWidth="6" fill="none" />
+        <path d="M-37-28C-18-42 18-45 36-33M-35-14C-14-27 14-28 36-18M-24-46C-8-56 10-55 22-49" stroke={PAGADI_DEEP} strokeWidth="1.8" fill="none" />
+        <path d="M-18-19L-2-51M-28-15L-22-46" stroke={PAGADI_DEEP} strokeWidth="1.4" strokeOpacity=".6" />
+        {[[-24, -34], [-10, -40], [6, -41], [22, -38], [-8, -24], [8, -25], [24, -22]].map(([x, y]) => <circle key={x} cx={x} cy={y} r="1.6" fill={GLAZE} />)}
+      </g>
+      <path d="M21-18v7" stroke={PAGADI} strokeWidth="2.6" strokeLinecap="round" />
     </g>
   );
 }
@@ -500,7 +525,7 @@ export function PotteryScene({ className = "" }) {
 
   return (
     <figure className={`m-0 ${className}`} data-testid="pottery-scene" data-stage={stage}>
-      <svg viewBox="0 0 720 560" className="w-full h-auto" role="img" aria-label="A craftsman painting a Jaipur blue pottery vase and firing it in a kiln, from which comes a collection of blue pottery: a surahi, a plate, a bowl, a ginger jar, a tile and a bud vase">
+      <svg viewBox="0 0 720 560" className="w-full h-auto" role="img" aria-label="A Rajasthani craftsman in a pagadi painting a Jaipur blue pottery vase and firing it in a kiln, from which comes a collection of blue pottery: a surahi, a plate, a bowl, a ginger jar, a tile and a bud vase">
         <defs>
           <clipPath id="pottery-vase-clip"><path d={VASE} /></clipPath>
           <clipPath id="pottery-jar-clip"><path d={JAR} /></clipPath>

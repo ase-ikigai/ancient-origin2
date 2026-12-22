@@ -152,8 +152,9 @@ class LoginIn(BaseModel):
 
 
 def check_password(p: str):
-    if len(p) < 8 or not re.search(r"\d", p):
-        raise HTTPException(422, "Use at least 8 characters, including a number.")
+    # A number, and something that isn't one: a letter or a symbol
+    if len(p) < 8 or not re.search(r"\d", p) or not re.search(r"[^\d\s]", p):
+        raise HTTPException(422, "Use at least 8 characters, with a number and a letter or symbol.")
 
 
 def auth_response(user: dict) -> dict:
@@ -437,9 +438,9 @@ def clean_origin(o) -> str:
 
 
 # The owner files every piece under the Indian state (or union territory) it comes from; the
-# shop menu lists the states that have pieces. The list lives in db.states: it starts as these
-# 36, and the owner can add, rename or remove states from the workspace. Only names on the list
-# are accepted, so "rajasthan " and "RAJASTHAN" land on the same shelf.
+# shop menu lists the states that have pieces. The list lives in db.states and holds only what the
+# owner has chosen: these 36 are offered in the workspace to pick from (see drop_unused_defaults),
+# and the owner can also type their own, rename or remove them. Only names on the list are accepted, so "rajasthan " and "RAJASTHAN" land on the same shelf.
 STATES_MARK = "states_v1"
 STATES = [
     "Andhra Pradesh", "Arunachal Pradesh", "Assam", "Bihar", "Chhattisgarh", "Goa", "Gujarat", "Haryana",
@@ -699,6 +700,35 @@ async def list_categories():
 async def next_position(parent_id):
     last = await db.categories.find({"parent_id": parent_id}).sort("position", -1).limit(1).to_list(1)
     return (last[0]["position"] + 1) if last else 0
+
+
+async def ensure_category(path: List[str]) -> dict:
+    """The category at this path, adding whichever levels of it aren't there yet."""
+    parent, node = None, None
+    for name in path:
+        node = await db.categories.find_one({"parent_id": parent, "name": {"$regex": f"^{re.escape(name)}$", "$options": "i"}}, NO_ID)
+        if not node:
+            node = {"id": str(uuid.uuid4()), "name": name, "parent_id": parent, "position": await next_position(parent), "created_at": now_iso()}
+            await db.categories.insert_one(dict(node))
+        parent = node["id"]
+    return node
+
+
+@api.get("/admin/suggestions")
+async def suggestions(_=Depends(admin_only)):
+    """The usual categories (each as its path from the top) and states, for the owner to pick from."""
+    return {"categories": default_paths(), "states": STATES}
+
+
+class SuggestedIn(BaseModel):
+    path: List[str]
+
+
+@api.post("/admin/categories/suggested")
+async def add_suggested_category(body: SuggestedIn, _=Depends(admin_only)):
+    if body.path not in default_paths():
+        raise HTTPException(422, "Choose a category from the suggestions, or type your own.")
+    return await ensure_category(body.path)
 
 
 @api.post("/admin/categories")
@@ -1077,9 +1107,15 @@ def demo_doc(row, i, ids):
 
 
 async def add_demo_items() -> int:
-    ids = await category_paths()
     have = set(await db.products.distinct("sku", {"demo": True}))
-    docs = [demo_doc(r, i, ids) for i, r in enumerate(DEMO) if r[0] not in have]
+    rows = [(i, r) for i, r in enumerate(DEMO) if r[0] not in have]
+    # The samples bring the categories and states they are filed under
+    for _i, r in rows:
+        await ensure_category(r[2].split(" > "))
+        if not await find_state(ORIGIN_STATE[r[3]]):
+            await db.states.insert_one({"id": str(uuid.uuid4()), "name": ORIGIN_STATE[r[3]], "created_at": now_iso()})
+    ids = await category_paths()
+    docs = [demo_doc(r, i, ids) for i, r in rows]
     if docs:
         await db.products.insert_many(docs)
     return len(docs)
@@ -1194,6 +1230,21 @@ CATEGORY_TREE = [
     "Meenakari Arts & Crafts",
 ]
 CATEGORY_MARK = "categories_2026_12_21"
+
+
+def default_paths() -> List[List[str]]:
+    """Every category in CATEGORY_TREE as its path from the top, parents before their children."""
+    out = []
+
+    def walk(nodes, above):
+        for n in nodes:
+            name, kids = (n, []) if isinstance(n, str) else n
+            out.append([*above, name])
+            walk(kids, [*above, name])
+    walk(CATEGORY_TREE, [])
+    return out
+
+
 # Where products filed under the old fixed list go
 LEGACY_CATEGORY = {"saree": "Handloom/Textiles > Sarees", "jewellery": "Jewellery", "pottery": "Blue Art Pottery",
                    "decor": "Home Décor/Linen", "textiles": "Handloom/Textiles", "leather": "Leather Works"}
@@ -1235,6 +1286,31 @@ async def seed_categories_once():
     logger.info("category tree: seeded %d categories", len(docs))
 
 
+# The full lists above used to fill the workspace with categories and states nothing is filed under.
+# Once, this clears the starting ones that hold no pieces; from then on the owner picks what to add
+# back from the same lists. Anything the owner added or renamed stays, and so does every category
+# or state with a piece in it, waiting for approval included.
+TRIM_MARK = "trim_defaults_2026_12_22"
+
+
+async def drop_unused_defaults():
+    if await db.meta.find_one({"_id": TRIM_MARK}):
+        return
+    used = set(await db.products.distinct("category_id", {}))
+    cats = {c["id"]: c for c in await db.categories.find({}, NO_ID).to_list(5000)}
+    defaults = {" > ".join(p) for p in default_paths()}
+    keep = {cid for path, cid in (await category_paths()).items() if cid in used or path not in defaults}
+    for cid in list(keep):  # and everything above a category that stays
+        while cid := cats[cid].get("parent_id"):
+            keep.add(cid)
+    gone = await db.categories.delete_many({"id": {"$in": [c for c in cats if c not in keep]}})
+    in_use = [st for st in await db.products.distinct("state", {}) if st]
+    states_gone = await db.states.delete_many({"name": {"$in": [n for n in STATES if n not in in_use]}})
+    # Marked last, so a failure part way is simply tried again
+    await db.meta.update_one({"_id": TRIM_MARK}, {"$setOnInsert": {"at": now_iso()}}, upsert=True)
+    logger.info("unused defaults: removed %d categories and %d states", gone.deleted_count, states_gone.deleted_count)
+
+
 # ---------- first run ----------
 # The demo catalogue and the env-seeded accounts are gone. This runs once, flagged in db.meta,
 # so the store empties itself on the next restart and never refills behind the owner's back.
@@ -1268,12 +1344,15 @@ async def seed():
             fix["status"] = "approved"
         if clean_origin(p.get("origin")) != (p.get("origin") or ""):
             fix["origin"] = clean_origin(p.get("origin"))
-        if not p.get("state") and ORIGIN_STATE.get(clean_origin(p.get("origin"))):
-            fix["state"] = ORIGIN_STATE[clean_origin(p.get("origin"))]
+        # Only a state still on the owner's list: one they removed stays removed
+        home = ORIGIN_STATE.get(clean_origin(p.get("origin")))
+        if not p.get("state") and home and await find_state(home):
+            fix["state"] = home
         if not p.get("created_at"):
             fix["created_at"] = now_iso()
         if fix:
             await db.products.update_one({"id": p["id"]}, {"$set": fix})
+    await drop_unused_defaults()
 
 
 @api.get("/health")

@@ -116,7 +116,7 @@ describe("Store", () => {
   test("the hero shows the craftsman painting a blue pottery vase beside the words", async () => {
     stock();
     renderAt(<Store />, { route: "/store" });
-    expect(within(screen.getByTestId("store-hero")).getByRole("img", { name: /craftsman painting a Jaipur blue pottery vase/ })).toBeInTheDocument();
+    expect(within(screen.getByTestId("store-hero")).getByRole("img", { name: /Rajasthani craftsman in a pagadi painting a Jaipur blue pottery vase/ })).toBeInTheDocument();
     await screen.findByText("Neel Floral Vase");
   });
 });
