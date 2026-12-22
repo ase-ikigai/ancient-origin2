@@ -369,7 +369,7 @@ describe("checkout", () => {
     Object.assign(server.routes, {
       "POST /payments/preview": [{ method: "later", total: 2000, items: ["Vase"] }],
       "POST /orders": { orders: [{ payment: "pay_later", order_number: "AO-7", total: 2000, product_ids: ["p1"] }] },
-      "GET /track/AO-7": { public_status: "Weaving", steps: [{ status: "Placed", at: "2026-12-19T05:30:00Z" }, { status: "Weaving", at: "2026-12-20T05:30:00Z" }] },
+      "GET /track/AO-7": { public_status: "Order ready for dispatch", steps: [{ status: "Order placed", at: "2026-12-19T05:30:00Z" }, { status: "Order ready for dispatch", at: "2026-12-20T05:30:00Z" }] },
     });
     const u = userEvent.setup();
     renderAt(<Checkout />, { route: "/checkout" });
@@ -386,7 +386,8 @@ describe("checkout", () => {
     await u.click(await screen.findByTestId("pay-button"));
     expect(await screen.findByTestId("order-number")).toHaveTextContent("AO-7");
     expect(await screen.findByTestId("live-tracker")).toBeInTheDocument();
-    expect(screen.getByTestId("tracker-step-weaving")).toHaveTextContent("Weaving");
+    expect(screen.getByTestId("order-step-3")).toHaveTextContent("Order ready for dispatch");
+    expect(screen.getByTestId("order-step-3")).toHaveAttribute("aria-current", "step");
     expect(localStorage.getItem("ao_cart")).toBe("[]");
   });
 
@@ -456,7 +457,7 @@ describe("checkout", () => {
         order(4, "razorpay", { key_id: "key-four" }),
       ] },
       "POST /payments/verify": {},
-      "GET /track/*": { public_status: "Placed", steps: [] },
+      "GET /track/*": { public_status: "Order placed", steps: [] },
     });
     const u = userEvent.setup();
     renderAt(<Checkout />, { route: "/checkout" });

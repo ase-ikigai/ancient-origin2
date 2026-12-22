@@ -20,12 +20,13 @@ from datetime import datetime, timezone, timedelta
 from typing import Annotated, List, Optional
 
 import assistant
+import order_mail
 import bcrypt
 import httpx
 import razorpay
 from cryptography.fernet import Fernet, InvalidToken
 import jwt
-from fastapi import FastAPI, APIRouter, HTTPException, Depends, Request, UploadFile, File
+from fastapi import BackgroundTasks, FastAPI, APIRouter, HTTPException, Depends, Request, UploadFile, File
 from fastapi.responses import FileResponse, JSONResponse, Response
 from starlette.middleware.cors import CORSMiddleware
 from motor.motor_asyncio import AsyncIOMotorClient
@@ -68,7 +69,13 @@ MAX_VIDEO = 15 * 1024 * 1024  # each upload is one Mongo document, which can hol
 
 
 PAID_FILTER = {"payment_status": {"$ne": "pending"}}
-ORDER_STATUSES = ["Placed", "Accepted", "Weaving", "Ready", "Dispatched", "Delivered", "Cancelled"]
+# Every order goes through these, in this order (frontend/src/lib/orderStates.js shows them)
+ORDER_STEPS = ["Order placed", "Order approved by manufacturing", "Order ready for dispatch", "Order sent for packing", "Out for delivery", "Delivered"]
+NEW_ORDER, WITH_COURIER = ORDER_STEPS[0], "Out for delivery"
+ORDER_STATUSES = [*ORDER_STEPS, "Cancelled"]
+NEW_ORDER_EMAILS = 10  # the most new orders in an hour that one address is emailed about
+# What the steps were called before 22 December 2026
+OLD_STATUSES = {"Placed": NEW_ORDER, "Accepted": ORDER_STEPS[1], "Weaving": ORDER_STEPS[1], "Ready": ORDER_STEPS[2], "Dispatched": WITH_COURIER}
 
 
 def now_iso():
@@ -1149,23 +1156,57 @@ async def preview_payment(body: PreviewIn):
     return [{"method": g["route"]["method"], "total": g["total"], "items": [i["name"] for i in g["items"]]} for g in await split_cart(body.items)]
 
 
+def orders_desk() -> str:
+    return os.environ.get("ORDERS_EMAIL", "").strip() or "orders@theancientorigins.com"
+
+
+async def email_step(oid: str, entry: dict):
+    """Tells the customer and the orders desk that an order has reached a step, then notes in its
+    history who was told. Runs after the reply has gone, so a slow mail server holds nobody up."""
+    o, b, site = await get_order(oid), await get_brand(), os.environ.get("FRONTEND_URL", "").strip().rstrip("/")
+    to = o["customer"].get("email") or ((await db.users.find_one({"id": o["user_id"]}, NO_ID) or {}).get("email", "") if o.get("user_id") else "")
+    subject, desk = order_mail.subject(o, entry["status"]), orders_desk()
+    told, problems = [], []
+    # Anyone can type anyone's address at the checkout, so it can't be used to flood somebody
+    if to and entry["status"] == NEW_ORDER and await db.orders.count_documents({"customer.email": to, "created_at": {"$gt": ago(timedelta(hours=1))}}) > NEW_ORDER_EMAILS:
+        problems.append("Too many orders in an hour from this address, so the customer was not emailed")
+        to = ""
+    elif not to:
+        problems.append("The customer left no email address")
+    if mail_ready():
+        for addr, subj, text, reply in ((to, subject, order_mail.for_customer(o, entry["status"], b, site), desk),
+                                        (desk, f"{subject} ({o['customer']['name']})", order_mail.for_desk(o, entry, site), to)):
+            if not addr:
+                continue
+            try:
+                await asyncio.to_thread(send_mail, addr, subj, text, reply)
+                told.append(addr)
+            except Exception:
+                logger.exception("could not send an email about order %s", o["order_number"])
+                problems.append(f"Couldn't email {addr}")
+    else:
+        logger.warning("SMTP_HOST is not set, so nobody was emailed about order %s", o["order_number"])
+        problems = ["Nobody was emailed: email isn't set up on the server"]
+    await db.orders.update_one({"id": oid, "timeline.id": entry["id"]}, {"$set": {"timeline.$.emailed": told, "timeline.$.email_problem": ". ".join(problems)}})
+
+
 @api.post("/orders")
-async def place_order(body: OrderIn, user=Depends(optional_user)):
+async def place_order(body: OrderIn, tasks: BackgroundTasks, user=Depends(optional_user)):
     """One order per admin whose items are in the bag, each paid straight to that admin."""
     docs, out = [], []
     groups = await split_cart(body.items)
     for g in groups:
         method, online = g["route"]["method"], g["route"]["method"] == "razorpay"
-        note = {"later": "Order placed - payment on confirmation", "bank": "Order placed - waiting for a bank transfer", "upi": "Order placed - waiting for a UPI payment"}.get(method)
+        note = {"later": "Payment on confirmation", "bank": "Waiting for a bank transfer", "upi": "Waiting for a UPI payment"}.get(method)
         order = {
             "id": str(uuid.uuid4()), "order_number": f"AO-{random.randint(100000, 999999)}", "created_at": now_iso(),
             "customer": {"name": body.name, "phone": body.phone, "email": body.email, "address": body.address},
             "user_id": user["id"] if user else None,
-            "items": g["items"], "total": g["total"], "status": "Awaiting payment" if online else "Placed",
-            "public_status": "Awaiting payment" if online else "Placed",
+            "items": g["items"], "total": g["total"], "status": "Awaiting payment" if online else NEW_ORDER,
+            "public_status": "Awaiting payment" if online else NEW_ORDER,
             "payee_id": g["payee_id"], "payee_name": g["payee_name"], "payment_method": method,
             "payment_status": {"razorpay": "pending", "later": "pay_later"}.get(method, "awaiting_transfer"),
-            "timeline": [] if online else [tl("customer", body.name, "Placed", note)],
+            "timeline": [] if online else [tl("customer", body.name, NEW_ORDER, note)],
             "unread_admin": not online,
         }
         res = {"order_id": order["id"], "order_number": order["order_number"], "total": g["total"], "product_ids": [i["product_id"] for i in g["items"]],
@@ -1189,6 +1230,9 @@ async def place_order(body: OrderIn, user=Depends(optional_user)):
         await double_check(g)
     # Only once every part of the bag can be paid for, so a failure never leaves half an order behind
     await db.orders.insert_many(docs)
+    for o in docs:
+        for entry in o["timeline"]:  # one waiting for an online payment has none, and is written about once it's paid
+            tasks.add_task(email_step, o["id"], entry)
     # The first order's own fields sit at the top as well, for pages opened before orders could be split
     return {**out[0], "orders": out}
 
@@ -1201,7 +1245,7 @@ class VerifyIn(BaseModel):
 
 
 @api.post("/payments/verify")
-async def verify_payment(body: VerifyIn):
+async def verify_payment(body: VerifyIn, tasks: BackgroundTasks):
     o = await db.orders.find_one({"id": body.order_id, "razorpay_order_id": body.razorpay_order_id}, NO_ID)
     if not o:
         raise HTTPException(404, "Order not found")
@@ -1217,8 +1261,9 @@ async def verify_payment(body: VerifyIn):
     except Exception:
         logger.exception("Razorpay signature check failed")
         raise HTTPException(502, "Could not verify the payment. If money was taken, contact us with your order number.")
-    entry = tl("customer", o["customer"]["name"], "Placed", f"Paid online via Razorpay ({body.razorpay_payment_id})")
-    await db.orders.update_one({"id": o["id"]}, {"$set": {"payment_status": "paid", "razorpay_payment_id": body.razorpay_payment_id, "status": "Placed", "public_status": "Placed", "unread_admin": True}, "$push": {"timeline": entry}})
+    entry = tl("customer", o["customer"]["name"], NEW_ORDER, f"Paid online via Razorpay ({body.razorpay_payment_id})")
+    await db.orders.update_one({"id": o["id"]}, {"$set": {"payment_status": "paid", "razorpay_payment_id": body.razorpay_payment_id, "status": NEW_ORDER, "public_status": NEW_ORDER, "unread_admin": True}, "$push": {"timeline": entry}})
+    tasks.add_task(email_step, o["id"], entry)
     return {"order_number": o["order_number"], "total": o["total"]}
 
 
@@ -1270,15 +1315,24 @@ async def mark_read(oid: str, _=Depends(admin_only)):
 class UpdateIn(BaseModel):
     status: str
     note: str = ""
+    tracking_number: str = Field("", max_length=60)
 
 
 @api.post("/orders/{oid}/updates")
-async def post_update(oid: str, body: UpdateIn, user=Depends(admin_only)):
-    """Moves an order along. The customer sees the new status straight away."""
+async def post_update(oid: str, body: UpdateIn, tasks: BackgroundTasks, user=Depends(admin_only)):
+    """Moves an order along. The customer sees the new status straight away, and is emailed."""
     await get_order(oid)
     if body.status not in ORDER_STATUSES:
         raise HTTPException(400, "Invalid status")
-    await db.orders.update_one({"id": oid}, {"$set": {"status": body.status, "public_status": body.status}, "$push": {"timeline": tl("admin", user["name"], body.status, body.note)}})
+    new, note = {"status": body.status, "public_status": body.status}, body.note
+    if body.status == WITH_COURIER:
+        new["tracking_number"] = body.tracking_number.strip()
+        if not new["tracking_number"]:
+            raise HTTPException(400, "Add the courier's tracking number")
+        note = f"Courier tracking number {new['tracking_number']}" + (f". {note}" if note else "")
+    entry = tl("admin", user["name"], body.status, note)
+    await db.orders.update_one({"id": oid}, {"$set": new, "$push": {"timeline": entry}})
+    tasks.add_task(email_step, oid, entry)
     return await db.orders.find_one({"id": oid}, NO_ID)
 
 
@@ -1292,15 +1346,17 @@ def public_order(o: dict) -> dict:
 @api.get("/my/orders")
 async def my_orders(user=Depends(current_user)):
     orders = await db.orders.find({"user_id": user["id"]}, NO_ID).sort("created_at", -1).to_list(200)
-    return [{**public_order(o), "pay_to": await pay_to(o)} for o in orders]
+    return [{**public_order(o), "tracking_number": o.get("tracking_number", ""), "pay_to": await pay_to(o)} for o in orders]
 
 
 @api.get("/track/{order_number}")
-async def track(order_number: str):
+async def track(order_number: str, user=Depends(optional_user)):
     o = await db.orders.find_one({"order_number": order_number.upper()}, NO_ID)
     if not o:
         raise HTTPException(404, "Order not found")
-    return public_order(o)
+    # An order number is easily guessed, so only the person who ordered is given the courier's number
+    mine = bool(user) and o.get("user_id") == user["id"]
+    return {**public_order(o), **({"tracking_number": o.get("tracking_number", "")} if mine else {})}
 
 
 # ---------- the assistant ----------
@@ -1383,7 +1439,7 @@ async def work_out_answer(chat: dict, user: Optional[dict]) -> tuple:
         about = [f"Name: {(chat['name'] if ai == 'claude' else '') or 'not known'}", f"How the owner can reach them: {contact or 'NOT KNOWN YET'}", f"Already passed to the owner: {chat['summary'] if chat['waiting'] else 'no'}"]
         if user:
             orders = await db.orders.find({"user_id": user["id"], **PAID_FILTER}, NO_ID).sort("created_at", -1).to_list(5)
-            about += [f"Order {o['order_number']}: {o.get('public_status', 'Placed')}, Rs {o['total']:g}, {', '.join(i['name'] for i in o['items'])}" for o in orders] or ["No orders yet"]
+            about += [f"Order {o['order_number']}: {o.get('public_status', NEW_ORDER)}, Rs {o['total']:g}, {', '.join(i['name'] for i in o['items'])}" for o in orders] or ["No orders yet"]
         else:
             about.append("Not signed in, so their orders can't be looked up here; they can sign in and open Orders in the menu")
         history = [{"role": "user", "content": m["text"]} if m["role"] == "customer" else
@@ -1629,7 +1685,7 @@ async def save_support_settings(body: SupportIn, _=Depends(main_admin_only)):
 @api.get("/admin/stats")
 async def stats(_=Depends(admin_only)):
     return {
-        "new_orders": await db.orders.count_documents({"status": "Placed"}),
+        "new_orders": await db.orders.count_documents({"status": NEW_ORDER}),
         "out_of_stock": await db.products.count_documents({**LIVE, "in_stock": False}),
         "live_products": await db.products.count_documents(LIVE),
         "unread": await db.orders.count_documents({"unread_admin": True}),
@@ -1895,7 +1951,20 @@ async def retire_makers():
     """The store no longer has maker accounts. Anyone who had one keeps their login as an ordinary
     customer, and orders that were with a maker come back to the admins as newly placed."""
     await db.users.update_many({"role": "manufacturer"}, {"$set": {"role": "customer"}})
-    await db.orders.update_many({"status": {"$in": ["Assigned", "Declined"]}}, {"$set": {"status": "Placed", "unread_admin": True}})
+    await db.orders.update_many({"status": {"$in": ["Assigned", "Declined"]}}, {"$set": {"status": NEW_ORDER, "unread_admin": True}})
+
+
+async def rename_order_steps():
+    """Orders from before the steps were renamed move to the step that matches. "Weaving" stays in
+    their history as it was written, because the step before it already became the same one."""
+    history = {k: v for k, v in OLD_STATUSES.items() if k != "Weaving"}
+    old = {"$in": list(OLD_STATUSES)}
+    async for o in db.orders.find({"$or": [{"status": old}, {"public_status": old}, {"timeline.status": {"$in": list(history)}}]}, NO_ID):
+        new = {k: OLD_STATUSES[o[k]] for k in ("status", "public_status") if o.get(k) in OLD_STATUSES}
+        new.update({f"timeline.{n}.status": history[e["status"]] for n, e in enumerate(o.get("timeline", [])) if e["status"] in history})
+        await db.orders.update_one({"id": o["id"]}, {"$set": new})
+    # The chat's own answer about it, unless the owner has put it in their words
+    await db.knowledge.update_many({"answer": assistant.OLD_PROGRESS}, {"$set": {"answer": assistant.PROGRESS}})
 
 
 async def seed():
@@ -1909,6 +1978,7 @@ async def seed():
     await seed_states_once()
     await seed_demo_once()
     await seed_knowledge_once()
+    await rename_order_steps()
     await db.chats.create_index("id", unique=True)
     await db.chat_usage.create_index("at", expireAfterSeconds=2 * 24 * 3600)
     # A restart loses the timers of customers who were waiting for the owner

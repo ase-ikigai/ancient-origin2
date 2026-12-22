@@ -54,9 +54,9 @@ class TestPayments:
         price = product.get("sale_price") or product["price"]
         assert d["total"] == price * 2
         t = requests.get(f"{API}/track/{d['order_number']}").json()
-        assert t["public_status"] == "Placed"
+        assert t["public_status"] == "Order placed"
         assert t["payment_status"] == "pay_later"
-        assert [s["status"] for s in t["steps"]] == ["Placed"]
+        assert [s["status"] for s in t["steps"]] == ["Order placed"]
 
     def test_order_validation(self, product):
         r = requests.post(f"{API}/orders", json={"name": "T", "phone": "1", "address": "x", "items": [{"product_id": product["id"], "qty": 1}]})
@@ -75,18 +75,18 @@ class TestActivity:
         # admin activity shows Placed
         act = requests.get(f"{API}/activity", headers=H(admin_token)).json()
         assert len(act) <= 15
-        assert any(a["order_number"] == num and a["entry"]["status"] == "Placed" for a in act)
+        assert any(a["order_number"] == num and a["entry"]["status"] == "Order placed" for a in act)
         assert "_id" not in act[0]
         # unread count
         assert requests.get(f"{API}/orders/unread", headers=H(admin_token)).json()["count"] >= 1
         # an update from an admin reaches the customer straight away
-        for status in ("Accepted", "Weaving"):
+        for status in ("Order approved by manufacturing", "Order ready for dispatch"):
             assert requests.post(f"{API}/orders/{on}/updates", headers=H(admin_token), json={"status": status}).status_code == 200
         act = requests.get(f"{API}/activity", headers=H(admin_token)).json()
-        assert any(a["order_number"] == num and a["entry"]["status"] == "Weaving" for a in act)
+        assert any(a["order_number"] == num and a["entry"]["status"] == "Order ready for dispatch" for a in act)
         t = requests.get(f"{API}/track/{num}").json()
-        assert t["public_status"] == "Weaving"
-        assert [s["status"] for s in t["steps"]] == ["Placed", "Accepted", "Weaving"]
+        assert t["public_status"] == "Order ready for dispatch"
+        assert [s["status"] for s in t["steps"]] == ["Order placed", "Order approved by manufacturing", "Order ready for dispatch"]
 
     def test_track_404_and_case(self, product):
         assert requests.get(f"{API}/track/AO-000000X").status_code == 404

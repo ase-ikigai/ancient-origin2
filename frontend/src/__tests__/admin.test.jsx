@@ -3,6 +3,7 @@ import userEvent from "@testing-library/user-event";
 import { renderAt, product, signIn, CATS } from "@/test-utils/render";
 import AdminPortal from "@/pages/AdminPortal";
 import { nextStep } from "@/components/admin/Orders";
+import { ORDER_STEPS } from "@/lib/orderStates";
 
 jest.mock("@/lib/api", () => require("@/test-utils/mockApi").apiModule());
 const { server, fail, called } = require("@/test-utils/mockApi");
@@ -11,10 +12,10 @@ const tl = (status, by_role = "admin", extra = {}) => ({ id: `${status}-${by_rol
 const customer = { name: "Asha Rao", phone: "98450", email: "asha@example.com", address: "Sample Road" };
 const items = [{ product_id: "p1", name: "Neel Floral Vase", price: 1850, qty: 2, image_url: "" }, { product_id: "p2", name: "Cuff", price: 1590, qty: 1, image_url: "" }];
 const ORDERS = [
-  { id: "o1", order_number: "AO-1", status: "Placed", public_status: "Placed", unread_admin: true, created_at: "2026-12-19T05:30:00Z", payment_status: "paid", customer, items, total: 5290, timeline: [tl("Placed", "customer")] },
-  { id: "o2", order_number: "AO-2", status: "Weaving", public_status: "Weaving", payee_name: "Second", created_at: "2026-12-18T05:30:00Z", payment_status: "pay_later", customer: { ...customer, email: "" }, items, total: 5290,
-    timeline: [tl("Placed", "customer"), tl("Weaving", "admin", { note: "On the loom" })] },
-  { id: "o3", order_number: "AO-3", status: "Weaving", public_status: "Weaving", created_at: "2026-12-17T05:30:00Z", payment_status: "paid", customer, items, total: 1, timeline: [tl("Weaving")] },
+  { id: "o1", order_number: "AO-1", status: "Order placed", public_status: "Order placed", unread_admin: true, created_at: "2026-12-19T05:30:00Z", payment_status: "paid", customer, items, total: 5290, timeline: [tl("Order placed", "customer")] },
+  { id: "o2", order_number: "AO-2", status: "Order ready for dispatch", public_status: "Order ready for dispatch", payee_name: "Second", created_at: "2026-12-18T05:30:00Z", payment_status: "pay_later", customer: { ...customer, email: "" }, items, total: 5290,
+    timeline: [tl("Order placed", "customer"), tl("Order ready for dispatch", "admin", { note: "On the loom", emailed: ["asha@example.com", "orders@example.com"], email_problem: "" })] },
+  { id: "o3", order_number: "AO-3", status: "Order ready for dispatch", public_status: "Order ready for dispatch", created_at: "2026-12-17T05:30:00Z", payment_status: "paid", customer, items, total: 1, timeline: [tl("Order ready for dispatch", "admin", { emailed: [], email_problem: "Nobody was emailed: email isn't set up on the server" })] },
   { id: "o4", order_number: "AO-4", status: "Delivered", public_status: "Delivered", created_at: "2026-12-01T05:30:00Z", payment_status: "paid", customer, items, total: 1, timeline: [tl("Delivered")] },
   { id: "o5", order_number: "AO-5", status: "Cancelled", public_status: "Cancelled", created_at: "2026-12-01T05:30:00Z", customer, items, total: 1, timeline: [tl("Cancelled")] },
 ];
@@ -48,7 +49,7 @@ const loc = () => screen.getByTestId("location").textContent;
 const open = (route = "/admin") => renderAt(<AdminPortal />, { route });
 
 test("nextStep names what each order needs", () => {
-  expect(nextStep(ORDERS[0])).toEqual({ label: "Accept order", urgent: true });
+  expect(nextStep(ORDERS[0])).toEqual({ label: "Approve order", urgent: true });
   expect(nextStep(ORDERS[2])).toEqual({ label: "Send update", urgent: false });
   expect(nextStep(ORDERS[3]).label).toBe("View order");
 });
@@ -88,7 +89,7 @@ describe("order queue", () => {
     backend();
     open();
     await screen.findByText("5 orders, 1 needs your attention");
-    fireEvent.click(within(screen.getAllByRole("table")[0]).getAllByRole("button", { name: "Accept order" })[0]);
+    fireEvent.click(within(screen.getAllByRole("table")[0]).getAllByRole("button", { name: "Approve order" })[0]);
     expect(loc()).toContain("order=o1");
   });
 
@@ -106,14 +107,17 @@ describe("order page", () => {
     open("/admin?view=orders&order=o1");
     expect(await screen.findByTestId("order-detail-number")).toHaveTextContent("Order AO-1");
     expect(screen.getByTestId("order-payment")).toHaveTextContent("Paid");
-    // A new order starts on accepting it, and each update moves to the step after
-    expect(screen.getByTestId("update-status-select")).toHaveValue("Accepted");
+    // A new order starts on approving it, and each update moves to the step after
+    expect(screen.getByTestId("update-status-select")).toHaveValue("Order approved by manufacturing");
     await user.type(screen.getByTestId("update-note-input"), "Thank you");
     await user.click(screen.getByTestId("post-update-button"));
-    await waitFor(() => expect(screen.getByTestId("order-public-status")).toHaveTextContent("Accepted"));
-    expect(called("POST", "/orders/o1/updates")[0].body).toEqual({ status: "Accepted", note: "Thank you" });
-    expect(screen.getByTestId("order-detail-status")).toHaveTextContent("Accepted");
-    expect(screen.getByTestId("update-status-select")).toHaveValue("Weaving");
+    await waitFor(() => expect(screen.getByTestId("order-public-status")).toHaveTextContent("Order approved by manufacturing"));
+    expect(called("POST", "/orders/o1/updates")[0].body).toEqual({ status: "Order approved by manufacturing", note: "Thank you" });
+    expect(screen.getByTestId("order-detail-status")).toHaveTextContent("Order approved by manufacturing");
+    expect(screen.getByTestId("update-status-select")).toHaveValue("Order ready for dispatch");
+    // Every step is there to choose, in order, and cancelling
+    expect(within(screen.getByTestId("update-status-select")).getAllByRole("option").map((o) => o.textContent)).toEqual([...ORDER_STEPS, "Cancelled"]);
+    expect(screen.queryByTestId("update-tracking-input")).toBeNull();
     await user.selectOptions(screen.getByTestId("update-status-select"), "Cancelled");
     expect(screen.getByTestId("post-update-button")).toHaveTextContent("Cancel this order");
     await user.click(screen.getByTestId("post-update-button"));
@@ -122,19 +126,39 @@ describe("order page", () => {
     expect(loc()).toBe("/admin?view=orders");
   });
 
+  test("out for delivery asks for the courier's tracking number", async () => {
+    backend({ "POST /orders/o2/updates": (req) => ({ ...ORDERS[1], status: req.body.status, public_status: req.body.status, tracking_number: req.body.tracking_number, timeline: [...ORDERS[1].timeline, tl(req.body.status)] }) });
+    const user = userEvent.setup();
+    open("/admin?view=orders&order=o2");
+    await user.selectOptions(await screen.findByTestId("update-status-select"), "Out for delivery");
+    expect(screen.queryByTestId("order-tracking")).toBeNull();
+    expect(screen.getByTestId("post-update-button")).toBeDisabled();
+    await user.type(screen.getByLabelText(/Courier tracking number/), " DT 123 ");
+    await user.click(screen.getByTestId("post-update-button"));
+    expect(await screen.findByTestId("order-tracking")).toHaveTextContent("Courier tracking number DT 123");
+    expect(called("POST", "/orders/o2/updates")[0].body).toEqual({ status: "Out for delivery", note: "", tracking_number: "DT 123" });
+    // Next is delivered; going back to the courier step starts from the number it has
+    expect(screen.getByTestId("update-status-select")).toHaveValue("Delivered");
+    await user.selectOptions(screen.getByTestId("update-status-select"), "Out for delivery");
+    expect(screen.getByTestId("update-tracking-input")).toHaveValue("DT 123");
+  });
+
   test("shows who did what, and how it's paid", async () => {
     backend();
     open("/admin?view=orders&order=o2");
     expect(await screen.findByText(/Payment on confirmation/)).toBeInTheDocument();
     expect(screen.getByTestId("order-timeline")).toHaveTextContent("On the loom");
     expect(screen.getByTestId("order-timeline")).toHaveTextContent(/Customer, /);
+    expect(screen.getByTestId("entry-emailed")).toHaveTextContent("Emailed asha@example.com and orders@example.com");
+    expect(screen.queryByTestId("entry-email-problem")).toBeNull();
   });
 
   test("a failed update leaves the order as it was", async () => {
     backend({ "POST /orders/o3/updates": fail("Server said no") });
     const user = userEvent.setup();
     open("/admin?view=orders&order=o3");
-    await user.click(await screen.findByTestId("post-update-button"));
+    expect(await screen.findByTestId("entry-email-problem")).toHaveTextContent("Nobody was emailed");
+    await user.click(screen.getByTestId("post-update-button"));
     await waitFor(() => expect(called("POST", "/orders/o3/updates")).toHaveLength(1));
     expect(screen.getByTestId("post-update-button")).not.toBeDisabled();
   });
@@ -449,7 +473,7 @@ describe("admins", () => {
 
 describe("workspace shell", () => {
   test("sidebar navigation, phone menu, activity and sign out", async () => {
-    backend({ "GET /activity": [{ order_id: "o1", order_number: "AO-1", entry: tl("Placed", "customer", { id: "e1", note: "Order placed" }) }] });
+    backend({ "GET /activity": [{ order_id: "o1", order_number: "AO-1", entry: tl("Order placed", "customer", { id: "e1", note: "Order placed" }) }] });
     const user = userEvent.setup();
     open("/admin?view=nonsense");
     expect(await screen.findByText("Orders", { selector: "h1" })).toBeInTheDocument();
@@ -479,7 +503,7 @@ test("activity toasts new events as they arrive", async () => {
   backend({ "GET /activity": () => feed });
   open();
   fireEvent.click(await screen.findByTestId("notification-bell"));
-  feed = [{ order_id: "o9", order_number: "AO-9", entry: tl("Ready", "admin", { id: "e9" }) }];
+  feed = [{ order_id: "o9", order_number: "AO-9", entry: tl("Order ready for dispatch", "admin", { id: "e9" }) }];
   await act(async () => { jest.advanceTimersByTime(5100); });
   await act(async () => { await Promise.resolve(); });
   expect(await screen.findAllByText(/AO-9/)).not.toHaveLength(0);

@@ -3,13 +3,13 @@ import { toast } from "sonner";
 import { motion } from "framer-motion";
 import { useAdmins } from "@/components/admin/AdminAccounts";
 import { api, errMsg, fmtDate, img, inr } from "@/lib/api";
+import { CANCELLED, NEW_ORDER, ORDER_STEPS, WITH_COURIER } from "@/lib/orderStates";
 
-const DONE = ["Delivered", "Cancelled"];
-const UPDATE_STATUSES = ["Accepted", "Weaving", "Ready", "Dispatched", "Delivered", "Cancelled"];
+const DONE = ["Delivered", CANCELLED];
 
 // What the owner has to do next, if anything. Drives the queue's action button and filter.
 export function nextStep(o) {
-  if (o.status === "Placed") return { label: "Accept order", urgent: true };
+  if (o.status === NEW_ORDER) return { label: "Approve order", urgent: true };
   if (DONE.includes(o.status)) return { label: "View order", urgent: false };
   return { label: "Send update", urgent: false };
 }
@@ -25,7 +25,7 @@ const dateOnly = (s) => new Date(s).toLocaleDateString("en-IN", { day: "numeric"
 
 function StatusText({ o }) {
   const urgent = nextStep(o).urgent;
-  return <span className={urgent ? "text-ao-accent" : o.status === "Cancelled" ? "text-ao-alert" : "text-ao-ink-2"}>{o.status}</span>;
+  return <span className={urgent ? "text-ao-accent" : o.status === CANCELLED ? "text-ao-alert" : "text-ao-ink-2"}>{o.status}</span>;
 }
 
 export function OrderQueue({ orders, open }) {
@@ -111,6 +111,8 @@ function History({ timeline }) {
               {e.by_role === "customer" ? "Customer" : e.by_name}, {fmtDate(e.at)}
             </p>
             {e.note && <p className="text-[15px] text-ao-ink-2 mt-1">{e.note}</p>}
+            {e.emailed?.length > 0 && <p className="text-[14px] text-ao-muted mt-1 break-words" data-testid="entry-emailed">Emailed {e.emailed.join(" and ")}</p>}
+            {e.email_problem && <p className="text-[14px] text-ao-alert mt-1 break-words" data-testid="entry-email-problem">{e.email_problem}</p>}
           </li>
         );
       })}
@@ -122,9 +124,11 @@ const field = "h-10 w-full rounded-md border border-ao-line bg-ao-sunk px-3 text
 
 function Decision({ order, onChange }) {
   // Start on the step after the one the customer last saw
-  const [status, setStatus] = useState(() => UPDATE_STATUSES[Math.min(UPDATE_STATUSES.indexOf(order.public_status) + 1, UPDATE_STATUSES.length - 2)]);
+  const [status, setStatus] = useState(() => ORDER_STEPS[Math.min(ORDER_STEPS.indexOf(order.public_status) + 1, ORDER_STEPS.length - 1)]);
+  const [tracking, setTracking] = useState(order.tracking_number || "");
   const [note, setNote] = useState("");
   const [busy, setBusy] = useState(false);
+  const courier = status === WITH_COURIER;
 
   const run = async (fn, ok) => {
     setBusy(true);
@@ -143,13 +147,21 @@ function Decision({ order, onChange }) {
   return (
     <div className="rounded-md border border-ao-line bg-ao-raised p-5 sm:p-6" data-testid="order-decision">
       <p className="font-display text-[24px] text-ao-accent">Update the customer</p>
+      <p className="text-[15px] text-ao-muted mt-1">Each update is emailed to them and to your orders desk.</p>
       <p className="text-[15px] text-ao-muted mt-1">They currently see <span className="text-ao-ink" data-testid="order-public-status">{order.public_status}</span>.</p>
       <select value={status} onChange={(e) => setStatus(e.target.value)} className={`${field} mt-3`} aria-label="New status" data-testid="update-status-select">
-        {UPDATE_STATUSES.map((s) => <option key={s}>{s}</option>)}
+        {[...ORDER_STEPS, CANCELLED].map((s) => <option key={s}>{s}</option>)}
       </select>
-      <input value={note} onChange={(e) => setNote(e.target.value)} placeholder="Add a note (optional)" aria-label="Note" className={`${field} mt-2`} data-testid="update-note-input" />
-      <button disabled={busy} onClick={() => run(() => api.post(`/orders/${order.id}/updates`, { status, note }), status === "Cancelled" ? "Order cancelled" : "Update sent")} className={`${status === "Cancelled" ? "bq-ghost !border-ao-alert/60 !text-ao-alert" : "bq-btn"} w-full mt-3`} data-testid="post-update-button">
-        {status === "Cancelled" ? "Cancel this order" : `Mark as ${status.toLowerCase()}`}
+      {courier && (
+        <label className="block mt-3 text-[15px] text-ao-ink-2">
+          Courier tracking number
+          <input value={tracking} onChange={(e) => setTracking(e.target.value)} maxLength={60} autoComplete="off" className={`${field} mt-1`} data-testid="update-tracking-input" />
+          <span className="block mt-1 text-[14px] text-ao-muted">The customer sees it with their order.</span>
+        </label>
+      )}
+      <input value={note} onChange={(e) => setNote(e.target.value)} placeholder="Add a note for your team (optional)" aria-label="Note" className={`${field} mt-2`} data-testid="update-note-input" />
+      <button disabled={busy || (courier && !tracking.trim())} onClick={() => run(() => api.post(`/orders/${order.id}/updates`, { status, note, ...(courier && { tracking_number: tracking.trim() }) }), status === CANCELLED ? "Order cancelled" : "Update sent")} className={`${status === CANCELLED ? "bq-ghost !border-ao-alert/60 !text-ao-alert" : "bq-btn"} w-full mt-3`} data-testid="post-update-button">
+        {status === CANCELLED ? "Cancel this order" : "Send update"}
       </button>
     </div>
   );
@@ -181,7 +193,7 @@ function Payment({ order, onChange }) {
   return (
     <div className="mt-3 flex flex-wrap items-center gap-3 text-[16px]" data-testid="order-payment">
       <span>{PAID_BY[order.payment_status]}{order.payee_name ? `, to ${mine ? "you" : order.payee_name}` : ""}</span>
-      {mine && order.payment_status !== "paid" && order.status !== "Cancelled" && <button disabled={busy} onClick={paid} className="bq-ghost !h-9 !px-3.5 !text-[15px]" data-testid="order-mark-paid">I've received the payment</button>}
+      {mine && order.payment_status !== "paid" && order.status !== CANCELLED && <button disabled={busy} onClick={paid} className="bq-ghost !h-9 !px-3.5 !text-[15px]" data-testid="order-mark-paid">I've received the payment</button>}
     </div>
   );
 }
@@ -191,6 +203,7 @@ export function OrderDetail({ order, onChange }) {
     <div data-testid="order-detail">
       <h1 className="font-display text-[40px] leading-none" data-testid="order-detail-number">Order {order.order_number}</h1>
       <p className="text-[16px] text-ao-accent mt-3" data-testid="order-detail-status">{order.status}</p>
+      {order.tracking_number && <p className="text-[15px] text-ao-ink-2 mt-1" data-testid="order-tracking">Courier tracking number {order.tracking_number}</p>}
       <p className="text-[15px] text-ao-muted mt-1">Placed {fmtDate(order.created_at)}</p>
       <Payment key={order.payment_status} order={order} onChange={onChange} />
 

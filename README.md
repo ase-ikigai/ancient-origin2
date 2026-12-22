@@ -26,6 +26,8 @@ Forgot-password emails (any SMTP provider; for Gmail use an App Password):
 
 - `backend/.env`: `FRONTEND_URL=https://your-site`, `SMTP_HOST`, `SMTP_PORT` (587 or 465), `SMTP_USER`, `SMTP_PASSWORD`, `MAIL_FROM`
 
+Order emails: whenever an order reaches a new step, the customer and `ORDERS_EMAIL` (`orders@theancientorigins.com` unless set) are each emailed, using the same SMTP settings. The order's history in the workspace shows who was emailed, or why nobody was.
+
 Customer chat (Customer chat in the admin workspace):
 
 - AI answers need an API key. The main admin pastes one under Customer chat > Settings: either a free Google Gemini key from [Google AI Studio](https://aistudio.google.com/apikey), or a Claude key (`sk-ant-…`), which is paid. The shop tells them apart by itself. `GEMINI_API_KEY` or `ANTHROPIC_API_KEY` on the server takes precedence. Without a key, the chat still answers from its saved questions and the items on sale.

@@ -109,7 +109,7 @@ describe("several admins", () => {
 });
 
 describe("money for an order", () => {
-  const order = (over) => ({ id: "o1", order_number: "AO-1", status: "Placed", public_status: "Placed", created_at: "2026-12-19T05:30:00Z", payment_status: "awaiting_transfer", payee_id: "owner", payee_name: "Owner",
+  const order = (over) => ({ id: "o1", order_number: "AO-1", status: "Order placed", public_status: "Order placed", created_at: "2026-12-19T05:30:00Z", payment_status: "awaiting_transfer", payee_id: "owner", payee_name: "Owner",
     customer: { name: "Asha", phone: "98450", email: "", address: "Sample Road" }, items: [], total: 500, timeline: [], ...over });
 
   test("the admin being paid says when it has arrived", async () => {
@@ -134,7 +134,7 @@ describe("money for an order", () => {
   test("customers find where to pay again under their orders", async () => {
     const u = userEvent.setup();
     signIn("customer");
-    Object.assign(server.routes, { "GET /products": [], "GET /categories": CATS, "GET /my/orders": [{ order_number: "AO-1", created_at: "2026-12-19T05:30:00Z", total: 500, public_status: "Placed", steps: [], items: [],
+    Object.assign(server.routes, { "GET /products": [], "GET /categories": CATS, "GET /my/orders": [{ order_number: "AO-1", created_at: "2026-12-19T05:30:00Z", total: 500, public_status: "Order placed", steps: [], items: [],
       pay_to: { method: "bank", account_name: "Meera", account_number: "000011112222", ifsc: "SBIN0001234", bank_name: "Sample Bank" } }] });
     renderAt(<Store />, { route: "/store" });
     await u.click(await screen.findByTestId("nav-account"));

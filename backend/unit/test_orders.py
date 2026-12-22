@@ -1,4 +1,7 @@
 """Checkout, payments, the order workflow, tracking and reports."""
+import json
+from pathlib import Path
+
 import pytest
 
 import server
@@ -21,7 +24,7 @@ def test_pay_later_order(client, db, product):
     r = place(client)
     assert r.json()["payment"] == "pay_later" and r.json()["total"] == 2000
     o = run(db.orders.find_one({}))
-    assert o["status"] == "Placed" and o["unread_admin"] is True and o["timeline"][0]["status"] == "Placed"
+    assert o["status"] == server.NEW_ORDER and o["unread_admin"] is True and o["timeline"][0]["status"] == server.NEW_ORDER
 
 
 def test_sale_price_is_charged(client, db):
@@ -76,7 +79,7 @@ def test_online_payment_round_trip(client, db, product, monkeypatch):
     body = {"order_id": r["order_id"], "razorpay_order_id": "order_rzp_1", "razorpay_payment_id": "pay_1", "razorpay_signature": "sig"}
     assert client.post("/api/payments/verify", json=body).json()["order_number"] == r["order_number"]
     o = run(db.orders.find_one({}))
-    assert o["payment_status"] == "paid" and o["status"] == "Placed"
+    assert o["payment_status"] == "paid" and o["status"] == server.NEW_ORDER
     # Verifying twice is harmless
     assert client.post("/api/payments/verify", json=body).status_code == 200
     assert client.post("/api/payments/verify", json={**body, "order_id": "nope"}).status_code == 404
@@ -132,16 +135,126 @@ def test_an_admin_moves_an_order_along(client, db, admin, order):
     assert client.post(f"/api/orders/{oid}/read", headers=admin).json() == {"ok": True}
     assert client.get("/api/orders/unread", headers=admin).json() == {"count": 0}
     assert client.post("/api/orders/nope/read", headers=admin).status_code == 404
-    for status in ("Accepted", "Delivered"):
+    for status in ("Order approved by manufacturing", "Delivered"):
         o = client.post(f"/api/orders/{oid}/updates", headers=admin, json={"status": status, "note": "ok"}).json()
         assert o["status"] == o["public_status"] == status and o["timeline"][-1]["note"] == "ok"
-    for bad in ("Teleported", "Assigned"):
+    for bad in ("Teleported", "Assigned", "Weaving"):
         assert client.post(f"/api/orders/{oid}/updates", headers=admin, json={"status": bad}).status_code == 400
     assert [x["id"] for x in client.get("/api/orders", headers=admin).json()] == [oid]
     track = client.get(f"/api/track/{order['order_number'].lower()}").json()
-    assert track["public_status"] == "Delivered" and [x["status"] for x in track["steps"]] == ["Placed", "Accepted", "Delivered"]
+    assert track["public_status"] == "Delivered" and [x["status"] for x in track["steps"]] == ["Order placed", "Order approved by manufacturing", "Delivered"]
     assert client.get("/api/track/AO-0").status_code == 404
     assert client.get("/api/activity", headers=admin).json()[0]["entry"]["status"] == "Delivered"
+
+
+def test_out_for_delivery_needs_the_couriers_tracking_number(client, db, admin, shopper, order):
+    url, number = f"/api/orders/{order['id']}/updates", order["order_number"]
+    r = client.post(url, headers=admin, json={"status": "Out for delivery", "tracking_number": "  "})
+    assert r.status_code == 400 and "tracking number" in r.json()["detail"]
+    assert client.post(url, headers=admin, json={"status": "Out for delivery", "tracking_number": "x" * 61}).status_code == 422
+    assert run(db.orders.find_one({}))["status"] == server.NEW_ORDER
+    o = client.post(url, headers=admin, json={"status": "Out for delivery", "tracking_number": " DT 123 ", "note": "Left today"}).json()
+    assert o["tracking_number"] == "DT 123" and o["timeline"][-1]["note"] == "Courier tracking number DT 123. Left today"
+    # A wrong number can be put right, and it stays once the order is delivered
+    client.post(url, headers=admin, json={"status": "Out for delivery", "tracking_number": "DT 124"})
+    assert client.post(url, headers=admin, json={"status": "Delivered"}).json()["tracking_number"] == "DT 124"
+    # Only whoever ordered it is given the number: order numbers can be guessed
+    assert "tracking_number" not in client.get(f"/api/track/{number}").json()
+    assert "tracking_number" not in client.get(f"/api/track/{number}", headers=shopper).json()
+    me = client.get("/api/auth/me", headers=shopper).json()
+    run(db.orders.update_one({}, {"$set": {"user_id": me.get("user", me)["id"]}}))
+    assert client.get(f"/api/track/{number}", headers=shopper).json()["tracking_number"] == "DT 124"
+    assert client.get("/api/my/orders", headers=shopper).json()[0]["tracking_number"] == "DT 124"
+
+
+DESK = "orders@theancientorigins.com"
+
+
+def test_every_step_is_emailed_to_the_customer_and_the_orders_desk(client, db, admin, product, mails, monkeypatch):
+    monkeypatch.setenv("FRONTEND_URL", "https://shop.example/")
+    number = place(client).json()["order_number"]
+    o = run(db.orders.find_one({}))
+    assert [(m["to"], m["reply_to"]) for m in mails] == [("asha@example.com", DESK), (DESK, "asha@example.com")]
+    assert mails[0]["subject"] == f"Order {number}: Order placed" and mails[1]["subject"].endswith("(Asha)")
+    assert "Namaste Asha" in mails[0]["text"] and "- Neel Vase x 2: ₹2,000" in mails[0]["text"] and "https://shop.example/store" in mails[0]["text"]
+    assert "Sample Road" in mails[1]["text"] and f"https://shop.example/admin?view=orders&order={o['id']}" in mails[1]["text"]
+    assert o["timeline"][0]["emailed"] == ["asha@example.com", DESK] and o["timeline"][0]["email_problem"] == ""
+    for status in server.ORDER_STATUSES[1:]:
+        mails.clear()
+        body = {"status": status, "note": "Shelf 4", "tracking_number": "DT 123"}
+        assert client.post(f"/api/orders/{o['id']}/updates", headers=admin, json=body).status_code == 200
+        assert [m["to"] for m in mails] == ["asha@example.com", DESK] and all(status in m["subject"] for m in mails)
+        assert server.order_mail.SAYS[status] in mails[0]["text"]
+        # The team's note stays with the team
+        assert "Shelf 4" in mails[1]["text"] and "By Owner" in mails[1]["text"] and "Shelf 4" not in mails[0]["text"]
+        assert ("Courier tracking number: DT 123" in mails[0]["text"]) == (status == "Out for delivery")
+    # Steps a customer can see never carry who was emailed
+    assert set(client.get(f"/api/track/{number}").json()["steps"][0]) == {"status", "at"}
+
+
+def test_an_online_order_is_emailed_once_it_is_paid(client, db, product, mails, monkeypatch):
+    online(monkeypatch)
+    r = place(client).json()
+    assert mails == []
+    body = {"order_id": r["order_id"], "razorpay_order_id": "order_rzp_1", "razorpay_payment_id": "pay_1", "razorpay_signature": "sig"}
+    for _ in range(2):
+        assert client.post("/api/payments/verify", json=body).status_code == 200
+    assert [m["to"] for m in mails] == ["asha@example.com", DESK] and "Payment: Paid" in mails[1]["text"]
+
+
+def test_order_emails_that_cannot_go_are_noted(client, db, admin, shopper, product, mails, monkeypatch):
+    last = lambda: run(db.orders.find({}, {"_id": 0}).sort("created_at", -1).to_list(1))[0]["timeline"][-1]
+    # Without an address on the order, the one on the account is used; without either, only the desk is told
+    client.post("/api/orders", headers=shopper, json={**ORDER, "email": "", "items": [{"product_id": "p1", "qty": 1}]})
+    assert last()["emailed"] == ["asha@example.com", DESK]
+    monkeypatch.setenv("ORDERS_EMAIL", "desk@example.com")
+    place(client, email="")
+    assert last()["emailed"] == ["desk@example.com"] and "no email address" in last()["email_problem"]
+    # One address failing doesn't stop the other
+    def half(to, *_):
+        if to != "desk@example.com":
+            raise RuntimeError("refused")
+    monkeypatch.setattr(server, "send_mail", half)
+    assert place(client).status_code == 200
+    assert last()["emailed"] == ["desk@example.com"] and last()["email_problem"] == "Couldn't email asha@example.com"
+    # Nobody's inbox can be flooded from the checkout
+    monkeypatch.setattr(server, "NEW_ORDER_EMAILS", 0)
+    place(client)
+    assert last()["emailed"] == ["desk@example.com"] and "Too many orders" in last()["email_problem"]
+    monkeypatch.delenv("SMTP_HOST")
+    place(client)
+    assert last()["emailed"] == [] and "isn't set up" in last()["email_problem"]
+
+
+def test_the_first_email_says_how_to_pay_when_payment_is_due():
+    o = {"id": "o1", "order_number": "AO-1", "customer": {"name": "Asha", "phone": "1", "address": "Road"}, "items": [{"name": "Vase", "qty": 1, "price": 99.5}], "total": 99.5, "payment_status": "awaiting_transfer", "payee_name": "Meera"}
+    text = server.order_mail.for_customer(o, "Order placed", {"name": "Shop", "phone": ""}, "")
+    assert "payment details are with your order" in text and "₹99.50" in text and "http" not in text
+    assert "payment details" not in server.order_mail.for_customer(o, "Delivered", {"name": "Shop", "phone": ""}, "")
+    desk = server.order_mail.for_desk(o, server.tl("customer", "Asha", "Order placed"), "")
+    assert "By the customer" in desk and "Waiting for the customer's payment, to Meera" in desk
+    assert set(server.order_mail.SAYS) == set(server.ORDER_STATUSES)
+
+
+def test_older_orders_move_to_the_step_that_matches(client, db, order):
+    made = [server.tl("admin", "Owner", s) for s in ("Accepted", "Weaving", "Ready", "Payment received")]
+    run(db.orders.update_one({}, {"$set": {"status": "Weaving", "public_status": "Weaving"}, "$push": {"timeline": {"$each": made}}}))
+    run(db.orders.insert_one({"id": "new", "status": "Awaiting payment", "public_status": "Awaiting payment", "timeline": []}))
+    run(db.orders.insert_one({"id": "sent", "status": "Dispatched", "public_status": "Dispatched", "timeline": []}))
+    run(db.knowledge.insert_many([{"id": "k1", "answer": server.assistant.OLD_PROGRESS}, {"id": "k2", "answer": "Mine"}]))
+    for _ in range(2):  # every start runs it, and only the first changes anything
+        run(server.rename_order_steps())
+        o = run(db.orders.find_one({"id": order["id"]}))
+        assert o["status"] == o["public_status"] == "Order approved by manufacturing"
+        assert [e["status"] for e in o["timeline"]] == ["Order placed", "Order approved by manufacturing", "Weaving", "Order ready for dispatch", "Payment received"]
+        assert run(db.orders.find_one({"id": "new"}))["status"] == "Awaiting payment"
+        assert run(db.orders.find_one({"id": "sent"}))["public_status"] == "Out for delivery"
+        assert [k["answer"] for k in run(db.knowledge.find({}).to_list(9))] == [server.assistant.PROGRESS, "Mine"]
+
+
+def test_the_site_and_the_server_agree_on_the_steps():
+    js = (Path(server.__file__).parent.parent / "frontend/src/lib/orderStates.js").read_text()
+    assert json.dumps(server.ORDER_STEPS) in js
 
 
 def test_maker_accounts_and_their_orders_are_retired(client, db, admin, order):
@@ -154,9 +267,9 @@ def test_maker_accounts_and_their_orders_are_retired(client, db, admin, order):
     login = {"email": "studio@example.com", "password": "secret123"}
     assert client.post("/api/auth/login", json=login).json()["user"]["role"] == "customer"
     assert client.post("/api/auth/login", json={**login, "role": "admin"}).status_code == 401
-    assert run(db.orders.find_one({}))["status"] == "Placed"
+    assert run(db.orders.find_one({}))["status"] == "Order placed"
     # What only the store saw before stays out of the customer's view
-    assert [x["status"] for x in client.get(f"/api/track/{order['order_number']}").json()["steps"]] == ["Placed"]
+    assert [x["status"] for x in client.get(f"/api/track/{order['order_number']}").json()["steps"]] == ["Order placed"]
 
 
 def test_stats(client, db, admin, order):
@@ -167,7 +280,7 @@ def test_stats(client, db, admin, order):
 
 
 # ---------- reports ----------
-def add_order(db, oid, created, items, status="Weaving", payment="paid", payee=None, customer=None):
+def add_order(db, oid, created, items, status="Order sent for packing", payment="paid", payee=None, customer=None):
     run(db.orders.insert_one({"id": oid, "order_number": oid, "created_at": created, "payment_status": payment, "status": status,
                               "payee_name": payee, "customer": customer or {"name": "Asha", "email": "asha@example.com", "phone": "1"},
                               "items": items, "total": sum(i["price"] * i["qty"] for i in items), "timeline": []}))
@@ -202,7 +315,7 @@ def test_orders_belong_to_the_signed_in_customer(client, db, shopper, product):
     r = client.post("/api/orders", headers=shopper, json={**ORDER, "items": [{"product_id": "p1", "qty": 1}]})
     mine = client.get("/api/my/orders", headers=shopper).json()
     assert [o["order_number"] for o in mine] == [r.json()["order_number"]]
-    assert set(mine[0]) == {"order_number", "public_status", "payment_status", "total", "items", "created_at", "steps", "pay_to"}
+    assert set(mine[0]) == {"order_number", "public_status", "payment_status", "total", "items", "created_at", "steps", "pay_to", "tracking_number"}
     assert client.get("/api/my/orders").status_code == 401
 
 

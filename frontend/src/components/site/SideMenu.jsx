@@ -7,7 +7,9 @@ import { useAuth } from "@/context/AuthContext";
 import { ShadeSwitch } from "@/components/site/ShadeToggle";
 import { PayTo } from "@/components/site/PayTo";
 import { useCategories } from "@/context/CategoriesContext";
-import { api, fmtDate, inr } from "@/lib/api";
+import { OrderSteps } from "@/components/site/OrderSteps";
+import { api, inr } from "@/lib/api";
+import { CANCELLED } from "@/lib/orderStates";
 
 export const MENU_TABS = [
   { k: "categories", l: "Categories" },
@@ -16,7 +18,6 @@ export const MENU_TABS = [
   { k: "orders", l: "Orders" },
 ];
 
-const FLOW = ["Placed", "Accepted", "Weaving", "Ready", "Dispatched", "Delivered"];
 const btn = "inline-flex items-center justify-center h-11 px-5 rounded-md text-[17px] font-semibold";
 
 // One branch of the tree. A thin gold thread runs down the left of each open branch, like a warp
@@ -139,16 +140,15 @@ function Account({ close, show }) {
 
 function Order({ o }) {
   const [open, setOpen] = useState(false);
-  const reached = Math.max(0, FLOW.indexOf(o.public_status));
-  const cancelled = o.public_status === "Cancelled";
+  const cancelled = o.public_status === CANCELLED;
   return (
     <li className="border-b border-ao-line" data-testid={`my-order-${o.order_number}`}>
       <button onClick={() => setOpen((v) => !v)} aria-expanded={open} className="w-full text-left py-4 flex items-start gap-3">
         <div className="flex-1 min-w-0">
           <p className="font-display text-[24px] leading-tight">{o.order_number}</p>
           <p className="text-[17px] text-ao-muted mt-0.5">{new Date(o.created_at).toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric" })}, {inr(o.total)}</p>
+          <p className={`text-[17px] mt-0.5 ${cancelled ? "text-ao-alert" : "text-ao-accent"}`}>{o.public_status}</p>
         </div>
-        <span className={`text-[17px] mt-1 ${cancelled ? "text-ao-alert" : "text-ao-accent"}`}>{o.public_status}</span>
         <ChevronRight className={`h-4 w-4 mt-1.5 text-ao-muted transition-transform ${open ? "rotate-90" : ""}`} />
       </button>
       <AnimatePresence initial={false}>
@@ -158,16 +158,7 @@ function Order({ o }) {
               {o.items.map((i) => <li key={i.product_id} className="flex justify-between gap-3"><span className="truncate">{i.name} × {i.qty}</span><span className="tabular-nums">{inr(i.price * i.qty)}</span></li>)}
             </ul>
             {o.pay_to && <div className="mt-4"><PayTo to={o.pay_to} total={o.total} orderNumber={o.order_number} /></div>}
-            {!cancelled && (
-              <ol className="mt-4 mb-5 flex items-center" aria-label="Progress">
-                {FLOW.map((s, i) => (
-                  <li key={s} className="flex-1 flex flex-col items-center text-center" title={o.steps.find((x) => x.status === s) ? fmtDate(o.steps.filter((x) => x.status === s).pop().at) : undefined}>
-                    <span className={`h-2.5 w-2.5 rounded-full ${i <= reached ? "bg-ao-btn" : "border border-ao-line-strong"}`} />
-                    <span className={`mt-1.5 text-[13px] ${i <= reached ? "text-ao-ink" : "text-ao-faint"}`}>{s}</span>
-                  </li>
-                ))}
-              </ol>
-            )}
+            {!cancelled && <OrderSteps order={o} className="mt-5 mb-5" />}
             {cancelled && <p className="text-[17px] text-ao-alert mt-3 mb-5">This order was cancelled.</p>}
           </motion.div>
         )}
@@ -208,10 +199,10 @@ export function SideMenu({ open, setOpen, tab, setTab }) {
       <SheetContent side="left" className="boutique ao-surface border-r border-ao-line text-ao-ink w-[88vw] sm:max-w-[400px] p-0 flex flex-col" data-testid="side-menu">
         <SheetTitle className="sr-only">Menu</SheetTitle>
         <SheetDescription className="sr-only">Browse categories and states, your account and your orders</SheetDescription>
-        <div className="px-6 pt-6 border-b border-ao-line pr-7" role="tablist">
-          <div className="flex gap-5 overflow-x-auto scrollbar-thin whitespace-nowrap">
+        <div className="px-6 pt-14 sm:pt-6 sm:pr-12 border-b border-ao-line" role="tablist">
+          <div className="flex justify-between sm:justify-start sm:gap-5 overflow-x-auto scrollbar-thin whitespace-nowrap">
             {MENU_TABS.map((t) => (
-              <button key={t.k} role="tab" aria-selected={tab === t.k} onClick={() => setTab(t.k)} className={`relative shrink-0 pb-3 text-[17px] ${tab === t.k ? "text-ao-ink" : "text-ao-muted hover:text-ao-ink"}`} data-testid={`menu-tab-${t.k}`}>
+              <button key={t.k} role="tab" aria-selected={tab === t.k} onClick={() => setTab(t.k)} className={`relative shrink-0 pb-3 text-[16px] sm:text-[17px] ${tab === t.k ? "text-ao-ink" : "text-ao-muted hover:text-ao-ink"}`} data-testid={`menu-tab-${t.k}`}>
                 {t.l}
                 {tab === t.k && <motion.span layoutId="menu-tab" className="absolute inset-x-0 -bottom-px h-0.5 bg-ao-btn" />}
               </button>

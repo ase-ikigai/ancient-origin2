@@ -23,6 +23,7 @@ services:
       SMTP_USER: ${SMTP_USER:-}
       SMTP_PASSWORD: ${SMTP_PASSWORD:-}
       MAIL_FROM: ${MAIL_FROM:-}
+      ORDERS_EMAIL: ${ORDERS_EMAIL:-orders@theancientorigins.com}
     volumes:
       - backend_uploads:/app/uploads
     expose:

@@ -23,14 +23,6 @@ def timers(monkeypatch):
 
 
 @pytest.fixture
-def mails(monkeypatch):
-    sent = []
-    monkeypatch.setenv("SMTP_HOST", "smtp.example.com")
-    monkeypatch.setattr(server, "send_mail", lambda to, subject, text, reply_to="": sent.append({"to": to, "subject": subject, "text": text, "reply_to": reply_to}))
-    return sent
-
-
-@pytest.fixture
 def claude(monkeypatch):
     """Answers Claude's API. Set `.reply` to a dict of fields, or `.respond` to a whole response."""
     class Fake:
@@ -75,7 +67,7 @@ def test_claude_is_given_the_shop_and_its_answer_is_shown_with_cards(client, db,
     make_category(db, "pottery", "Blue Art Pottery")
     make_product(db, id="a", name="Neel Vase", sale_price=800.0)
     make_product(db, id="b", name="Hidden Vase", status="pending")
-    run(db.orders.insert_one({"id": "o1", "user_id": "asha", "order_number": "AO-7", "payment_status": "paid", "public_status": "Weaving", "total": 500.0, "items": [{"name": "Stole"}], "created_at": server.now_iso()}))
+    run(db.orders.insert_one({"id": "o1", "user_id": "asha", "order_number": "AO-7", "payment_status": "paid", "public_status": "Order sent for packing", "total": 500.0, "items": [{"name": "Stole"}], "created_at": server.now_iso()}))
     claude.reply = {"reply": "This one is lovely.", "items": [1, 1, 99]}
     out = say(client, "A blue vase?", headers=shopper)
     assert out["messages"][-1]["text"] == "This one is lovely."
@@ -86,7 +78,7 @@ def test_claude_is_given_the_shop_and_its_answer_is_shown_with_cards(client, db,
     assert "1. Neel Vase | Blue Art Pottery | Jaipur | Rs 800 | in stock" in shop["text"]
     assert "Hidden" not in shop["text"] and "600" not in shop["text"]  # nothing unpublished, and never the cost price
     assert "What is Dhokra?" in shop["text"]
-    assert "AO-7: Weaving" in person["text"] and "asha@example.com" in person["text"]
+    assert "AO-7: Order sent for packing" in person["text"] and "asha@example.com" in person["text"]
     # The second message carries the conversation so far
     say(client, "Thanks", out["id"], shopper)
     assert [m["role"] for m in claude.asked[1]["messages"]] == ["user", "assistant", "user"]

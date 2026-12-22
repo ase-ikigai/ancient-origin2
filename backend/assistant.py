@@ -27,11 +27,13 @@ PHONE = re.compile(r"(?<!\w)\+?\d(?:[ -]?\d){9,13}(?!\w)")
 
 # The first entries of the knowledge base. The owner edits them, and adds to them, in the workspace.
 # Only what holds for any order here: nothing on delivery times, returns or prices, which are the owner's to state.
+OLD_PROGRESS = "Sign in and open Orders in the menu. Each order shows its progress: placed, accepted, being made, ready, dispatched and delivered."
+PROGRESS = "Sign in and open Orders in the menu. Each order shows its progress: placed, approved by manufacturing, ready for dispatch, sent for packing, out for delivery and delivered. Once it's out for delivery, the courier's tracking number is there too."
 STARTER = [
     ("How do I place an order?", "Open a piece, choose Add to bag, then open your bag and choose checkout. You'll need an account, so your order can be tracked. Give your delivery address, choose Pay or Place order, and you'll get an order number."),
     ("How can I pay?", "The checkout shows how each order is paid: online through Razorpay (UPI, cards, net banking), by bank transfer, by UPI, or on confirmation, when our team contacts you. If your bag has items from more than one seller, it becomes one order for each, paid separately."),
     ("I paid by bank transfer or UPI. What happens next?", "Use your order number as the reference. The seller checks their account and marks the order as paid. Until then the payment details stay under Orders in the menu."),
-    ("Where is my order?", "Sign in and open Orders in the menu. Each order shows its progress: placed, accepted, being made, ready, dispatched and delivered."),
+    ("Where is my order?", PROGRESS),
     ("How do I create an account or reset my password?", "Choose the person icon at the top of the page. A password needs at least 8 characters, with a number and a letter or symbol. If you've forgotten it, choose Forgot password and we'll email you a link."),
     ("How do I save something for later?", "Choose the heart on any piece. Your saved pieces are under Wishlist."),
     ("Can you find or make something that isn't in the shop?", "Tell us what you're looking for: the kind of piece, colour, size, budget and when you need it. We'll pass it to the owner, who will reply to you."),

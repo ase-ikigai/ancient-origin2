@@ -6,7 +6,7 @@ from pathlib import Path
 
 os.environ.setdefault("MONGO_URL", "mongodb://localhost/unit")
 os.environ.setdefault("JWT_SECRET", "unit-test-secret-" + "x" * 32)
-for k in ("RAZORPAY_KEY_ID", "RAZORPAY_KEY_SECRET", "GOOGLE_CLIENT_ID", "SMTP_HOST", "ANTHROPIC_API_KEY", "GEMINI_API_KEY", "FRONTEND_URL"):
+for k in ("RAZORPAY_KEY_ID", "RAZORPAY_KEY_SECRET", "GOOGLE_CLIENT_ID", "SMTP_HOST", "ANTHROPIC_API_KEY", "GEMINI_API_KEY", "FRONTEND_URL", "ORDERS_EMAIL"):
     os.environ.pop(k, None)
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
@@ -56,6 +56,14 @@ def admin(db):
 def shopper(db):
     add_user(db, "asha", "customer", "Asha")
     return auth("asha", "customer")
+
+
+@pytest.fixture
+def mails(monkeypatch):
+    sent = []
+    monkeypatch.setenv("SMTP_HOST", "smtp.example.com")
+    monkeypatch.setattr(server, "send_mail", lambda to, subject, text, reply_to="": sent.append({"to": to, "subject": subject, "text": text, "reply_to": reply_to}))
+    return sent
 
 
 def make_product(db, **kw):

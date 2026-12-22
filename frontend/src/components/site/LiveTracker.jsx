@@ -1,8 +1,7 @@
 import { useEffect, useState } from "react";
-import { Check } from "lucide-react";
-import { api, fmtDate } from "@/lib/api";
-
-const FLOW = ["Placed", "Accepted", "Weaving", "Ready", "Dispatched", "Delivered"];
+import { api } from "@/lib/api";
+import { CANCELLED } from "@/lib/orderStates";
+import { OrderSteps } from "@/components/site/OrderSteps";
 
 export function LiveTracker({ orderNumber }) {
   const [t, setT] = useState(null);
@@ -15,8 +14,6 @@ export function LiveTracker({ orderNumber }) {
   }, [orderNumber]);
 
   if (!t) return null;
-  const reached = Math.max(0, FLOW.indexOf(t.public_status));
-  const atOf = (s) => t.steps.filter((x) => x.status === s).pop()?.at;
 
   return (
     <div className="mt-10 text-left max-w-md mx-auto rounded-sm border border-ao-accent/20 bg-ao-raised/80 p-6" data-testid="live-tracker">
@@ -25,16 +22,8 @@ export function LiveTracker({ orderNumber }) {
         <span className="flex items-center gap-2 text-[13px] uppercase tracking-[0.2em] text-ao-good"><span className="h-2 w-2 rounded-full bg-ao-good animate-pulse" /> live</span>
       </div>
       <p className="text-xs text-ao-faint mt-1">Updates appear here as soon as the admin confirms them.</p>
-      <ol className="mt-5 space-y-3">
-        {FLOW.map((s, i) => (
-          <li key={s} className="flex items-center gap-3" data-testid={`tracker-step-${s.toLowerCase()}`}>
-            <span className={`h-6 w-6 rounded-full grid place-items-center border ${i <= reached ? "bg-ao-btn border-ao-accent text-ao-btn-ink" : "border-ao-accent/25 text-transparent"}`}><Check className="h-3.5 w-3.5" /></span>
-            <span className={`text-sm ${i <= reached ? "text-ao-ink" : "text-ao-faint"}`}>{s}</span>
-            {i <= reached && atOf(s) && <span className="ml-auto text-[13px] text-ao-faint">{fmtDate(atOf(s))}</span>}
-          </li>
-        ))}
-      </ol>
-      {t.public_status === "Cancelled" && <p className="text-sm text-ao-pop mt-4">This order was cancelled.</p>}
+      <OrderSteps order={t} className="mt-5" />
+      {t.public_status === CANCELLED && <p className="text-sm text-ao-pop mt-4">This order was cancelled.</p>}
     </div>
   );
 }

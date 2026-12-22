@@ -502,7 +502,7 @@ describe("shop header and side menu", () => {
     unmount();
 
     orders = [
-      { order_number: "AO-7", created_at: "2026-12-19T05:30:00Z", total: 2000, public_status: "Weaving", items: [{ product_id: "p1", name: "Vase", price: 1000, qty: 2 }], steps: [{ status: "Placed", at: "2026-12-19T05:30:00Z" }, { status: "Weaving", at: "2026-12-20T05:30:00Z" }] },
+      { order_number: "AO-7", created_at: "2026-12-19T05:30:00Z", total: 2000, public_status: "Out for delivery", tracking_number: "DT 123", items: [{ product_id: "p1", name: "Vase", price: 1000, qty: 2 }], steps: [{ status: "Order placed", at: "2026-12-19T05:30:00Z" }, { status: "Out for delivery", at: "2026-12-20T05:30:00Z" }] },
       { order_number: "AO-8", created_at: "2026-12-18T05:30:00Z", total: 500, public_status: "Cancelled", items: [{ product_id: "p2", name: "Cuff", price: 500, qty: 1 }], steps: [] },
     ];
     renderAt(<Store />, { route: "/store" });
@@ -510,7 +510,9 @@ describe("shop header and side menu", () => {
     await user.click(await screen.findByTestId("menu-tab-orders"));
     const list = await screen.findByTestId("my-orders");
     await user.click(within(within(list).getByTestId("my-order-AO-7")).getByRole("button"));
-    expect(await screen.findByLabelText("Progress")).toHaveTextContent("Weaving");
+    expect(within(await screen.findByLabelText("Progress")).getAllByRole("listitem")).toHaveLength(6);
+    expect(within(screen.getByTestId("order-step-5")).getByTestId("tracking-number")).toHaveTextContent("DT 123");
+    expect(screen.getByTestId("order-step-5")).toHaveAttribute("aria-current", "step");
     await user.click(within(within(list).getByTestId("my-order-AO-8")).getByRole("button"));
     expect(await screen.findByText("This order was cancelled.")).toBeInTheDocument();
     await user.click(screen.getByTestId("menu-tab-account"));

@@ -171,14 +171,14 @@ class TestOrders:
         assert r.status_code == 200, r.text
         on = r.json()["order_number"]
         assert r.json()["total"] == p["sale_price"] * 2
-        assert requests.get(f"{API}/track/{on.lower()}").json()["public_status"] == "Placed"
+        assert requests.get(f"{API}/track/{on.lower()}").json()["public_status"] == "Order placed"
         orders = requests.get(f"{API}/orders", headers=H(admin_token)).json()
         o = next(x for x in orders if x["order_number"] == on)
         oid = o["id"]
         assert o["unread_admin"] is True
-        r = requests.post(f"{API}/orders/{oid}/updates", headers=H(admin_token), json={"status": "Accepted", "note": "ok"})
-        assert r.status_code == 200 and r.json()["public_status"] == "Accepted"
-        assert requests.get(f"{API}/track/{on}").json()["public_status"] == "Accepted"
+        r = requests.post(f"{API}/orders/{oid}/updates", headers=H(admin_token), json={"status": "Order approved by manufacturing", "note": "ok"})
+        assert r.status_code == 200 and r.json()["public_status"] == "Order approved by manufacturing"
+        assert requests.get(f"{API}/track/{on}").json()["public_status"] == "Order approved by manufacturing"
         bad = requests.post(f"{API}/orders/{oid}/updates", headers=H(admin_token), json={"status": "Bogus"})
         assert bad.status_code == 400
 
