@@ -92,59 +92,84 @@ def test_a_customer_with_no_orders_and_a_guest(client, db, claude, shopper):
     assert "(nothing yet)" in claude.asked[1]["system"][0]["text"]
 
 
-def test_something_not_in_the_shop_reaches_an_absent_owner_by_email(client, db, admin, claude, mails, timers, monkeypatch):
+SUPPORT = "support@theancientorigins.com"
+
+
+def test_a_guests_question_goes_to_support_with_both_ways_to_reach_them(client, db, admin, claude, mails, timers, monkeypatch):
     monkeypatch.setenv("FRONTEND_URL", "https://shop.example.com/")
-    claude.reply = {"reply": "What number can they reach you on?", "owner_request": "Wants a brass lamp, about 2 feet."}
+    claude.reply = {"reply": "Not shown", "owner_request": "Wants a brass lamp, about 2 feet."}
     out = say(client, "I want a two foot brass lamp")
-    assert out["waiting"] is True
-    timers.pop().close()  # no way to reach them yet, so this one was set for later
-    claude.reply = {"reply": "I've told the owner.", "owner_request": "Ravi wants a brass lamp, about 2 feet.", "customer_name": "Ravi"}
-    say(client, "Ravi, +91 98450 00000 or ravi@example.com", out["id"])
+    assert out["waiting"] is True and out["needs"] == ["email", "phone"] and out["messages"][-1]["text"] == assistant.ASK_CONTACT
+    assert not timers  # nothing goes until they can be reached
+    url = f"/api/support/chat/{out['id']}/contact"
+    for bad, why in (({}, "email address and phone number"), ({"email": "ravi@example.com"}, "email address and phone number"), ({"email": "ravi@example.com", "phone": "12"}, "valid phone number")):
+        r = client.post(url, json=bad)
+        assert r.status_code == 422 and why in str(r.json()["detail"])
+    done = client.post(url, json={"email": "ravi@example.com", "phone": "+91 98450 00000"}).json()
+    assert done["needs"] == [] and done["messages"][-1]["text"] == "We have sent your request/clarification to the support team. They will get back to you soon."
     run(timers.pop())
-    assert len(mails) == 1
     m = mails[0]
-    assert m["to"] == "owner@example.com" and m["reply_to"] == "ravi@example.com" and m["subject"].startswith("Ravi is waiting")
-    for part in ("Ravi wants a brass lamp", "+91 98450 00000", "Ravi: I want a two foot brass lamp", f"https://shop.example.com/admin?view=support&chat={out['id']}"):
+    assert (m["to"], m["reply_to"], m["subject"]) == (SUPPORT, "ravi@example.com", "Chat question from A customer") and SUPPORT in m["sender"]
+    for part in ("Wants a brass lamp", "Email: ravi@example.com\nPhone: +91 98450 00000", "A customer: I want a two foot brass lamp", f"https://shop.example.com/admin?view=support&chat={out['id']}"):
         assert part in m["text"]
-    # Asked again, it isn't sent twice
-    run(server.tell_owner(out["id"]))
-    say(client, "Thanks", out["id"])
+    # Thanks, or the same details again, don't send it twice; another question does go
+    claude.reply = {"reply": "You're welcome"}
+    assert say(client, "Thanks", out["id"])["messages"][-1]["text"] == "You're welcome"
+    client.post(url, json={"phone": "98450 11111"})
+    run(server.tell_support(out["id"]))
     assert len(mails) == 1 and not timers
-
-
-def test_contact_details_after_the_email_send_it_again(client, db, admin, claude, mails, timers):
-    claude.reply = {"reply": "How can they reach you?", "owner_request": "Wants a lamp."}
-    cid = say(client, "A lamp please")["id"]
-    timers.pop().close()
-    run(server.tell_owner(cid))
-    assert "have not left" in mails[0]["text"] and "/admin?view" not in mails[0]["text"]
-    say(client, "9845000000", cid)
+    claude.reply = {"owner_request": "Also asks about delivery to Dubai."}
+    assert say(client, "Do you deliver to Dubai?", out["id"])["messages"][-1]["text"] == assistant.SENT
     run(timers.pop())
-    assert "9845000000" in mails[1]["text"]
+    assert len(mails) == 2 and "Dubai" in mails[1]["text"] and "98450 11111" in mails[1]["text"]
+    assert client.post("/api/support/chat/gone/contact", json={"email": "a@b.co", "phone": "9845000000"}).status_code == 404
 
 
-def test_an_owner_at_their_desk_gets_time_to_answer_first(client, db, admin, shopper, claude, timers, monkeypatch):
-    waits = []
+def test_contact_details_typed_as_messages_count_too(client, db, admin, claude, mails, timers):
+    claude.reply = {"owner_request": "Wants a lamp."}
+    cid = say(client, "A lamp please")["id"]
+    claude.reply = {"reply": "Thank you"}
+    assert say(client, "9845000000", cid)["needs"] == ["email"]
+    run(server.tell_support(cid))
+    assert mails == [] and not timers
+    assert say(client, "ravi@example.com", cid)["messages"][-1]["text"] == assistant.SENT
+    run(timers.pop())
+    assert "Phone: 9845000000" in mails[0]["text"] and "/admin?view" not in mails[0]["text"]
 
-    async def note(cid, wait=0):
-        waits.append(wait)
-    monkeypatch.setattr(server, "tell_owner", note)
+
+def test_someone_with_an_account_is_not_asked_how_to_reach_them(client, db, admin, shopper, claude, mails, timers, monkeypatch):
+    monkeypatch.setenv("SUPPORT_EMAIL", "help@example.com")
     claude.reply = {"owner_request": "Wants to talk."}
-    say(client, "Can I talk to someone?", headers=shopper)
-    client.get("/api/admin/support/chats?here=true", headers=admin)
-    say(client, "Can I talk to someone?", headers=shopper)
-    for c in timers:
-        run(c)
-    assert waits == [0, server.OWNER_WAIT]
+    out = say(client, "Can I talk to someone?", headers=shopper)
+    assert out["needs"] == [] and out["messages"][-1]["text"] == assistant.SENT
+    run(timers.pop())
+    assert (mails[0]["to"], mails[0]["reply_to"], mails[0]["subject"]) == ("help@example.com", "asha@example.com", "Chat question from Asha")
 
 
-def test_while_the_owner_is_talking_the_assistant_stays_out(client, db, admin, claude, timers):
+def test_what_the_assistant_can_answer_is_not_sent_to_support(client, db, claude, timers):
+    out = say(client, "What is ikat?")
+    assert out["needs"] == [] and out["waiting"] is False and out["messages"][-1]["text"] == "Hello" and not timers
+
+
+def test_an_older_address_for_chat_emails_gives_way_once(db):
+    run(db.meta.insert_one({"_id": server.SUPPORT_ID, "notify_email": "old@example.com", "enabled": True}))
+    run(server.chat_mail_to_support_once())
+    assert run(server.support_settings())["notify_email"] == ""
+    run(db.meta.update_one({"_id": server.SUPPORT_ID}, {"$set": {"notify_email": "new@example.com"}}))
+    run(server.chat_mail_to_support_once())
+    assert run(server.support_settings())["notify_email"] == "new@example.com"
+
+
+def test_while_the_owner_is_talking_the_assistant_stays_out(client, db, admin, claude, timers, mails):
     cid = say(client, "Hello")["id"]
     r = client.post(f"/api/admin/support/chats/{cid}/reply", json={"text": "Owner here. Which colour?"}, headers=admin).json()
     assert r["waiting"] is False
     out = say(client, "Red", cid)
     assert len(claude.asked) == 1 and out["waiting"] is True
     assert [m["role"] for m in out["messages"]] == ["customer", "assistant", "owner", "customer"]
+    # If the owner doesn't answer, support hears of it even without a way to reach them
+    run(server.tell_support(cid))
+    assert mails[0]["to"] == SUPPORT and "have not left" in mails[0]["text"]
     # Later on, the assistant is back and knows what the owner said
     run(db.chats.update_one({"id": cid}, {"$set": {"messages.2.at": server.ago(server.OWNER_TALKING * 2)}}))
     say(client, "Anyone?", cid)
@@ -305,15 +330,14 @@ def test_without_ai_it_answers_from_knowledge_and_the_collection(client, db):
     assert say(client, "a vase for my mother")["messages"][-1]["items"][0]["id"] == "a"
 
 
-def test_without_ai_a_request_still_reaches_the_owner_whole(client, db, admin, mails, timers):
+def test_without_ai_a_request_still_reaches_support_whole(client, db, admin, mails, timers):
     make_product(db, id="a", name="Brass Bowl")
     first = say(client, "I'm looking for a brass lampshade")
     assert first["messages"][-1]["items"] and not first["waiting"]
     out = say(client, "No, do you make lampshades?", first["id"])
-    assert "What email address or phone number" in out["messages"][-1]["text"]
-    timers.pop().close()
-    out = say(client, "9845000000", out["id"])
-    assert "I've passed this" in out["messages"][-1]["text"]
+    assert out["messages"][-1]["text"] == assistant.ASK_CONTACT
+    out = client.post(f"/api/support/chat/{out['id']}/contact", json={"email": "ravi@example.com", "phone": "9845000000"}).json()
+    assert out["messages"][-1]["text"] == assistant.SENT
     run(timers.pop())
     summary = mails[0]["text"].split("How to reach them")[0]
     assert "a brass lampshade" in summary and "do you make lampshades" in summary
@@ -365,13 +389,13 @@ def test_only_admins_see_chats(client, db, shopper):
 
 def test_a_customer_never_sees_the_owners_notes(client, db, claude):
     claude.reply = {"owner_request": "Seems in a hurry."}
-    assert set(say(client, "Hi")) == {"id", "waiting", "messages"}
+    assert set(say(client, "Hi")) == {"id", "waiting", "needs", "messages"}
 
 
 def test_the_key_is_checked_kept_secret_and_removable(client, db, admin, claude, monkeypatch):
     monkeypatch.delenv("ANTHROPIC_API_KEY")
     url = "/api/admin/support/settings"
-    assert client.get(url, headers=admin).json() == {"enabled": True, "notify_email": "", "default_email": "owner@example.com", "ai": False, "ai_name": "", "key_last4": "", "key_from_server": False, "email_ready": False}
+    assert client.get(url, headers=admin).json() == {"enabled": True, "notify_email": "", "default_email": SUPPORT, "ai": False, "ai_name": "", "key_last4": "", "key_from_server": False, "email_ready": False}
     r = client.put(url, json={"enabled": True, "notify_email": "me@example.com", "api_key": "sk-ant-sample-1234"}, headers=admin)
     assert r.json()["ai"] is True and r.json()["ai_name"] == "Claude" and r.json()["key_last4"] == "1234" and "sample" not in r.text
     assert "sample" not in str(run(db.meta.find_one({"_id": server.SUPPORT_ID})))
@@ -394,17 +418,17 @@ def test_too_many_or_empty_messages(client, db, monkeypatch):
 
 
 # ---------- the email ----------
-def test_no_email_without_smtp_and_a_failed_one_can_be_retried(client, db, admin, claude, timers, monkeypatch):
+def test_no_email_without_smtp_and_a_failed_one_can_be_retried(client, db, shopper, claude, timers, monkeypatch):
     claude.reply = {"owner_request": "Wants a lamp."}
-    cid = say(client, "A lamp")["id"]
-    run(server.tell_owner(cid))
+    cid = say(client, "A lamp", headers=shopper)["id"]
+    run(server.tell_support(cid))
     assert stored(db, cid)["emailed"] is False
     monkeypatch.setenv("SMTP_HOST", "smtp.example.com")
 
     def boom(*a):
         raise OSError("down")
     monkeypatch.setattr(server, "send_mail", boom)
-    run(server.tell_owner(cid))
+    run(server.tell_support(cid))
     assert stored(db, cid)["emailed"] is False
 
 

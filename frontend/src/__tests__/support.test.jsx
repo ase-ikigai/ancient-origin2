@@ -20,7 +20,7 @@ afterEach(() => {
 describe("the chat on the shop", () => {
   const VASE = { id: "p1", name: "Neel Vase", price: 1850, image_url: "/demo/neel-floral-vase.jpg" };
 
-  test("asks, shows pieces, and says when it's with the owner", async () => {
+  test("asks, and shows pieces", async () => {
     const u = userEvent.setup();
     let answer;
     server.routes["GET /support"] = { enabled: true };
@@ -36,11 +36,41 @@ describe("the chat on the shop", () => {
     expect(called("POST", "/support/chat")).toHaveLength(1);
     await act(async () => answer({ id: "c1", waiting: true, messages: [line("1", "customer", "Hi"), line("2", "assistant", "These?", { items: [VASE, { ...VASE, id: "p2", image_url: "" }] })] }));
     expect(screen.getByTestId("chat-item-p1")).toHaveTextContent("₹1,850");
-    expect(screen.getByTestId("chat-waiting")).toBeInTheDocument();
     expect(localStorage.getItem("ao_chat")).toBe("c1");
     await u.click(screen.getByTestId("chat-item-p1"));
     expect(screen.getByTestId("location")).toHaveTextContent("/saree/p1");
     expect(screen.queryByTestId("chat-panel")).toBeNull();
+  });
+
+  test("a guest says how to reach them before a question goes to support", async () => {
+    const u = userEvent.setup();
+    const asked = [line("1", "customer", "Do you ship abroad?"), line("2", "assistant", "Please give us your email address and contact number below.")];
+    Object.assign(server.routes, {
+      "GET /support": { enabled: true }, "POST /support/chat": { id: "c1", waiting: true, needs: ["email", "phone"], messages: asked },
+      "POST /support/chat/c1/contact": fail("Enter a valid phone number", 422),
+    });
+    renderAt(<SupportChat />, { route: "/store" });
+    await u.click(await screen.findByTestId("chat-open"));
+    await u.type(screen.getByTestId("chat-input"), "Do you ship abroad?{Enter}");
+    await u.type(await screen.findByLabelText("Email address"), "ravi@example.com");
+    await u.type(screen.getByLabelText("Contact number"), "98450 00000");
+    await u.click(screen.getByTestId("chat-contact-send"));
+    expect(await screen.findByTestId("chat-contact-problem")).toHaveTextContent("valid phone number");
+    server.routes["POST /support/chat/c1/contact"] = { id: "c1", waiting: true, needs: [], messages: [...asked, line("3", "assistant", "We have sent your request/clarification to the support team.")] };
+    await u.click(screen.getByTestId("chat-contact-send"));
+    expect(await screen.findByText(/We have sent your request/)).toBeInTheDocument();
+    expect(called("POST", "/support/chat/c1/contact")[1].body).toEqual({ email: "ravi@example.com", phone: "98450 00000" });
+    expect(screen.queryByTestId("chat-contact")).toBeNull();
+    expect(screen.queryByTestId("chat-waiting")).toBeNull();
+  });
+
+  test("a message to the team while they're in the chat says it has arrived", async () => {
+    server.routes["GET /support"] = { enabled: true };
+    localStorage.setItem("ao_chat", "c1");
+    server.routes["GET /support/chat/c1"] = { id: "c1", waiting: true, needs: [], messages: [line("1", "owner", "Which colour?"), line("2", "customer", "Red")] };
+    renderAt(<SupportChat />, { route: "/store" });
+    await userEvent.click(await screen.findByTestId("chat-open"));
+    expect(await screen.findByTestId("chat-waiting")).toHaveTextContent("Our support team has your message");
   });
 
   test.each([
@@ -83,8 +113,8 @@ describe("the chat on the shop", () => {
     expect(called("GET", "/support/chat/c1")).toHaveLength(1);
     onScreen("visible");
     await act(async () => { jest.advanceTimersByTime(30000); });
-    fireEvent.click(await screen.findByText("The owner replied"));
-    expect(screen.getByTestId("chat-owner")).toHaveTextContent("From the ownerYes, we can");
+    fireEvent.click(await screen.findByText("Our team replied"));
+    expect(screen.getByTestId("chat-owner")).toHaveTextContent("From our support teamYes, we can");
     fireEvent.click(screen.getByTestId("chat-close"));
     expect(screen.getByText("Ask us")).toBeInTheDocument();
   });
@@ -143,7 +173,6 @@ describe("the owner's side", () => {
     });
     expect(await screen.findByTestId("support-row-c1")).toHaveTextContent("Waiting for you");
     expect(screen.getByTestId("support-row-c2")).toHaveTextContent("A customer");
-    expect(called("GET", "/admin/support/chats")[0].params).toEqual({ here: true });
     await u.click(screen.getByTestId("support-row-c1"));
     expect(screen.getByTestId("support-summary")).toHaveTextContent("Wants a brass lamp.");
     expect(screen.getByText("+91 98450 00000")).toHaveAttribute("href", "tel:+919845000000");
@@ -182,7 +211,7 @@ describe("the owner's side", () => {
     expect(screen.getByTestId("support-done")).toBeInTheDocument();
   });
 
-  test("the workspace only says the owner is here while it's on screen", async () => {
+  test("the workspace only looks for new chats while it's on screen", async () => {
     jest.useFakeTimers();
     open("");
     await screen.findByTestId("support-list");
@@ -261,7 +290,7 @@ describe("the owner's side", () => {
     expect(called("PUT", "/admin/support/settings")[0].body).toEqual({ enabled: false, notify_email: "me@example.com", api_key: "sample-1234" });
     expect(screen.getByTestId("support-key")).toHaveValue("");
     expect(screen.getByTestId("support-key")).toHaveAttribute("placeholder", "Saved, ends 1234");
-    expect(screen.getByTestId("support-email-state")).toHaveTextContent("5 minutes");
+    expect(screen.getByTestId("support-email-state")).toHaveTextContent("emailed here straight away");
     await u.click(screen.getByTestId("support-remove-key"));
     await waitFor(() => expect(screen.getByTestId("support-ai")).toHaveTextContent("AI is off"));
     server.routes["PUT /admin/support/settings"] = fail("Claude didn't accept that API key.", 422);

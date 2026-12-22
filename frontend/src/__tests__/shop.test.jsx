@@ -391,6 +391,7 @@ describe("Wishlist", () => {
 });
 
 describe("a shelf with nothing to buy", () => {
+  const SENT = "We have sent your request/clarification to the support team. They will get back to you soon.";
   const WORDS = "This product is either not available or sold out. Want to place a request?";
 
   test("takes a request from a guest, who leaves an address for the reply", async () => {
@@ -404,25 +405,27 @@ describe("a shelf with nothing to buy", () => {
     expect(screen.getByTestId("request-send")).toBeDisabled();
     await user.type(screen.getByLabelText("What do you need?"), "A carved elephant");
     await user.type(screen.getByTestId("request-email"), "ravi@example.com");
+    await user.type(screen.getByTestId("request-phone"), "98450 00000");
     await user.click(screen.getByTestId("request-send"));
     // What they wrote is kept when it can't be sent
     expect(await screen.findByTestId("request-problem")).toHaveTextContent("couldn't be sent");
     expect(screen.getByTestId("request-message")).toHaveValue("A carved elephant");
-    server.routes["POST /requests"] = { ok: true };
+    server.routes["POST /requests"] = { ok: true, message: SENT };
     await user.click(screen.getByTestId("request-send"));
-    expect(await screen.findByTestId("request-sent")).toHaveTextContent("We'll reply to ravi@example.com.");
-    expect(server.calls.filter((c) => c.url === "/requests").pop().body).toEqual({ message: "A carved elephant", email: "ravi@example.com", category: "wood", state: "" });
+    expect(await screen.findByTestId("request-sent")).toHaveTextContent(SENT);
+    expect(server.calls.filter((c) => c.url === "/requests").pop().body).toEqual({ message: "A carved elephant", email: "ravi@example.com", phone: "98450 00000", category: "wood", state: "" });
   });
 
   test("asks someone signed in only what they need", async () => {
     signIn("customer");
     stock([]);
-    server.routes["POST /requests"] = { ok: true };
+    server.routes["POST /requests"] = { ok: true, message: SENT };
     const user = userEvent.setup();
     renderAt(<Shop />, { route: "/shop?state=Goa" });
     await user.click(await screen.findByTestId("request-open"));
     expect(await screen.findByText("We'll reply to asha@example.com.")).toBeInTheDocument();
     expect(screen.queryByTestId("request-email")).toBeNull();
+    expect(screen.queryByTestId("request-phone")).toBeNull();
     await user.type(screen.getByTestId("request-message"), "Tiles");
     await user.click(screen.getByTestId("request-send"));
     await screen.findByTestId("request-sent");

@@ -9,13 +9,12 @@ const label = "block text-[14px] text-ao-muted mb-1.5";
 const when = (at) => new Date(at).toLocaleString("en-IN", { day: "numeric", month: "short", hour: "numeric", minute: "2-digit" });
 const NAMES = { customer: "Customer", owner: "You", assistant: "Assistant" };
 
-// Every chat, looked up again every 25 seconds. While the workspace is on screen this also tells
-// the shop the owner is here, so a waiting customer isn't sent to email straight away.
+// Every chat, looked up again every 25 seconds while the workspace is on screen.
 export function useChats() {
   const [chats, setChats] = useState([]);
   const reload = useCallback(() => {
     if (document.visibilityState === "hidden") return;
-    api.get("/admin/support/chats", { params: { here: true } }).then((r) => setChats(r.data)).catch(() => {});
+    api.get("/admin/support/chats").then((r) => setChats(r.data)).catch(() => {});
   }, []);
   useEffect(() => {
     reload();
@@ -238,10 +237,10 @@ function Settings() {
           {s.ai && !s.key_from_server && <button type="button" onClick={() => save({ ...f, api_key: "", remove_key: true }, "Key removed. AI is off.")} className="mt-1 text-[15px] text-ao-alert underline underline-offset-4" data-testid="support-remove-key">Remove the key</button>}
         </div>
         <div>
-          <label className={label} htmlFor="s-mail">Email requests to</label>
+          <label className={label} htmlFor="s-mail">Email customers' questions to</label>
           <input id="s-mail" type="email" value={f.notify_email} onChange={(e) => setF({ ...f, notify_email: e.target.value })} placeholder={s.default_email} className={`${field} h-10`} data-testid="support-email" />
           <p className={`text-[15px] mt-1.5 ${s.email_ready ? "text-ao-muted" : "text-ao-alert"}`} data-testid="support-email-state">
-            {s.email_ready ? "If your workspace isn't open, a waiting customer is emailed to you straight away. If it is, you have 5 minutes to reply first." : "Email isn't set up on the server yet, so requests only appear here. Add the SMTP settings listed in the README."}
+            {s.email_ready ? "Each question the assistant can't answer is emailed here straight away, with the customer's contact details. Guests are asked for an email address and a phone number first." : "Email isn't set up on the server yet, so questions only appear here. Add the SMTP settings listed in the README."}
           </p>
         </div>
         <button className="bq-btn min-w-[120px] disabled:opacity-50" data-testid="support-save">{busy ? "Saving…" : "Save"}</button>

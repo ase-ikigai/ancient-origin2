@@ -222,23 +222,23 @@ def test_updates_go_to_the_registered_address_and_a_different_one_typed_at_the_c
 
 
 # ---------- requests ----------
-OWNER_BOX = "rkrish79@theancientorigins.com"
+SUPPORT = "support@theancientorigins.com"
 
 
-def test_a_request_is_emailed_to_the_owner(client, db, shopper, mails, monkeypatch):
+def test_a_request_is_emailed_to_the_support_team(client, db, shopper, mails, monkeypatch):
     make_category(db, "tex", "Handloom/Textiles")
     make_category(db, "saree", "Sarees", parent="tex")
     run(db.states.insert_one({"id": "goa", "name": "Goa"}))
-    r = client.post("/api/requests", json={"message": " A red Paithani, under 9000 ", "email": "ravi@example.com", "category": "saree"})
-    assert r.status_code == 200
+    r = client.post("/api/requests", json={"message": " A red Paithani, under 9000 ", "email": "ravi@example.com", "phone": " 98450  00000", "category": "saree"})
+    assert r.status_code == 200 and r.json()["message"] == "We have sent your request/clarification to the support team. They will get back to you soon."
     m = mails[0]
-    assert (m["to"], m["reply_to"], m["subject"]) == (OWNER_BOX, "ravi@example.com", "Request: Sarees")
-    assert "What they need\nA red Paithani, under 9000\n" in m["text"] and "Category: Handloom/Textiles > Sarees" in m["text"] and "ravi@example.com" in m["text"]
+    assert (m["to"], m["reply_to"], m["subject"]) == (SUPPORT, "ravi@example.com", "Request: Sarees") and SUPPORT in m["sender"]
+    assert "What they need\nA red Paithani, under 9000\n" in m["text"] and "Category: Handloom/Textiles > Sarees" in m["text"] and "Email: ravi@example.com\nPhone: 98450 00000" in m["text"]
     # Someone signed in only has to say what they need
-    monkeypatch.setenv("REQUESTS_EMAIL", "desk@example.com")
+    monkeypatch.setenv("SUPPORT_EMAIL", "desk@example.com")
     assert client.post("/api/requests", headers=shopper, json={"message": "Azulejo tiles", "state": "goa"}).status_code == 200
     m = mails[1]
-    assert (m["to"], m["reply_to"], m["subject"]) == ("desk@example.com", "asha@example.com", "Request: Goa") and "From\nAsha\nasha@example.com" in m["text"]
+    assert (m["to"], m["reply_to"], m["subject"]) == ("desk@example.com", "asha@example.com", "Request: Goa") and "From\nAsha\nEmail: asha@example.com" in m["text"]
     # A shelf that has gone since the page was opened doesn't lose the request
     assert client.post("/api/requests", headers=shopper, json={"message": "Anything", "category": "gone", "state": "gone"}).status_code == 200
     assert mails[2]["subject"] == "Request: from the shop"
@@ -246,17 +246,18 @@ def test_a_request_is_emailed_to_the_owner(client, db, shopper, mails, monkeypat
 
 def test_a_request_needs_words_and_somewhere_to_reply(client, mails):
     assert client.post("/api/requests", json={"message": "  ", "email": "a@b.co"}).status_code == 422
-    r = client.post("/api/requests", json={"message": "A vase"})
-    assert r.status_code == 422 and "email address" in r.json()["detail"]
-    for bad in ("nobody", "a@b.co\nBcc: c@d.co"):
-        assert client.post("/api/requests", json={"message": "A vase", "email": bad}).status_code == 422
+    for half in ({}, {"email": "a@b.co"}, {"phone": "9845000000"}):
+        r = client.post("/api/requests", json={"message": "A vase", **half})
+        assert r.status_code == 422 and "email address and phone number" in r.json()["detail"]
+    for bad in ({"email": "nobody"}, {"email": "a@b.co\nBcc: c@d.co"}, {"phone": "12345"}, {"phone": "call me maybe"}):
+        assert client.post("/api/requests", json={"message": "A vase", "email": "a@b.co", "phone": "9845000000", **bad}).status_code == 422
     assert mails == []
 
 
 def test_a_request_that_cannot_be_sent_says_so(client, db, mails, monkeypatch):
     def refuse(*_):
         raise RuntimeError("refused")
-    ask = {"message": "A vase", "email": "a@b.co"}
+    ask = {"message": "A vase", "email": "a@b.co", "phone": "9845000000"}
     with monkeypatch.context() as m:
         m.setattr(server, "send_mail", refuse)
         run(db.meta.update_one({"_id": server.BRAND_ID}, {"$set": {"email": "hello@example.com"}}, upsert=True))
@@ -268,8 +269,8 @@ def test_a_request_that_cannot_be_sent_says_so(client, db, mails, monkeypatch):
     assert r.status_code == 503 and r.json()["detail"].endswith("try again later.")
 
 
-def test_requests_cannot_flood_the_owner(client, mails):
-    ask = {"message": "A vase", "email": "a@b.co"}
+def test_requests_cannot_flood_the_support_team(client, mails):
+    ask = {"message": "A vase", "email": "a@b.co", "phone": "9845000000"}
     codes = [client.post("/api/requests", json=ask).status_code for _ in range(server.REQUEST_LIMITS[0] + 1)]
     assert codes == [200] * server.REQUEST_LIMITS[0] + [429] and len(mails) == server.REQUEST_LIMITS[0]
 

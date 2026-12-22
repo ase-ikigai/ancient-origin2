@@ -4,23 +4,25 @@ import { useAuth } from "@/context/AuthContext";
 import { api, errMsg } from "@/lib/api";
 
 // Shown where a category or state has nothing to buy. The shopper says what they need in their own
-// words, and it is emailed to the owner. Someone without an account also leaves an address, or there
-// would be no way to answer them.
+// words, and it is emailed to the support team. Someone without an account also leaves an email address
+// and a phone number, or there would be no way to answer them.
 export function RequestPiece({ category, state, className = "" }) {
   const { user } = useAuth();
   const [step, setStep] = useState("ask"); // ask, write, sent
   const [message, setMessage] = useState("");
   const [email, setEmail] = useState("");
+  const [phone, setPhone] = useState("");
+  const [sent, setSent] = useState("");
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState("");
-  const replyTo = user ? user.email : email;
 
   const send = async (e) => {
     e.preventDefault();
     setBusy(true);
     setProblem("");
     try {
-      await api.post("/requests", { message, email: replyTo, category, state });
+      const { data } = await api.post("/requests", { message, ...(user ? { email: user.email } : { email, phone }), category, state });
+      setSent(data.message);
       setStep("sent");
     } catch (err) {
       setProblem(errMsg(err));
@@ -32,8 +34,7 @@ export function RequestPiece({ category, state, className = "" }) {
   if (step === "sent") {
     return (
       <div className={`py-16 text-center ${className}`} role="status" data-testid="request-sent">
-        <p className="font-display text-3xl text-ao-ink">Your request has been sent.</p>
-        <p className="mt-3 text-[18px] text-ao-muted break-words">We'll reply to {replyTo}.</p>
+        <p className="mx-auto max-w-[640px] font-display text-[28px] sm:text-[32px] leading-snug text-ao-ink">{sent}</p>
         <Link to="/shop" className="bq-ghost mt-6">Show everything</Link>
       </div>
     );
@@ -53,9 +54,15 @@ export function RequestPiece({ category, state, className = "" }) {
           {user ? (
             <p className="mt-3 text-[16px] text-ao-muted break-words">We'll reply to {user.email}.</p>
           ) : (
-            <div className="mt-5">
-              <label htmlFor="request-email" className="field-label">Your email address, so we can reply</label>
+            <div className="mt-5 grid gap-5 sm:grid-cols-2">
+              <div>
+              <label htmlFor="request-email" className="field-label">Email address</label>
               <input id="request-email" type="email" required autoComplete="email" placeholder="you@example.com" value={email} onChange={(e) => setEmail(e.target.value)} className="field" data-testid="request-email" />
+              </div>
+              <div>
+              <label htmlFor="request-phone" className="field-label">Contact number</label>
+              <input id="request-phone" type="tel" required minLength={7} maxLength={30} autoComplete="tel" value={phone} onChange={(e) => setPhone(e.target.value)} className="field" data-testid="request-phone" />
+              </div>
             </div>
           )}
           {problem && <p className="mt-4 text-[16px] text-ao-alert" role="alert" data-testid="request-problem">{problem}</p>}

@@ -24,7 +24,7 @@ services:
       SMTP_PASSWORD: ${SMTP_PASSWORD:-}
       MAIL_FROM: ${MAIL_FROM:-}
       ORDERS_EMAIL: ${ORDERS_EMAIL:-orders@theancientorigins.com}
-      REQUESTS_EMAIL: ${REQUESTS_EMAIL:-rkrish79@theancientorigins.com}
+      SUPPORT_EMAIL: ${SUPPORT_EMAIL:-support@theancientorigins.com}
     volumes:
       - backend_uploads:/app/uploads
     expose:
