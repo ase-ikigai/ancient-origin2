@@ -7,7 +7,7 @@ export const MODES = [
   { k: "christmas", l: "Christmas", d: "Snow, fir trees and Santa on festive red", swatch: ["#8A1218", "#174D2E", "#F6C744"] },
   { k: "festive", l: "Festive", d: "Diwali night by the river, with fireworks", swatch: ["#160E30", "#FFB734", "#D6336C"] },
   { k: "fun", l: "Fun", d: "Bubblegum pink, sprinkles, toys and jhumkas", swatch: ["#F7BEDE", "#A3247E", "#FFD23F"] },
-  { k: "handicrafts", l: "Handicrafts", d: "Indian heritage and embroidery: sujani jackets", swatch: ["#E9BE5C", "#8E2A1E", "#2B1A10"] },
+  { k: "handicrafts", l: "Handicrafts", d: "Patchwork, mirror work and embroidery: Ajrak, Sujani and Rajasthani jackets", swatch: ["#FFF6EA", "#D6336C", "#14A3A3"] },
 ];
 
 const KEY = "ao-mode";

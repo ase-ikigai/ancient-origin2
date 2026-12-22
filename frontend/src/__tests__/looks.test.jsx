@@ -5,7 +5,7 @@ import { MODES, ModeProvider, readMode, useMode } from "@/context/ModeContext";
 import { LookDock, ModePicker, Swatch } from "@/components/site/ModePicker";
 import { Backdrop } from "@/components/site/Backdrop";
 import { ART, TOYS_AT, TREES } from "@/components/site/LookArt";
-import { blockPrint, crackle, seeded, snow, sprinkles, SPRINKLES } from "@/components/site/looks";
+import { CRAFT_COLOURS, crackle, MIRROR_CELLS, mirrorwork, seeded, snow, sprinkles, SPRINKLES } from "@/components/site/looks";
 import { BURSTS, diwaliScene, diwaliSrc } from "@/components/site/diwali";
 import { TOYS, toySrc } from "@/components/site/toys";
 import { SANTA_SRC, SANTA_SVG } from "@/components/site/santa";
@@ -153,9 +153,9 @@ describe("each look's backdrop", () => {
     }
   });
 
-  test("Handicrafts: block-printed butis and kantha stitches", () => {
+  test("Handicrafts: a light scatter of mirrors, flowers and patches", () => {
     show("handicrafts");
-    expect(screen.getByTestId("art-blockprint")).toHaveClass("ao-tile");
+    expect(screen.getByTestId("art-mirrorwork")).toHaveClass("ao-tile");
   });
 
   test("every look has its art", () => {
@@ -172,11 +172,13 @@ describe("drawing the art", () => {
     expect(crackle().match(/<path/g)).toHaveLength(16);
   });
 
-  test("block printing lays butis in staggered rows across two kantha stitch lines", () => {
-    const tileSvg = blockPrint();
-    expect(tileSvg.match(/stroke-dasharray="6 5"/g)).toHaveLength(2);
-    expect(tileSvg.match(/<path d="M0 -9/g)).toHaveLength(8);
-    expect(tileSvg.match(/<g transform/g)).toHaveLength(8);
+  test("mirror work scatters every kind of motif in the craft colours, and leaves room", () => {
+    const tileSvg = mirrorwork();
+    expect(mirrorwork()).toBe(tileSvg);
+    const motifs = tileSvg.match(/<g transform/g).length;
+    expect(motifs).toBeLessThan(MIRROR_CELLS ** 2);
+    for (const kind of ["mirror", "flower", "patch", "dots"]) expect(tileSvg).toContain(`class="${kind}"`);
+    for (const [, c] of tileSvg.matchAll(/(?:fill|stroke)="(#[0-9A-F]{6})"/g)) expect([...CRAFT_COLOURS, "#EEF3F8"]).toContain(c);
   });
 
   test("snow comes as dots or six-armed flakes", () => {
@@ -251,7 +253,7 @@ describe("the shop's hero follows the look", () => {
     fireEvent.click(screen.getByTestId("explore-store-button"));
   });
 
-  test("handicrafts shows the crafters making sujani jackets, with the same words", async () => {
+  test("handicrafts shows village jackets being made, with the same words", async () => {
     shop("handicrafts");
     expect(await screen.findByTestId("sujani-scene")).toBeInTheDocument();
     expect(screen.queryByTestId("hero-scene")).toBeNull();
