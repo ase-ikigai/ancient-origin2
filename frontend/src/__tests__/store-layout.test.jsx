@@ -30,6 +30,8 @@ describe("the header", () => {
     expect(screen.getByRole("button", { name: "Sign in / Register" })).toBe(screen.getByTestId("nav-signin"));
     expect(screen.getByTestId("nav-store")).toHaveAttribute("aria-current", "page");
     expect(screen.getByTestId("nav-fresh")).not.toHaveAttribute("aria-current");
+    // Special requests ends the row
+    expect([...screen.getByTestId("category-bar").querySelectorAll("a, button")].pop()).toBe(screen.getByTestId("nav-requests"));
     expect(screen.getByTestId("top-bar")).toHaveTextContent("Handmade across India, delivered worldwide");
     // The menu button is there on computers too, not only on phones
     expect(screen.getByTestId("nav-menu").className).not.toMatch(/hidden/);

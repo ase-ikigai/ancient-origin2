@@ -11,11 +11,12 @@ const SHOWN = 6;
 const FITS = ["", "", "", "hidden min-[1180px]:block", "hidden min-[1280px]:block", "hidden min-[1400px]:block"];
 
 // The top-level categories in a row under the header, those with pieces in them first. The rest are
-// one press away, in the menu that `onAll` opens. `lead` is the page links that start the row.
+// one press away, in the menu that `onAll` opens. `lead` is the page links that start the row, and
+// `tail` the one that ends it.
 // Pointing at one (or tapping it) opens a
 // panel of everything inside it, in columns; a subcategory with types of its own heads a group of
 // them, so Sarees reads as one block of Kanjeevaram, Banaras and the rest.
-export function CategoryBar({ lead = null, onAll }) {
+export function CategoryBar({ lead = null, tail = null, onAll }) {
   const { roots, byId, path } = useCategories();
   const loc = useLocation();
   const [open, setOpen] = useState(null);
@@ -89,6 +90,7 @@ export function CategoryBar({ lead = null, onAll }) {
           </ul>
         </nav>
         {onAll && <button onClick={onAll} className="ml-auto h-12 shrink-0 text-[17px] font-bold whitespace-nowrap text-ao-ink hover:text-ao-accent" data-testid="nav-all">All categories</button>}
+        {tail}
       </div>
 
       <AnimatePresence>

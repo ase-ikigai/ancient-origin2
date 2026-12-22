@@ -113,6 +113,8 @@ test("the menu leads to it", async () => {
   const close = jest.fn();
   renderAt(<SideMenu open setOpen={close} tab="categories" setTab={() => {}} />);
   const link = await screen.findByTestId("menu-requests");
+  // It comes after every category
+  expect((await screen.findByTestId("menu-categories")).compareDocumentPosition(link)).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
   expect(link).toHaveAttribute("href", "/special-requests");
   await userEvent.click(link);
   expect(close).toHaveBeenCalledWith(false);

@@ -15,8 +15,8 @@ import { HeaderSearch } from "@/components/site/HeaderSearch";
 const LINKS = [
   { to: "/store", label: "Home", id: "nav-store", match: (l) => l.pathname === "/store" },
   { to: "/shop?section=fresh", label: "New arrivals", id: "nav-fresh", match: (l) => l.search.includes("section=fresh") },
-  { to: "/special-requests", label: "Special requests", id: "nav-requests", match: (l) => l.pathname === "/special-requests" },
 ];
+const LAST = { to: "/special-requests", label: "Special requests", id: "nav-requests", match: (l) => l.pathname === "/special-requests" };
 
 function Count({ n, bump = 0 }) {
   const still = useReducedMotion();
@@ -69,7 +69,7 @@ export function BoutiqueHeader() {
   // The search page has its own, larger search box
   const searching = loc.pathname === "/search";
 
-  const lead = LINKS.map((l) => {
+  const pageLink = (l) => {
     const on = l.match(loc);
     return (
       <Link key={l.label} to={l.to} aria-current={on ? "page" : undefined} className={`relative shrink-0 text-[17px] whitespace-nowrap transition-colors ${on ? "text-ao-accent" : "text-ao-ink-2 hover:text-ao-ink"}`} data-testid={l.id}>
@@ -77,7 +77,7 @@ export function BoutiqueHeader() {
         {on && <motion.span layoutId="nav-underline" className="absolute inset-x-0 -bottom-1.5 h-0.5 bg-ao-accent" />}
       </Link>
     );
-  });
+  };
 
   return (
     <>
@@ -109,7 +109,7 @@ export function BoutiqueHeader() {
             </button>
           </div>
         </div>
-        <div className="hidden lg:block"><CategoryBar lead={lead} onAll={() => openMenu("categories")} /></div>
+        <div className="hidden lg:block"><CategoryBar lead={LINKS.map(pageLink)} tail={pageLink(LAST)} onAll={() => openMenu("categories")} /></div>
 
         <SideMenu open={menu} setOpen={setMenu} tab={tab} setTab={setTab} />
       </header>
