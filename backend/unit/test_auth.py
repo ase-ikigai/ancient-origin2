@@ -273,6 +273,18 @@ def test_send_reset_email_over_ssl_without_login(monkeypatch):
     assert FakeSMTP.instances[0].calls == [("send", "a@b.co", "hello@shop.example")]
 
 
+def test_who_an_email_is_from(monkeypatch):
+    monkeypatch.setattr(server.smtplib, "SMTP", FakeSMTP)
+    monkeypatch.setenv("SMTP_HOST", "smtp.example")
+    monkeypatch.setenv("SMTP_USER", "resend")  # signs in with a word, not an address
+    monkeypatch.delenv("SMTP_PORT", raising=False)
+    monkeypatch.delenv("MAIL_FROM", raising=False)
+    for sender, seen in (("", "orders@theancientorigins.com"), ("Shop <desk@example.com>", "Shop <desk@example.com>")):
+        FakeSMTP.instances.clear()
+        server.send_mail("a@b.co", "Hello", "Text", sender=sender)
+        assert FakeSMTP.instances[0].calls[-1] == ("send", "a@b.co", seen)
+
+
 # ---------- claiming the store ----------
 def test_first_admin_claims_the_store_once(client, db):
     assert client.get("/api/portal/setup").json() == {"needed": True}

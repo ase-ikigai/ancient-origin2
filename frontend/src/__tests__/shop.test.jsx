@@ -163,7 +163,7 @@ describe("the shop page", () => {
   test("an empty shelf offers everything, and a failed load can be retried", async () => {
     stock([]);
     const { unmount } = renderAt(<Shop />, { route: "/shop?category=pottery" });
-    expect(await screen.findByText("Nothing matches these filters right now.")).toBeInTheDocument();
+    expect(await screen.findByTestId("request-piece")).toBeInTheDocument();
     await userEvent.click(screen.getByText("Show everything"));
     await waitFor(() => expect(loc()).toBe("/shop"));
     expect(await screen.findByText("This shelf is empty for now.")).toBeInTheDocument();
@@ -390,6 +390,64 @@ describe("Wishlist", () => {
   });
 });
 
+describe("a shelf with nothing to buy", () => {
+  const WORDS = "This product is either not available or sold out. Want to place a request?";
+
+  test("takes a request from a guest, who leaves an address for the reply", async () => {
+    stock();
+    server.routes["POST /requests"] = fail("Your request couldn't be sent just now.", 503);
+    const user = userEvent.setup();
+    renderAt(<Shop />, { route: "/shop?category=wood" });
+    expect(await screen.findByText(WORDS)).toBeInTheDocument();
+    expect(screen.queryByTestId("store-empty")).toBeNull();
+    await user.click(screen.getByTestId("request-open"));
+    expect(screen.getByTestId("request-send")).toBeDisabled();
+    await user.type(screen.getByLabelText("What do you need?"), "A carved elephant");
+    await user.type(screen.getByTestId("request-email"), "ravi@example.com");
+    await user.click(screen.getByTestId("request-send"));
+    // What they wrote is kept when it can't be sent
+    expect(await screen.findByTestId("request-problem")).toHaveTextContent("couldn't be sent");
+    expect(screen.getByTestId("request-message")).toHaveValue("A carved elephant");
+    server.routes["POST /requests"] = { ok: true };
+    await user.click(screen.getByTestId("request-send"));
+    expect(await screen.findByTestId("request-sent")).toHaveTextContent("We'll reply to ravi@example.com.");
+    expect(server.calls.filter((c) => c.url === "/requests").pop().body).toEqual({ message: "A carved elephant", email: "ravi@example.com", category: "wood", state: "" });
+  });
+
+  test("asks someone signed in only what they need", async () => {
+    signIn("customer");
+    stock([]);
+    server.routes["POST /requests"] = { ok: true };
+    const user = userEvent.setup();
+    renderAt(<Shop />, { route: "/shop?state=Goa" });
+    await user.click(await screen.findByTestId("request-open"));
+    expect(await screen.findByText("We'll reply to asha@example.com.")).toBeInTheDocument();
+    expect(screen.queryByTestId("request-email")).toBeNull();
+    await user.type(screen.getByTestId("request-message"), "Tiles");
+    await user.click(screen.getByTestId("request-send"));
+    await screen.findByTestId("request-sent");
+    expect(server.calls.filter((c) => c.url === "/requests").pop().body).toEqual({ message: "Tiles", email: "asha@example.com", category: "", state: "Goa" });
+  });
+
+  test("offers it above pieces that are all sold out, but not beside one that can be bought", async () => {
+    stock();
+    const { unmount } = renderAt(<Shop />, { route: "/shop?category=earrings" });
+    expect(await screen.findByText(WORDS)).toBeInTheDocument();
+    expect(screen.getAllByText("Peacock Cuff")).not.toHaveLength(0);
+    unmount();
+    renderAt(<Shop />, { route: "/shop?category=pottery" });
+    expect(await screen.findAllByText("Neel Floral Vase")).not.toHaveLength(0);
+    expect(screen.queryByText(WORDS)).toBeNull();
+  });
+
+  test("a filter that hides everything isn't mistaken for an empty category", async () => {
+    stock([]);
+    renderAt(<Shop />, { route: "/shop?category=pottery&section=fresh" });
+    expect(await screen.findByText("Nothing matches these filters right now.")).toBeInTheDocument();
+    expect(screen.queryByText(WORDS)).toBeNull();
+  });
+});
+
 describe("shop header and side menu", () => {
   const closed = () => waitFor(() => expect(screen.queryByTestId("side-menu")).toBeNull());
 
@@ -411,7 +469,7 @@ describe("shop header and side menu", () => {
     await closed();
   });
 
-  test("the menu lists the states that have pieces and opens each state's shelf", async () => {
+  test("the menu lists every state, with how many pieces it has, and opens each state's shelf", async () => {
     stock([]);
     server.routes["GET /states"] = [{ name: "Goa", count: 0 }, { name: "Rajasthan", count: 5 }, { name: "Tamil Nadu", count: 1 }];
     const user = userEvent.setup();
@@ -421,7 +479,7 @@ describe("shop header and side menu", () => {
     await user.click(await screen.findByTestId("menu-by-state"));
     expect(screen.getByTestId("menu-tab-states")).toHaveAttribute("aria-selected", "true");
     const list = await screen.findByTestId("menu-states");
-    expect(within(list).getAllByRole("link").map((a) => a.textContent)).toEqual(["Rajasthan5", "Tamil Nadu1"]);
+    expect(within(list).getAllByRole("link").map((a) => a.textContent)).toEqual(["Goa", "Rajasthan5", "Tamil Nadu1"]);
     await user.click(screen.getByTestId("menu-state-tamil-nadu"));
     expect(loc()).toBe("/shop?state=Tamil%20Nadu");
     await closed();
@@ -429,12 +487,12 @@ describe("shop header and side menu", () => {
 
   test("the states tab says when there are none or they won't load", async () => {
     stock([]);
-    server.routes["GET /states"] = [{ name: "Goa", count: 0 }];
+    server.routes["GET /states"] = [];
     const user = userEvent.setup();
     const { unmount } = renderAt(<Store />, { route: "/store" });
     await user.click(screen.getByTestId("nav-menu"));
     await user.click(await screen.findByTestId("menu-tab-states"));
-    expect(await screen.findByText("No pieces are filed under a state yet.")).toBeInTheDocument();
+    expect(await screen.findByText("No states yet.")).toBeInTheDocument();
     unmount();
     server.routes["GET /states"] = fail("down", 500);
     renderAt(<Store />, { route: "/store" });
@@ -449,7 +507,7 @@ describe("shop header and side menu", () => {
     const user = userEvent.setup();
     renderAt(<Shop />, { route: "/shop?state=Rajasthan" });
     expect(await screen.findByTestId("state-shelf")).toHaveTextContent("From Rajasthan");
-    expect(await screen.findByText("Nothing matches these filters right now.")).toBeInTheDocument();
+    expect(await screen.findByTestId("request-piece")).toBeInTheDocument();
     expect(server.calls.filter((c) => c.url === "/products").pop().params).toMatchObject({ state: "Rajasthan" });
     await user.click(screen.getByTestId("state-clear"));
     await waitFor(() => expect(loc()).not.toContain("state"));

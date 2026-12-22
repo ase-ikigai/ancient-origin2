@@ -368,6 +368,33 @@ describe("the item form's newer parts", () => {
     await waitFor(() => expect(called("PATCH", "/portal/products/p1")[1].body.in_store).toBe(false));
   });
 
+  test("an item is put in a category straight from the list", async () => {
+    backend({ "GET /admin/suggestions": usual, "PATCH /portal/products/*": {}, "POST /admin/categories/suggested": { id: "bidri", name: "Bidriware" } });
+    const user = userEvent.setup();
+    open("/admin?view=inventory");
+    // Once in the table and once in the list for phones
+    const [chip] = await screen.findAllByTestId("file-p1");
+    await waitFor(() => expect(chip).toHaveTextContent("Blue Art Pottery"));
+    await user.click(chip);
+    await user.tab(); // leaving it alone changes nothing
+    expect(screen.queryByTestId("file-pick-p1")).toBeNull();
+    const pick = async (to) => {
+      await user.click(screen.getAllByTestId("file-p1")[0]);
+      await user.selectOptions(screen.getByTestId("file-pick-p1"), to);
+      await waitFor(() => expect(screen.queryByTestId("file-pick-p1")).toBeNull());
+    };
+    const sent = (n) => waitFor(() => expect(called("PATCH", "/portal/products/p1")).toHaveLength(n)).then(() => called("PATCH", "/portal/products/p1")[n - 1].body);
+    await pick("earrings");
+    expect(await sent(1)).toEqual({ category_id: "earrings" });
+    await pick("new:Bidriware");
+    expect(await sent(2)).toEqual({ category_id: "bidri" });
+    await pick("");
+    expect(await sent(3)).toEqual({ clear_category: true });
+    server.routes["PATCH /portal/products/*"] = fail("That category no longer exists.", 422);
+    await pick("jewel");
+    expect(await sent(4)).toEqual({ category_id: "jewel" });
+  });
+
   test("filtering by a category nothing is filed in says so", async () => {
     backend({ "GET /admin/suggestions": usual });
     const user = userEvent.setup();

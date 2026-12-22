@@ -5,6 +5,7 @@ import { X } from "lucide-react";
 import { BoutiqueHeader } from "@/components/site/BoutiqueHeader";
 import { BoutiqueFooter } from "@/components/site/BoutiqueFooter";
 import { ProductCard } from "@/components/site/ProductCard";
+import { RequestPiece } from "@/components/site/RequestPiece";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { useCategories } from "@/context/CategoriesContext";
 import { useTop } from "@/lib/useTop";
@@ -92,6 +93,8 @@ export default function Shop() {
   }, [section, origin, category, state, sort, attempt]);
 
   const place = state || origin;
+  // The whole of a category or state, with nothing in it to buy: an offer to take a request instead
+  const nothing = Boolean(category || state) && section === "all" && !origin && Boolean(items) && items.every((p) => !p.in_stock);
   const title = byId[category]?.name || (section !== "all" && SECTIONS.find((s) => s.k === section)?.l) || (place ? `From ${place}` : "Everything in the shop");
 
   return (
@@ -142,7 +145,8 @@ export default function Shop() {
           {failed && (
             <p className="text-ao-muted" data-testid="store-error">These pieces couldn't be loaded. <button onClick={() => setAttempt((n) => n + 1)} className="text-ao-accent underline underline-offset-4">Try again</button></p>
           )}
-          {items?.length === 0 && (
+          {nothing && <RequestPiece key={`${category}|${state}`} category={category} state={state} className={items.length ? "mb-12" : ""} />}
+          {items?.length === 0 && !nothing && (
             <div className="py-16 text-center" data-testid="store-empty">
               <p className="font-display text-3xl text-ao-ink">Nothing here yet.</p>
               <p className="text-ao-muted mt-3">{place || category ? "Nothing matches these filters right now." : "This shelf is empty for now."}</p>

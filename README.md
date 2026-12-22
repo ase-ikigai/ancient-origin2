@@ -26,7 +26,9 @@ Forgot-password emails (any SMTP provider; for Gmail use an App Password):
 
 - `backend/.env`: `FRONTEND_URL=https://your-site`, `SMTP_HOST`, `SMTP_PORT` (587 or 465), `SMTP_USER`, `SMTP_PASSWORD`, `MAIL_FROM`
 
-Order emails: whenever an order reaches a new step, the customer and `ORDERS_EMAIL` (`orders@theancientorigins.com` unless set) are each emailed, using the same SMTP settings. The order's history in the workspace shows who was emailed, or why nobody was.
+Order emails: whenever an order reaches a new step, the customer (at the address they registered with, and the one typed at the checkout if it's different) and `ORDERS_EMAIL` (`orders@theancientorigins.com` unless set) are each emailed, using the same SMTP settings. They come from `ORDERS_EMAIL`, so the SMTP service must be allowed to send as that address. The order's history in the workspace shows who was emailed, or why nobody was.
+
+Requests: a category or state with nothing in stock offers to take a request. It is emailed to `REQUESTS_EMAIL` (`rkrish79@theancientorigins.com` unless set), and replying to that email answers the shopper. If it can't be sent, the shopper is told so.
 
 Customer chat (Customer chat in the admin workspace):
 

@@ -25,12 +25,14 @@ describe("the header", () => {
     await screen.findByTestId("category-bar");
     const header = screen.getByTestId("site-header");
     expect(screen.getByTestId("tagline")).toHaveTextContent(/^Wear a story, carry a legacy\.$/);
-    const order = ["nav-logo", "header-search", "nav-wishlist", "nav-signin", "cart-drawer-toggle", "category-bar"].map((id) => within(header).getByTestId(id));
+    const order = ["nav-menu", "nav-logo", "header-search", "nav-wishlist", "nav-signin", "cart-drawer-toggle", "category-bar"].map((id) => within(header).getByTestId(id));
     for (let i = 1; i < order.length; i++) expect(order[i - 1].compareDocumentPosition(order[i]) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     expect(screen.getByRole("button", { name: "Sign in / Register" })).toBe(screen.getByTestId("nav-signin"));
     expect(screen.getByTestId("nav-store")).toHaveAttribute("aria-current", "page");
     expect(screen.getByTestId("nav-fresh")).not.toHaveAttribute("aria-current");
     expect(screen.getByTestId("top-bar")).toHaveTextContent("Handmade across India, delivered worldwide");
+    // The menu button is there on computers too, not only on phones
+    expect(screen.getByTestId("nav-menu").className).not.toMatch(/hidden/);
     // Every category is one press away
     await userEvent.click(screen.getByTestId("nav-all"));
     expect(await screen.findByTestId("menu-categories")).toBeInTheDocument();

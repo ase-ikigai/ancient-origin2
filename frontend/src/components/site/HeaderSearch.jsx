@@ -22,7 +22,8 @@ export function HeaderSearch({ className = "" }) {
   return (
     <form onSubmit={submit} role="search" className={`h-11 lg:h-12 flex items-stretch rounded-md bg-ao-ink/[0.07] border border-transparent focus-within:border-ao-accent/60 transition-colors ${className}`} data-testid="header-search">
       {roots.length > 0 && (
-        <label className="relative hidden xl:flex items-center shrink-0 border-r border-ao-ink/15">
+        // On a smaller laptop there's only room for the words
+        <label className="relative hidden min-[1440px]:flex items-center shrink-0 border-r border-ao-ink/15">
           <span className="sr-only">Category to search in</span>
           {/* the name shows through from here, so the box is only as wide as the category chosen */}
           <span aria-hidden className="pl-5 pr-10 max-w-[210px] truncate text-[17px] font-bold text-ao-ink">{byId[cat]?.name || "All categories"}</span>

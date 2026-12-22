@@ -16,11 +16,10 @@ def test_seed_backfills_old_products_and_wipes_once(db):
     assert run(db.users.count_documents({"role": "admin"})) == 0
     assert run(db.products.count_documents({"id": "legacy"})) == 0
     assert run(db.products.count_documents({"demo": True})) == len(server.DEMO)
-    # Only the categories and states its pieces are filed under are there to begin with
-    paths = set(run(server.category_paths()))
-    assert paths >= {"Handloom/Textiles > Sarees > Jamdani", "Blue Art Pottery"} and "Bidriware" not in paths and len(paths) < 20
-    assert set(run(db.states.distinct("name"))) == {"Uttar Pradesh", "Rajasthan", "West Bengal"}
-    run(db.states.insert_one({"id": "ka", "name": "Karnataka"}))
+    # Every category and state is there to begin with, each once, whether or not anything is in it
+    assert set(run(server.category_paths())) == {" > ".join(p) for p in server.default_paths()}
+    assert run(db.categories.count_documents({})) == len(server.default_paths())
+    assert sorted(st["name"] for st in run(db.states.find({}).to_list(99))) == sorted(server.STATES)
 
     make_product(db, id="legacy", status="odd", origin=" mysore ", created_at="")
     run(server.seed())
@@ -35,29 +34,44 @@ def test_seed_backfills_old_products_and_wipes_once(db):
     assert run(db.products.find_one({"id": "set"}))["state"] == "Gujarat"
     assert "state" not in run(db.products.find_one({"id": "far"}))
     # A state the owner took off the list isn't put back on its pieces at the next restart
-    run(db.states.delete_one({"id": "ka"}))
+    run(db.states.delete_one({"name": "Karnataka"}))
     run(db.products.update_one({"id": "legacy"}, {"$set": {"state": ""}}))
     run(server.seed())
     assert run(db.products.find_one({"id": "legacy"}))["state"] == ""
 
 
-def test_unused_defaults_go_once_and_the_owners_own_stay(db):
-    run(server.seed_categories_once())
-    run(server.seed_states_once())
-    paths = run(server.category_paths())
-    make_product(db, id="ring", category_id=paths["Jewellery > Earrings"], state="Goa")
-    make_product(db, id="wait", category_id=paths["Bidriware"], state="", status="pending")
-    # Empty, but the owner's own: one added inside a starting category, one renamed
-    make_category(db, "mine", "Rumals", parent=paths["Handloom/Textiles"])
-    run(db.categories.update_one({"id": paths["Metalcrafts"]}, {"$set": {"name": "Brass"}}))
-    run(db.states.insert_one({"id": "kutch", "name": "Kutch"}))
-    run(server.drop_unused_defaults())
-    assert set(run(server.category_paths())) == {"Jewellery", "Jewellery > Earrings", "Bidriware", "Handloom/Textiles", "Handloom/Textiles > Rumals", "Brass"}
-    assert set(run(db.states.distinct("name"))) == {"Goa", "Kutch"}
-    # It never runs again, so what the owner picks later stays even while it's empty
-    run(db.states.insert_one({"id": "assam", "name": "Assam"}))
-    run(server.drop_unused_defaults())
-    assert run(db.states.count_documents({"name": "Assam"})) == 1
+def test_the_starting_lists_come_back_once_and_the_owners_own_stay(db, monkeypatch):
+    # As the store was left: a few categories and states, some of them the owner's own
+    make_category(db, "jewel", "jewellery", position=0)
+    make_category(db, "mine", "Terracotta", position=1)
+    make_category(db, "tex", "Handloom/Textiles", position=2)
+    make_category(db, "rumal", "Rumals", parent="tex")
+    make_product(db, id="ring", category_id="jewel")
+    run(db.states.insert_many([{"id": "goa", "name": "Goa"}, {"id": "kutch", "name": "Kutch"}]))
+
+    # A start that fails part way is tried again at the next one
+    with monkeypatch.context() as m:
+        m.setattr(server, "STATES", None)
+        with pytest.raises(TypeError):
+            run(server.restore_defaults_once())
+    run(server.restore_defaults_once())
+
+    paths, names = run(server.category_paths()), [" > ".join(p) for p in server.default_paths()]
+    assert {p.lower() for p in paths} == {n.lower() for n in names} | {"terracotta", "handloom/textiles > rumals"}
+    assert run(db.categories.count_documents({})) == len(names) + 2
+    assert paths["jewellery"] == "jewel" and paths["Handloom/Textiles"] == "tex"  # so what's filed there still is
+    # In the order of the list, with the owner's own after it
+    order = lambda parent: [c["name"] for c in run(db.categories.find({"parent_id": parent}).sort("position", 1).to_list(99))]
+    top = [n if isinstance(n, str) else n[0] for n in server.CATEGORY_TREE]
+    assert order(None) == [*("jewellery" if n == "Jewellery" else n for n in top), "Terracotta"]
+    assert order("tex")[0] == "Sarees" and order("tex")[-1] == "Rumals"
+    assert sorted(st["name"] for st in run(db.states.find({}).to_list(99))) == sorted([*server.STATES, "Kutch"])
+
+    # What the owner deletes after that stays deleted
+    run(db.states.delete_one({"name": "Assam"}))
+    run(db.categories.delete_one({"name": "Bidriware"}))
+    run(server.restore_defaults_once())
+    assert run(db.states.count_documents({"name": "Assam"})) == 0 and "Bidriware" not in run(server.category_paths())
 
 
 def test_seed_with_retry_gives_up_after_five_tries(monkeypatch):

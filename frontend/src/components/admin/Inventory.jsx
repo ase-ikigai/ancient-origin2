@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import { toast } from "sonner";
-import { Pencil, Search, Trash2 } from "lucide-react";
+import { ChevronDown, Pencil, Search, Trash2 } from "lucide-react";
 import { Switch } from "@/components/ui/switch";
 import { useCategories } from "@/context/CategoriesContext";
 import { useAdmins } from "@/components/admin/AdminAccounts";
@@ -19,11 +19,28 @@ const hidden = (p) => p.status === "pending" || p.status === "rejected";
 // The two rows of the home page an item can be ticked for
 const HOME = [["is_best", "Best-seller"], ["is_deal", "Special deal"]];
 
+// The category an item is in; pressing it chooses another, without opening the item. The long list is
+// only drawn for the item being filed, not for every row.
+function FileUnder({ p, usual, onFile, className = "" }) {
+  const [open, setOpen] = useState(false);
+  const { label } = useCategories();
+  const now = label(p.category_id);
+  if (open) {
+    return <CategoryPicker autoFocus value={p.category_id} usual={usual} onChange={(v) => { setOpen(false); onFile(p, v); }} onBlur={() => setOpen(false)} className={`${field} min-w-[180px]`} aria-label={`Put ${p.name} in a category`} data-testid={`file-pick-${p.id}`} />;
+  }
+  return (
+    <button onClick={() => setOpen(true)} title={now} className={`inline-flex max-w-full items-center gap-1 text-left hover:text-ao-accent ${now ? "text-ao-muted" : "text-ao-accent underline underline-offset-4"} ${className}`} aria-label={`${now ? `In ${now}. Change the` : "Choose a"} category of ${p.name}`} data-testid={`file-${p.id}`}>
+      <span className="truncate">{now ? now.split(" › ").pop() : "Choose a category"}</span>
+      <ChevronDown aria-hidden className="h-4 w-4 shrink-0" />
+    </button>
+  );
+}
+
 export function Inventory({ products, reload, edit }) {
   const [q, setQ] = useState("");
   const [cat, setCat] = useState("");
   const [stock, setStock] = useState("");
-  const { subtree, label } = useCategories();
+  const { subtree, reload: reloadCategories } = useCategories();
   const { categories: usual } = useSuggestions();
   const live = products.filter((p) => !hidden(p));
   const demo = products.filter((p) => p.demo).length;
@@ -40,6 +57,16 @@ export function Inventory({ products, reload, edit }) {
     try {
       await api.patch(`/portal/products/${p.id}`, what);
       reload();
+    } catch (e) {
+      toast.error(errMsg(e));
+    }
+  };
+  const file = async (p, to) => {
+    try {
+      const category_id = await realCategory(to);
+      await api.patch(`/portal/products/${p.id}`, category_id ? { category_id } : { clear_category: true });
+      toast.success(category_id ? `Moved ${p.name}` : `${p.name} is in no category now`);
+      await Promise.all([reload(), reloadCategories()]);
     } catch (e) {
       toast.error(errMsg(e));
     }
@@ -121,7 +148,7 @@ export function Inventory({ products, reload, edit }) {
                         <p className="text-[14px] text-ao-faint">{place(p) || "No region"}</p>
                       </td>
                       <td className="px-3 py-2.5 text-ao-muted tabular-nums whitespace-nowrap">{p.sku || "–"}</td>
-                      <td className="px-3 py-2.5 text-ao-muted max-w-[200px] truncate" title={label(p.category_id)}>{p.category_id ? label(p.category_id).split(" › ").pop() : "–"}</td>
+                      <td className="px-3 py-2.5 max-w-[220px]"><FileUnder p={p} usual={usual} onFile={file} /></td>
                       <td className="px-3 py-2.5 text-ao-muted">{p.payee_name || "–"}</td>
                       <td className="px-3 py-2.5">
                         {HOME.map(([k, l]) => (
@@ -148,12 +175,15 @@ export function Inventory({ products, reload, edit }) {
             {shown.map((p) => (
               <li key={p.id} className="flex gap-4 border-b border-ao-line py-4">
                 <img src={img(p.image_url)} alt="" className="h-16 w-16 object-contain bg-ao-well" />
-                <button onClick={() => edit(p.id)} className="flex-1 min-w-0 text-left">
+                <div className="flex-1 min-w-0">
+                <button onClick={() => edit(p.id)} className="block w-full text-left">
                   <p className="font-display text-[24px] leading-tight truncate">{p.name}</p>
                   {hidden(p) && <p className="text-[14px] text-ao-alert">Hidden from shoppers</p>}
-                  <p className="text-[14px] text-ao-muted">{[p.sku, p.category_id && label(p.category_id).split(" › ").pop()].filter(Boolean).join(", ")}</p>
+                  {p.sku && <p className="text-[14px] text-ao-muted">{p.sku}</p>}
                   <p className="text-[15px] text-ao-accent">{inr(p.sale_price || p.price)}{p.cost_price != null ? <span className="text-ao-muted">, cost {inr(p.cost_price)}</span> : null}</p>
                 </button>
+                <FileUnder p={p} usual={usual} onFile={file} className="mt-1 py-1 text-[15px]" />
+                </div>
                 <Switch checked={p.in_stock} onCheckedChange={(v) => change(p, { in_stock: v })} aria-label={`${p.name} in stock`} />
               </li>
             ))}

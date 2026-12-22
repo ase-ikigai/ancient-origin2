@@ -5,7 +5,7 @@ from pathlib import Path
 import pytest
 
 import server
-from conftest import add_user, make_product, run
+from conftest import add_user, make_category, make_product, run
 
 ORDER = {"name": "Asha", "phone": "9845000000", "email": "asha@example.com", "address": "Sample Road, Bengaluru"}
 
@@ -175,6 +175,7 @@ def test_every_step_is_emailed_to_the_customer_and_the_orders_desk(client, db, a
     number = place(client).json()["order_number"]
     o = run(db.orders.find_one({}))
     assert [(m["to"], m["reply_to"]) for m in mails] == [("asha@example.com", DESK), (DESK, "asha@example.com")]
+    assert {m["sender"] for m in mails} == {f"The Ancient Origins <{DESK}>"}
     assert mails[0]["subject"] == f"Order {number}: Order placed" and mails[1]["subject"].endswith("(Asha)")
     assert "Namaste Asha" in mails[0]["text"] and "- Neel Vase x 2: ₹2,000" in mails[0]["text"] and "/store" not in mails[0]["text"]  # a guest has no Orders to sign in to
     assert "Sample Road" in mails[1]["text"] and f"https://shop.example/admin?view=orders&order={o['id']}" in mails[1]["text"]
@@ -199,6 +200,78 @@ def test_a_guest_can_order_but_has_to_leave_an_email_address(client, db, shopper
     assert ok.status_code == 200 and ok.json()["emails"] is False and run(db.orders.find_one({}))["user_id"] is None
     # With an account there's already an address to write to
     assert client.post("/api/orders", headers=shopper, json={**ORDER, "email": "", "items": [{"product_id": "p1", "qty": 1}]}).status_code == 200
+
+
+def test_updates_go_to_the_registered_address_and_a_different_one_typed_at_the_checkout(client, db, admin, shopper, product, mails, monkeypatch):
+    items = [{"product_id": "p1", "qty": 1}]
+    client.post("/api/orders", headers=shopper, json={**ORDER, "email": "Gift@example.com", "items": items})
+    assert [m["to"] for m in mails] == ["asha@example.com", "Gift@example.com", DESK] and mails[2]["reply_to"] == "asha@example.com"
+    mails.clear()
+    oid = run(db.orders.find_one({}))["id"]
+    client.post(f"/api/orders/{oid}/updates", headers=admin, json={"status": server.ORDER_STEPS[1]})
+    assert [m["to"] for m in mails] == ["asha@example.com", "Gift@example.com", DESK]
+    # The same address in other capitals is written to once
+    mails.clear()
+    client.post("/api/orders", headers=shopper, json={**ORDER, "email": "ASHA@example.com", "items": items})
+    assert [m["to"] for m in mails] == ["asha@example.com", DESK]
+    # Leaving the address out, or changing it, doesn't get an account round the limit
+    mails.clear()
+    monkeypatch.setattr(server, "NEW_ORDER_EMAILS", 2)
+    client.post("/api/orders", headers=shopper, json={**ORDER, "email": "other@example.com", "items": items})
+    assert [m["to"] for m in mails] == ["other@example.com", DESK]
+
+
+# ---------- requests ----------
+OWNER_BOX = "rkrish79@theancientorigins.com"
+
+
+def test_a_request_is_emailed_to_the_owner(client, db, shopper, mails, monkeypatch):
+    make_category(db, "tex", "Handloom/Textiles")
+    make_category(db, "saree", "Sarees", parent="tex")
+    run(db.states.insert_one({"id": "goa", "name": "Goa"}))
+    r = client.post("/api/requests", json={"message": " A red Paithani, under 9000 ", "email": "ravi@example.com", "category": "saree"})
+    assert r.status_code == 200
+    m = mails[0]
+    assert (m["to"], m["reply_to"], m["subject"]) == (OWNER_BOX, "ravi@example.com", "Request: Sarees")
+    assert "What they need\nA red Paithani, under 9000\n" in m["text"] and "Category: Handloom/Textiles > Sarees" in m["text"] and "ravi@example.com" in m["text"]
+    # Someone signed in only has to say what they need
+    monkeypatch.setenv("REQUESTS_EMAIL", "desk@example.com")
+    assert client.post("/api/requests", headers=shopper, json={"message": "Azulejo tiles", "state": "goa"}).status_code == 200
+    m = mails[1]
+    assert (m["to"], m["reply_to"], m["subject"]) == ("desk@example.com", "asha@example.com", "Request: Goa") and "From\nAsha\nasha@example.com" in m["text"]
+    # A shelf that has gone since the page was opened doesn't lose the request
+    assert client.post("/api/requests", headers=shopper, json={"message": "Anything", "category": "gone", "state": "gone"}).status_code == 200
+    assert mails[2]["subject"] == "Request: from the shop"
+
+
+def test_a_request_needs_words_and_somewhere_to_reply(client, mails):
+    assert client.post("/api/requests", json={"message": "  ", "email": "a@b.co"}).status_code == 422
+    r = client.post("/api/requests", json={"message": "A vase"})
+    assert r.status_code == 422 and "email address" in r.json()["detail"]
+    for bad in ("nobody", "a@b.co\nBcc: c@d.co"):
+        assert client.post("/api/requests", json={"message": "A vase", "email": bad}).status_code == 422
+    assert mails == []
+
+
+def test_a_request_that_cannot_be_sent_says_so(client, db, mails, monkeypatch):
+    def refuse(*_):
+        raise RuntimeError("refused")
+    ask = {"message": "A vase", "email": "a@b.co"}
+    with monkeypatch.context() as m:
+        m.setattr(server, "send_mail", refuse)
+        run(db.meta.update_one({"_id": server.BRAND_ID}, {"$set": {"email": "hello@example.com"}}, upsert=True))
+        r = client.post("/api/requests", json=ask)
+        assert r.status_code == 503 and r.json()["detail"].endswith("or write to hello@example.com.")
+    monkeypatch.delenv("SMTP_HOST")
+    run(db.meta.update_one({"_id": server.BRAND_ID}, {"$set": {"email": ""}}))
+    r = client.post("/api/requests", json=ask)
+    assert r.status_code == 503 and r.json()["detail"].endswith("try again later.")
+
+
+def test_requests_cannot_flood_the_owner(client, mails):
+    ask = {"message": "A vase", "email": "a@b.co"}
+    codes = [client.post("/api/requests", json=ask).status_code for _ in range(server.REQUEST_LIMITS[0] + 1)]
+    assert codes == [200] * server.REQUEST_LIMITS[0] + [429] and len(mails) == server.REQUEST_LIMITS[0]
 
 
 def test_an_online_order_is_emailed_once_it_is_paid(client, db, product, mails, monkeypatch):

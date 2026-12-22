@@ -69,16 +69,17 @@ function Categories({ go, close, show }) {
   );
 }
 
-// Shop by where a piece comes from: every state the owner has filed pieces under, with how many.
+// Shop by where a piece comes from: every state on the owner's list, with how many pieces it has. One
+// with none still opens, and offers to take a request.
 function States({ close }) {
   const [list, setList] = useState(null);
   const [failed, setFailed] = useState(false);
   useEffect(() => {
-    api.get("/states").then((r) => setList(r.data.filter((s) => s.count > 0))).catch(() => setFailed(true));
+    api.get("/states").then((r) => setList(r.data)).catch(() => setFailed(true));
   }, []);
   if (failed) return <p className="text-[17px] text-ao-alert">The states couldn't be loaded. Close the menu and open it again to retry.</p>;
   if (!list) return <p className="text-[17px] text-ao-muted">Loading states…</p>;
-  if (!list.length) return <p className="text-[17px] text-ao-muted">No pieces are filed under a state yet.</p>;
+  if (!list.length) return <p className="text-[17px] text-ao-muted">No states yet.</p>;
   return (
     <div>
       <p className="text-[17px] text-ao-muted mb-3">Pieces from each state, made where the craft was born.</p>
@@ -87,7 +88,7 @@ function States({ close }) {
           <li key={s.name}>
             <Link to={`/shop?state=${encodeURIComponent(s.name)}`} onClick={close} className="flex items-baseline justify-between gap-3 py-2 text-[17px] text-ao-ink hover:text-ao-accent" data-testid={`menu-state-${s.name.toLowerCase().replace(/\s+/g, "-")}`}>
               <span className="truncate">{s.name}</span>
-              <span className="text-[16px] font-sans text-ao-faint tabular-nums">{s.count}</span>
+              {s.count > 0 && <span className="text-[16px] font-sans text-ao-faint tabular-nums">{s.count}</span>}
             </Link>
           </li>
         ))}

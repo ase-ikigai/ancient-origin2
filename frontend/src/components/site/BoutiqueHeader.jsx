@@ -51,8 +51,8 @@ function TopBar({ user }) {
 }
 
 // The logo at the left, the search in the middle, the shopper's own things at the right; under
-// them a row of links and categories. On phones and tablets the search takes the second row and
-// the links and categories live in the menu.
+// them a row of links and categories. The menu button in the top left corner opens every category
+// and state at any width. On phones and tablets the search takes the second row.
 export function BoutiqueHeader() {
   const loc = useLocation();
   const { count, bump, setOpen } = useCart();
@@ -81,13 +81,14 @@ export function BoutiqueHeader() {
     <>
       <TopBar user={user} />
       <header className="sticky top-0 z-50 border-b border-ao-line ao-sheen backdrop-blur-xl" data-testid="site-header">
-        <div className="mx-auto max-w-[1520px] px-3 sm:px-8 xl:px-12 py-2.5 lg:py-3.5 flex flex-wrap lg:flex-nowrap items-center gap-x-1 sm:gap-x-3 lg:gap-x-8 gap-y-2.5">
-          <button onClick={() => openMenu("categories")} className={`${icon} lg:hidden shrink-0`} aria-label="Open menu: categories, account and orders" aria-expanded={menu} data-testid="nav-menu">
+        <div className="mx-auto max-w-[1520px] px-3 sm:px-8 xl:px-12 py-2.5 lg:py-3.5 flex flex-wrap lg:flex-nowrap items-center gap-x-1 sm:gap-x-3 lg:gap-x-5 2xl:gap-x-8 gap-y-2.5">
+          <button onClick={() => openMenu("categories")} className={`${icon} shrink-0 lg:flex lg:items-center lg:gap-2 lg:w-auto lg:px-3 lg:-ml-3`} aria-label="Menu: categories, states, account and orders" aria-expanded={menu} data-testid="nav-menu">
             <Menu className="h-6 w-6" strokeWidth={1.6} />
+            <span className="hidden lg:inline text-[17px]">Menu</span>
           </button>
           <Logo />
 
-          {!searching && <HeaderSearch className="order-last lg:order-none w-full lg:w-auto lg:flex-1 lg:max-w-[640px] lg:mx-auto" />}
+          {!searching && <HeaderSearch className="order-last lg:order-none w-full lg:w-auto lg:min-w-0 lg:flex-1 lg:max-w-[640px] lg:mx-auto" />}
 
           <div className="ml-auto flex items-center justify-end sm:gap-1 shrink-0">
             <ShadeToggle className={`${icon} max-sm:hidden`} />

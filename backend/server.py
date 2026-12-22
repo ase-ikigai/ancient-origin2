@@ -16,6 +16,7 @@ import hashlib
 import secrets
 import smtplib
 from email.message import EmailMessage
+from email.utils import formataddr
 from datetime import datetime, timezone, timedelta
 from typing import Annotated, List, Optional
 
@@ -243,11 +244,13 @@ def mail_ready() -> bool:
     return bool(os.environ.get("SMTP_HOST", "").strip())
 
 
-def send_mail(to: str, subject: str, text: str, reply_to: str = ""):
-    host = os.environ["SMTP_HOST"].strip()
+def send_mail(to: str, subject: str, text: str, reply_to: str = "", sender: str = ""):
+    """`sender` is who it comes from, if not the store's usual address."""
+    host, login = os.environ["SMTP_HOST"].strip(), os.environ.get("SMTP_USER", "")
     msg = EmailMessage()
     msg["Subject"] = " ".join(subject.split())
-    msg["From"] = os.environ.get("MAIL_FROM") or os.environ.get("SMTP_USER", "")
+    # Some mail services sign in with a plain word like "resend", which is no address to write from
+    msg["From"] = sender or os.environ.get("MAIL_FROM") or (login if "@" in login else orders_desk())
     msg["To"] = to
     if reply_to:
         msg["Reply-To"] = reply_to
@@ -256,8 +259,8 @@ def send_mail(to: str, subject: str, text: str, reply_to: str = ""):
     with (smtplib.SMTP_SSL(host, port, timeout=20) if port == 465 else smtplib.SMTP(host, port, timeout=20)) as s:
         if port != 465:
             s.starttls()
-        if os.environ.get("SMTP_USER"):
-            s.login(os.environ["SMTP_USER"], os.environ.get("SMTP_PASSWORD", ""))
+        if login:
+            s.login(login, os.environ.get("SMTP_PASSWORD", ""))
         s.send_message(msg)
 
 
@@ -547,9 +550,8 @@ def clean_origin(o) -> str:
 
 
 # The owner files every piece under the Indian state (or union territory) it comes from; the
-# shop menu lists the states that have pieces. The list lives in db.states and holds only what the
-# owner has chosen: these 36 are offered in the workspace to pick from (see drop_unused_defaults),
-# and the owner can also type their own, rename or remove them. Only names on the list are accepted, so "rajasthan " and "RAJASTHAN" land on the same shelf.
+# shop menu lists them all. The list lives in db.states and starts as these 36; the owner can add
+# their own, rename or remove them. Only names on the list are accepted, so "rajasthan " and "RAJASTHAN" land on the same shelf.
 STATES_MARK = "states_v1"
 STATES = [
     "Andhra Pradesh", "Arunachal Pradesh", "Assam", "Bihar", "Chhattisgarh", "Goa", "Gujarat", "Haryana",
@@ -1162,25 +1164,30 @@ def orders_desk() -> str:
 
 async def email_step(oid: str, entry: dict):
     """Tells the customer and the orders desk that an order has reached a step, then notes in its
-    history who was told. Runs after the reply has gone, so a slow mail server holds nobody up."""
+    history who was told. The customer is written to at the address they registered with, and at the
+    one they typed at the checkout if that's different. The emails come from the orders desk. Runs
+    after the reply has gone, so a slow mail server holds nobody up."""
     o, b, site = await get_order(oid), await get_brand(), os.environ.get("FRONTEND_URL", "").strip().rstrip("/")
-    to = o["customer"].get("email") or ((await db.users.find_one({"id": o["user_id"]}, NO_ID) or {}).get("email", "") if o.get("user_id") else "")
+    uid, typed = o.get("user_id"), o["customer"].get("email") or ""
+    account = (await db.users.find_one({"id": uid}, NO_ID) or {}).get("email", "") if uid else ""
+    people = list({a.lower(): a for a in (typed, account) if a}.values())[::-1]  # the registered one first
     subject, desk = order_mail.subject(o, entry["status"]), orders_desk()
+    sender = formataddr((b["name"], desk))
     pay = await pay_to(o) if entry["status"] == NEW_ORDER else None
-    told, problems = [], []
+    told, problems = [], [] if people else ["The customer left no email address"]
     # Anyone can type anyone's address at the checkout, so it can't be used to flood somebody
-    if to and entry["status"] == NEW_ORDER and await db.orders.count_documents({"customer.email": to, "created_at": {"$gt": ago(timedelta(hours=1))}}) > NEW_ORDER_EMAILS:
-        problems.append("Too many orders in an hour from this address, so the customer was not emailed")
-        to = ""
-    elif not to:
-        problems.append("The customer left no email address")
+    if entry["status"] == NEW_ORDER:
+        for addr in list(people):
+            theirs = [{"customer.email": addr}, *([{"user_id": uid}] if addr == account else [])]
+            if await db.orders.count_documents({"$or": theirs, "created_at": {"$gt": ago(timedelta(hours=1))}}) > NEW_ORDER_EMAILS:
+                problems.append(f"Too many orders in an hour from {addr}, so it was not emailed")
+                people.remove(addr)
     if mail_ready():
-        for addr, subj, text, reply in ((to, subject, order_mail.for_customer(o, entry["status"], b, site, pay), desk),
-                                        (desk, f"{subject} ({o['customer']['name']})", order_mail.for_desk(o, entry, site), to)):
-            if not addr:
-                continue
+        text = order_mail.for_customer(o, entry["status"], b, site, pay)
+        for addr, subj, text, reply in (*((a, subject, text, desk) for a in people),
+                                        (desk, f"{subject} ({o['customer']['name']})", order_mail.for_desk(o, entry, site), people[0] if people else "")):
             try:
-                await asyncio.to_thread(send_mail, addr, subj, text, reply)
+                await asyncio.to_thread(send_mail, addr, subj, text, reply, sender)
                 told.append(addr)
             except Exception:
                 logger.exception("could not send an email about order %s", o["order_number"])
@@ -1189,6 +1196,49 @@ async def email_step(oid: str, entry: dict):
         logger.warning("SMTP_HOST is not set, so nobody was emailed about order %s", o["order_number"])
         problems = ["Nobody was emailed: email isn't set up on the server"]
     await db.orders.update_one({"id": oid, "timeline.id": entry["id"]}, {"$set": {"timeline.$.emailed": told, "timeline.$.email_problem": ". ".join(problems)}})
+
+
+# ---------- requests ----------
+# A shelf with nothing to buy on it offers to take a request, which is emailed to the owner.
+REQUEST_LIMITS = (5, 100)  # an hour from one visitor, and a day from everyone
+
+
+def requests_desk() -> str:
+    return os.environ.get("REQUESTS_EMAIL", "").strip() or "rkrish79@theancientorigins.com"
+
+
+class RequestIn(BaseModel):
+    message: str = Field(max_length=2000)
+    email: str = Field("", max_length=200, pattern=r"^$|^[^@\s]+@[^@\s]+\.[^@\s]+$")
+    category: str = Field("", max_length=60)
+    state: str = Field("", max_length=80)
+
+
+@api.post("/requests")
+async def place_request(body: RequestIn, request: Request, user=Depends(optional_user)):
+    """Emails the owner what a shopper is looking for. It is sent before answering, so nobody is told
+    their request has gone when it hasn't."""
+    wants, reply = body.message.strip(), body.email or (user or {}).get("email", "")
+    if not wants:
+        raise HTTPException(422, "Tell us what you're looking for.")
+    if not reply:
+        raise HTTPException(422, "Enter your email address, so we can reply to you.")
+    await count_message(client_ip(request), REQUEST_LIMITS, "request:")
+    b = await get_brand()
+    shelf = next((path for path, cid in (await category_paths()).items() if cid == body.category), "")
+    state = (await find_state(body.state) or {}).get("name", "")
+    text = "\n\n".join(filter(None, [
+        f"A shopper on {b['name']} is looking for something that isn't available.", f"What they need\n{wants}",
+        "\n".join(filter(None, [shelf and f"Category: {shelf}", state and f"State: {state}"])),
+        "From\n" + "\n".join(filter(None, [(user or {}).get("name"), reply])), "Reply to this email to answer them."])) + "\n"
+    try:
+        if not mail_ready():
+            raise RuntimeError("SMTP_HOST is not set")
+        await asyncio.to_thread(send_mail, requests_desk(), "Request: " + (shelf.split(" > ")[-1] or state or "from the shop"), text, reply)
+    except Exception:
+        logger.exception("could not email a shopper's request")
+        raise HTTPException(503, "Your request couldn't be sent just now. Please try again later" + (f", or write to {b['email']}." if b["email"] else "."))
+    return {"ok": True}
 
 
 @api.post("/orders")
@@ -1402,10 +1452,10 @@ async def knowledge_list() -> List[dict]:
     return await db.knowledge.find({}, NO_ID).sort([("created_at", 1), ("position", 1)]).to_list(1000)
 
 
-async def count_message(who: str):
-    """Keeps one visitor, or a flood of them, from running up the bill."""
-    now = datetime.now(timezone.utc)
-    for key, most in ((f"{hashlib.sha256(who.encode()).hexdigest()[:24]}:{now:%Y-%m-%dT%H}", CHAT_LIMITS[0]), (f"all:{now:%Y-%m-%d}", CHAT_LIMITS[1])):
+async def count_message(who: str, limits=None, kind: str = ""):
+    """Keeps one visitor, or a flood of them, from running up the bill or filling an inbox."""
+    now, limits = datetime.now(timezone.utc), limits or CHAT_LIMITS
+    for key, most in ((f"{kind}{hashlib.sha256(who.encode()).hexdigest()[:24]}:{now:%Y-%m-%dT%H}", limits[0]), (f"{kind}all:{now:%Y-%m-%d}", limits[1])):
         n = await db.chat_usage.find_one_and_update({"_id": key}, {"$inc": {"n": 1}, "$setOnInsert": {"at": now}}, upsert=True, return_document=True)
         if n["n"] > most:
             raise HTTPException(429, "That's a lot of messages. Please try again in a while.")
@@ -1909,29 +1959,49 @@ async def seed_categories_once():
     logger.info("category tree: seeded %d categories", len(docs))
 
 
-# The full lists above used to fill the workspace with categories and states nothing is filed under.
-# Once, this clears the starting ones that hold no pieces; from then on the owner picks what to add
-# back from the same lists. Anything the owner added or renamed stays, and so does every category
-# or state with a piece in it, hidden ones included.
-TRIM_MARK = "trim_defaults_2026_12_22"
+# For part of 22 December 2026 the starting categories and states with no pieces in them were cleared
+# away. The menu shows all of them again, so this puts back, once, whichever are missing. Whatever the
+# owner added stays, after the starting ones; what they delete from now on stays deleted.
+RESTORE_MARK = "restore_defaults_2026_12_22"
 
 
-async def drop_unused_defaults():
-    if await db.meta.find_one({"_id": TRIM_MARK}):
+async def restore_defaults_once():
+    # Claimed first, so that two workers starting together can't both add the same categories
+    res = await db.meta.update_one({"_id": RESTORE_MARK}, {"$setOnInsert": {"at": now_iso()}}, upsert=True)
+    if res.upserted_id is None:
         return
-    used = set(await db.products.distinct("category_id", {}))
-    cats = {c["id"]: c for c in await db.categories.find({}, NO_ID).to_list(5000)}
-    defaults = {" > ".join(p) for p in default_paths()}
-    keep = {cid for path, cid in (await category_paths()).items() if cid in used or path not in defaults}
-    for cid in list(keep):  # and everything above a category that stays
-        while cid := cats[cid].get("parent_id"):
-            keep.add(cid)
-    gone = await db.categories.delete_many({"id": {"$in": [c for c in cats if c not in keep]}})
-    in_use = [st for st in await db.products.distinct("state", {}) if st]
-    states_gone = await db.states.delete_many({"name": {"$in": [n for n in STATES if n not in in_use]}})
-    # Marked last, so a failure part way is simply tried again
-    await db.meta.update_one({"_id": TRIM_MARK}, {"$setOnInsert": {"at": now_iso()}}, upsert=True)
-    logger.info("unused defaults: removed %d categories and %d states", gone.deleted_count, states_gone.deleted_count)
+    try:
+        kids, docs = {}, []
+        for c in await db.categories.find({}, NO_ID).sort("position", 1).to_list(5000):
+            kids.setdefault(c.get("parent_id"), []).append(c)
+
+        def walk(nodes, parent):
+            there, order = kids.get(parent, []), []
+            for n in nodes:
+                name, below = (n, []) if isinstance(n, str) else n
+                c = next((x for x in there if x["name"].lower() == name.lower()), None)
+                if not c:
+                    c = {"id": str(uuid.uuid4()), "name": name, "parent_id": parent, "created_at": now_iso()}
+                    docs.append(c)
+                order.append(c)
+                walk(below, c["id"])
+            order += [c for c in there if c not in order]
+            for i, c in enumerate(order):
+                c["was"], c["position"] = c.get("position"), i
+        walk(CATEGORY_TREE, None)
+        moved = [c for level in kids.values() for c in level if "was" in c and c["was"] != c["position"]]
+        if docs:
+            await db.categories.insert_many([{k: v for k, v in c.items() if k != "was"} for c in docs])
+        for c in moved:
+            await db.categories.update_one({"id": c["id"]}, {"$set": {"position": c["position"]}})
+        have = {n.lower() for n in await db.states.distinct("name")}
+        states = [{"id": str(uuid.uuid4()), "name": n, "created_at": now_iso()} for n in STATES if n.lower() not in have]
+        if states:
+            await db.states.insert_many(states)
+    except Exception:
+        await db.meta.delete_one({"_id": RESTORE_MARK})  # tried again at the next start
+        raise
+    logger.info("starting lists: put back %d categories and %d states", len(docs), len(states))
 
 
 # ---------- first run ----------
@@ -1981,6 +2051,7 @@ async def seed():
     await retire_makers()
     await seed_categories_once()
     await seed_states_once()
+    await restore_defaults_once()
     await seed_demo_once()
     await seed_knowledge_once()
     await rename_order_steps()
@@ -2004,7 +2075,6 @@ async def seed():
             fix["created_at"] = now_iso()
         if fix:
             await db.products.update_one({"id": p["id"]}, {"$set": fix})
-    await drop_unused_defaults()
 
 
 @api.get("/health")
