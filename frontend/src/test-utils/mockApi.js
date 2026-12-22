@@ -36,6 +36,7 @@ export const mockApiInstance = {
   get: (url, config) => handle("GET", url, undefined, config),
   delete: (url, config) => handle("DELETE", url, undefined, config),
   post: (url, body, config) => handle("POST", url, body, config),
+  put: (url, body, config) => handle("PUT", url, body, config),
   patch: (url, body, config) => handle("PATCH", url, body, config),
 };
 

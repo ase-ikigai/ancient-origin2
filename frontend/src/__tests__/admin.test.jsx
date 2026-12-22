@@ -105,7 +105,7 @@ describe("order page", () => {
     const user = userEvent.setup();
     open("/admin?view=orders&order=o1");
     expect(await screen.findByTestId("order-detail-number")).toHaveTextContent("Order AO-1");
-    expect(screen.getByText(/paid online/)).toBeInTheDocument();
+    expect(screen.getByTestId("order-payment")).toHaveTextContent("Paid");
     expect(screen.getByTestId("assign-order-button")).toBeDisabled();
     await user.selectOptions(screen.getByTestId("assign-manufacturer-select"), "studio");
     await user.type(screen.getByPlaceholderText("Note for the maker (optional)"), "Rush");
@@ -121,7 +121,7 @@ describe("order page", () => {
     backend({ "POST /orders/o2/confirm/*": published, "POST /orders/o2/updates": (req) => ({ ...published, status: req.body.status, public_status: req.body.status, timeline: [...published.timeline, tl(req.body.status)] }) });
     const user = userEvent.setup();
     open("/admin?view=orders&order=o2");
-    expect(await screen.findByText(/payment on confirmation/)).toBeInTheDocument();
+    expect(await screen.findByText(/Payment on confirmation/)).toBeInTheDocument();
     expect(screen.getByText(/Not yet shown to the customer/)).toBeInTheDocument();
     expect(screen.getByTestId("update-status-select")).toHaveValue("Ready");
     await user.click(screen.getByTestId("confirm-update-Ready-manufacturer"));

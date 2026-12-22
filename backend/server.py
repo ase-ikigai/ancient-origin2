@@ -7,6 +7,7 @@ SECRETS_FILE = ROOT_DIR / '.secrets.env'
 
 import os
 import asyncio
+import base64
 import uuid
 import logging
 import random
@@ -21,6 +22,7 @@ from typing import List, Optional
 import bcrypt
 import httpx
 import razorpay
+from cryptography.fernet import Fernet, InvalidToken
 import jwt
 from fastapi import FastAPI, APIRouter, HTTPException, Depends, Request, UploadFile, File
 from fastapi.responses import FileResponse, JSONResponse, Response
@@ -141,6 +143,18 @@ async def admin_only(user=Depends(current_user)):
 async def staff_only(user=Depends(current_user)):
     if user["role"] not in ("admin", "manufacturer"):
         raise HTTPException(403, "Portal access only")
+    return user
+
+
+async def main_admin() -> Optional[dict]:
+    """The store's owner: whoever has been an admin longest."""
+    found = await db.users.find({"role": "admin"}, {"_id": 0, "password_hash": 0}).sort("created_at", 1).limit(1).to_list(1)
+    return found[0] if found else None
+
+
+async def main_admin_only(user=Depends(admin_only)):
+    if (await main_admin())["id"] != user["id"]:
+        raise HTTPException(403, "Only the store's main admin can do this")
     return user
 
 
@@ -411,7 +425,7 @@ async def brand():
 
 
 @api.patch("/admin/brand")
-async def update_brand(body: BrandPatch, _=Depends(admin_only)):
+async def update_brand(body: BrandPatch, _=Depends(main_admin_only)):
     # The address keeps its line breaks; everything else is one line
     data = {k: v.strip() if k == "address" else " ".join(v.split()) for k, v in body.model_dump(exclude_none=True).items()}
     if data.get("name") == "":
@@ -428,8 +442,8 @@ async def update_brand(body: BrandPatch, _=Depends(admin_only)):
 
 
 # ---------- products ----------
-# Owner-only fields: what an item cost to source, and its barcode. Never sent to shoppers or makers.
-PRIVATE = {"_id": 0, "cost_price": 0}
+# Owner-only fields: what an item cost to source, and which admin is paid for it. Never sent to shoppers or makers.
+PRIVATE = {"_id": 0, "cost_price": 0, "payee_id": 0}
 
 
 class ProductIn(BaseModel):
@@ -445,6 +459,7 @@ class ProductIn(BaseModel):
     image_url: str = ""
     is_new: bool = False
     in_stock: bool = True
+    payee_id: Optional[str] = None
 
 
 class ProductPatch(BaseModel):
@@ -463,6 +478,7 @@ class ProductPatch(BaseModel):
     image_url: Optional[str] = None
     is_new: Optional[bool] = None
     in_stock: Optional[bool] = None
+    payee_id: Optional[str] = None
 
 
 def fresh_cutoff():
@@ -657,14 +673,20 @@ async def get_product(pid: str):
 @api.get("/portal/products")
 async def portal_products(user=Depends(staff_only)):
     q = {} if user["role"] == "admin" else {"created_by": user["id"]}
-    return await db.products.find(q, NO_ID if user["role"] == "admin" else PRIVATE).sort("created_at", -1).to_list(1000)
+    found = await db.products.find(q, NO_ID if user["role"] == "admin" else PRIVATE).sort("created_at", -1).to_list(1000)
+    if user["role"] == "admin":
+        people = await admins_by_id()
+        found = [{**p, "payee_id": payee_of(p, people)} for p in found]
+    return found
 
 
 @api.post("/portal/products")
 async def create_product(body: ProductIn, user=Depends(staff_only)):
     doc = body.model_dump()
     if user["role"] != "admin":
-        doc["cost_price"] = None
+        doc["cost_price"] = doc["payee_id"] = None
+    elif doc["payee_id"] not in await admins_by_id():
+        doc["payee_id"] = user["id"]
     doc["sku"] = doc["sku"].strip()
     doc["origin"] = clean_origin(doc["origin"])
     doc["state"] = await clean_state(doc["state"])
@@ -677,6 +699,7 @@ async def create_product(body: ProductIn, user=Depends(staff_only)):
     doc.pop("_id", None)
     if user["role"] != "admin":
         doc.pop("cost_price", None)
+        doc.pop("payee_id", None)
     return doc
 
 
@@ -692,6 +715,16 @@ async def update_product(pid: str, body: ProductPatch, user=Depends(staff_only))
         if p["created_by"] != user["id"]:
             raise HTTPException(403, "Not your item")
         data = {k: v for k, v in data.items() if k == "in_stock"}
+    if "payee_id" in data:
+        people = await admins_by_id()
+        now = payee_of(p, people)
+        if data["payee_id"] == now:
+            data.pop("payee_id")
+        elif data["payee_id"] not in people:
+            raise HTTPException(422, "Choose one of the store's admins to be paid.")
+        # Nobody can point another admin's money at themselves
+        elif user["id"] not in (now, next(iter(people))):
+            raise HTTPException(403, "Only the admin who is paid for this item, or the main admin, can change that")
     if data.pop("clear_sale", None):
         data["sale_price"] = None
     if data.pop("clear_cost", None):
@@ -856,7 +889,9 @@ class ApproveIn(BaseModel):
 
 
 @api.post("/admin/products/{pid}/approve")
-async def approve_product(pid: str, body: ApproveIn, _=Depends(admin_only)):
+async def approve_product(pid: str, body: ApproveIn, user=Depends(admin_only)):
+    if body.approve:  # a maker's item pays the admin who first lets it into the store
+        await db.products.update_one({"id": pid, "payee_id": None}, {"$set": {"payee_id": user["id"]}})
     r = await db.products.update_one({"id": pid}, {"$set": {"status": "approved" if body.approve else "rejected", "created_at": now_iso()}})
     if not r.matched_count:
         raise HTTPException(404, "Not found")
@@ -895,6 +930,171 @@ async def delete_manufacturer(uid: str, user=Depends(admin_only)):
     return {"ok": True}
 
 
+# ---------- admins, and where each one's money goes ----------
+# Every item belongs to one admin (payee_id), whose own payment details its buyer pays into. Items
+# with no admin of their own, or whose admin has left, pay the main admin.
+async def admins_by_id() -> dict:
+    """Every admin, the main one first."""
+    return {u["id"]: u async for u in db.users.find({"role": "admin"}, {"_id": 0, "password_hash": 0}).sort("created_at", 1)}
+
+
+def payee_of(p: dict, people: dict) -> Optional[str]:
+    for uid in (p.get("payee_id"), p.get("created_by")):
+        if uid in people:
+            return uid
+    return next(iter(people), None)
+
+
+class AdminIn(BaseModel):
+    name: str = Field(min_length=2, max_length=100)
+    email: str = Field(max_length=200)
+    password: str = Field(max_length=200)
+
+
+@api.get("/admin/admins")
+async def list_admins(user=Depends(admin_only)):
+    return [{"id": u["id"], "name": u["name"], "email": u["email"], "main": n == 0, "me": u["id"] == user["id"]}
+            for n, u in enumerate((await admins_by_id()).values())]
+
+
+@api.post("/admin/admins")
+async def create_admin(body: AdminIn, _=Depends(main_admin_only)):
+    email = body.email.strip().lower()
+    if not re.fullmatch(r"[^@\s]+@[^@\s]+\.[^@\s]+", email):
+        raise HTTPException(422, "Enter a valid email address")
+    check_password(body.password)
+    if await db.users.find_one({"email": email}):
+        raise HTTPException(409, "This email already has an account.")
+    doc = {"id": str(uuid.uuid4()), "email": email, "name": body.name.strip(), "role": "admin", "password_hash": hash_password(body.password), "created_at": now_iso()}
+    await db.users.insert_one(doc)
+    return {"id": doc["id"], "name": doc["name"], "email": email, "main": False, "me": False}
+
+
+@api.delete("/admin/admins/{uid}")
+async def delete_admin(uid: str, user=Depends(main_admin_only)):
+    if uid == user["id"]:
+        raise HTTPException(400, "The main admin can't be removed")
+    waiting = await db.orders.count_documents({"payee_id": uid, "payment_status": "awaiting_transfer", "status": {"$ne": "Cancelled"}})
+    if waiting:
+        raise HTTPException(409, f"{waiting} of their orders {'is' if waiting == 1 else 'are'} still waiting for a customer's payment. Settle or cancel them first.")
+    await db.users.delete_one({"id": uid, "role": "admin"})
+    await db.payouts.delete_one({"admin_id": uid})
+    return {"ok": True}
+
+
+def vault() -> Fernet:
+    """Encrypts account numbers and Razorpay secrets, so a copy of the database alone doesn't reveal them."""
+    key = hashlib.sha256(b"payouts:" + os.environ["JWT_SECRET"].encode()).digest()
+    return Fernet(base64.urlsafe_b64encode(key))
+
+
+def seal(v: str) -> str:
+    return vault().encrypt(v.encode()).decode()
+
+
+def unseal(v: Optional[str]) -> str:
+    try:
+        return vault().decrypt((v or "").encode()).decode()
+    except InvalidToken:  # nothing saved, or JWT_SECRET has changed since: it has to be entered again
+        return ""
+
+
+PAY_METHODS = ("later", "razorpay", "bank", "upi")
+
+
+class PayoutIn(BaseModel):
+    method: str
+    account_name: str = Field("", max_length=100)
+    bank_name: str = Field("", max_length=100)
+    ifsc: str = Field("", max_length=20)
+    # Blank keeps the one already saved, since a saved one is never sent back in full
+    account_number: str = Field("", max_length=30)
+    upi_id: str = Field("", max_length=100)
+    razorpay_key_id: str = Field("", max_length=60)
+    razorpay_secret: str = Field("", max_length=100)
+    # Asked for on every change: a session left signed in shouldn't be enough to redirect money
+    password: str = Field(max_length=200)
+
+
+def masked_payout(d: Optional[dict]) -> dict:
+    d = d or {}
+    number = unseal(d.get("account_number"))
+    return {**{k: d.get(k, "") for k in ("account_name", "bank_name", "ifsc", "upi_id", "razorpay_key_id")}, "method": d.get("method", "later"),
+            "account_last4": number[-4:], "razorpay_secret_saved": bool(unseal(d.get("razorpay_secret")))}
+
+
+@api.get("/admin/payout")
+async def my_payout(user=Depends(admin_only)):
+    return masked_payout(await db.payouts.find_one({"admin_id": user["id"]}, NO_ID))
+
+
+@api.put("/admin/payout")
+async def save_payout(body: PayoutIn, user=Depends(admin_only)):
+    """An admin's own payment details. There is deliberately no way to set or see another admin's."""
+    me = await db.users.find_one({"id": user["id"]}, NO_ID)
+    if not verify_password(body.password, me["password_hash"]):
+        raise HTTPException(403, "That password isn't right, so nothing was changed.")
+    old = await db.payouts.find_one({"admin_id": user["id"]}, NO_ID) or {}
+    d = {k: getattr(body, k).strip() for k in ("method", "account_name", "bank_name", "upi_id", "razorpay_key_id")}
+    d["ifsc"] = re.sub(r"\s", "", body.ifsc).upper()
+    number, secret = re.sub(r"[\s-]", "", body.account_number), body.razorpay_secret.strip()
+    d["razorpay_key_id"] = d["razorpay_key_id"] or old.get("razorpay_key_id", "")
+    d["account_number"] = seal(number) if number else old.get("account_number", "")
+    d["razorpay_secret"] = seal(secret) if secret else old.get("razorpay_secret", "")
+    if d["method"] not in PAY_METHODS:
+        raise HTTPException(422, "Choose how you want to be paid.")
+    if number and not re.fullmatch(r"\d{9,18}", number):
+        raise HTTPException(422, "An account number has 9 to 18 digits.")
+    if d["method"] == "bank":
+        if not d["account_name"] or not unseal(d["account_number"]):
+            raise HTTPException(422, "Enter the account holder's name and the account number.")
+        if not re.fullmatch(r"[A-Z]{4}0[A-Z0-9]{6}", d["ifsc"]):
+            raise HTTPException(422, "Enter the bank's 11-character IFSC code, such as SBIN0001234.")
+    if d["method"] == "upi" and not re.fullmatch(r"[\w.\-]{2,}@[A-Za-z][\w.\-]+", d["upi_id"]):
+        raise HTTPException(422, "Enter a UPI ID, such as name@bank.")
+    if d["method"] == "razorpay" and not (d["razorpay_key_id"] and unseal(d["razorpay_secret"])):
+        raise HTTPException(422, "Enter both the Razorpay key ID and the key secret.")
+    await db.payouts.update_one({"admin_id": user["id"]}, {"$set": {**d, "updated_at": now_iso()}}, upsert=True)
+    await db.audit.insert_one({"at": now_iso(), "admin_id": user["id"], "path": "/api/admin/payout", "method": "PUT"})
+    return masked_payout(await db.payouts.find_one({"admin_id": user["id"]}, NO_ID))
+
+
+async def pay_route(payee: Optional[str]) -> dict:
+    """How an admin is paid: {"method", and for Razorpay its client and key id}. The store's own Razorpay
+    keys (from the environment) serve the main admin until they save details of their own."""
+    d = await db.payouts.find_one({"admin_id": payee}, NO_ID) if payee else None
+    if d:
+        if d["method"] == "razorpay":
+            secret = unseal(d["razorpay_secret"])
+            return {"method": "razorpay", "rzp": razorpay.Client(auth=(d["razorpay_key_id"], secret)), "key_id": d["razorpay_key_id"]} if secret else {"method": "later"}
+        return {"method": "later" if d["method"] == "bank" and not unseal(d["account_number"]) else d["method"]}
+    main = await main_admin()
+    rzp, key_id = get_rzp() if not payee or (main and main["id"] == payee) else (None, None)
+    return {"method": "razorpay", "rzp": rzp, "key_id": key_id} if rzp else {"method": "later"}
+
+
+async def order_rzp(o: dict):
+    """The Razorpay account an order was opened in, even if its admin has since chosen another way to be paid."""
+    key_id = o.get("razorpay_key_id")
+    d = await db.payouts.find_one({"razorpay_key_id": key_id, "admin_id": o.get("payee_id")}, NO_ID) if key_id else None
+    if d and unseal(d["razorpay_secret"]):
+        return razorpay.Client(auth=(key_id, unseal(d["razorpay_secret"])))
+    rzp, own = get_rzp()
+    return rzp if key_id in (None, own) else None
+
+
+async def pay_to(order: dict) -> Optional[dict]:
+    """The account or UPI ID a customer still has to pay for this order. Only for that customer's eyes."""
+    if order.get("payment_status") != "awaiting_transfer" or order.get("status") == "Cancelled":
+        return None
+    d = await db.payouts.find_one({"admin_id": order["payee_id"]}, NO_ID) or {}
+    if d.get("method") == "bank":
+        return {"method": "bank", "account_name": d["account_name"], "account_number": unseal(d["account_number"]), "ifsc": d["ifsc"], "bank_name": d["bank_name"]}
+    if d.get("method") == "upi":
+        return {"method": "upi", "upi_id": d["upi_id"], "account_name": d["account_name"] or order["payee_name"]}
+    return None
+
+
 # ---------- orders ----------
 class CartItem(BaseModel):
     product_id: str
@@ -913,52 +1113,74 @@ def tl(user_role, name, status, note="", confirmed=False):
     return {"id": str(uuid.uuid4()), "at": now_iso(), "by_role": user_role, "by_name": name, "status": status, "note": note, "confirmed": confirmed}
 
 
-@api.post("/orders")
-async def place_order(body: OrderIn, user=Depends(optional_user)):
-    if not body.items:
+async def split_cart(cart: List[CartItem]) -> List[dict]:
+    """The cart as one group per admin to be paid, each with its items, total and how it's paid."""
+    if not cart:
         raise HTTPException(400, "Cart is empty")
-    items, total = [], 0
-    for it in body.items:
+    people, groups = await admins_by_id(), {}
+    for it in cart:
         p = await db.products.find_one({"id": it.product_id, **LIVE}, NO_ID)
         if not p or not p.get("in_stock"):
             raise HTTPException(400, f"Item unavailable: {p['name'] if p else it.product_id}")
         price = p.get("sale_price") or p["price"]
-        items.append({"product_id": p["id"], "name": p["name"], "price": price, "qty": it.qty, "image_url": p.get("image_url", ""), "origin": p.get("origin", "")})
-        total += price * it.qty
-    rzp, rzp_id = get_rzp()
-    online = rzp is not None
-    order = {
-        "id": str(uuid.uuid4()), "order_number": f"AO-{random.randint(100000, 999999)}", "created_at": now_iso(),
-        "customer": {"name": body.name, "phone": body.phone, "email": body.email, "address": body.address},
-        "user_id": user["id"] if user else None,
-        "items": items, "total": total, "status": "Awaiting payment" if online else "Placed",
-        "public_status": "Awaiting payment" if online else "Placed",
-        "payment_status": "pending" if online else "pay_later",
-        "manufacturer_id": None, "manufacturer_name": None,
-        "timeline": [] if online else [tl("customer", body.name, "Placed", "Order placed - payment on confirmation", True)],
-        "unread_admin": not online, "unread_manufacturer": False,
-    }
-    res = {"order_id": order["id"], "order_number": order["order_number"], "total": total, "payment": "razorpay" if online else "pay_later"}
-    if online:
-        try:
-            ro = await asyncio.to_thread(rzp.order.create, {"amount": int(round(total * 100)), "currency": "INR", "receipt": order["order_number"], "payment_capture": 1})
-        except Exception as e:
-            # An uncaught error here becomes a bare 500 without CORS headers, which the browser reports as "Network Error".
-            logger.exception("Razorpay order creation failed")
-            msg = "Online payment is unavailable right now. Please try again shortly."
-            if isinstance(e, razorpay.errors.BadRequestError) and "auth" in str(e).lower():
-                msg = "Online payment is misconfigured (Razorpay rejected the store's API keys)."
-            raise HTTPException(502, msg)
-        order["razorpay_order_id"] = ro["id"]
-        res.update({"razorpay_order_id": ro["id"], "key_id": rzp_id, "amount": ro["amount"]})
-    await db.orders.insert_one(order)
-    return res
+        payee = payee_of(p, people)
+        g = groups.setdefault(payee, {"payee_id": payee, "payee_name": people[payee]["name"] if payee else None, "items": [], "total": 0})
+        g["items"].append({"product_id": p["id"], "name": p["name"], "price": price, "qty": it.qty, "image_url": p.get("image_url", ""), "origin": p.get("origin", "")})
+        g["total"] += price * it.qty
+    for g in groups.values():
+        g["route"] = await pay_route(g["payee_id"])
+    return list(groups.values())
 
 
-@api.get("/payments/config")
-async def payments_config():
-    rzp, rzp_id = get_rzp()
-    return {"enabled": rzp is not None, "key_id": rzp_id}
+class PreviewIn(BaseModel):
+    items: List[CartItem]
+
+
+@api.post("/payments/preview")
+async def preview_payment(body: PreviewIn):
+    """What the customer is about to pay, before they commit: one line per order the bag becomes."""
+    return [{"method": g["route"]["method"], "total": g["total"], "items": [i["name"] for i in g["items"]]} for g in await split_cart(body.items)]
+
+
+@api.post("/orders")
+async def place_order(body: OrderIn, user=Depends(optional_user)):
+    """One order per admin whose items are in the bag, each paid straight to that admin."""
+    docs, out = [], []
+    for g in await split_cart(body.items):
+        method, online = g["route"]["method"], g["route"]["method"] == "razorpay"
+        note = {"later": "Order placed - payment on confirmation", "bank": "Order placed - waiting for a bank transfer", "upi": "Order placed - waiting for a UPI payment"}.get(method)
+        order = {
+            "id": str(uuid.uuid4()), "order_number": f"AO-{random.randint(100000, 999999)}", "created_at": now_iso(),
+            "customer": {"name": body.name, "phone": body.phone, "email": body.email, "address": body.address},
+            "user_id": user["id"] if user else None,
+            "items": g["items"], "total": g["total"], "status": "Awaiting payment" if online else "Placed",
+            "public_status": "Awaiting payment" if online else "Placed",
+            "payee_id": g["payee_id"], "payee_name": g["payee_name"], "payment_method": method,
+            "payment_status": {"razorpay": "pending", "later": "pay_later"}.get(method, "awaiting_transfer"),
+            "manufacturer_id": None, "manufacturer_name": None,
+            "timeline": [] if online else [tl("customer", body.name, "Placed", note, True)],
+            "unread_admin": not online, "unread_manufacturer": False,
+        }
+        res = {"order_id": order["id"], "order_number": order["order_number"], "total": g["total"], "product_ids": [i["product_id"] for i in g["items"]],
+               "payment": "pay_later" if method == "later" else method, "pay_to": await pay_to(order)}
+        if online:
+            try:
+                ro = await asyncio.to_thread(g["route"]["rzp"].order.create, {"amount": int(round(g["total"] * 100)), "currency": "INR", "receipt": order["order_number"], "payment_capture": 1})
+            except Exception as e:
+                # An uncaught error here becomes a bare 500 without CORS headers, which the browser reports as "Network Error".
+                logger.exception("Razorpay order creation failed")
+                msg = "Online payment is unavailable right now. Please try again shortly."
+                if isinstance(e, razorpay.errors.BadRequestError) and "auth" in str(e).lower():
+                    msg = "Online payment is misconfigured (Razorpay rejected the store's API keys)."
+                raise HTTPException(502, msg)
+            order.update({"razorpay_order_id": ro["id"], "razorpay_key_id": g["route"]["key_id"]})
+            res.update({"razorpay_order_id": ro["id"], "key_id": g["route"]["key_id"], "amount": ro["amount"]})
+        docs.append(order)
+        out.append(res)
+    # Only once every part of the bag can be paid for, so a failure never leaves half an order behind
+    await db.orders.insert_many(docs)
+    # The first order's own fields sit at the top as well, for pages opened before orders could be split
+    return {**out[0], "orders": out}
 
 
 class VerifyIn(BaseModel):
@@ -970,14 +1192,14 @@ class VerifyIn(BaseModel):
 
 @api.post("/payments/verify")
 async def verify_payment(body: VerifyIn):
-    rzp, _ = get_rzp()
-    if not rzp:
-        raise HTTPException(400, "Online payments not enabled")
     o = await db.orders.find_one({"id": body.order_id, "razorpay_order_id": body.razorpay_order_id}, NO_ID)
     if not o:
         raise HTTPException(404, "Order not found")
     if o["payment_status"] == "paid":
         return {"order_number": o["order_number"], "total": o["total"]}
+    rzp = await order_rzp(o)
+    if not rzp:
+        raise HTTPException(400, "Online payments not enabled")
     try:
         rzp.utility.verify_payment_signature({"razorpay_order_id": body.razorpay_order_id, "razorpay_payment_id": body.razorpay_payment_id, "razorpay_signature": body.razorpay_signature})
     except razorpay.errors.SignatureVerificationError:
@@ -988,6 +1210,20 @@ async def verify_payment(body: VerifyIn):
     entry = tl("customer", o["customer"]["name"], "Placed", f"Paid online via Razorpay ({body.razorpay_payment_id})", True)
     await db.orders.update_one({"id": o["id"]}, {"$set": {"payment_status": "paid", "razorpay_payment_id": body.razorpay_payment_id, "status": "Placed", "public_status": "Placed", "unread_admin": True}, "$push": {"timeline": entry}})
     return {"order_number": o["order_number"], "total": o["total"]}
+
+
+@api.post("/orders/{oid}/paid")
+async def mark_paid(oid: str, user=Depends(admin_only)):
+    """The admin being paid confirms the money has reached them."""
+    o = await get_order_for(oid, user)
+    people = await admins_by_id()
+    if payee_of(o, people) != user["id"]:
+        raise HTTPException(403, f"Only {people[payee_of(o, people)]['name']}, who is paid for this order, can confirm the payment")
+    if o["payment_status"] not in ("awaiting_transfer", "pay_later"):
+        raise HTTPException(400, "This order isn't waiting for a payment")
+    entry = tl("admin", user["name"], "Payment received", "", True)
+    await db.orders.update_one({"id": oid}, {"$set": {"payment_status": "paid"}, "$push": {"timeline": entry}})
+    return await db.orders.find_one({"id": oid}, NO_ID)
 
 
 async def get_order_for(oid: str, user: dict) -> dict:
@@ -1096,7 +1332,7 @@ def public_order(o: dict) -> dict:
 @api.get("/my/orders")
 async def my_orders(user=Depends(current_user)):
     orders = await db.orders.find({"user_id": user["id"]}, NO_ID).sort("created_at", -1).to_list(200)
-    return [public_order(o) for o in orders]
+    return [{**public_order(o), "pay_to": await pay_to(o)} for o in orders]
 
 
 @api.get("/track/{order_number}")

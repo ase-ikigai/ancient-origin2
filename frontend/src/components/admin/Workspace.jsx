@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { toast } from "sonner";
 import { motion, AnimatePresence, animate, useReducedMotion } from "framer-motion";
 import { Trash2 } from "lucide-react";
+import { AdminAccounts } from "@/components/admin/AdminAccounts";
 import { useCategories } from "@/context/CategoriesContext";
 import { useBrand } from "@/context/BrandContext";
 import { api, errMsg, img, inr } from "@/lib/api";
@@ -213,7 +214,7 @@ export function UserAccess({ list, reload }) {
   return (
     <div data-testid="manufacturers-panel">
       <h1 className="font-display text-[40px] leading-none">User access</h1>
-      <p className="text-[14px] text-ao-muted mt-3">Only you can create maker accounts. Customers register themselves in the store.</p>
+      <p className="text-[14px] text-ao-muted mt-3">Only admins can create maker accounts. Customers register themselves in the store.</p>
       <div className="mt-8 grid lg:grid-cols-[1fr_320px] gap-8 items-start">
         <form onSubmit={create} className="space-y-4" data-testid="manufacturer-form">
           <h2 className="font-display text-[26px]">Create a maker account</h2>
@@ -241,6 +242,8 @@ export function UserAccess({ list, reload }) {
           ))}
         </ul>
       )}
+
+      <AdminAccounts />
     </div>
   );
 }

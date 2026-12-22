@@ -6,6 +6,7 @@ import { OrderDetail, OrderQueue, nextStep, useOrders } from "@/components/admin
 import { Inventory, ItemForm } from "@/components/admin/Inventory";
 import { Approvals, Reports, UserAccess } from "@/components/admin/Workspace";
 import { CategoryEditor } from "@/components/admin/CategoryEditor";
+import { PaymentsEditor } from "@/components/admin/PaymentsEditor";
 import { StatesEditor } from "@/components/admin/StatesEditor";
 import { CompanyEditor } from "@/components/admin/CompanyEditor";
 import { api } from "@/lib/api";
@@ -62,6 +63,7 @@ export default function AdminPortal() {
       {view === "approvals" && <Approvals products={products} reload={loadProducts} />}
       {view === "reports" && <Reports />}
       {view === "users" && <UserAccess list={mfrs} reload={loadMfrs} />}
+      {view === "payments" && <PaymentsEditor />}
       {view === "company" && <CompanyEditor />}
     </AdminShell>
   );

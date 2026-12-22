@@ -68,7 +68,7 @@ def online(monkeypatch, **kw):
 
 def test_online_payment_round_trip(client, db, product, monkeypatch):
     online(monkeypatch)
-    assert client.get("/api/payments/config").json() == {"enabled": True, "key_id": "rzp_key"}
+    assert client.post("/api/payments/preview", json={"items": [{"product_id": "p1", "qty": 2}]}).json() == [{"method": "razorpay", "total": 2000, "items": ["Neel Vase"]}]
     r = place(client).json()
     assert r["payment"] == "razorpay" and r["amount"] == 200000 and r["razorpay_order_id"] == "order_rzp_1"
     # Unpaid orders stay out of the owner's queue
@@ -100,10 +100,13 @@ def test_payment_verification_failures(client, product, monkeypatch, error, code
     assert client.post("/api/payments/verify", json=body).status_code == code
 
 
-def test_verify_without_payments_enabled(client):
-    body = {"order_id": "o", "razorpay_order_id": "r", "razorpay_payment_id": "p", "razorpay_signature": "s"}
+def test_verify_without_payments_enabled(client, db, product, monkeypatch):
+    online(monkeypatch)
+    r = place(client).json()
+    monkeypatch.setattr(server, "get_rzp", lambda: (None, None))  # the store's keys were taken away meanwhile
+    body = {"order_id": r["order_id"], "razorpay_order_id": "order_rzp_1", "razorpay_payment_id": "p", "razorpay_signature": "s"}
     assert client.post("/api/payments/verify", json=body).status_code == 400
-    assert client.get("/api/payments/config").json() == {"enabled": False, "key_id": None}
+    assert client.post("/api/payments/preview", json={"items": [{"product_id": "p1", "qty": 1}]}).json()[0]["method"] == "later"
 
 
 def test_razorpay_keys_come_from_env_or_secrets_file(monkeypatch, tmp_path):
@@ -235,7 +238,7 @@ def test_orders_belong_to_the_signed_in_customer(client, db, shopper, product):
     r = client.post("/api/orders", headers=shopper, json={**ORDER, "items": [{"product_id": "p1", "qty": 1}]})
     mine = client.get("/api/my/orders", headers=shopper).json()
     assert [o["order_number"] for o in mine] == [r.json()["order_number"]]
-    assert set(mine[0]) == {"order_number", "public_status", "payment_status", "total", "items", "created_at", "steps"}
+    assert set(mine[0]) == {"order_number", "public_status", "payment_status", "total", "items", "created_at", "steps", "pay_to"}
     assert client.get("/api/my/orders").status_code == 401
 
 

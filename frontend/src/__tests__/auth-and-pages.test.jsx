@@ -2,7 +2,8 @@ import { act, fireEvent, render, screen, waitFor, within } from "@testing-librar
 import userEvent from "@testing-library/user-event";
 import { renderAt, product, signIn, USERS } from "@/test-utils/render";
 import App from "@/App";
-import AuthPage, { strong } from "@/pages/AuthPage";
+import AuthPage from "@/pages/AuthPage";
+import { strong } from "@/lib/password";
 import Login from "@/pages/Login";
 import PreLanding from "@/pages/PreLanding";
 import Landing from "@/pages/Landing";
@@ -355,8 +356,8 @@ describe("checkout", () => {
     signIn("customer");
     cart();
     Object.assign(server.routes, {
-      "GET /payments/config": { enabled: false },
-      "POST /orders": { payment: "pay_later", order_number: "AO-7", total: 2000 },
+      "POST /payments/preview": [{ method: "later", total: 2000, items: ["Vase"] }],
+      "POST /orders": { orders: [{ payment: "pay_later", order_number: "AO-7", total: 2000, product_ids: ["p1"] }] },
       "GET /track/AO-7": { public_status: "Weaving", steps: [{ status: "Placed", at: "2026-12-19T05:30:00Z" }, { status: "Weaving", at: "2026-12-20T05:30:00Z" }] },
     });
     const u = userEvent.setup();
@@ -368,7 +369,7 @@ describe("checkout", () => {
     await u.type(await screen.findByTestId("checkout-name"), "Asha");
     await u.click(screen.getByTestId("delivery-back-button"));
     await fill(u);
-    expect(await screen.findByTestId("payment-pending-setup")).toBeInTheDocument();
+    expect(await screen.findByTestId("payment-later")).toBeInTheDocument();
     await u.click(screen.getByTestId("payment-back-button"));
     await u.click(screen.getByTestId("delivery-continue-button"));
     await u.click(await screen.findByTestId("pay-button"));
@@ -381,8 +382,8 @@ describe("checkout", () => {
   test("a cancelled order says so on the tracker", async () => {
     cart();
     Object.assign(server.routes, {
-      "GET /payments/config": fail("down", 500),
-      "POST /orders": { payment: "pay_later", order_number: "AO-8", total: 1000 },
+      "POST /payments/preview": [{ method: "later", total: 1000, items: ["Vase"] }],
+      "POST /orders": { orders: [{ payment: "pay_later", order_number: "AO-8", total: 1000, product_ids: ["p1"] }] },
       "GET /track/AO-8": { public_status: "Cancelled", steps: [] },
     });
     const u = userEvent.setup();
@@ -398,8 +399,8 @@ describe("checkout", () => {
     let options;
     window.Razorpay = function Razorpay(o) { options = o; this.open = () => { handler = o.handler; }; };
     Object.assign(server.routes, {
-      "GET /payments/config": { enabled: true },
-      "POST /orders": { payment: "razorpay", order_id: "o1", key_id: "k", amount: 100000, razorpay_order_id: "r1", order_number: "AO-9" },
+      "POST /payments/preview": [{ method: "razorpay", total: 1000, items: ["Vase"] }],
+      "POST /orders": { orders: [{ payment: "razorpay", order_id: "o1", key_id: "k", amount: 100000, razorpay_order_id: "r1", order_number: "AO-9", total: 1000, product_ids: ["p1"] }] },
       "POST /payments/verify": fail("Payment verification failed"),
       "GET /track/AO-9": fail("x"),
     });
@@ -409,20 +410,83 @@ describe("checkout", () => {
     expect(await screen.findByTestId("pay-button")).toHaveTextContent("Pay ₹1,000");
     await u.click(screen.getByTestId("pay-button"));
     await waitFor(() => expect(handler).toBeDefined());
-    act(() => options.modal.ondismiss());
-    await act(async () => handler({ razorpay_payment_id: "p", razorpay_signature: "s", razorpay_order_id: "r1" }));
+    const again = async () => {
+      handler = undefined;
+      await waitFor(() => expect(screen.getByTestId("pay-button")).toBeEnabled());
+      await u.click(screen.getByTestId("pay-button"));
+      await waitFor(() => expect(handler).toBeDefined());
+    };
+    const paid = { razorpay_payment_id: "p", razorpay_signature: "s", razorpay_order_id: "r1" };
+    await act(async () => options.modal.ondismiss());
+    await again();
+    await act(async () => handler(paid));
     expect(screen.queryByTestId("order-success")).toBeNull();
+    // Nothing was paid for certain, so the bag is as it was
+    expect(JSON.parse(localStorage.getItem("ao_cart"))).toHaveLength(1);
     server.routes["POST /payments/verify"] = { order_number: "AO-9", total: 1000 };
-    await act(async () => handler({ razorpay_payment_id: "p", razorpay_signature: "s", razorpay_order_id: "r1" }));
+    await again();
+    await act(async () => handler(paid));
     expect(await screen.findByTestId("order-success")).toBeInTheDocument();
     delete window.Razorpay;
+  });
+
+  test("a bag from several admins becomes an order for each, paid to its own account", async () => {
+    localStorage.setItem("ao_cart", JSON.stringify(["p1", "p2", "p3", "p4"].map((id) => ({ id, name: id, price: 1000, qty: 1, image_url: "", origin: "" }))));
+    const opened = [];
+    const scroll = jest.spyOn(window, "scrollTo");
+    window.Razorpay = function Razorpay(o) { this.open = () => opened.push(o); };
+    const order = (n, payment, over = {}) => ({ payment, order_id: `o${n}`, order_number: `AO-${n}`, total: 1000, product_ids: [`p${n}`], pay_to: null, ...over });
+    Object.assign(server.routes, {
+      "POST /payments/preview": ["razorpay", "bank", "upi", "razorpay"].map((method, n) => ({ method, total: 1000, items: [`Item ${n + 1}`] })),
+      "POST /orders": { orders: [
+        order(1, "razorpay", { key_id: "key-one" }),
+        order(2, "bank", { pay_to: { method: "bank", account_name: "Meera", account_number: "000011112222", ifsc: "SBIN0001234", bank_name: "" } }),
+        order(3, "upi", { pay_to: { method: "upi", upi_id: "ravi@bank", account_name: "Ravi" } }),
+        order(4, "razorpay", { key_id: "key-four" }),
+      ] },
+      "POST /payments/verify": {},
+      "GET /track/*": { public_status: "Placed", steps: [] },
+    });
+    const u = userEvent.setup();
+    renderAt(<Checkout />, { route: "/checkout" });
+    await fill(u);
+    expect(await screen.findByTestId("payment-split")).toHaveTextContent("4 orders");
+    expect(screen.getByTestId("payment-bank")).toHaveTextContent("₹1,000 for Item 2");
+    await u.click(screen.getByTestId("pay-button"));
+    // One payment window at a time, each with that admin's own key
+    await waitFor(() => expect(opened).toHaveLength(1));
+    expect(opened[0].key).toBe("key-one");
+    await act(async () => opened[0].handler({ razorpay_payment_id: "p" }));
+    await waitFor(() => expect(opened).toHaveLength(2));
+    expect(opened[1].key).toBe("key-four");
+    await act(async () => opened[1].modal.ondismiss());
+    expect(await screen.findByTestId("order-left")).toBeInTheDocument();
+    expect(scroll).toHaveBeenLastCalledWith(0, 0);
+    expect(scroll).toHaveBeenCalledTimes(4);
+    expect(screen.getAllByTestId("order-number").map((e) => e.textContent)).toEqual(["AO-2", "AO-3", "AO-1"]);
+    expect(screen.getByTestId("pay-to-AO-2")).toHaveTextContent("000011112222");
+    expect(screen.getByTestId("pay-to-AO-2")).not.toHaveTextContent("Bank");
+    expect(screen.getByTestId("pay-to-AO-3")).toHaveTextContent("ravi@bank");
+    expect(screen.getByText("Open a UPI app")).toHaveAttribute("href", "upi://pay?pa=ravi%40bank&pn=Ravi&am=1000.00&cu=INR&tn=AO-3");
+    expect(JSON.parse(localStorage.getItem("ao_cart")).map((i) => i.id)).toEqual(["p4"]);
+    delete window.Razorpay;
+  });
+
+  test("a bag that can't be ordered says why, and can't be paid for", async () => {
+    cart();
+    server.routes["POST /payments/preview"] = fail("Vase is sold out");
+    const u = userEvent.setup();
+    renderAt(<Checkout />, { route: "/checkout" });
+    await fill(u);
+    expect(await screen.findByTestId("payment-failed")).toHaveTextContent("Vase is sold out");
+    expect(screen.getByTestId("pay-button")).toBeDisabled();
   });
 
   test("the Razorpay script failing to load is reported", async () => {
     cart();
     Object.assign(server.routes, {
-      "GET /payments/config": { enabled: true },
-      "POST /orders": { payment: "razorpay", order_id: "o1" },
+      "POST /payments/preview": [{ method: "razorpay", total: 1000, items: ["Vase"] }],
+      "POST /orders": { orders: [{ payment: "razorpay", order_id: "o1", product_ids: ["p1"] }] },
     });
     const u = userEvent.setup();
     renderAt(<Checkout />, { route: "/checkout" });

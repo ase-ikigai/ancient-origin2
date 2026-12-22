@@ -3,6 +3,7 @@ import { toast } from "sonner";
 import { Pencil, Search, Trash2, Upload } from "lucide-react";
 import { Switch } from "@/components/ui/switch";
 import { useCategories } from "@/context/CategoriesContext";
+import { useAdmins } from "@/components/admin/AdminAccounts";
 import { CategoryPicker } from "@/components/admin/CategoryPicker";
 import { AddInline } from "@/components/admin/Suggestions";
 import { api, errMsg, img, inr, place } from "@/lib/api";
@@ -154,6 +155,9 @@ export function ItemForm({ initial, done, category = "", stateId = "" }) {
   const [states, setStates] = useState([]);
   const { reload: reloadCategories } = useCategories();
   const [under, setUnder] = useState("");
+  const { admins, me } = useAdmins();
+  // Only whoever is paid for an item, or the main admin, can change who that is
+  const mayGive = !initial || me?.main || initial.payee_id === me?.id;
   const [busy, setBusy] = useState(false);
   const [uploading, setUploading] = useState(false);
   const fileRef = useRef(null);
@@ -264,6 +268,13 @@ export function ItemForm({ initial, done, category = "", stateId = "" }) {
           <div><label className={label} htmlFor="price">Price (₹)</label><input id="price" required type="number" min="1" step="any" value={f.price} onChange={ch("price")} className={field} data-testid="product-form-price" /></div>
           <div><label className={label} htmlFor="sale">Sale price (₹), optional</label><input id="sale" type="number" min="1" step="any" value={f.sale_price} onChange={ch("sale_price")} className={field} data-testid="product-form-sale-price" /></div>
           <div><label className={label} htmlFor="cost">Cost to source (₹), only you see this</label><input id="cost" type="number" min="0" step="any" value={f.cost_price} onChange={ch("cost_price")} className={field} data-testid="product-form-cost" /></div>
+          {admins.length > 1 && (
+            <div><label className={label} htmlFor="payee">Payment goes to</label>
+              <select id="payee" value={f.payee_id || me?.id || ""} onChange={ch("payee_id")} disabled={!mayGive} className={`${field} disabled:opacity-60`} data-testid="product-form-payee">
+                {admins.map((a) => <option key={a.id} value={a.id}>{a.name}{a.me ? " (you)" : ""}</option>)}
+              </select>
+            </div>
+          )}
           <p className="sm:col-span-3 text-[13px] text-ao-muted -mt-1" aria-live="polite">
             {m == null ? "Add the cost to see your margin and include this item in gross profit reports." : <>Margin at {inr(price)}: <span className={m < 20 ? "text-ao-alert" : "text-ao-accent-soft"}>{inr(price - cost)} ({m}%)</span></>}
           </p>

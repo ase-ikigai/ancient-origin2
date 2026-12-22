@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { toast } from "sonner";
 import { motion } from "framer-motion";
+import { useAdmins } from "@/components/admin/AdminAccounts";
 import { api, errMsg, fmtDate, img, inr } from "@/lib/api";
 
 const DONE = ["Delivered", "Cancelled"];
@@ -192,12 +193,44 @@ function Decision({ order, manufacturers, onChange }) {
   );
 }
 
+const PAID_BY = {
+  paid: "Paid",
+  awaiting_transfer: "Waiting for the customer's payment",
+  pay_later: "Payment on confirmation",
+};
+
+// Whether the money has come, and who it's for. Only that admin can say it has arrived.
+function Payment({ order, onChange }) {
+  const { me } = useAdmins();
+  const [busy, setBusy] = useState(false);
+  const mine = !order.payee_id || order.payee_id === me?.id;
+  const paid = async () => {
+    setBusy(true);
+    try {
+      const { data } = await api.post(`/orders/${order.id}/paid`);
+      toast.success("Marked as paid");
+      onChange(data);
+    } catch (e) {
+      toast.error(errMsg(e));
+      setBusy(false);
+    }
+  };
+  if (!PAID_BY[order.payment_status]) return null;
+  return (
+    <div className="mt-3 flex flex-wrap items-center gap-3 text-[14px]" data-testid="order-payment">
+      <span>{PAID_BY[order.payment_status]}{order.payee_name ? `, to ${mine ? "you" : order.payee_name}` : ""}</span>
+      {mine && order.payment_status !== "paid" && order.status !== "Cancelled" && <button disabled={busy} onClick={paid} className="bq-ghost !h-9 !px-3.5 !text-[13px]" data-testid="order-mark-paid">I've received the payment</button>}
+    </div>
+  );
+}
+
 export function OrderDetail({ order, manufacturers, onChange }) {
   return (
     <div data-testid="order-detail">
       <h1 className="font-display text-[40px] leading-none" data-testid="order-detail-number">Order {order.order_number}</h1>
       <p className="text-[14px] text-ao-accent mt-3" data-testid="order-detail-status">{order.status}{order.manufacturer_name ? `, with ${order.manufacturer_name}` : ""}</p>
-      <p className="text-[13px] text-ao-muted mt-1">Placed {fmtDate(order.created_at)}{order.payment_status === "paid" ? ", paid online" : order.payment_status === "pay_later" ? ", payment on confirmation" : ""}</p>
+      <p className="text-[13px] text-ao-muted mt-1">Placed {fmtDate(order.created_at)}</p>
+      <Payment key={order.payment_status} order={order} onChange={onChange} />
 
       <div className="mt-6 text-[14px] text-ao-ink-2" data-testid="order-customer">
         <p className="text-ao-ink">{order.customer.name}, {order.customer.phone}{order.customer.email ? `, ${order.customer.email}` : ""}</p>

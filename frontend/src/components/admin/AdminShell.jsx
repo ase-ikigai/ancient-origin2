@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { motion } from "framer-motion";
-import { BarChart3, Bell, Building2, ClipboardCheck, FolderTree, MapPin, Menu, Package, ShoppingBag, Users, X } from "lucide-react";
+import { BarChart3, Bell, Building2, ClipboardCheck, FolderTree, MapPin, Menu, Package, ShoppingBag, Users, Wallet, X } from "lucide-react";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { useAuth } from "@/context/AuthContext";
 import { Logo } from "@/components/site/Logo";
@@ -16,6 +16,7 @@ export const VIEWS = [
   { k: "approvals", l: "Approvals", icon: ClipboardCheck },
   { k: "reports", l: "Reports", icon: BarChart3 },
   { k: "users", l: "User access", icon: Users },
+  { k: "payments", l: "Payments", icon: Wallet },
   { k: "company", l: "Company", icon: Building2 },
 ];
 

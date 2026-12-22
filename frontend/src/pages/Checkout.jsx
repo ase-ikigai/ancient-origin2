@@ -5,6 +5,7 @@ import { ArrowRight, CreditCard, Minus, Plus, ShieldCheck } from "lucide-react";
 import { BoutiqueFooter } from "@/components/site/BoutiqueFooter";
 import { BoutiqueHeader } from "@/components/site/BoutiqueHeader";
 import { LiveTracker } from "@/components/site/LiveTracker";
+import { PayTo } from "@/components/site/PayTo";
 import { useCart } from "@/context/CartContext";
 import { useAuth } from "@/context/AuthContext";
 import { useBrand } from "@/context/BrandContext";
@@ -75,65 +76,109 @@ function DeliveryStep({ f, setF, next, back }) {
   );
 }
 
+const HOW = {
+  razorpay: ["Pay securely with Razorpay", "UPI, cards, net banking and wallets."],
+  bank: ["Pay by bank transfer", "You'll see the account details as soon as you've placed the order."],
+  upi: ["Pay by UPI", "You'll get a code to scan as soon as you've placed the order."],
+  later: ["Pay on confirmation", "Our team will contact you to collect payment."],
+};
+
+// Opens Razorpay for one order; true once it's paid and checked, false if the shopper closes it.
+// If the payment can't be checked the money may still have gone, so they're told not to pay twice.
+const payOnline = (order, f, name) =>
+  new Promise((res) => {
+    new window.Razorpay({
+      key: order.key_id, amount: order.amount, currency: "INR", order_id: order.razorpay_order_id,
+      name, description: order.order_number,
+      prefill: { name: f.name, email: f.email, contact: f.phone },
+      theme: { color: "#1F3FA6" },
+      handler: (r) => api.post("/payments/verify", { order_id: order.order_id, ...r }).then(() => res(true)).catch(() => {
+        toast.error(`We couldn't confirm your payment for order ${order.order_number}. Please contact us before paying again.`, { duration: 20000 });
+        res(false);
+      }),
+      modal: { ondismiss: () => res(false) },
+    }).open();
+  });
+
+// A bag with items from several admins becomes one order for each, paid separately, because each
+// is paid straight to its own account.
 function PaymentStep({ f, done, back }) {
   const { brand } = useBrand();
-  const { items, total, clear } = useCart();
-  const [cfg, setCfg] = useState(null);
+  const { items, total, remove } = useCart();
+  const [parts, setParts] = useState(null);
+  const [failed, setFailed] = useState("");
   const [busy, setBusy] = useState(false);
+  const bag = items.map((i) => ({ product_id: i.id, qty: i.qty }));
 
   useEffect(() => {
-    api.get("/payments/config").then((r) => setCfg(r.data)).catch((e) => {
-      toast.error(errMsg(e));
-      setCfg({ enabled: false });
-    });
-  }, []);
+    api.post("/payments/preview", { items: bag }).then((r) => setParts(r.data)).catch((e) => setFailed(errMsg(e)));
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
   const pay = async () => {
     setBusy(true);
     try {
-      const { data } = await api.post("/orders", { ...f, items: items.map((i) => ({ product_id: i.id, qty: i.qty })) });
-      if (data.payment !== "razorpay") {
-        clear();
-        return done(data);
+      if (parts.some((p) => p.method === "razorpay") && !(await loadRzp())) throw new Error("Could not load Razorpay");
+      const { orders } = (await api.post("/orders", { ...f, items: bag })).data;
+      // Those paid by transfer or on confirmation are placed already; then each online payment in turn
+      const placed = orders.filter((o) => o.payment !== "razorpay");
+      const online = orders.filter((o) => o.payment === "razorpay");
+      for (const o of online) {
+        if (!(await payOnline(o, f, brand.name))) break;
+        placed.push(o);
       }
-      if (!(await loadRzp())) throw new Error("Could not load Razorpay");
-      new window.Razorpay({
-        key: data.key_id, amount: data.amount, currency: "INR", order_id: data.razorpay_order_id,
-        name: brand.name, description: data.order_number,
-        prefill: { name: f.name, email: f.email, contact: f.phone },
-        theme: { color: "#1F3FA6" },
-        handler: async (r) => {
-          try {
-            const v = await api.post("/payments/verify", { order_id: data.order_id, ...r });
-            clear();
-            done(v.data);
-          } catch (e) {
-            toast.error(errMsg(e));
-          }
-        },
-        modal: { ondismiss: () => setBusy(false) },
-      }).open();
+      if (!placed.length) return setBusy(false);
+      // Whatever wasn't paid for stays in the bag
+      remove(placed.flatMap((o) => o.product_ids));
+      done({ orders: placed, left: orders.length - placed.length });
     } catch (e) {
       toast.error(errMsg(e));
       setBusy(false);
     }
   };
 
+  const allOnline = parts?.every((p) => p.method === "razorpay");
   return (
     <div className="space-y-5" data-testid="step-payment">
-      <div className="rounded border border-ao-line bg-ao-sunk p-5 flex gap-4">
-        <CreditCard className="h-6 w-6 text-ao-accent shrink-0" />
-        {cfg?.enabled ? (
-          <div><p className="font-display text-[24px]">Pay securely with Razorpay</p><p className="text-sm text-ao-muted mt-1">UPI, cards, net banking and wallets.</p></div>
-        ) : (
-          <div data-testid="payment-pending-setup"><p className="font-display text-[24px]">Pay on confirmation</p><p className="text-sm text-ao-muted mt-1">Online payment (Razorpay) switches on once the store adds its keys. For now, our team will call you to collect payment.</p></div>
-        )}
-      </div>
+      {failed && <p className="text-ao-alert" role="alert" data-testid="payment-failed">{failed}</p>}
+      {parts?.length > 1 && <p className="text-[16px] text-ao-ink-2" data-testid="payment-split">Your bag has items from {parts.length} sellers, so it becomes {parts.length} orders, each paid separately.</p>}
+      {parts?.map((p, i) => (
+        <div key={i} className="rounded border border-ao-line bg-ao-sunk p-5 flex gap-4" data-testid={`payment-${p.method}`}>
+          <CreditCard className="h-6 w-6 text-ao-accent shrink-0" />
+          <div className="min-w-0">
+            <p className="font-display text-[24px]">{HOW[p.method][0]}</p>
+            <p className="text-sm text-ao-muted mt-1">{HOW[p.method][1]}</p>
+            {parts.length > 1 && <p className="text-sm mt-2">{inr(p.total)} for {p.items.join(", ")}</p>}
+          </div>
+        </div>
+      ))}
       <p className="flex items-center gap-2 text-[13px] text-ao-muted"><ShieldCheck className="h-4 w-4" /> Delivering to {f.name}, {f.phone}</p>
-      <button disabled={busy || !cfg} onClick={pay} className={gold} data-testid="pay-button">
-        {busy ? "Processing…" : cfg?.enabled ? `Pay ${inr(total)}` : `Place order · ${inr(total)}`} <Arrow />
+      <button disabled={busy || !parts} onClick={pay} className={gold} data-testid="pay-button">
+        {busy ? "Processing…" : allOnline ? `Pay ${inr(total)}` : `Place order · ${inr(total)}`} <Arrow />
       </button>
       <button onClick={back} className={subtle} data-testid="payment-back-button">Back to delivery</button>
+    </div>
+  );
+}
+
+function Placed({ orders, left }) {
+  return (
+    <div className="text-center fade-up" data-testid="order-success">
+      <p className="eyebrow">{orders.length > 1 ? "Orders placed" : "Order placed"}</p>
+      <h1 className="font-display text-5xl sm:text-7xl mt-4">Your story begins.</h1>
+      {left > 0 && <p className="mt-5 text-[16px] text-ao-alert" role="status" data-testid="order-left">Payment wasn't completed for some items, so they are still in your bag.</p>}
+      {orders.map((o) => (
+        <section key={o.order_number} className="mt-8" data-testid={`placed-${o.order_number}`}>
+          <p className="font-display text-2xl text-ao-muted">Order number <span className="text-ao-accent-soft" data-testid="order-number">{o.order_number}</span> · {inr(o.total)}</p>
+          {o.pay_to && (
+            <div className="mx-auto max-w-lg mt-5">
+              <PayTo to={o.pay_to} total={o.total} orderNumber={o.order_number} />
+              <p className="mt-2 text-[14px] text-ao-muted">You'll find this again in the menu, under Orders.</p>
+            </div>
+          )}
+          <LiveTracker orderNumber={o.order_number} />
+        </section>
+      ))}
+      <Link to="/store" className="btn-outline mt-10 min-w-[260px]" data-testid="continue-shopping">Continue shopping</Link>
     </div>
   );
 }
@@ -160,6 +205,10 @@ export default function Checkout() {
   const [f, setF] = useState({ name: user?.role === "customer" ? user.name : "", phone: "", email: user?.role === "customer" ? user.email : "", address: "" });
   const [done, setDone] = useState(null);
   const finish = (d) => { setDone(d); setStep(3); };
+  // Each step opens at its top, so where to pay is never missed below a scrolled page
+  useEffect(() => {
+    window.scrollTo(0, 0);
+  }, [step]);
 
   return (
     <div className="boutique min-h-screen flex flex-col" data-testid="checkout-page">
@@ -167,13 +216,7 @@ export default function Checkout() {
       <div className="flex-1 mx-auto w-full max-w-6xl px-4 sm:px-8 pt-12 sm:pt-16">
         <Stepper step={step} />
         {done ? (
-          <div className="text-center fade-up" data-testid="order-success">
-            <p className="eyebrow">Order placed</p>
-            <h1 className="font-display text-5xl sm:text-7xl mt-4">Your story begins.</h1>
-            <p className="font-display text-2xl text-ao-muted mt-4">Order number <span className="text-ao-accent-soft not-italic font-display" data-testid="order-number">{done.order_number}</span> · {inr(done.total)}</p>
-            <LiveTracker orderNumber={done.order_number} />
-            <Link to="/store" className="btn-outline mt-10 min-w-[260px]" data-testid="continue-shopping">Continue shopping</Link>
-          </div>
+          <Placed {...done} />
         ) : (
           <div className="grid md:grid-cols-5 gap-12">
             <div className="md:col-span-3">

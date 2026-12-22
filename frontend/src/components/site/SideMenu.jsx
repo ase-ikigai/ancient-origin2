@@ -4,6 +4,7 @@ import { motion, AnimatePresence } from "framer-motion";
 import { ChevronRight } from "lucide-react";
 import { Sheet, SheetContent, SheetDescription, SheetTitle } from "@/components/ui/sheet";
 import { useAuth } from "@/context/AuthContext";
+import { PayTo } from "@/components/site/PayTo";
 import { useCategories } from "@/context/CategoriesContext";
 import { api, fmtDate, inr } from "@/lib/api";
 
@@ -156,6 +157,7 @@ function Order({ o }) {
             <ul className="text-[15px] text-ao-ink-2 space-y-1">
               {o.items.map((i) => <li key={i.product_id} className="flex justify-between gap-3"><span className="truncate">{i.name} × {i.qty}</span><span className="tabular-nums">{inr(i.price * i.qty)}</span></li>)}
             </ul>
+            {o.pay_to && <div className="mt-4"><PayTo to={o.pay_to} total={o.total} orderNumber={o.order_number} /></div>}
             {!cancelled && (
               <ol className="mt-4 mb-5 flex items-center" aria-label="Progress">
                 {FLOW.map((s, i) => (

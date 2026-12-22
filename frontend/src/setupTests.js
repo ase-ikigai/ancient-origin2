@@ -24,7 +24,7 @@ beforeAll(() => {
   window.matchMedia = window.matchMedia || ((q) => ({ matches: false, media: q, addListener: noop, removeListener: noop, addEventListener: noop, removeEventListener: noop, onchange: null, dispatchEvent: () => false }));
   window.IntersectionObserver = Observer;
   window.ResizeObserver = Observer;
-  window.scrollTo = noop;
+  window.scrollTo = () => Promise.resolve(); // as in current Chrome, so an effect that returns it fails here too
   Element.prototype.scrollIntoView = noop;
   Element.prototype.hasPointerCapture = () => false;
   Element.prototype.setPointerCapture = noop;

@@ -1,6 +1,7 @@
 import { useRef, useState } from "react";
 import { toast } from "sonner";
 import { Medallion } from "@/components/site/Logo";
+import { useAdmins } from "@/components/admin/AdminAccounts";
 import { ThemePicker } from "@/components/admin/ThemePicker";
 import { useBrand } from "@/context/BrandContext";
 import { api, errMsg } from "@/lib/api";
@@ -11,6 +12,7 @@ const label = "block text-[12px] text-ao-muted mb-1.5";
 // The company's own details, shown across the shop in every theme
 export function CompanyEditor() {
   const { brand, setBrand } = useBrand();
+  const { admins, me } = useAdmins();
   // Only what has been changed here, over what is saved, which may still be loading
   const [edits, setEdits] = useState({});
   const [busy, setBusy] = useState(false);
@@ -51,6 +53,15 @@ export function CompanyEditor() {
       setBusy(false);
     }
   };
+
+  if (me && !me.main) {
+    return (
+      <div data-testid="company-locked">
+        <h1 className="font-display text-[40px] leading-none">Company</h1>
+        <p className="text-[14px] text-ao-muted mt-3 max-w-[64ch]">The shop's name, logo and theme are set by the main admin, {admins.find((a) => a.main).name}.</p>
+      </div>
+    );
+  }
 
   return (
     <form onSubmit={save} className="max-w-[640px]" data-testid="company-editor">

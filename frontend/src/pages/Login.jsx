@@ -1,7 +1,8 @@
 import { useEffect, useState } from "react";
 import { Navigate, useNavigate, useSearchParams } from "react-router-dom";
 import { ArrowRight } from "lucide-react";
-import { AuthShell, PASSWORD_RULE, strong } from "@/pages/AuthPage";
+import { AuthShell } from "@/pages/AuthPage";
+import { PASSWORD_RULE, strong } from "@/lib/password";
 import { useBrand } from "@/context/BrandContext";
 import { useAuth } from "@/context/AuthContext";
 import { api, errMsg } from "@/lib/api";

@@ -174,7 +174,7 @@ describe("CartContext", () => {
   const wrapper = ({ children }) => <CartProvider>{children}</CartProvider>;
   const p = { id: "p1", name: "Vase", price: 1000, sale_price: 800, image_url: "", origin: "Jaipur" };
 
-  test("adds, merges, caps, changes and clears items, and remembers them", () => {
+  test("adds, merges, caps, changes and removes items, and remembers them", () => {
     const { result } = renderHook(() => useCart(), { wrapper });
     act(() => result.current.add(p));
     expect(result.current.open).toBe(true);
@@ -191,7 +191,7 @@ describe("CartContext", () => {
     expect(JSON.parse(localStorage.getItem("ao_cart"))).toHaveLength(2);
     act(() => result.current.setQty("p2", 0));
     expect(result.current.items).toHaveLength(1);
-    act(() => result.current.clear());
+    act(() => result.current.remove(["p1"]));
     expect(result.current.count).toBe(0);
   });
 });

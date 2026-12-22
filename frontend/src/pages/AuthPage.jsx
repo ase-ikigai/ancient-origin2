@@ -9,6 +9,7 @@ import { GoogleButton } from "@/components/site/GoogleButton";
 import { useBrand } from "@/context/BrandContext";
 import { useAuth } from "@/context/AuthContext";
 import { errMsg } from "@/lib/api";
+import { PASSWORD_RULE, strong } from "@/lib/password";
 
 const ease = [0.22, 1, 0.36, 1];
 
@@ -60,10 +61,6 @@ function OrDivider() {
 
 // Staff who log in through the shop's form go straight to their portal
 const homeFor = (u) => (u?.role === "admin" ? "/admin" : u?.role === "manufacturer" ? "/manufacturer" : "/store");
-
-// The same rule the server checks: a number, and a letter or symbol beside it
-export const PASSWORD_RULE = "Use at least 8 characters, with a number and a letter or symbol.";
-export const strong = (p) => p.length >= 8 && /\d/.test(p) && /[^\d\s]/.test(p);
 
 // ?next= is where to go once signed in; the bag sends shoppers here with next=/checkout
 export default function AuthPage({ initialMode }) {

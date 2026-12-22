@@ -22,11 +22,11 @@ export function CartProvider({ children }) {
     if (show) setOpen(true);
   };
   const setQty = (id, qty) => setItems((prev) => (qty < 1 ? prev.filter((i) => i.id !== id) : prev.map((i) => (i.id === id ? { ...i, qty: Math.min(qty, 20) } : i))));
-  const clear = () => setItems([]);
+  const remove = (ids) => setItems((prev) => prev.filter((i) => !ids.includes(i.id)));
   const total = items.reduce((s, i) => s + i.price * i.qty, 0);
   const count = items.reduce((s, i) => s + i.qty, 0);
 
-  return <CartCtx.Provider value={{ items, add, bump, setQty, clear, total, count, open, setOpen }}>{children}</CartCtx.Provider>;
+  return <CartCtx.Provider value={{ items, add, bump, setQty, remove, total, count, open, setOpen }}>{children}</CartCtx.Provider>;
 }
 
 export const useCart = () => useContext(CartCtx);
