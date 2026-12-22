@@ -1231,11 +1231,11 @@ class RequestIn(BaseModel):
 async def place_request(body: RequestIn, request: Request, user=Depends(optional_user)):
     """Keeps what a shopper is looking for, and who they are, for the workspace, and emails it to the
     support team."""
-    wants, reply = body.message.strip(), body.email or (user or {}).get("email", "")
+    wants, reply = body.message.strip(), body.email
     if not wants:
         raise HTTPException(422, "Tell us what you're looking for.")
     if not reply or not (user or body.phone):
-        raise HTTPException(422, "Enter your email address and phone number, so we can reply to you.")
+        raise HTTPException(422, "Enter your email address, so we can reply to you." if user else "Enter your email address and phone number, so we can reply to you.")
     await count_message(client_ip(request), REQUEST_LIMITS, "request:")
     b = await get_brand()
     shelf = next((path for path, cid in (await category_paths()).items() if cid == body.category), "")
@@ -1851,11 +1851,28 @@ DEMO = [
 ]
 
 
+# The short messages on each sample, all of them true of its description
+DEMO_HIGHLIGHTS = {
+    "AO-1001": ["Handwoven", "Katan silk", "Blouse piece included"], "AO-1002": ["Handmade", "Oxidised silver", "Ready to gift"],
+    "AO-1003": ["Hand-painted", "Jaipur blue pottery", "Ivory and cobalt"], "AO-1004": ["Hand-cast brass", "Made for festivals", "Ready to gift"],
+    "AO-1005": ["Hand-quilted", "Block printed by hand", "Cotton"], "AO-1006": ["Hand-tooled", "Vegetable-tanned leather", "Adjustable strap"],
+    "AO-1007": ["Handwoven", "Jamdani cotton", "Hand-knotted tassels"], "AO-1008": ["Handmade", "Sterling silver", "Fits most wrists"],
+    "AO-1009": ["Hand-painted", "Set of two", "Glazed inside and out"], "AO-1010": ["Engraved brass", "For flowers and candles", "Ready to gift"],
+    "AO-1011": ["Block printed by hand", "Cotton", "Hidden zip"], "AO-1012": ["Hand-tooled leather", "Handmade paper", "200 pages"],
+}
+
+
+async def describe_demo_items():
+    """Samples added before items had messages get theirs. One the owner has set messages on, even to none, is left alone."""
+    for sku, says in DEMO_HIGHLIGHTS.items():
+        await db.products.update_many({"demo": True, "sku": sku, "highlights": {"$exists": False}}, {"$set": {"highlights": says}})
+
+
 def demo_doc(row, i, ids):
     sku, name, path, origin, price, cost, img_name, desc = row
     return {
         "id": str(uuid.uuid4()), "sku": sku, "name": name, "category_id": ids.get(path), "origin": origin, "state": ORIGIN_STATE.get(origin, ""),
-        "price": price, "sale_price": None, "cost_price": cost, "description": desc,
+        "price": price, "sale_price": None, "cost_price": cost, "description": desc, "highlights": DEMO_HIGHLIGHTS[sku],
         "image_url": f"/demo/{img_name}.jpg", "is_new": i < 4, "in_stock": True, "status": "approved",
         # Staggered so "newest first" keeps the mockup's order
         "created_at": (datetime.now(timezone.utc) - timedelta(minutes=i)).isoformat(),
@@ -2138,6 +2155,7 @@ async def seed():
     await seed_states_once()
     await restore_defaults_once()
     await seed_demo_once()
+    await describe_demo_items()
     await seed_knowledge_once()
     await chat_mail_to_support_once()
     await rename_order_steps()

@@ -74,7 +74,7 @@
     --ao-ink: 255 248 238;
     --ao-ink-2: 251 228 214;
     --ao-muted: 243 196 186;
-    --ao-faint: 228 156 146;
+    --ao-faint: 244 186 176;
     --ao-accent: 246 199 68;
     --ao-accent-soft: 251 224 138;
     --ao-btn: 246 199 68;
@@ -84,7 +84,7 @@
     --ao-pop-fill: 31 107 58;
     --ao-pop-ink: 255 255 255;
     --ao-alert: 255 214 214;
-    --ao-hilite: 163 36 42;
+    --ao-hilite: 152 28 34;
     --ao-chrome: 18 63 37;
     --ao-chrome-ink: 255 248 238;
     --ao-chrome-ink-2: 230 240 228;
@@ -168,7 +168,7 @@
     --ao-ink: 90 16 70;
     --ao-ink-2: 110 26 88;
     --ao-muted: 122 52 102;
-    --ao-faint: 140 72 120;
+    --ao-faint: 123 63 106;
     --ao-accent: 150 28 114;
     --ao-accent-soft: 8 86 94;
     --ao-btn: 150 28 114;
@@ -182,7 +182,7 @@
     --ao-chrome: 142 31 110;
     --ao-chrome-ink: 255 255 255;
     --ao-chrome-ink-2: 255 232 246;
-    --ao-chrome-muted: 250 200 232;
+    --ao-chrome-muted: 255 222 242;
     --ao-chrome-line: 168 60 136;
     --ao-chrome-accent: 255 210 63;
     --background: 326 81% 86%;
@@ -567,7 +567,7 @@
     --ao-pop-fill: 196 40 94;
     --ao-pop-ink: 255 255 255;
     --ao-alert: 255 160 160;
-    --ao-hilite: 86 50 88;
+    --ao-hilite: 78 44 80;
     --ao-gilt: 255 184 77;
     --ao-chrome: 22 11 28;
     --ao-chrome-ink: 255 246 234;
@@ -729,7 +729,7 @@ body {
     --glow-b: rgb(30 128 136 / 0.06);
 }
 [data-mode="christmas"] .ao-backdrop {
-    background: radial-gradient(120vw 80vh at 50% -10%, #B3222B, transparent 70%), linear-gradient(180deg, #8A1218, #6A0C12);
+    background: radial-gradient(120vw 80vh at 50% -10%, #92151C, transparent 70%), linear-gradient(180deg, #8A1218, #6A0C12);
     --glow-a: rgb(255 214 102 / 0.12);
     --glow-b: rgb(23 77 46 / 0.35);
 }
@@ -818,6 +818,23 @@ body {
 @keyframes glow-drift {
     from { transform: translate3d(0, 0, 0); }
     to { transform: translate3d(18vw, 22vh, 0); }
+}
+
+/* Away from the home page, and after dark, the brightest decorations (fireworks, mirrors, toys) are dimmed so that no words are
+   lost in them. The Festive home page keeps its night sky; its words have a shadow of their own. */
+.ao-veil { display: none; position: absolute; inset: 0; background: rgb(var(--ao-page) / 0.68); }
+[data-shade="dark"]:is([data-mode="festive"], [data-mode="fun"], [data-mode="handicrafts"]) .ao-veil { display: block; }
+[data-mode="festive"][data-shade="light"] .ao-veil { display: block; }
+[data-mode="festive"]:has(.ao-night) .ao-veil { display: none; }
+.ao-night > div { position: relative; }
+.ao-night > div::before {
+    content: "";
+    position: absolute;
+    z-index: -1;
+    inset: 0 0 18%;
+    background: radial-gradient(closest-side, rgb(var(--ao-page) / 0.88) 45%, transparent);
+    max-width: 900px;
+    margin-inline: auto;
 }
 
 /* A repeating tile of decoration (flowers, crackle, kolam…), passed in as --tile */

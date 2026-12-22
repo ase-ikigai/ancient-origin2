@@ -4,8 +4,8 @@ import { useAuth } from "@/context/AuthContext";
 import { api, errMsg } from "@/lib/api";
 
 // Shown where a category or state has nothing to buy. The shopper says what they need in their own
-// words, and it is emailed to the support team. Someone without an account also leaves an email address
-// and a phone number, or there would be no way to answer them.
+// words, and it is emailed to the support team. Everyone is asked which email address to reply to, signed
+// in or not; someone without an account also leaves a phone number.
 export function RequestPiece({ category, state, className = "" }) {
   const { user } = useAuth();
   const [step, setStep] = useState("ask"); // ask, write, sent
@@ -21,7 +21,7 @@ export function RequestPiece({ category, state, className = "" }) {
     setBusy(true);
     setProblem("");
     try {
-      const { data } = await api.post("/requests", { message, ...(user ? { email: user.email } : { email, phone }), category, state });
+      const { data } = await api.post("/requests", { message, email, phone, category, state });
       setSent(data.message);
       setStep("sent");
     } catch (err) {
@@ -51,20 +51,17 @@ export function RequestPiece({ category, state, className = "" }) {
         <form onSubmit={send} className="mt-8 text-left" data-testid="request-form">
           <label htmlFor="request-message" className="field-label">What do you need?</label>
           <textarea id="request-message" autoFocus required maxLength={2000} rows={5} value={message} onChange={(e) => setMessage(e.target.value)} className="field" data-testid="request-message" />
-          {user ? (
-            <p className="mt-3 text-[16px] text-ao-muted break-words">We'll reply to {user.email}.</p>
-          ) : (
-            <div className="mt-5 grid gap-5 sm:grid-cols-2">
-              <div>
-              <label htmlFor="request-email" className="field-label">Email address</label>
+          <div className="mt-5 grid gap-5 sm:grid-cols-2">
+            <div>
+              <label htmlFor="request-email" className="field-label">Your email address</label>
               <input id="request-email" type="email" required autoComplete="email" placeholder="you@example.com" value={email} onChange={(e) => setEmail(e.target.value)} className="field" data-testid="request-email" />
-              </div>
-              <div>
-              <label htmlFor="request-phone" className="field-label">Contact number</label>
-              <input id="request-phone" type="tel" required minLength={7} maxLength={30} autoComplete="tel" value={phone} onChange={(e) => setPhone(e.target.value)} className="field" data-testid="request-phone" />
-              </div>
             </div>
-          )}
+            <div>
+              <label htmlFor="request-phone" className="field-label">Contact number{user && " (optional)"}</label>
+              <input id="request-phone" type="tel" required={!user} minLength={7} maxLength={30} autoComplete="tel" value={phone} onChange={(e) => setPhone(e.target.value)} className="field" data-testid="request-phone" />
+            </div>
+          </div>
+          <p className="mt-3 text-[16px] text-ao-muted">We'll reply to the email address you enter here.</p>
           {problem && <p className="mt-4 text-[16px] text-ao-alert" role="alert" data-testid="request-problem">{problem}</p>}
           <button disabled={busy || !message.trim()} className="bq-btn mt-6" data-testid="request-send">{busy ? "Sending…" : "Send request"}</button>
         </form>

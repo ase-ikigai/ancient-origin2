@@ -1,8 +1,9 @@
 import { motion, useReducedMotion } from "framer-motion";
+import { Head } from "@/components/site/PotteryScene";
 
-// The Handicrafts look's opening picture: a small block-printing workshop. Printed sarees dry on a
-// line under the beam, carved blocks wait on a shelf below the window, dye pots stand on the floor,
-// and a printer works along the long padded table, stamping a saree. A line of kantha running
+// The Block Print look's opening picture: a small block-printing workshop. Printed sarees dry on a
+// line under the beam, carved blocks wait on a shelf below the window, mud dye pots stand on the
+// floor, and a Rajasthani printer in a pagadi works along the long padded table, stamping a saree. A line of kantha running
 // stitch frames it all. Flat and simple.
 //
 // It plays once as the page opens: the printer stamps four times, moving along the table, and each
@@ -14,8 +15,13 @@ const HARDA = "#E2A93B";
 const INDIGO = "#24407A";
 const COTTON = "#FBF4E4";
 const WOOD = "#7A4A22";
-const SKIN = "#8A5A3C";
+const SKIN = "#A86B45"; // the skin of the head he shares with the potter
 const KURTA = "#F7F1E3";
+const SEAM = "#CDBE9C";
+const SADRI = "#1E8088";
+const SAFFRON = "#F39A1E";
+const MUD = "#B5562B";
+const MUD_DEEP = "#8A3E1C";
 
 // One buti, the motif carved on the printer's block
 function Buti({ x, y, s = 1, c = BEGAR }) {
@@ -25,6 +31,27 @@ function Buti({ x, y, s = 1, c = BEGAR }) {
         <circle key={a} cx={Math.cos((a * Math.PI) / 180) * 4.6} cy={Math.sin((a * Math.PI) / 180) * 4.6} r="3" fill={c} />
       ))}
       <circle r="2" fill={SYAHI} />
+    </g>
+  );
+}
+
+// The mud dye pots, each standing on its own patch of floor, level with the table's feet and clear
+// of the table's legs, one another and the stitched frame
+export const POTS = [
+  { k: "indigo", x: 655, s: 1.1, dye: INDIGO },
+  { k: "madder", x: 548, s: 0.72, dye: BEGAR },
+  { k: "harda", x: 488, s: 0.72, dye: HARDA },
+];
+export const POT_WIDTH = 68;
+function Pot({ k, x, s, dye }) {
+  return (
+    <g transform={`translate(${x} 444) scale(${s})`} data-testid={`pot-${k}`}>
+      <ellipse cy="1" rx="38" ry="6" fill={SYAHI} fillOpacity=".16" />
+      <path d="M-15 0C-29-4-34-18-34-29C-34-45-23-53-13-56V-63H13V-56C23-53 34-45 34-29C34-18 29-4 15 0Z" fill={MUD} />
+      <path d="M15 0C29-4 34-18 34-29C34-45 23-53 13-56C22-44 24-14 15 0Z" fill={MUD_DEEP} fillOpacity=".45" />
+      <path d="M-33-35Q0-26 33-35" stroke={COTTON} strokeWidth="2.6" strokeDasharray="1 6" strokeLinecap="round" fill="none" />
+      <ellipse cy="-63" rx="19" ry="5.5" fill={MUD_DEEP} />
+      <ellipse cy="-63.5" rx="14.5" ry="3.6" fill={dye} />
     </g>
   );
 }
@@ -95,7 +122,7 @@ export function WorkshopScene({ className = "" }) {
   for (let x = 93; x <= 353; x += 26) done.push(<Buti key={`b${x}`} x={x} y={337} s={0.85} />);
 
   return (
-    <svg viewBox="0 0 720 480" className={className} role="img" aria-label="A small block-printing workshop: printed sarees drying on a line, carved blocks on a shelf, dye pots, and a printer stamping a saree on a long table" data-testid="workshop-scene">
+    <svg viewBox="0 0 720 480" className={className} role="img" aria-label="A small block-printing workshop: printed sarees drying on a line, carved blocks on a shelf, mud dye pots, and a Rajasthani printer in a pagadi stamping a saree on a long table" data-testid="workshop-scene">
       <defs>
         <clipPath id="workshop-frame"><rect width="720" height="480" rx="28" /></clipPath>
       </defs>
@@ -127,22 +154,18 @@ export function WorkshopScene({ className = "" }) {
         ))}
 
         {/* dye pots on the floor */}
-        {[[646, 420, 34, 30, INDIGO], [700, 438, 28, 25, BEGAR]].map(([cx, cy, rx, ry, dye]) => (
-          <g key={cx}>
-            <ellipse cx={cx} cy={cy} rx={rx} ry={ry} fill="#B5562B" />
-            <ellipse cx={cx} cy={cy - ry + 4} rx={rx * 0.6} ry="6" fill="#8A3E1C" />
-            <ellipse cx={cx} cy={cy - ry + 4} rx={rx * 0.48} ry="4" fill={dye} />
-          </g>
-        ))}
+        {POTS.map((p) => <Pot key={p.k} {...p} />)}
 
         {/* the printer, standing behind the table */}
         <motion.g {...walk} data-testid="printer">
-          <path d="M400 200Q430 190 460 200L470 320H390Z" fill={KURTA} />
-          <path d="M404 206Q392 250 398 300" stroke="#E4DACB" strokeWidth="10" strokeLinecap="round" fill="none" />
-          <rect x="423" y="182" width="14" height="14" fill={SKIN} />
-          <circle cx="430" cy="172" r="18" fill={SKIN} />
-          <path d="M410 170Q412 146 432 144Q452 146 452 168Q440 160 430 162Q418 160 410 170Z" fill="#C0392B" />
-          <path d="M450 160Q462 168 458 184" stroke="#C0392B" strokeWidth="6" strokeLinecap="round" fill="none" />
+          <path d="M400 202Q430 190 460 202L470 320H390Z" fill={KURTA} stroke={SEAM} strokeWidth="1.5" />
+          <path d="M401 202Q414 195 428 194L436 320H390Z" fill={SADRI} />
+          <path d="M391 284L467 282V294L390 297Z" fill={SAFFRON} />
+          <path d="M408 212Q392 250 400 294" stroke={SEAM} strokeWidth="15" strokeLinecap="round" fill="none" />
+          <path d="M408 212Q392 250 400 294" stroke={KURTA} strokeWidth="12" strokeLinecap="round" fill="none" />
+          <circle cx="401" cy="302" r="6.5" fill={SKIN} />
+          <rect x="423" y="182" width="14" height="17" fill="#8E5634" />
+          <g transform="translate(430 170) scale(.82)"><Head /></g>
         </motion.g>
 
         {/* the long padded table and the saree on it */}

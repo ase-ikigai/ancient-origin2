@@ -59,14 +59,16 @@ describe("order queue", () => {
     backend();
     const user = userEvent.setup();
     open();
-    expect(await screen.findByText("5 orders, 1 needs your attention")).toBeInTheDocument();
+    expect(await screen.findByText("3 current orders, 1 needs your attention")).toBeInTheDocument();
     const table = screen.getAllByRole("table")[0];
     expect(within(table).getAllByRole("row")).toHaveLength(2);
     await user.click(screen.getByTestId("orders-filter-progress"));
     expect(within(screen.getAllByRole("table")[0]).getByText("AO-3")).toBeInTheDocument();
-    await user.click(screen.getByTestId("orders-filter-done"));
+    await user.click(screen.getByTestId("orders-filter-old"));
     expect(within(screen.getAllByRole("table")[0]).getByText("Cancelled")).toBeInTheDocument();
     await user.click(screen.getByTestId("orders-filter-all"));
+    // Delivered and cancelled ones are only under Old orders
+    for (const n of ["AO-4", "AO-5"]) expect(within(screen.getAllByRole("table")[0]).queryByText(n)).toBeNull();
     await user.click(within(screen.getAllByRole("table")[0]).getByText("AO-1"));
     expect(loc()).toBe("/admin?view=orders&order=o1");
     await waitFor(() => expect(called("POST", "/orders/o1/read")).toHaveLength(1));
@@ -77,8 +79,8 @@ describe("order queue", () => {
     const user = userEvent.setup();
     open();
     expect(await screen.findByTestId("orders-empty")).toHaveTextContent("all caught up");
-    await user.click(screen.getByTestId("orders-filter-done"));
-    expect(screen.getByTestId("orders-empty")).toHaveTextContent("No orders here yet");
+    await user.click(screen.getByTestId("orders-filter-old"));
+    expect(screen.getByTestId("orders-empty")).toHaveTextContent("No old orders yet");
     await user.click(screen.getByTestId("orders-filter-progress"));
     const cards = screen.getAllByTestId("order-row-AO-3");
     await user.click(within(cards[1]).getByRole("button"));
@@ -88,7 +90,7 @@ describe("order queue", () => {
   test("row action buttons open the order", async () => {
     backend();
     open();
-    await screen.findByText("5 orders, 1 needs your attention");
+    await screen.findByText("3 current orders, 1 needs your attention");
     fireEvent.click(within(screen.getAllByRole("table")[0]).getAllByRole("button", { name: "Approve order" })[0]);
     expect(loc()).toContain("order=o1");
   });

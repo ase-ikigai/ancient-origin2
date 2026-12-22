@@ -35,6 +35,9 @@ const BRICK = "#B5603A";
 const BRICK_DEEP = "#8A4128";
 const MORTAR = "#D99A72";
 const FIRE = "#FFB347";
+// The names, their lines and the grid are drawn on the page itself, so they follow light and dark
+const LINE = "rgb(var(--ao-accent))";
+const LABEL = "rgb(var(--ao-ink))";
 const ease = [0.22, 1, 0.36, 1];
 
 // When each stage starts, in milliseconds from the moment the picture appears
@@ -293,7 +296,7 @@ function Tag({ tag, i, still }) {
       <motion.path
         d={`M${dx} ${dy}L${ex} ${ey}L${tag.end} ${ey}`}
         fill="none"
-        stroke={COBALT}
+        stroke={LINE}
         strokeWidth="1.3"
         {...(still ? { initial: false } : { initial: { pathLength: 0, opacity: 0 }, animate: { pathLength: 1, opacity: 1 }, transition: { duration: 0.8, delay, ease } })}
       />
@@ -301,7 +304,7 @@ function Tag({ tag, i, still }) {
         <circle cx={dx} cy={dy} r="9" fill="none" stroke={CORAL} strokeOpacity=".45" strokeWidth="1.2" />
         <circle cx={dx} cy={dy} r="4" fill={CORAL} />
       </motion.g>
-      <motion.text {...show(0.4)} x={Math.min(ex, tag.end) + 2} y={ey - 9} fontSize="17" fontWeight="700" letterSpacing=".05em" fill={COBALT_DEEP}>
+      <motion.text {...show(0.4)} x={Math.min(ex, tag.end) + 2} y={ey - 9} fontSize="17" fontWeight="700" letterSpacing=".05em" fill={LABEL}>
         {tag.name}
       </motion.text>
     </g>
@@ -313,7 +316,7 @@ function Grid() {
   const xs = Array.from({ length: 19 }, (_, i) => i * 40);
   const ys = Array.from({ length: 14 }, (_, i) => 20 + i * 40);
   return (
-    <g stroke={COBALT} strokeWidth="1">
+    <g stroke={LINE} strokeWidth="1">
       {xs.map((x) => <path key={`x${x}`} d={`M${x} 20V540`} strokeOpacity=".07" />)}
       {ys.map((y) => <path key={`y${y}`} d={`M0 ${y}H720`} strokeOpacity=".07" />)}
       <rect x="1" y="20" width="718" height="520" fill="none" strokeOpacity=".22" />
@@ -326,8 +329,8 @@ function Grid() {
 // The craftsman's head, centred on 0 0: a Rajasthani potter in a big red and saffron pagadi, its
 // cloth twisted round and round and dotted with bandhani, a pleated turra standing up from it and
 // its tail down his back; a thick moustache curled up at both ends, a tilak and a gold ear stud.
-// He is clean-shaven under the moustache.
-function Head() {
+// He is clean-shaven under the moustache. The block printer (WorkshopScene.jsx) wears the same.
+export function Head() {
   return (
     <g data-testid="craftsman-head">
       <path d="M-26-10Q-42 14-34 46" stroke={PAGADI_DEEP} strokeWidth="13" strokeLinecap="round" fill="none" />
@@ -547,7 +550,7 @@ export function PotteryScene({ className = "" }) {
         {/* the drafting grid the collection stands on, which comes in as the workshop goes */}
         <motion.g {...show(reveal, 1.4, 0.8)} data-testid="pottery-grid">
           <Grid />
-          <text x="22" y="48" fontSize="14" fontWeight="700" letterSpacing=".08em" fill={COBALT_DEEP}>BLUE POTTERY · JAIPUR, RAJASTHAN</text>
+          <text x="22" y="48" fontSize="14" fontWeight="700" letterSpacing=".08em" fill={LABEL}>BLUE POTTERY · JAIPUR, RAJASTHAN</text>
         </motion.g>
 
         {!still && (

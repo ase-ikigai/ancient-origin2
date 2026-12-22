@@ -1,7 +1,9 @@
 # Ancient Origin
 
 ## Git Workflow
-- After completing any requested code changes and verifying tests pass, automatically stage, commit with a descriptive message, and push to `main` on origin. No feature branches: `main` is what Render deploys.
+- After completing any requested code changes and verifying tests pass, automatically stage and commit with a descriptive message.
+- Every push to `main` deploys, so group them: push once after a few prompts (small or big) are finished, not after each one. Push straight away if asked, or for an urgent fix to the live site, and say in the reply when finished work is waiting to be deployed.
+- No feature branches: `main` is what Render deploys.
 
 ## Tests
 - Run `scripts/test-report.sh` after every change (backend pytest + frontend jest). Every test must pass with at least 95% coverage (lines, statements, functions and branches); the same gate runs in `.github/workflows/deploy.yml` and blocks the deploy if it fails.

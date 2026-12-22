@@ -187,7 +187,7 @@ export function SupportChat() {
       <form onSubmit={(e) => { e.preventDefault(); send(input); }} className="border-t border-ao-line p-3">
         {error && <p className="px-1 pb-2 text-[16px] text-ao-alert" role="alert" data-testid="chat-error">{error}</p>}
         <div className="flex gap-2">
-          <input ref={box} value={input} onChange={(e) => setInput(e.target.value)} maxLength={1000} placeholder="Write a message" aria-label="Your message" className="min-w-0 flex-1 h-11 rounded-md bg-ao-sunk border border-ao-line px-3 text-[17px] outline-none focus:border-ao-accent" data-testid="chat-input" />
+          <input ref={box} value={input} onChange={(e) => setInput(e.target.value)} maxLength={1000} placeholder="Write a message" aria-label="Your message" className="min-w-0 flex-1 h-11 rounded-md bg-ao-sunk border border-ao-line px-3 text-[17px] outline-none focus:border-ao-accent placeholder:text-ao-muted" data-testid="chat-input" />
           <button disabled={Boolean(sending) || !input.trim()} className="h-11 w-11 shrink-0 grid place-items-center rounded-md bg-ao-btn text-ao-btn-ink disabled:opacity-40" aria-label="Send" data-testid="chat-send"><Send className="h-5 w-5" /></button>
         </div>
         <p className="mt-2 px-1 text-[14px] text-ao-muted" data-testid="chat-notice">{ai && `Answers are written by AI (${ai}) and can be wrong. `}{ai === "Google Gemini" && "Google may use chats to improve its products. "}Please don't share passwords or card details here.</p>

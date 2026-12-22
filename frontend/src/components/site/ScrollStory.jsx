@@ -20,7 +20,7 @@ function Mandala() {
 
 function SideScript({ side, text }) {
   return (
-    <p className={`hidden md:block absolute top-1/2 -translate-y-1/2 ${side === "left" ? "left-8" : "right-8"} font-display text-xs tracking-[0.7em] uppercase text-ao-accent/80`} style={{ writingMode: "vertical-rl", transform: side === "left" ? "translateY(-50%) rotate(180deg)" : undefined }}>
+    <p className={`hidden md:block absolute top-1/2 -translate-y-1/2 ${side === "left" ? "left-8" : "right-8"} font-display text-xs tracking-[0.7em] uppercase text-ao-ink rounded-full bg-ao-page/80 px-1.5 py-5`} style={{ writingMode: "vertical-rl", transform: side === "left" ? "translateY(-50%) rotate(180deg)" : undefined }}>
       {text}
     </p>
   );
@@ -83,11 +83,11 @@ export function ScrollStory() {
       <div className="sticky top-0 h-screen overflow-hidden bg-ao-sunk">
         <div className="absolute inset-0 bg-[radial-gradient(ellipse_at_50%_55%,rgb(var(--ao-raised))_0%,rgb(var(--ao-page))_75%)]" />
         <Mandala />
-        <SideScript side="left" text="Tandava · Abhinaya · Nritta" />
-        <SideScript side="right" text="Mysore · Banaras · Kanchipuram" />
         <Scene o={natO} s={natS} origin="50% 45%" name="nataraja" alt="Shiva as Nataraja, dancing in a ring of fire above a mountain river" testid="story-nataraja" />
         <Scene o={eyeO} s={eyeS} origin="50% 62%" name="temple" alt="A carved temple doorway opening onto the Ganga at sunrise, a Shiva lingam within" testid="story-creation" />
         <Scene o={danO} s={danS} origin="52% 33%" name="dancer" alt="A Bharatanatyam dancer holding a pose beneath the setting sun" testid="story-dancer" />
+        <SideScript side="left" text="Tandava · Abhinaya · Nritta" />
+        <SideScript side="right" text="Mysore · Banaras · Kanchipuram" />
         <div className="absolute inset-x-0 bottom-0 h-72 bg-gradient-to-t from-ao-page via-ao-page/90 via-60% to-transparent" />
         <Embers />
 

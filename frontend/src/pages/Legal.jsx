@@ -7,11 +7,13 @@ import { Policy } from "@/components/site/Policy";
 import { PeacockService } from "@/components/site/PeacockService";
 import { PRIVACY, UPDATED } from "@/content/privacy";
 import { TERMS, TERMS_UPDATED } from "@/content/terms";
+import { EXCHANGE, EXCHANGE_UPDATED } from "@/content/exchange";
 
 const PAGES = {
   terms: { eyebrow: "Terms of service", title: "The terms of our story.", doc: TERMS, updated: TERMS_UPDATED, Peacock: PeacockService },
   privacy: { eyebrow: "Privacy policy", title: "Your details, held with care.", doc: PRIVACY, updated: UPDATED, Peacock: PeacockDoor },
-  help: { eyebrow: "Need help?", title: "We're here for you.", body: "[placeholder: contact email, phone / WhatsApp number and working hours.]" },
+  exchange: { eyebrow: "Exchange policy", title: "If something isn't right.", doc: EXCHANGE, updated: EXCHANGE_UPDATED, Peacock: PeacockService },
+  help: { eyebrow: "Need help?", title: "We're here for you.", email: "support@theancientorigins.com" },
 };
 
 export default function Legal({ page }) {
@@ -38,7 +40,7 @@ export default function Legal({ page }) {
       <section className="flex-1 mx-auto w-full max-w-3xl px-4 sm:px-8 pt-14 sm:pt-20">
         <p className="eyebrow">{p.eyebrow}</p>
         <h1 className="font-display text-5xl sm:text-6xl text-ao-ink mt-4 leading-tight">{p.title}</h1>
-        {reachable ? <ContactLines className="text-[18px] text-ao-ink-2 leading-relaxed mt-8" /> : <p className="text-[18px] text-ao-ink-2 leading-relaxed mt-8">{p.body}</p>}
+        {reachable ? <ContactLines className="text-[18px] text-ao-ink-2 leading-relaxed mt-8" /> : <p className="text-[18px] text-ao-ink-2 leading-relaxed mt-8">Email us at <a href={`mailto:${p.email}`} className="link-gold break-words">{p.email}</a>, or press "Ask us" on any page to chat.</p>}
       </section>
       )}
       <BoutiqueFooter />

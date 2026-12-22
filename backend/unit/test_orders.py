@@ -234,17 +234,19 @@ def test_a_request_is_emailed_to_the_support_team(client, db, shopper, mails, mo
     m = mails[0]
     assert (m["to"], m["reply_to"], m["subject"]) == (SUPPORT, "ravi@example.com", "Request: Sarees") and SUPPORT in m["sender"]
     assert "What they need\nA red Paithani, under 9000\n" in m["text"] and "Category: Handloom/Textiles > Sarees" in m["text"] and "Email: ravi@example.com\nPhone: 98450 00000" in m["text"]
-    # Someone signed in only has to say what they need
+    # Someone signed in is answered at the address they gave, not their account's
     monkeypatch.setenv("SUPPORT_EMAIL", "desk@example.com")
-    assert client.post("/api/requests", headers=shopper, json={"message": "Azulejo tiles", "state": "goa"}).status_code == 200
+    assert client.post("/api/requests", headers=shopper, json={"message": "Azulejo tiles", "email": "buyer@example.com", "state": "goa"}).status_code == 200
     m = mails[1]
-    assert (m["to"], m["reply_to"], m["subject"]) == ("desk@example.com", "asha@example.com", "Request: Goa") and "From\nAsha\nEmail: asha@example.com" in m["text"]
+    assert (m["to"], m["reply_to"], m["subject"]) == ("desk@example.com", "buyer@example.com", "Request: Goa") and "From\nAsha\nEmail: buyer@example.com" in m["text"]
     # A shelf that has gone since the page was opened doesn't lose the request
-    assert client.post("/api/requests", headers=shopper, json={"message": "Anything", "category": "gone", "state": "gone"}).status_code == 200
+    assert client.post("/api/requests", headers=shopper, json={"message": "Anything", "email": "buyer@example.com", "category": "gone", "state": "gone"}).status_code == 200
     assert mails[2]["subject"] == "Request: from the shop"
 
 
-def test_a_request_needs_words_and_somewhere_to_reply(client, mails):
+def test_a_request_needs_words_and_somewhere_to_reply(client, shopper, mails):
+    r = client.post("/api/requests", headers=shopper, json={"message": "A vase"})
+    assert r.status_code == 422 and r.json()["detail"] == "Enter your email address, so we can reply to you."
     assert client.post("/api/requests", json={"message": "  ", "email": "a@b.co"}).status_code == 422
     for half in ({}, {"email": "a@b.co"}, {"phone": "9845000000"}):
         r = client.post("/api/requests", json={"message": "A vase", **half})
@@ -259,11 +261,11 @@ def test_the_workspace_shows_who_asked_for_what(client, db, admin, shopper, mail
     client.post("/api/requests", json={"message": "An elephant", "email": "ravi@example.com", "phone": "9845000000", "category": "wood"})
     # One that can't be emailed is still kept, and says so
     monkeypatch.delenv("SMTP_HOST")
-    assert client.post("/api/requests", headers=shopper, json={"message": "A vase"}).status_code == 200
+    assert client.post("/api/requests", headers=shopper, json={"message": "A vase", "email": "buyer@example.com"}).status_code == 200
     url = "/api/admin/support/requests"
     vase, elephant = client.get(url, headers=admin).json()
     assert (elephant["name"], elephant["email"], elephant["phone"], elephant["user_id"], elephant["category"], elephant["emailed"]) == ("", "ravi@example.com", "9845000000", None, "Wooden handicrafts", True)
-    assert (vase["name"], vase["email"], vase["user_id"], vase["message"], vase["emailed"]) == ("Asha", "asha@example.com", "asha", "A vase", False)
+    assert (vase["name"], vase["email"], vase["user_id"], vase["message"], vase["emailed"]) == ("Asha", "buyer@example.com", "asha", "A vase", False)
     # Answered ones go below those still waiting
     assert client.patch(f"{url}/{vase['id']}", headers=admin, json={"done": True}).json()["done"] is True
     assert [r["message"] for r in client.get(url, headers=admin).json()] == ["An elephant", "A vase"]

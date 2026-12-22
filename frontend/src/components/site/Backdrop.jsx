@@ -12,6 +12,7 @@ export function Backdrop() {
   return (
     <div className="ao-backdrop no-print" aria-hidden data-testid="backdrop" data-look={mode}>
       <Art shade={shade} />
+      <div className="ao-veil" />
     </div>
   );
 }

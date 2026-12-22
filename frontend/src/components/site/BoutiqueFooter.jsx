@@ -46,16 +46,15 @@ export function BoutiqueFooter() {
           <Link to="/home" className={link}>Our story</Link>
           <Link to="/intro" className={link} data-testid="footer-story">Watch the story</Link>
           <Link to="/help" className={link}>Need help?</Link>
+          <Link to="/exchange" className={link}>Exchange policy</Link>
+          <Link to="/privacy" className={link}>Privacy policy</Link>
+          <Link to="/terms" className={link}>Terms and conditions</Link>
         </Column>
       </div>
       <div className="border-t border-ao-line/60">
-        <div className="mx-auto max-w-[1520px] px-4 sm:px-8 xl:px-12 py-5 flex flex-col sm:flex-row justify-between gap-3 text-[17px] text-ao-faint">
+        <div className="mx-auto max-w-[1520px] px-4 sm:px-8 xl:px-12 pt-5 pb-24 sm:pb-5 sm:pr-[190px] xl:pr-[190px] flex flex-col sm:flex-row justify-between gap-3 text-[17px] text-ao-faint">
           <p>© {new Date().getFullYear()} {brand.name}. Handwoven across India, delivered worldwide.</p>
-          <div className="flex gap-6">
-            <Link to="/privacy" className="hover:text-ao-ink">Privacy</Link>
-            <Link to="/terms" className="hover:text-ao-ink">Terms</Link>
-            <Link to="/login" className="hover:text-ao-ink" data-testid="footer-portal-link">Staff portal</Link>
-          </div>
+          <Link to="/login" className="hover:text-ao-ink" data-testid="footer-portal-link">Staff portal</Link>
         </div>
       </div>
       </div>

@@ -303,7 +303,7 @@ describe("App routing", () => {
     await waitFor(() => expect(window.location.pathname).toBe("/store"));
   });
 
-  test.each([["/welcome", "/account"], ["/terms", "/terms"], ["/privacy", "/privacy"], ["/help", "/help"], ["/who-we-are", "/home"]])("%s renders", async (path, to) => {
+  test.each([["/welcome", "/account"], ["/terms", "/terms"], ["/privacy", "/privacy"], ["/exchange", "/exchange"], ["/help", "/help"], ["/who-we-are", "/home"]])("%s renders", async (path, to) => {
     visit(path);
     await waitFor(() => expect(window.location.pathname).toBe(to));
   });
@@ -529,9 +529,34 @@ describe("checkout", () => {
 });
 
 describe("other pages", () => {
-  test.each(["terms", "privacy", "help"])("legal: %s", (page) => {
+  test.each(["terms", "privacy", "exchange", "help"])("legal: %s", (page) => {
     renderAt(<Legal page={page} />);
     expect(screen.getByTestId(`legal-${page}`)).toBeInTheDocument();
+  });
+
+  test("the exchange policy says what the terms say about it, word for word, and where to write", () => {
+    renderAt(<Legal page="exchange" />);
+    const doc = screen.getByTestId("policy");
+    const terms = TERMS.split("\n");
+    const from = terms.indexOf("### Returns, Exchanges and Refunds");
+    for (const line of terms.slice(from + 1, terms.indexOf("# 3. Intellectual Property"))) expect(doc.textContent).toContain(line.replace(/\[([^\]]+)\]\([^)]+\)/g, "$1"));
+    expect(doc).not.toHaveTextContent("Intellectual Property");
+    expect(within(doc).getByRole("link", { name: "Section 17" })).toHaveAttribute("href", "/terms#17-contact-us");
+    expect(within(doc).getByRole("link", { name: "support@theancientorigins.com" })).toHaveAttribute("href", "mailto:support@theancientorigins.com");
+  });
+
+  test("without contact details of its own, the help page gives the support address, never a placeholder", () => {
+    renderAt(<Legal page="help" />);
+    expect(screen.getByTestId("legal-help")).not.toHaveTextContent(/placeholder/);
+    expect(screen.getByRole("link", { name: "support@theancientorigins.com" })).toBeInTheDocument();
+  });
+
+  test("every policy is listed in the footer with Our story and Need help", () => {
+    renderAt(<Legal page="help" />);
+    const about = within(screen.getByTestId("site-footer")).getByRole("navigation", { name: "About us" });
+    expect(within(about).getAllByRole("link").map((a) => [a.textContent, a.getAttribute("href")])).toEqual([
+      ["Our story", "/home"], ["Watch the story", "/intro"], ["Need help?", "/help"], ["Exchange policy", "/exchange"], ["Privacy policy", "/privacy"], ["Terms and conditions", "/terms"],
+    ]);
   });
 
   test("the privacy policy is all there, with headings to jump to, nested lists and working links", () => {

@@ -416,20 +416,22 @@ describe("a shelf with nothing to buy", () => {
     expect(server.calls.filter((c) => c.url === "/requests").pop().body).toEqual({ message: "A carved elephant", email: "ravi@example.com", phone: "98450 00000", category: "wood", state: "" });
   });
 
-  test("asks someone signed in only what they need", async () => {
+  test("asks someone signed in which address to reply to, instead of using their account's", async () => {
     signIn("customer");
     stock([]);
     server.routes["POST /requests"] = { ok: true, message: SENT };
     const user = userEvent.setup();
     renderAt(<Shop />, { route: "/shop?state=Goa" });
     await user.click(await screen.findByTestId("request-open"));
-    expect(await screen.findByText("We'll reply to asha@example.com.")).toBeInTheDocument();
-    expect(screen.queryByTestId("request-email")).toBeNull();
-    expect(screen.queryByTestId("request-phone")).toBeNull();
+    expect(await screen.findByLabelText("Contact number (optional)")).not.toBeRequired();
+    expect(screen.getByTestId("request-piece")).not.toHaveTextContent("asha@example.com");
+    expect(screen.getByLabelText("Your email address")).toHaveValue("");
+    expect(screen.getByLabelText("Your email address")).toBeRequired();
+    await user.type(screen.getByTestId("request-email"), "buyer@example.com");
     await user.type(screen.getByTestId("request-message"), "Tiles");
     await user.click(screen.getByTestId("request-send"));
     await screen.findByTestId("request-sent");
-    expect(server.calls.filter((c) => c.url === "/requests").pop().body).toEqual({ message: "Tiles", email: "asha@example.com", category: "", state: "Goa" });
+    expect(server.calls.filter((c) => c.url === "/requests").pop().body).toEqual({ message: "Tiles", email: "buyer@example.com", phone: "", category: "", state: "Goa" });
   });
 
   test("offers it above pieces that are all sold out, but not beside one that can be bought", async () => {
@@ -574,7 +576,14 @@ describe("shop header and side menu", () => {
     expect(within(await screen.findByLabelText("Progress")).getAllByRole("listitem")).toHaveLength(6);
     expect(within(screen.getByTestId("order-step-5")).getByTestId("tracking-number")).toHaveTextContent("DT 123");
     expect(screen.getByTestId("order-step-5")).toHaveAttribute("aria-current", "step");
-    await user.click(within(within(list).getByTestId("my-order-AO-8")).getByRole("button"));
+    // The pipe is full as far as the order has come
+    expect(screen.getAllByTestId("pipe-filled")).toHaveLength(4);
+    expect(screen.getAllByTestId("pipe-empty")).toHaveLength(1);
+    // Finished orders wait under Old orders until asked for
+    expect(within(list).queryByTestId("my-order-AO-8")).toBeNull();
+    expect(screen.getByTestId("old-orders")).toHaveTextContent("Old orders 1");
+    await user.click(screen.getByTestId("old-orders"));
+    await user.click(within(within(screen.getByTestId("old-orders-list")).getByTestId("my-order-AO-8")).getByRole("button"));
     expect(await screen.findByText("This order was cancelled.")).toBeInTheDocument();
     await user.click(screen.getByTestId("menu-tab-account"));
     await user.click(within(screen.getByTestId("side-menu")).getAllByText("Wishlist")[0]);
@@ -583,6 +592,20 @@ describe("shop header and side menu", () => {
     await user.click(await screen.findByTestId("nav-signout"));
     await waitFor(() => expect(screen.getByTestId("nav-signin")).toBeInTheDocument());
     expect(loc()).toBe("/store");
+  });
+
+  test("with every order delivered, the list says so and keeps them under Old orders", async () => {
+    signIn("customer");
+    stock([]);
+    server.routes["GET /my/orders"] = [{ order_number: "AO-9", created_at: "2026-12-01T05:30:00Z", total: 500, public_status: "Delivered", items: [], steps: [] }];
+    const user = userEvent.setup();
+    renderAt(<Store />, { route: "/store" });
+    await user.click(await screen.findByTestId("nav-account"));
+    await user.click(await screen.findByTestId("menu-tab-orders"));
+    expect(await screen.findByText("Nothing on its way right now.")).toBeInTheDocument();
+    expect(screen.queryByTestId("my-order-AO-9")).toBeNull();
+    await user.click(screen.getByTestId("old-orders"));
+    expect(screen.getByTestId("my-order-AO-9")).toBeInTheDocument();
   });
 
   test("orders that won't load explain how to retry", async () => {

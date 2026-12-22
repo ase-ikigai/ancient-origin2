@@ -16,6 +16,8 @@ export default function PreLanding() {
 
   return (
     <div data-testid="pre-landing">
+      {/* keeps the name and the way out readable over the paintings, in light and dark */}
+      <div aria-hidden className="fixed top-0 inset-x-0 z-40 h-32 bg-gradient-to-b from-ao-page from-35% via-ao-page/85 via-65% to-transparent pointer-events-none" />
       <div className="fixed top-0 inset-x-0 z-50 px-4 sm:px-8 h-20 flex items-center justify-between pointer-events-none">
         <span className="pointer-events-auto"><Logo /></span>
         <motion.span initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ delay: 1.2 }} className="pointer-events-auto">

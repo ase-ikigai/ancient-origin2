@@ -202,6 +202,19 @@ def test_old_uploads_on_disk_are_still_served(client, tmp_path):
 
 
 # ---------- demo catalogue ----------
+def test_samples_carry_messages_and_the_owner_has_the_last_word(client, db, admin):
+    run(server.add_demo_items())
+    assert all(len(p["highlights"]) == 3 for p in client.get("/api/products").json())
+    # From before there were messages; emptied by the owner; and not a sample at all
+    run(db.products.update_one({"sku": "AO-1003"}, {"$unset": {"highlights": ""}}))
+    run(db.products.update_one({"sku": "AO-1004"}, {"$set": {"highlights": []}}))
+    make_product(db, id="own", sku="AO-1005")
+    run(server.describe_demo_items())
+    says = {p["id"] if p["id"] == "own" else p["sku"]: p.get("highlights") for p in client.get("/api/products").json()}
+    assert says["AO-1003"] == server.DEMO_HIGHLIGHTS["AO-1003"] and says["AO-1004"] == [] and not says["own"]
+    assert set(server.DEMO_HIGHLIGHTS) == {r[0] for r in server.DEMO}
+
+
 def test_demo_seeds_once_and_can_be_cleared_and_restored(client, db, admin):
     run(server.seed_categories_once())
     run(server.seed_demo_once())

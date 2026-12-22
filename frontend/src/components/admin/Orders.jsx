@@ -3,22 +3,21 @@ import { toast } from "sonner";
 import { motion } from "framer-motion";
 import { useAdmins } from "@/components/admin/AdminAccounts";
 import { api, errMsg, fmtDate, img, inr } from "@/lib/api";
-import { CANCELLED, NEW_ORDER, ORDER_STEPS, WITH_COURIER } from "@/lib/orderStates";
-
-const DONE = ["Delivered", CANCELLED];
+import { Pipe } from "@/components/site/OrderSteps";
+import { CANCELLED, isOld, NEW_ORDER, ORDER_STEPS, WITH_COURIER } from "@/lib/orderStates";
 
 // What the owner has to do next, if anything. Drives the queue's action button and filter.
 export function nextStep(o) {
   if (o.status === NEW_ORDER) return { label: "Approve order", urgent: true };
-  if (DONE.includes(o.status)) return { label: "View order", urgent: false };
+  if (isOld(o.status)) return { label: "View order", urgent: false };
   return { label: "Send update", urgent: false };
 }
 
 const FILTERS = [
   { k: "needs", l: "Needs you", test: (o) => nextStep(o).urgent },
-  { k: "progress", l: "In progress", test: (o) => !nextStep(o).urgent && !DONE.includes(o.status) },
-  { k: "done", l: "Completed", test: (o) => DONE.includes(o.status) },
-  { k: "all", l: "All", test: () => true },
+  { k: "progress", l: "In progress", test: (o) => !nextStep(o).urgent && !isOld(o.status) },
+  { k: "all", l: "All current", test: (o) => !isOld(o.status) },
+  { k: "old", l: "Old orders", test: (o) => isOld(o.status) },
 ];
 
 const dateOnly = (s) => new Date(s).toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric" });
@@ -36,7 +35,7 @@ export function OrderQueue({ orders, open }) {
   return (
     <div data-testid="orders-panel">
       <h1 className="font-display text-[40px] leading-none">Orders</h1>
-      <p className="text-[16px] text-ao-muted mt-3">{orders.length} {orders.length === 1 ? "order" : "orders"}, {counts.needs} {counts.needs === 1 ? "needs" : "need"} your attention</p>
+      <p className="text-[16px] text-ao-muted mt-3">{counts.all} current {counts.all === 1 ? "order" : "orders"}, {counts.needs} {counts.needs === 1 ? "needs" : "need"} your attention</p>
 
       <div className="mt-7 flex gap-1 border-b border-ao-line overflow-x-auto scrollbar-thin" role="tablist">
         {FILTERS.map((f) => (
@@ -49,7 +48,7 @@ export function OrderQueue({ orders, open }) {
 
       {shown.length === 0 ? (
         <p className="py-14 text-[17px] text-ao-muted" data-testid="orders-empty">
-          {filter === "needs" ? "You're all caught up. New orders will appear here." : "No orders here yet."}
+          {filter === "needs" ? "You're all caught up. New orders will appear here." : filter === "old" ? "No old orders yet. Delivered and cancelled orders are kept here." : "No orders here yet."}
         </p>
       ) : (
         <>
@@ -104,8 +103,8 @@ function History({ timeline }) {
         const last = i === timeline.length - 1;
         return (
           <li key={e.id} className="relative pl-8 pb-6" data-testid={`timeline-entry-${e.id}`}>
-            {!last && <span className="absolute left-[7px] top-4 bottom-0 w-px bg-ao-line-strong" />}
-            <span className="absolute left-0 top-1 h-[15px] w-[15px] rounded-full border-2 border-ao-accent-soft bg-ao-accent-soft/30" />
+            {!last && <Pipe filled className="left-[3.5px] top-[18px] -bottom-1" />}
+            <span className="absolute left-0 top-1 h-[15px] w-[15px] rounded-full border-2 border-ao-btn bg-ao-raised" />
             <p className="text-[16px] font-semibold text-ao-accent-soft">{e.status}</p>
             <p className="text-[15px] text-ao-muted mt-0.5">
               {e.by_role === "customer" ? "Customer" : e.by_name}, {fmtDate(e.at)}

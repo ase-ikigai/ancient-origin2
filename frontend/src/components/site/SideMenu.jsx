@@ -9,7 +9,7 @@ import { PayTo } from "@/components/site/PayTo";
 import { useCategories } from "@/context/CategoriesContext";
 import { OrderSteps } from "@/components/site/OrderSteps";
 import { api, inr } from "@/lib/api";
-import { CANCELLED } from "@/lib/orderStates";
+import { CANCELLED, isOld } from "@/lib/orderStates";
 
 export const MENU_TABS = [
   { k: "categories", l: "Categories" },
@@ -171,6 +171,7 @@ function Order({ o }) {
 function Orders({ close }) {
   const { user } = useAuth();
   const [orders, setOrders] = useState(null);
+  const [showOld, setShowOld] = useState(false); // delivered and cancelled ones stay out of the way until asked for
   const [failed, setFailed] = useState(false);
   useEffect(() => {
     if (user) api.get("/my/orders").then((r) => setOrders(r.data)).catch(() => setFailed(true));
@@ -185,7 +186,22 @@ function Orders({ close }) {
         <Link to="/shop" onClick={close} className={`${btn} bg-ao-btn text-ao-btn-ink mt-5`}>Browse the collection</Link>
       </div>
     );
-  return <ul data-testid="my-orders">{orders.map((o) => <Order key={o.order_number} o={o} />)}</ul>;
+  const old = orders.filter((o) => isOld(o.public_status));
+  const current = orders.filter((o) => !isOld(o.public_status));
+  return (
+    <div data-testid="my-orders">
+      {current.length ? <ul>{current.map((o) => <Order key={o.order_number} o={o} />)}</ul> : <p className="py-4 text-[17px] text-ao-muted">Nothing on its way right now.</p>}
+      {old.length > 0 && (
+        <section className="mt-5">
+          <button onClick={() => setShowOld((v) => !v)} aria-expanded={showOld} className="flex w-full items-center justify-between rounded-md border border-ao-line bg-ao-well px-4 py-3 text-left text-[17px] font-semibold text-ao-ink" data-testid="old-orders">
+            <span>Old orders <span className="font-normal text-ao-muted tabular-nums">{old.length}</span></span>
+            <ChevronRight className={`h-4 w-4 text-ao-muted transition-transform ${showOld ? "rotate-90" : ""}`} />
+          </button>
+          {showOld && <ul className="px-1" data-testid="old-orders-list">{old.map((o) => <Order key={o.order_number} o={o} />)}</ul>}
+        </section>
+      )}
+    </div>
+  );
 }
 
 export function SideMenu({ open, setOpen, tab, setTab }) {
@@ -221,6 +237,9 @@ export function SideMenu({ open, setOpen, tab, setTab }) {
           <Link to="/home" onClick={close} className="hover:text-ao-ink">Our story</Link>
           <Link to="/wishlist" onClick={close} className="hover:text-ao-ink">Wishlist</Link>
           <Link to="/help" onClick={close} className="hover:text-ao-ink">Need help?</Link>
+          <Link to="/exchange" onClick={close} className="hover:text-ao-ink">Exchange policy</Link>
+          <Link to="/privacy" onClick={close} className="hover:text-ao-ink">Privacy policy</Link>
+          <Link to="/terms" onClick={close} className="hover:text-ao-ink">Terms and conditions</Link>
         </nav>
       </SheetContent>
     </Sheet>

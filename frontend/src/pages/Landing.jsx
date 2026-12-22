@@ -47,7 +47,7 @@ function Info() {
         <div className="md:col-span-8 space-y-14">
           {INFO.map((x, i) => (
             <motion.div key={x.k} initial={{ opacity: 0, y: 30 }} whileInView={{ opacity: 1, y: 0 }} viewport={{ once: true, margin: "-80px" }} transition={{ duration: 0.7, delay: i * 0.05 }} className="border-t border-ao-accent/15 pt-8 grid sm:grid-cols-[80px_1fr] gap-4" data-testid={`info-${x.k}`}>
-              <span className="font-display text-ao-accent/60">{x.k}</span>
+              <span className="font-display text-ao-accent">{x.k}</span>
               <div>
                 <h3 className="font-display text-2xl">{x.t}</h3>
                 <p className="mt-3 text-ao-muted leading-relaxed">{x.d}</p>

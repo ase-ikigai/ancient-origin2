@@ -135,7 +135,7 @@ describe("light and dark", () => {
     expect(light(c.page) > 0.35).toBe(s === "light");
     const pairs = [
       ...["ink", "ink-2", "muted", "accent", "accent-soft", "pop", "alert"].flatMap((t) => ["page", "raised", "well", "sunk"].map((bg) => [t, bg, 4.5])),
-      ...["page", "raised", "well", "sunk"].map((bg) => ["faint", bg, 3.9]),
+      ...["page", "raised", "well", "sunk"].map((bg) => ["faint", bg, s === "dark" ? 4.5 : 3.9]),
       ...["ink", "ink-2", "accent"].map((t) => [t, "hilite", 4.5]),
       ["btn-ink", "btn", 4.5], ["btn-ink", "btn-hover", 4.5], ["pop-ink", "pop-fill", 4.5],
       ...["chrome-ink", "chrome-ink-2", "chrome-muted", "chrome-accent"].map((t) => [t, "chrome", 4.5]),

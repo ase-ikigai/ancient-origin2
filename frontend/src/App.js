@@ -94,6 +94,7 @@ function App() {
               <Route path="/qr" element={<QrSticker />} />
               <Route path="/terms" element={<Legal page="terms" />} />
               <Route path="/privacy" element={<Legal page="privacy" />} />
+              <Route path="/exchange" element={<Legal page="exchange" />} />
               <Route path="/help" element={<Legal page="help" />} />
               <Route path="/admin" element={<Protected roles={["admin"]}><AdminPortal /></Protected>} />
               <Route path="*" element={<Navigate to="/" replace />} />

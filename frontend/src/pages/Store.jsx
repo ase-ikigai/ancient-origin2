@@ -97,7 +97,7 @@ function ChristmasHero({ onShop }) {
 // The Festive theme's picture is the Diwali night behind the page, so the words sit over its sky
 function FestiveHero({ onShop }) {
   return (
-    <section className="relative" data-testid="festive-hero">
+    <section className="ao-night relative z-0" data-testid="festive-hero">
       <div className="mx-auto max-w-[1520px] px-5 sm:px-8 xl:px-12 pt-16 pb-[30vh] sm:pt-24 sm:pb-[34vh] flex flex-col items-center text-center">
         <HeroWords onShop={onShop} center glow />
       </div>
