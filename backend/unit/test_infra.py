@@ -134,7 +134,15 @@ class Admin:
 @pytest.mark.parametrize("fail,code", [(False, 200), (True, 503)])
 def test_health(client, monkeypatch, fail, code):
     monkeypatch.setattr(server, "client", type("C", (), {"admin": Admin(fail)})())
-    assert client.get("/api/health").status_code == code
+    r = client.get("/api/health")
+    assert r.status_code == code and r.json()["version"] == ""
+
+
+def test_health_says_which_version_is_live(client, tmp_path, monkeypatch):
+    monkeypatch.setattr(server, "ROOT_DIR", tmp_path)
+    (tmp_path / ".deployed").mkdir()
+    (tmp_path / ".deployed" / "commit").write_text("abc123\n")
+    assert client.get("/api/health").json()["version"] == "abc123"
 
 
 def test_database_errors_become_a_clear_503(client, monkeypatch, db):

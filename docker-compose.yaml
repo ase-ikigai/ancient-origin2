@@ -27,6 +27,8 @@ services:
       SUPPORT_EMAIL: ${SUPPORT_EMAIL:-support@theancientorigins.com}
     volumes:
       - backend_uploads:/app/uploads
+      # Which commit is live, for /api/health. A folder, so a deploy needn't restart the backend to change it
+      - ./.deployed:/app/.deployed:ro
     expose:
       - "8000"
     logging:

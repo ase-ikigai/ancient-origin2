@@ -98,3 +98,6 @@ credentials.json
 .coverage
 backend/unit/coverage.xml
 __pycache__/
+
+# What the server has live (scripts/server-update.sh)
+/.deployed/

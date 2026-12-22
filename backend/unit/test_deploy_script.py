@@ -83,6 +83,40 @@ def test_the_last_machine_fails_and_says_where_to_look(tmp_path, on_github):
     assert not out.exists()
 
 
+NEW, OLD = "a" * 40, "b" * 40
+
+
+@pytest.mark.parametrize("answers, reached, looks", [
+    ([OLD, OLD, NEW], "yes", 3),  # it updates itself while this watches
+    ([OLD], "no", 4),             # it never does
+    ([""], "no", 1),              # it doesn't say what it's on, so there is nothing to wait for
+    (["lost"], "no", 3),          # the site can't be reached from here either
+])
+def test_a_server_that_updated_itself_counts_as_deployed(tmp_path, answers, reached, looks):
+    out, tools = tmp_path / "out", tmp_path / "tools"
+    tools.mkdir()
+    (tools / "answers").write_text("\n".join(answers) + "\n")
+    (tools / "curl").write_text("""#!/usr/bin/env bash
+dir="$(dirname "$0")"
+echo x >> "$dir/looks"
+n=$(wc -l < "$dir/looks"); last=$(wc -l < "$dir/answers")
+v=$(sed -n "$(( n < last ? n : last ))p" "$dir/answers")
+[ "$v" != lost ] || exit 28
+printf '{"ok":true,"db":"up","version":"%s"}' "$v"
+""")
+    (tools / "git").write_text("#!/usr/bin/env bash\n")
+    for t in ("curl", "git"):
+        (tools / t).chmod(0o755)
+    path = os.environ["PATH"]
+    os.environ["PATH"] = f"{tools}:{path}"
+    try:
+        run, _, _ = deploy(tmp_path, [255], GITHUB_OUTPUT=str(out), LAST_MACHINE="false", SITE_URL="https://shop.example.com", GITHUB_SHA=NEW, WATCH_TRIES="4", WATCH_DELAY="0")
+    finally:
+        os.environ["PATH"] = path
+    assert run.returncode == 0 and out.read_text() == f"reached={reached}\n"
+    assert len((tools / "looks").read_text().splitlines()) == looks
+
+
 def on_the_server(tmp_path, pull_fails):
     """Runs what is sent to the server, with git and docker stood in for."""
     _, _, remote = deploy(tmp_path, [0])
@@ -108,6 +142,8 @@ def test_the_server_tries_a_failed_download_again_and_tidies_up(tmp_path):
     assert run.returncode == 0 and "now on abc1234" in run.stdout
     assert did[0].startswith("flock")  # two deploys never overlap
     assert sum(d.startswith("git pull") for d in did) == 3
+    # What is live is noted, and not being able to set up self-updating (no script here) is only a warning
+    assert (tmp_path / "site/.deployed/commit").read_text() == "abc1234\n" and "::warning::The server is not set" in run.stdout
     # Tidying up failing (as it does here) never stops a deploy
     assert did.index("docker compose build") < did.index("docker compose up -d") and "docker builder prune -f --filter until=48h" in did
 

@@ -2276,15 +2276,23 @@ async def seed():
             await db.products.update_one({"id": p["id"]}, {"$set": fix})
 
 
+def live_version() -> str:
+    """The commit that is live, as the deploy noted it. Empty anywhere but on the server."""
+    try:
+        return (ROOT_DIR / ".deployed" / "commit").read_text().strip()
+    except OSError:
+        return ""
+
+
 @api.get("/health")
 async def health():
-    """Liveness for the container healthcheck and any uptime monitor."""
+    """Liveness for the container healthcheck and any uptime monitor, and which version is live."""
     try:
         await client.admin.command("ping")
-        return {"ok": True, "db": "up"}
+        return {"ok": True, "db": "up", "version": live_version()}
     except Exception as e:
         logger.warning("health check: database unreachable: %s", e)
-        return JSONResponse({"ok": False, "db": "down"}, status_code=503)
+        return JSONResponse({"ok": False, "db": "down", "version": live_version()}, status_code=503)
 
 
 async def seed_with_retry():

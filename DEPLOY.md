@@ -50,6 +50,23 @@ tests that failed. The site stays on its previous version until a deploy finishe
 the site is up, port 22 is being refused: check Hostinger's firewall, and `fail2ban-client status
 sshd` on the server.
 
+### The server also updates itself
+
+Every two minutes the server asks GitHub for the newest commit on `main` and, once its unit tests
+have passed, builds it and puts it live (`scripts/server-update.sh`). GitHub's machines don't have
+to reach it for that. Each deploy over SSH sets this up again, so there is nothing to install; to do
+it by hand, run `bash /opt/ancient-origin/scripts/server-update.sh install` as root.
+
+```bash
+journalctl -u ancient-origin-update -n 100         # what it did, and why something failed
+systemctl list-timers ancient-origin-update.timer  # when it looks next
+touch /opt/ancient-origin/.deployed/off            # pause it; delete the file to go on
+```
+
+A version that can't be built is tried three times, then left until something newer is pushed.
+To try the same one again, delete `.deployed/failed`. It reads the test result from GitHub's public
+API, so if the repository is made private, only the deploys over SSH go on working.
+
 Make the deploy key on your own machine, not the VPS:
 
 ```bash
@@ -67,7 +84,7 @@ merged; undo the edit there with `git checkout -- <file>` and rerun.
 ## Checks
 
 ```bash
-curl -s https://theancientorigins.com/api/health   # {"ok":true,"db":"up"}
+curl -s https://theancientorigins.com/api/health   # {"ok":true,"db":"up","version":"<the live commit>"}
 curl -s https://theancientorigins.com/healthz      # ok
 docker compose ps                                  # all three healthy
 docker compose logs -f caddy                       # certificate issuance
