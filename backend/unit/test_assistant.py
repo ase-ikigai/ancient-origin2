@@ -168,6 +168,59 @@ def test_the_workspace_has_the_phone_number_from_someones_latest_order(client, d
     assert client.post(f"/api/admin/support/requests/{r['id']}/reply", headers=admin, json={"text": "Yes"}).json()["replies"][0]["by"] == "Owner"
 
 
+def guest_chat(db, cid, **over):
+    doc = {"id": cid, "user_id": None, "name": "Ravi", "contact": {"email": "ravi@example.com", "phone": "9845000000"},
+           "messages": [{"id": "m", "role": "customer", "text": "Hi", "at": "2026-12-22T10:00"}],
+           "waiting": True, "unread": True, "emailed": False, "summary": "", "created_at": "2026-12-22T10:00"}
+    run(db.chats.insert_one({**doc, **over}))
+
+
+def test_a_team_reply_is_emailed_to_the_customer_at_once(client, db, admin, shopper, claude, mails, timers, monkeypatch):
+    monkeypatch.setenv("FRONTEND_URL", "https://shop.example.com/")
+    cid = say(client, "Where is my order?", headers=shopper)["id"]
+    r = client.post(f"/api/admin/support/chats/{cid}/reply", headers=admin, json={"text": "It ships tomorrow."})
+    assert r.status_code == 200
+    run(timers.pop())
+    m = mails[0]
+    assert (m["to"], m["reply_to"]) == ("asha@example.com", SUPPORT) and SUPPORT in m["sender"]
+    assert m["subject"] == "Reply from The Ancient Origins support"
+    # It greets them by name, carries the reply and a way back to the shop, and signs off
+    for part in ("Namaste Asha,", "It ships tomorrow.", "https://shop.example.com", "— The Ancient Origins support"):
+        assert part in m["text"]
+
+
+def test_a_reply_to_a_nameless_guest_greets_plainly_and_has_no_link(client, db, admin, mails, timers):
+    guest_chat(db, "g1", name="")
+    client.post("/api/admin/support/chats/g1/reply", headers=admin, json={"text": "Sorted."})
+    run(timers.pop())
+    assert mails[0]["to"] == "ravi@example.com" and mails[0]["text"].startswith("Namaste,\n\n")
+    assert "chat on our shop." in mails[0]["text"] and "http" not in mails[0]["text"]  # no FRONTEND_URL, no link
+
+
+def test_a_customer_without_an_email_address_is_not_emailed(client, db, admin, mails, timers):
+    guest_chat(db, "g2", contact={})
+    client.post("/api/admin/support/chats/g2/reply", headers=admin, json={"text": "Hello"})
+    assert run(timers.pop()) is None and mails == []  # the reply still waits in the chat and notifications
+
+
+def test_without_a_mail_server_the_reply_is_only_kept_on_the_shop(client, db, admin, timers, monkeypatch):
+    guest_chat(db, "g3")
+    monkeypatch.delenv("SMTP_HOST", raising=False)
+    sent = []
+    monkeypatch.setattr(server, "send_mail", lambda *a, **k: sent.append(a))
+    client.post("/api/admin/support/chats/g3/reply", headers=admin, json={"text": "Hello"})
+    assert run(timers.pop()) is None and sent == []
+
+
+def test_a_failed_reply_email_does_not_undo_the_reply(client, db, admin, mails, timers, monkeypatch):
+    guest_chat(db, "g4")
+    monkeypatch.setattr(server, "send_mail", lambda *a, **k: (_ for _ in ()).throw(RuntimeError("smtp down")))
+    r = client.post("/api/admin/support/chats/g4/reply", headers=admin, json={"text": "Hi"})
+    assert r.status_code == 200 and r.json()["messages"][-1]["text"] == "Hi"  # saved despite the email failing
+    run(timers.pop())  # the error is caught and logged, not raised
+    assert mails == []
+
+
 def test_an_older_address_for_chat_emails_gives_way_once(db):
     run(db.meta.insert_one({"_id": server.SUPPORT_ID, "notify_email": "old@example.com", "enabled": True}))
     run(server.chat_mail_to_support_once())

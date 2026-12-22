@@ -1772,10 +1772,36 @@ async def change_chat(cid: str, change: dict) -> dict:
     return (await with_contacts([chat]))[0]
 
 
+async def email_customer_reply(chat: dict, text: str):
+    """Emails the customer the team's reply the moment it's posted, so they needn't come back to the shop
+    to read it. Runs after the response. Needs their email address and a mail server; without either the
+    reply still waits for them in the chat and under the notifications bell. A reply to the email reaches
+    the support desk."""
+    to = (chat.get("contact") or {}).get("email", "").strip()
+    if not to:
+        return
+    if not mail_ready():
+        logger.warning("SMTP_HOST is not set, so a customer was not emailed their support reply")
+        return
+    b, base = await get_brand(), os.environ.get("FRONTEND_URL", "").strip().rstrip("/")
+    back = f"You can carry on the conversation in the chat on our shop:\n{base}" if base else "You can carry on the conversation in the chat on our shop."
+    out = "\n\n".join([
+        f"Namaste {chat['name']}," if chat.get("name") else "Namaste,",
+        f"Our support team has replied to your message on {b['name']}:",
+        text, back, f"— {b['name']} support"]) + "\n"
+    try:
+        await asyncio.to_thread(send_mail, to, f"Reply from {b['name']} support", out, support_desk(), formataddr((f"{b['name']} support", support_desk())))
+    except Exception:
+        logger.exception("could not email a customer their support reply")
+
+
 @api.post("/admin/support/chats/{cid}/reply")
 async def reply_chat(cid: str, body: ReplyIn, user=Depends(admin_only)):
-    """Anyone with a workspace account can answer. The workspace shows the team which of them did."""
-    return await change_chat(cid, {"$push": {"messages": chat_line("owner", body.text, by=user["name"])}, "$set": {"waiting": False, "emailed": False, "unread": False, "updated_at": now_iso()}})
+    """Anyone with a workspace account can answer; the workspace shows the team which of them did. The
+    customer is emailed the reply straight away, so they don't have to return to the shop to read it."""
+    chat = await change_chat(cid, {"$push": {"messages": chat_line("owner", body.text, by=user["name"])}, "$set": {"waiting": False, "emailed": False, "unread": False, "updated_at": now_iso()}})
+    later(email_customer_reply(chat, body.text))
+    return chat
 
 
 @api.post("/admin/support/chats/{cid}/read")
