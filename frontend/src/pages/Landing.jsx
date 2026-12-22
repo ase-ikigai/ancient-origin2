@@ -2,8 +2,8 @@ import { useState, useEffect } from "react";
 import { Link } from "react-router-dom";
 import { motion, AnimatePresence } from "framer-motion";
 import { ArrowRight } from "lucide-react";
-import { Header } from "@/components/site/Header";
-import { Footer } from "@/components/site/Footer";
+import { BoutiqueHeader } from "@/components/site/BoutiqueHeader";
+import { BoutiqueFooter } from "@/components/site/BoutiqueFooter";
 import { ScrollStory } from "@/components/site/ScrollStory";
 
 const IMG = "https://static.prod-images.emergentagent.com/jobs/55e8a073-484f-45a0-9ce0-724193ee87a9/images/";
@@ -26,9 +26,9 @@ const INFO = [
 
 function Info() {
   return (
-    <section id="about" className="mx-auto max-w-6xl px-6 py-28" data-testid="info-section">
+    <section id="about" className="scroll-mt-36 mx-auto max-w-6xl px-6 py-28" data-testid="info-section">
       <div className="grid md:grid-cols-12 gap-12">
-        <div className="md:col-span-4 md:sticky md:top-28 self-start">
+        <div className="md:col-span-4 md:sticky md:top-48 self-start">
           <p className="eyebrow">Our story</p>
           <h2 className="font-display text-4xl sm:text-5xl mt-4 leading-tight">One nation.<br /><span className="font-serif-it text-ao-pop normal-case">a thousand looms.</span></h2>
         </div>
@@ -50,7 +50,7 @@ function Info() {
 
 function Origins() {
   return (
-    <section id="origins" className="py-24" data-testid="origins-strip">
+    <section id="origins" className="scroll-mt-36 py-24" data-testid="origins-strip">
       <div className="mx-auto max-w-6xl px-6 flex items-end justify-between gap-6">
         <div>
           <p className="eyebrow">The craft</p>
@@ -112,9 +112,9 @@ export default function Landing() {
   const [showIntro, setShowIntro] = useState(true);
 
   return (
-    <div data-testid="landing-page">
+    <div className="boutique" data-testid="landing-page">
       <AnimatePresence>{showIntro && <StoryIntro onDone={() => setShowIntro(false)} />}</AnimatePresence>
-      <Header />
+      <BoutiqueHeader />
       <ScrollStory />
       <div className="zari-divider mx-auto max-w-4xl" />
       <Info />
@@ -126,7 +126,7 @@ export default function Landing() {
           Explore our store <ArrowRight className="h-4 w-4" />
         </Link>
       </section>
-      <Footer />
+      <BoutiqueFooter />
     </div>
   );
 }

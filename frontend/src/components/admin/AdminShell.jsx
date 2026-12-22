@@ -1,10 +1,11 @@
 import { useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { motion } from "framer-motion";
-import { BarChart3, Bell, ClipboardCheck, FolderTree, MapPin, Menu, Package, ShoppingBag, Users, X } from "lucide-react";
+import { BarChart3, Bell, Building2, ClipboardCheck, FolderTree, MapPin, Menu, Package, ShoppingBag, Users, X } from "lucide-react";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { useAuth } from "@/context/AuthContext";
 import { Logo } from "@/components/site/Logo";
+import { useBrand } from "@/context/BrandContext";
 import { LiveActivity } from "@/components/portal/LiveActivity";
 
 export const VIEWS = [
@@ -15,6 +16,7 @@ export const VIEWS = [
   { k: "approvals", l: "Approvals", icon: ClipboardCheck },
   { k: "reports", l: "Reports", icon: BarChart3 },
   { k: "users", l: "User access", icon: Users },
+  { k: "company", l: "Company", icon: Building2 },
 ];
 
 function Nav({ view, go, counts, onPick }) {
@@ -22,7 +24,7 @@ function Nav({ view, go, counts, onPick }) {
   const nav = useNavigate();
   return (
     <div className="flex h-full flex-col">
-      <div className="px-5 h-[72px] flex items-center border-b border-ao-line"><Logo to="/store" compact /></div>
+      <div className="px-5 h-[72px] flex items-center border-b border-ao-line"><Logo to="/store" compact stack /></div>
       <p className="px-5 pt-7 pb-3 text-[12px] text-ao-muted">Owner workspace</p>
       <nav className="px-3 space-y-1">
         {VIEWS.map((v) => {
@@ -55,6 +57,7 @@ function Nav({ view, go, counts, onPick }) {
 
 export function AdminShell({ view, go, counts, crumb, children }) {
   const { user } = useAuth();
+  const { brand } = useBrand();
   const [open, setOpen] = useState(false);
   const label = VIEWS.find((v) => v.k === view)?.l;
   return (
@@ -77,7 +80,7 @@ export function AdminShell({ view, go, counts, crumb, children }) {
         <header className="no-print sticky top-0 z-40 h-[72px] border-b border-ao-line ao-sheen backdrop-blur-xl px-4 sm:px-8 flex items-center gap-3">
           <button onClick={() => setOpen(true)} className="lg:hidden -ml-1 h-9 w-9 grid place-items-center text-ao-ink" aria-label="Open menu"><Menu className="h-5 w-5" /></button>
           <nav className="flex-1 min-w-0 text-[13px] text-ao-muted truncate" aria-label="Breadcrumb">
-            <span className="hidden sm:inline">The Ancient Origins / </span>
+            <span className="hidden sm:inline">{brand.name} / </span>
             {crumb ? <><button onClick={() => go(view)} className="hover:text-ao-ink">{label}</button> / <span className="text-ao-ink">{crumb}</span></> : <span className="text-ao-ink">{label}</span>}
           </nav>
           <Popover>

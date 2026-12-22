@@ -1,5 +1,7 @@
-import { Header } from "@/components/site/Header";
-import { Footer } from "@/components/site/Footer";
+import { BoutiqueHeader } from "@/components/site/BoutiqueHeader";
+import { useBrand } from "@/context/BrandContext";
+import { ContactLines } from "@/components/site/ContactLines";
+import { BoutiqueFooter } from "@/components/site/BoutiqueFooter";
 
 const PAGES = {
   terms: { eyebrow: "Terms of service", title: "The terms of our story.", body: "[placeholder: your terms of service - orders, payments, delivery, returns and exchanges, handwoven irregularities, and governing law.]" },
@@ -9,15 +11,17 @@ const PAGES = {
 
 export default function Legal({ page }) {
   const p = PAGES[page];
+  const { brand } = useBrand();
+  const reachable = page === "help" && (brand.email || brand.phone || brand.address);
   return (
-    <div className="min-h-screen" data-testid={`legal-${page}`}>
-      <Header />
-      <section className="mx-auto max-w-3xl px-4 sm:px-8 pt-40 pb-10">
+    <div className="boutique min-h-screen flex flex-col" data-testid={`legal-${page}`}>
+      <BoutiqueHeader />
+      <section className="flex-1 mx-auto w-full max-w-3xl px-4 sm:px-8 pt-14 sm:pt-20">
         <p className="eyebrow">{p.eyebrow}</p>
         <h1 className="font-display text-5xl sm:text-6xl text-ao-ink mt-4 leading-tight">{p.title}</h1>
-        <p className="text-[17px] text-ao-ink-2 leading-relaxed mt-8">{p.body}</p>
+        {reachable ? <ContactLines className="text-[17px] text-ao-ink-2 leading-relaxed mt-8" /> : <p className="text-[17px] text-ao-ink-2 leading-relaxed mt-8">{p.body}</p>}
       </section>
-      <Footer />
+      <BoutiqueFooter />
     </div>
   );
 }

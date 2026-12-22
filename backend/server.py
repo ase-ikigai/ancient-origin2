@@ -236,16 +236,16 @@ def frontend_url() -> str:
     return url.rstrip("/")
 
 
-def send_reset_email(to: str, name: str, link: str):
+def send_reset_email(to: str, name: str, link: str, company: str):
     host = os.environ.get("SMTP_HOST", "").strip()
     if not host:
         logger.warning("SMTP_HOST is not set, so the password reset email was not sent")
         return
     msg = EmailMessage()
-    msg["Subject"] = "Reset your password for The Ancient Origins"
+    msg["Subject"] = f"Reset your password for {company}"
     msg["From"] = os.environ.get("MAIL_FROM") or os.environ.get("SMTP_USER", "")
     msg["To"] = to
-    msg.set_content(f"Namaste {name},\n\nUse this link to choose a new password. It works once and expires in 30 minutes:\n\n{link}\n\nIf you didn't ask for this, you can ignore this email.\n\nThe Ancient Origins")
+    msg.set_content(f"Namaste {name},\n\nUse this link to choose a new password. It works once and expires in 30 minutes:\n\n{link}\n\nIf you didn't ask for this, you can ignore this email.\n\n{company}")
     port = int(os.environ.get("SMTP_PORT", "587"))
     with (smtplib.SMTP_SSL(host, port, timeout=20) if port == 465 else smtplib.SMTP(host, port, timeout=20)) as s:
         if port != 465:
@@ -276,7 +276,7 @@ async def forgot_password(body: ForgotIn):
         base = frontend_url()
         if base:
             try:
-                await asyncio.to_thread(send_reset_email, email, user["name"], f"{base}/reset-password?token={raw}")
+                await asyncio.to_thread(send_reset_email, email, user["name"], f"{base}/reset-password?token={raw}", (await get_brand())["name"])
             except Exception as e:
                 logger.error(f"reset email failed: {e}")
         else:
@@ -381,6 +381,50 @@ async def serve_upload(name: str):
     if path.is_file() and path.parent == UPLOAD_DIR:
         return FileResponse(path)
     raise HTTPException(404, "File not found")
+
+
+# ---------- company details ----------
+# What the shop calls itself, its logo and how to reach it. An empty logo_url is the original logo.
+BRAND_ID = "brand"
+BRAND = {"name": "The Ancient Origins", "tagline": "Wear a story, carry a legacy.", "logo_url": "", "email": "", "phone": "", "address": "", "theme": "default"}
+# How the shop looks (the palettes are in the frontend's index.css). Only the owner chooses it.
+THEMES = ("default", "christmas", "festive", "fun", "handicrafts", "blockprint", "handwork")
+
+
+class BrandPatch(BaseModel):
+    name: Optional[str] = Field(None, max_length=40)
+    tagline: Optional[str] = Field(None, max_length=80)
+    logo_url: Optional[str] = Field(None, max_length=200)
+    email: Optional[str] = Field(None, max_length=200)
+    phone: Optional[str] = Field(None, max_length=40)
+    address: Optional[str] = Field(None, max_length=300)
+    theme: Optional[str] = None
+
+
+async def get_brand() -> dict:
+    return {**BRAND, **(await db.meta.find_one({"_id": BRAND_ID}, NO_ID) or {})}
+
+
+@api.get("/brand")
+async def brand():
+    return await get_brand()
+
+
+@api.patch("/admin/brand")
+async def update_brand(body: BrandPatch, _=Depends(admin_only)):
+    # The address keeps its line breaks; everything else is one line
+    data = {k: v.strip() if k == "address" else " ".join(v.split()) for k, v in body.model_dump(exclude_none=True).items()}
+    if data.get("name") == "":
+        raise HTTPException(422, "Give the company a name.")
+    if data.get("email") and not re.fullmatch(r"[^@\s]+@[^@\s]+\.[^@\s]+", data["email"]):
+        raise HTTPException(422, "Enter a valid email address")
+    if "theme" in data and data["theme"] not in THEMES:
+        raise HTTPException(422, "Choose one of the themes.")
+    if data.get("logo_url") and not await db.uploads.find_one({"name": data["logo_url"].removeprefix("/api/uploads/")}, {"_id": 1}):
+        raise HTTPException(422, "Upload the logo again; that picture wasn't found.")
+    if data:
+        await db.meta.update_one({"_id": BRAND_ID}, {"$set": data}, upsert=True)
+    return await get_brand()
 
 
 # ---------- products ----------

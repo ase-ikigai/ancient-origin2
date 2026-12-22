@@ -3,6 +3,7 @@ import { Link } from "react-router-dom";
 import { motion, useScroll, useTransform } from "framer-motion";
 import { ArrowRight } from "lucide-react";
 import { Embers } from "@/components/site/Embers";
+import { useBrand } from "@/context/BrandContext";
 
 function Mandala() {
   return (
@@ -59,6 +60,7 @@ function Chapter({ o, num, color = "rgb(var(--ao-accent))", children, className 
 }
 
 export function ScrollStory() {
+  const { brand } = useBrand();
   const ref = useRef(null);
   const { scrollYProgress: p } = useScroll({ target: ref, offset: ["start start", "end end"] });
   const natO = useTransform(p, [0, 0.2, 0.3], [1, 1, 0]);
@@ -96,7 +98,7 @@ export function ScrollStory() {
         <Chapter o={c3} num="III" className="left-0 md:left-10 bottom-24 max-w-md">Now, the whole of India dances to this creation.</Chapter>
 
         <motion.div style={{ opacity: titleO, y: titleY }} className="absolute inset-0 flex flex-col items-center justify-center text-center px-6">
-          <p className="text-[11px] uppercase tracking-[0.6em] text-ao-accent mb-6">The Ancient Origins</p>
+          <p className="text-[11px] uppercase tracking-[0.6em] text-ao-accent mb-6">{brand.name}</p>
           <h1 className="font-display font-medium text-5xl sm:text-6xl lg:text-8xl leading-[0.95] tracking-tight max-w-6xl drop-shadow-[0_6px_30px_rgba(0,0,0,0.9)]" data-testid="hero-title">
             Tales of Indian <span className="italic font-medium gold-text">heritage,</span><br /> redefined.
           </h1>

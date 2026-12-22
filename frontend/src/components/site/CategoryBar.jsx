@@ -112,7 +112,7 @@ export function CategoryBar({ lead = null, onAll }) {
                   {node.children.map((k) =>
                     k.children.length ? (
                       <li key={k.id} className="mb-4">
-                        <Link to={shelf(k.id)} className="block py-1 font-display text-[24px] text-ao-ink hover:text-ao-accent break-after-avoid" data-testid={`panel-cat-${k.id}`}>{k.name}</Link>
+                        <Link to={shelf(k.id)} className="block py-1 text-[16px] font-bold text-ao-ink hover:text-ao-accent break-after-avoid" data-testid={`panel-cat-${k.id}`}>{k.name}</Link>
                         <ul>
                           {k.children.map((g) => (
                             <li key={g.id}><Link to={shelf(g.id)} className="block py-1 text-[16px] text-ao-muted hover:text-ao-accent" data-testid={`panel-cat-${g.id}`}>{g.name}</Link></li>
@@ -121,7 +121,7 @@ export function CategoryBar({ lead = null, onAll }) {
                       </li>
                     ) : (
                       <li key={k.id} className="break-inside-avoid">
-                        <Link to={shelf(k.id)} className="block py-1.5 text-[17px] text-ao-ink-2 hover:text-ao-accent" data-testid={`panel-cat-${k.id}`}>{k.name}</Link>
+                        <Link to={shelf(k.id)} className="block py-1.5 text-[16px] text-ao-ink-2 hover:text-ao-accent" data-testid={`panel-cat-${k.id}`}>{k.name}</Link>
                       </li>
                     ),
                   )}

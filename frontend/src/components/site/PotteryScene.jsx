@@ -35,7 +35,6 @@ const BRICK = "#B5603A";
 const BRICK_DEEP = "#8A4128";
 const MORTAR = "#D99A72";
 const FIRE = "#FFB347";
-const MONO = "ui-monospace, 'SF Mono', Menlo, Consolas, monospace";
 const ease = [0.22, 1, 0.36, 1];
 
 // When each stage starts, in milliseconds from the moment the picture appears
@@ -302,7 +301,7 @@ function Tag({ tag, i, still }) {
         <circle cx={dx} cy={dy} r="9" fill="none" stroke={CORAL} strokeOpacity=".45" strokeWidth="1.2" />
         <circle cx={dx} cy={dy} r="4" fill={CORAL} />
       </motion.g>
-      <motion.text {...show(0.4)} x={Math.min(ex, tag.end) + 2} y={ey - 9} fontFamily={MONO} fontSize="17" fontWeight="700" letterSpacing=".05em" fill={COBALT_DEEP}>
+      <motion.text {...show(0.4)} x={Math.min(ex, tag.end) + 2} y={ey - 9} fontSize="17" fontWeight="700" letterSpacing=".05em" fill={COBALT_DEEP}>
         {tag.name}
       </motion.text>
     </g>
@@ -548,7 +547,7 @@ export function PotteryScene({ className = "" }) {
         {/* the drafting grid the collection stands on, which comes in as the workshop goes */}
         <motion.g {...show(reveal, 1.4, 0.8)} data-testid="pottery-grid">
           <Grid />
-          <text x="22" y="48" fontFamily={MONO} fontSize="14" fontWeight="700" letterSpacing=".08em" fill={COBALT_DEEP}>BLUE POTTERY · JAIPUR, RAJASTHAN</text>
+          <text x="22" y="48" fontSize="14" fontWeight="700" letterSpacing=".08em" fill={COBALT_DEEP}>BLUE POTTERY · JAIPUR, RAJASTHAN</text>
         </motion.g>
 
         {!still && (

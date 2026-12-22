@@ -3,15 +3,17 @@ import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import { motion, AnimatePresence } from "framer-motion";
 import { ArrowLeft, ArrowRight, Eye, EyeOff, Lock, MailCheck } from "lucide-react";
 import { toast } from "sonner";
+import { BoutiqueFooter } from "@/components/site/BoutiqueFooter";
 import { BoutiqueHeader } from "@/components/site/BoutiqueHeader";
 import { GoogleButton } from "@/components/site/GoogleButton";
+import { useBrand } from "@/context/BrandContext";
 import { useAuth } from "@/context/AuthContext";
 import { errMsg } from "@/lib/api";
 
 const ease = [0.22, 1, 0.36, 1];
 
-// Full-screen layout shared by the shop's sign-in pages and the staff portal login: the header,
-// and the form centred on the look's own backdrop, with no photograph.
+// Full-screen layout shared by the shop's sign-in pages and the staff portal login: the header and
+// footer, and the form centred on the look's own backdrop, with no photograph.
 export function AuthShell({ children }) {
   return (
     <div className="boutique relative min-h-screen flex flex-col" data-testid="auth-page">
@@ -19,6 +21,7 @@ export function AuthShell({ children }) {
       <main className="relative z-10 flex-1 w-full px-5 sm:px-8 py-12 lg:py-16 flex items-center justify-center">
         <div className="w-full max-w-[460px]">{children}</div>
       </main>
+      <BoutiqueFooter />
     </div>
   );
 }
@@ -75,6 +78,7 @@ export default function AuthPage({ initialMode }) {
   };
   const { login, register, loginWithGoogle, requestReset, resetPassword } = useAuth();
   const nav = useNavigate();
+  const { brand } = useBrand();
   const [f, setF] = useState({ name: "", email: "", password: "", confirm: "", agree: false, remember: true });
   const [err, setErr] = useState("");
   const [busy, setBusy] = useState(false);
@@ -228,7 +232,7 @@ export default function AuthPage({ initialMode }) {
                   <div className="mt-11"><OrDivider /></div>
                   <div className="mt-7"><GoogleButton onToken={google} disabled={busy} /></div>
                   <p className="text-center text-[16px] text-ao-ink-2 mt-10">
-                    {mode === "signup" ? "Already part of our story?" : "New to The Ancient Origins?"}{" "}
+                    {mode === "signup" ? "Already part of our story?" : `New to ${brand.name}?`}{" "}
                     <button type="button" onClick={() => setMode(mode === "signup" ? "login" : "signup")} className="link-gold ml-1" data-testid="auth-switch">
                       {mode === "signup" ? "Log in" : "Create an account"}
                     </button>

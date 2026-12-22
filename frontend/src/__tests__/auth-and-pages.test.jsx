@@ -1,4 +1,4 @@
-import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { renderAt, product, signIn, USERS } from "@/test-utils/render";
 import App from "@/App";
@@ -11,7 +11,6 @@ import Checkout from "@/pages/Checkout";
 import Legal from "@/pages/Legal";
 import Special from "@/pages/Special";
 import QrSticker from "@/pages/QrSticker";
-import { Header } from "@/components/site/Header";
 
 jest.mock("@/lib/api", () => require("@/test-utils/mockApi").apiModule());
 const { server, fail, called } = require("@/test-utils/mockApi");
@@ -470,29 +469,12 @@ describe("other pages", () => {
     expect(window.print).toHaveBeenCalled();
   });
 
-  test("the original site header, for guests, customers and staff", async () => {
-    const u = userEvent.setup();
-    const first = renderAt(<Header />);
-    expect(await screen.findByTestId("nav-signin")).toBeInTheDocument();
-    await u.click(screen.getByTestId("cart-drawer-toggle"));
-    first.unmount();
-
-    signIn("customer");
-    localStorage.setItem("ao_cart", JSON.stringify([{ id: "p", name: "V", price: 1, qty: 3 }]));
-    const second = renderAt(<Header />);
-    expect(await screen.findByTestId("cart-count")).toHaveTextContent("3");
-    await u.click(await screen.findByTestId("nav-signout"));
-    expect(loc()).toBe("/account?mode=login");
-    second.unmount();
-
-    signIn("admin");
-    const third = renderAt(<Header />);
-    expect(await screen.findByTestId("nav-admin-button")).toHaveAttribute("href", "/admin");
-    third.unmount();
-    signIn("maker");
-    renderAt(<Header />);
-    expect(await screen.findByTestId("nav-admin-button")).toHaveAttribute("href", "/login?role=admin");
-    expect(product().name).toBeTruthy();
+  test.each([["/home", <Landing key="l" />], ["/help", <Legal key="h" page="help" />], ["/checkout", <Checkout key="c" />], ["/account", <AuthPage key="a" />], ["/special", <Special key="s" />], ["/who-we-are", <WhoWeAre key="w" />]])("%s has the same header and footer as the shop", (route, page) => {
+    renderAt(page, { route });
+    for (const id of ["top-bar", "site-header", "site-footer"]) expect(screen.getAllByTestId(id)).toHaveLength(1);
+    expect(within(screen.getByTestId("site-header")).getByTestId("nav-logo")).toBeInTheDocument();
+    // Themes are the owner's to choose, so there's nothing here to change them with
+    expect(screen.queryByTestId("mode-picker")).toBeNull();
   });
 });
 

@@ -25,7 +25,7 @@ function Branch({ node, depth, open, toggle, go }) {
   return (
     <li>
       <div className="flex items-center" style={{ paddingLeft: depth * 14 }}>
-        <button onClick={() => go(node.id)} className={`flex-1 min-w-0 text-left py-2 pr-2 truncate ${depth === 0 ? "font-display text-[24px] text-ao-ink" : "text-[24px] text-ao-ink-2"} hover:text-ao-accent`} data-testid={`menu-cat-${node.id}`}>
+        <button onClick={() => go(node.id)} className={`flex-1 min-w-0 text-left py-2 pr-2 truncate text-[16px] ${depth === 0 ? "font-bold text-ao-ink" : "text-ao-ink-2"} hover:text-ao-accent`} data-testid={`menu-cat-${node.id}`}>
           {node.name}
           {node.total > 0 && <span className="ml-2 text-[14px] font-sans text-ao-faint tabular-nums">{node.total}</span>}
         </button>
@@ -82,7 +82,7 @@ function States({ close }) {
       <ul data-testid="menu-states">
         {list.map((s) => (
           <li key={s.name}>
-            <Link to={`/store?state=${encodeURIComponent(s.name)}#collection`} onClick={close} className="flex items-baseline justify-between gap-3 py-2 font-display text-[24px] text-ao-ink hover:text-ao-accent" data-testid={`menu-state-${s.name.toLowerCase().replace(/\s+/g, "-")}`}>
+            <Link to={`/store?state=${encodeURIComponent(s.name)}#collection`} onClick={close} className="flex items-baseline justify-between gap-3 py-2 text-[16px] text-ao-ink hover:text-ao-accent" data-testid={`menu-state-${s.name.toLowerCase().replace(/\s+/g, "-")}`}>
               <span className="truncate">{s.name}</span>
               <span className="text-[14px] font-sans text-ao-faint tabular-nums">{s.count}</span>
             </Link>
@@ -127,7 +127,7 @@ function Account({ close, show }) {
           ...(staff ? [{ l: user.role === "admin" ? "Owner workspace" : "Maker portal", to: user.role === "admin" ? "/admin" : "/manufacturer" }] : []),
         ].map((r) => (
           <li key={r.l} className="border-b border-ao-line">
-            {r.to ? <Link to={r.to} onClick={close} className="block py-3.5 text-[17px] hover:text-ao-accent">{r.l}</Link> : <button onClick={r.on} className="w-full text-left py-3.5 text-[17px] hover:text-ao-accent">{r.l}</button>}
+            {r.to ? <Link to={r.to} onClick={close} className="block py-3.5 text-[16px] hover:text-ao-accent">{r.l}</Link> : <button onClick={r.on} className="w-full text-left py-3.5 text-[16px] hover:text-ao-accent">{r.l}</button>}
           </li>
         ))}
       </ul>
@@ -206,7 +206,7 @@ export function SideMenu({ open, setOpen, tab, setTab }) {
       <SheetContent side="left" className="boutique ao-surface border-r border-ao-line text-ao-ink w-[88vw] sm:max-w-[400px] p-0 flex flex-col" data-testid="side-menu">
         <SheetTitle className="sr-only">Menu</SheetTitle>
         <SheetDescription className="sr-only">Browse categories and states, your account and your orders</SheetDescription>
-        <div className="px-6 pt-6 border-b border-ao-line" role="tablist">
+        <div className="px-6 pt-6 border-b border-ao-line pr-7" role="tablist">
           <div className="flex gap-5 overflow-x-auto scrollbar-thin whitespace-nowrap">
             {MENU_TABS.map((t) => (
               <button key={t.k} role="tab" aria-selected={tab === t.k} onClick={() => setTab(t.k)} className={`relative shrink-0 pb-3 text-[16px] ${tab === t.k ? "text-ao-ink" : "text-ao-muted hover:text-ao-ink"}`} data-testid={`menu-tab-${t.k}`}>
@@ -222,7 +222,8 @@ export function SideMenu({ open, setOpen, tab, setTab }) {
           {tab === "account" && <Account close={close} show={setTab} />}
           {tab === "orders" && <Orders close={close} />}
         </div>
-        <nav className="px-6 py-4 border-t border-ao-line flex gap-5 text-[15px] text-ao-muted">
+        <nav className="px-6 py-4 border-t border-ao-line flex flex-wrap gap-x-5 gap-y-2 text-[16px] text-ao-muted">
+          <Link to="/who-we-are" onClick={close} className="hover:text-ao-ink">Who we are</Link>
           <Link to="/home" onClick={close} className="hover:text-ao-ink">Our story</Link>
           <Link to="/wishlist" onClick={close} className="hover:text-ao-ink">Wishlist</Link>
           <Link to="/help" onClick={close} className="hover:text-ao-ink">Need help?</Link>

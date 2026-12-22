@@ -1,4 +1,4 @@
-@import url('https://fonts.googleapis.com/css2?family=Lato:ital,wght@0,300;0,400;0,700;1,400&family=Tinos:ital,wght@0,400;0,700;1,400&display=swap');
+@import url('https://fonts.googleapis.com/css2?family=Lato:ital,wght@0,300;0,400;0,700;1,400;1,700&display=swap');
 
 @tailwind base;
 @tailwind components;
@@ -350,18 +350,15 @@
     --ring: 9 72% 36%;
 }
 
-/* Type, the same in every look: Lato for reading, Times New Roman for every heading and
-   subheading (Tinos, cut to the same widths, where a device has no Times New Roman). Headings and
-   subheadings are never smaller than 24px, an h2's size, so they stand out from the text. */
+/* Type: one font, Lato, for the whole site in every look. Headings and subheadings stand out by
+   being bold and never smaller than 24px, an h2's size. */
 :root {
-    --ao-font-display: 'Times New Roman', Times, Tinos, serif;
-    --ao-display-weight: 400;
+    --ao-font-display: var(--ao-font-body);
+    --ao-display-weight: 700;
     --ao-display-italic: italic;
     --ao-font-body: 'Lato', 'Helvetica Neue', Arial, sans-serif;
 }
 h1, h2, h3, h4, h5, h6 { font-family: var(--ao-font-display); font-weight: var(--ao-display-weight); }
-/* While the bar of looks is open, every page keeps room for it at the foot */
-html[data-dock="open"] body { padding-bottom: 96px; }
 
 body {
     margin: 0;

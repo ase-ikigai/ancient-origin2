@@ -3,6 +3,7 @@ import { toast } from "sonner";
 import { motion, AnimatePresence, animate, useReducedMotion } from "framer-motion";
 import { Trash2 } from "lucide-react";
 import { useCategories } from "@/context/CategoriesContext";
+import { useBrand } from "@/context/BrandContext";
 import { api, errMsg, img, inr } from "@/lib/api";
 
 const field = "h-10 w-full rounded-md border border-ao-line bg-ao-sunk px-3 text-[14px] text-ao-ink placeholder:text-ao-faint outline-none focus:border-ao-accent/70";
@@ -92,6 +93,7 @@ function Figure({ value, money }) {
 const csvCell = (v) => `"${String(v ?? "").replace(/"/g, '""')}"`;
 
 export function Reports() {
+  const { brand } = useBrand();
   const [period, setPeriod] = useState("month");
   const [data, setData] = useState(null);
   const [failed, setFailed] = useState(false);
@@ -106,7 +108,7 @@ export function Reports() {
   const range = start ? `${start.toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric" })} to ${(end ? new Date(end - 864e5) : new Date()).toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric" })}` : "Every order so far";
 
   const exportCsv = () => {
-    const rows = [["The Ancient Origins sales report", PERIOD_LABEL[period], range], [], ["Orders", "Units", "Sales", "Gross profit", "Units without a cost"],
+    const rows = [[`${brand.name} sales report`, PERIOD_LABEL[period], range], [], ["Orders", "Units", "Sales", "Gross profit", "Units without a cost"],
       [data.total.orders, data.total.units, data.total.sales, data.total.profit, data.total.uncosted], [],
       ["By maker", "Orders", "Units", "Sales", "Gross profit"], ...data.by_manufacturer.map((r) => [r.name, r.orders, r.units, r.sales, r.profit]), [],
       ["By customer", "Contact", "Orders", "Units", "Sales", "Gross profit"], ...data.by_customer.map((r) => [r.name, r.key, r.orders, r.units, r.sales, r.profit])];

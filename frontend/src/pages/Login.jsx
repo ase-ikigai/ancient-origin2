@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { Navigate, useNavigate, useSearchParams } from "react-router-dom";
 import { ArrowRight } from "lucide-react";
 import { AuthShell, PASSWORD_RULE, strong } from "@/pages/AuthPage";
+import { useBrand } from "@/context/BrandContext";
 import { useAuth } from "@/context/AuthContext";
 import { api, errMsg } from "@/lib/api";
 
@@ -9,6 +10,7 @@ import { api, errMsg } from "@/lib/api";
 // offers to create the first one. The backend closes /portal/setup the moment one exists.
 function ClaimStore({ onDone }) {
   const { claimStore } = useAuth();
+  const { brand } = useBrand();
   const [f, setF] = useState({ name: "", email: "", password: "", confirm: "" });
   const [err, setErr] = useState("");
   const [busy, setBusy] = useState(false);
@@ -34,7 +36,7 @@ function ClaimStore({ onDone }) {
     <form onSubmit={submit} className="w-full fade-up" data-testid="setup-form">
       <h1 className="font-display text-[clamp(2.3rem,3.4vw,3.1rem)] leading-[1.1] tracking-[-0.015em] text-ao-ink">Claim this store.</h1>
       <p className="max-w-[44ch] text-[17px] text-ao-ink-2 leading-[1.8] mt-6">
-        Nobody owns The Ancient Origins yet. Choose the email and password you'll use as the store owner — you'll add your weavers from the portal afterwards.
+        Nobody owns {brand.name} yet. Choose the email and password you'll use as the store owner — you'll add your weavers from the portal afterwards.
       </p>
       <div className="auth-zone space-y-7 mt-11">
         <div>
@@ -76,6 +78,7 @@ export default function Login() {
 
 function LoginForm() {
   const { login } = useAuth();
+  const { brand } = useBrand();
   const nav = useNavigate();
   const [sp] = useSearchParams();
   const [role, setRole] = useState(sp.get("role") === "manufacturer" ? "manufacturer" : "admin");
@@ -116,7 +119,7 @@ function LoginForm() {
     <AuthShell>
       <form onSubmit={submit} className="w-full fade-up" data-testid="login-form">
         <h1 className="font-display text-[clamp(2.3rem,3.4vw,3.1rem)] leading-[1.1] tracking-[-0.015em] text-ao-ink">Enter the sanctum.</h1>
-        <p className="max-w-[44ch] text-[17px] text-ao-ink-2 leading-[1.8] mt-6">For The Ancient Origins team and our weaving partners.</p>
+        <p className="max-w-[44ch] text-[17px] text-ao-ink-2 leading-[1.8] mt-6">For the {brand.name.replace(/^the /i, "")} team and our weaving partners.</p>
         <div className="grid grid-cols-2 mt-11 border-b border-ao-line">
           {["admin", "manufacturer"].map((r) => (
             <button type="button" key={r} onClick={() => setRole(r)} className={`pb-3.5 text-[15px] -mb-px border-b-2 transition-colors ${role === r ? "border-ao-accent text-ao-ink" : "border-transparent text-ao-muted hover:text-ao-ink"}`} data-testid={`login-role-${r}`}>

@@ -2,7 +2,8 @@ import { useMemo, useState } from "react";
 import { Link } from "react-router-dom";
 import { QRCodeSVG } from "qrcode.react";
 import { Printer, ExternalLink, Download } from "lucide-react";
-import { ArchMark } from "@/components/site/Logo";
+import { ArchMark, Medallion } from "@/components/site/Logo";
+import { useBrand } from "@/context/BrandContext";
 
 // Stall kit: a printable sheet of QR stickers that open /special (the story page).
 // Everything in .no-print disappears on paper; see the print rules in index.css.
@@ -28,6 +29,7 @@ function isLocal(value) {
 
 function Sticker({ url, mm }) {
   const pad = mm * 0.07;
+  const { brand } = useBrand();
   return (
     <div
       className="print-sticker flex flex-col items-center text-center"
@@ -41,9 +43,9 @@ function Sticker({ url, mm }) {
       }}
       data-testid="qr-sticker"
     >
-      <div style={{ width: `${mm * 0.17}mm`, color: INK }}><ArchMark className="w-full h-auto" /></div>
+      <div style={{ width: `${mm * 0.17}mm`, color: INK }}>{brand.logo_url ? <Medallion src={brand.logo_url} className="w-full h-auto" /> : <ArchMark className="w-full h-auto" />}</div>
       <p className="font-display" style={{ fontSize: `${mm * 0.1}mm`, letterSpacing: "0.06em", marginTop: `${mm * 0.03}mm`, lineHeight: 1.1 }}>
-        THE ANCIENT ORIGINS
+        {brand.name.toUpperCase()}
       </p>
       <div style={{ marginTop: `${mm * 0.05}mm`, background: "#fff", padding: `${mm * 0.02}mm`, lineHeight: 0 }}>
         <QRCodeSVG value={url} size={512} level="Q" marginSize={4} bgColor="#ffffff" fgColor={INK} style={{ width: `${mm * 0.6}mm`, height: `${mm * 0.6}mm` }} />

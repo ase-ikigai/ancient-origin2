@@ -2,11 +2,14 @@ import { Link } from "react-router-dom";
 import { motion } from "framer-motion";
 import { ArrowRight } from "lucide-react";
 import { Embers } from "@/components/site/Embers";
+import { useBrand } from "@/context/BrandContext";
 import { ArchMark } from "@/components/site/Logo";
-import { FooterBar } from "@/components/site/Footer";
+import { BoutiqueFooter } from "@/components/site/BoutiqueFooter";
+import { BoutiqueHeader } from "@/components/site/BoutiqueHeader";
 
-// The page a QR sticker opens (see /qr for the printable sheet). No header, no store nav:
-// someone who just scanned a bag at a stall gets the story first, and chooses to go in.
+// The page a QR sticker opens (see /qr for the printable sheet).
+// Someone who just scanned a bag at a stall gets the story first, inside the same header and
+// footer as every other page.
 const rise = (delay = 0) => ({
   initial: { opacity: 0, y: 26 },
   animate: { opacity: 1, y: 0 },
@@ -14,8 +17,10 @@ const rise = (delay = 0) => ({
 });
 
 export default function Special() {
+  const { brand } = useBrand();
   return (
-    <div className="min-h-screen flex flex-col" data-testid="special-page">
+    <div className="boutique min-h-screen flex flex-col" data-testid="special-page">
+      <BoutiqueHeader />
       <section className="relative flex-1 overflow-hidden">
         <div className="pointer-events-none absolute -top-40 left-1/2 h-[520px] w-[520px] -translate-x-1/2 rounded-full bg-ao-pop-fill/20 blur-[120px]" aria-hidden />
         <div className="pointer-events-none absolute top-1/3 -right-32 h-[420px] w-[420px] rounded-full bg-ao-btn/10 blur-[130px]" aria-hidden />
@@ -28,7 +33,7 @@ export default function Special() {
           </motion.div>
 
           <motion.h1 {...rise(0.1)} className="font-display text-[42px] leading-[1.05] sm:text-6xl text-center mt-7" data-testid="special-title">
-            The Ancient Origins
+            {brand.name}
             <span className="block font-serif-it text-ao-pop normal-case mt-3 text-[32px] sm:text-5xl">just another company?!</span>
           </motion.h1>
 
@@ -67,7 +72,7 @@ export default function Special() {
           </motion.div>
         </div>
       </section>
-      <FooterBar />
+      <BoutiqueFooter />
     </div>
   );
 }

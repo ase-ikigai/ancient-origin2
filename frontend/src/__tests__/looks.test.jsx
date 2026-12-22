@@ -1,8 +1,7 @@
 import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
-import userEvent from "@testing-library/user-event";
 import { renderAt } from "@/test-utils/render";
-import { MODES, ModeProvider, readMode, useMode } from "@/context/ModeContext";
-import { LookDock, ModePicker, Swatch } from "@/components/site/ModePicker";
+import { BrandProvider } from "@/context/BrandContext";
+import { MODES, ModeProvider, useMode } from "@/context/ModeContext";
 import { Backdrop } from "@/components/site/Backdrop";
 import { ART, TOYS_AT, TREES } from "@/components/site/LookArt";
 import { blockPrint, CRAFT_COLOURS, crackle, handTable, MIRROR_CELLS, mirrorwork, seeded, snow, sprinkles, SPRINKLES, TABLE_CELLS } from "@/components/site/looks";
@@ -21,112 +20,42 @@ afterEach(() => {
   delete document.documentElement.dataset.mode;
 });
 
+const Themed = ({ children }) => <BrandProvider><ModeProvider>{children}</ModeProvider></BrandProvider>;
+const wear = (theme) => localStorage.setItem("ao_brand", JSON.stringify({ theme }));
+
 function Show() {
   const { mode } = useMode();
   return <output data-testid="mode">{mode}</output>;
 }
 
-describe("choosing a look", () => {
-  test("starts on the default look, then the last choice, and a link can ask for one", () => {
-    expect(readMode()).toBe("default");
-    localStorage.setItem("ao-mode", "fun");
-    expect(readMode()).toBe("fun");
-    localStorage.setItem("ao-mode", "holiday"); // a look that no longer exists
-    expect(readMode()).toBe("default");
-    at("?look=christmas");
-    expect(readMode()).toBe("christmas");
-    expect(localStorage.getItem("ao-mode")).toBe("christmas");
-    at("?look=nonsense");
-    expect(readMode()).toBe("christmas");
-  });
-
-  test("the seven looks are default, Christmas, festive, fun, handicrafts, block print and hand work, and none loads a typeface of its own", () => {
+describe("the shop's theme", () => {
+  test("the seven themes are default, Christmas, festive, fun, handicrafts, block print and hand work, and none loads a typeface of its own", () => {
     expect(MODES.map((m) => m.k)).toEqual(["default", "christmas", "festive", "fun", "handicrafts", "blockprint", "handwork"]);
-    render(<ModeProvider><Show /></ModeProvider>);
+    render(<Themed><Show /></Themed>);
     expect(document.head.querySelectorAll("link[id^=ao-font-]")).toHaveLength(0);
   });
 
-  test("the provider marks the page with the look and ignores unknown ones", () => {
-    let set;
-    function Grab() {
-      set = useMode().setMode;
-      return null;
-    }
-    render(<ModeProvider><Grab /><Show /></ModeProvider>);
-    expect(document.documentElement.dataset.mode).toBe("default");
-    act(() => set("festive"));
-    expect(screen.getByTestId("mode")).toHaveTextContent("festive");
+  test("everyone sees the one the owner chose, whatever a link or an old choice on this device says", async () => {
+    localStorage.setItem("ao-mode", "fun");
+    at("?look=christmas");
+    server.routes["GET /brand"] = { theme: "festive" };
+    render(<Themed><Show /></Themed>);
+    expect(screen.getByTestId("mode")).toHaveTextContent("default");
+    await waitFor(() => expect(screen.getByTestId("mode")).toHaveTextContent("festive"));
     expect(document.documentElement.dataset.mode).toBe("festive");
-    expect(localStorage.getItem("ao-mode")).toBe("festive");
-    act(() => set("spooky"));
-    expect(screen.getByTestId("mode")).toHaveTextContent("festive");
   });
 
-  test("the bar of looks has a button for every look and stays open while the shopper tries them", async () => {
-    const user = userEvent.setup();
-    renderAt(<ModeProvider><LookDock /><Show /></ModeProvider>, { route: "/store" });
-    const dock = screen.getByTestId("look-dock");
-    const options = within(dock).getAllByRole("radio");
-    expect(options.map((o) => o.textContent)).toEqual(MODES.map((m) => m.l));
-    expect(within(dock).getByTestId("look-default")).toHaveAttribute("aria-checked", "true");
-    expect(document.documentElement.dataset.dock).toBe("open");
-    for (const k of ["christmas", "handicrafts", "blockprint", "handwork", "fun"]) {
-      await user.click(within(dock).getByTestId(`look-${k}`));
-      expect(screen.getByTestId("mode")).toHaveTextContent(k);
-      expect(within(dock).getByTestId(`look-${k}`)).toHaveAttribute("aria-checked", "true");
-    }
-    expect(screen.getByTestId("look-now")).toHaveTextContent("Showing the Fun theme: Bubblegum pink, sprinkles, toys and jhumkas. The collection is the same in every theme.");
-    expect(screen.getByTestId("look-dock")).toBeInTheDocument();
-  });
-
-  test("hiding the bar leaves a Looks button, and the choice is remembered", async () => {
-    const user = userEvent.setup();
-    const { unmount } = renderAt(<ModeProvider><LookDock /></ModeProvider>, { route: "/store" });
-    await user.click(screen.getByTestId("looks-hide"));
-    expect(screen.queryByTestId("look-dock")).toBeNull();
-    expect(document.documentElement.dataset.dock).toBe("closed");
-    expect(localStorage.getItem("ao-looks-dock")).toBe("closed");
-    unmount();
-    renderAt(<ModeProvider><LookDock /></ModeProvider>, { route: "/store" });
-    expect(screen.queryByTestId("look-dock")).toBeNull();
-    await user.click(screen.getByTestId("looks-show"));
-    expect(screen.getByTestId("look-dock")).toBeInTheDocument();
-  });
-
-  test("the header's palette button shows and hides the bar", async () => {
-    const user = userEvent.setup();
-    renderAt(<ModeProvider><ModePicker /><LookDock /></ModeProvider>, { route: "/store" });
-    const button = screen.getByTestId("mode-picker");
-    expect(button).toHaveAttribute("aria-pressed", "true");
-    await user.click(button);
-    expect(screen.queryByTestId("look-dock")).toBeNull();
-    expect(button).toHaveAttribute("aria-label", "Show the themes");
-    await user.click(button);
-    expect(screen.getByTestId("look-dock")).toBeInTheDocument();
-  });
-
-  test("the workspaces, sign-in and sticker sheets have no bar", () => {
-    for (const route of ["/admin", "/manufacturer", "/login", "/qr"]) {
-      const { unmount } = renderAt(<ModeProvider><LookDock /></ModeProvider>, { route });
-      expect(screen.queryByTestId("look-dock")).toBeNull();
-      expect(screen.queryByTestId("looks-show")).toBeNull();
-      expect(document.documentElement.dataset.dock).toBe("closed");
-      unmount();
-    }
-  });
-
-  test("a swatch is decoration, hidden from screen readers", () => {
-    const { container } = render(<><Swatch colors={["#000000", "#ffffff", "#ff0000"]} /><Swatch small colors={["#000000", "#ffffff", "#ff0000"]} /></>);
-    expect(container.firstChild).toHaveAttribute("aria-hidden");
-    expect(container.firstChild).toHaveClass("rounded-full", "h-9");
-    expect(container.lastChild).toHaveClass("h-7");
+  test("a theme that no longer exists falls back to the default", () => {
+    wear("spooky");
+    render(<Themed><Show /></Themed>);
+    expect(screen.getByTestId("mode")).toHaveTextContent("default");
   });
 });
 
 describe("each look's backdrop", () => {
   const show = (mode) => {
-    localStorage.setItem("ao-mode", mode);
-    return render(<ModeProvider><Backdrop /></ModeProvider>);
+    wear(mode);
+    return render(<Themed><Backdrop /></Themed>);
   };
 
   test("Christmas: snow in three depths and a row of fir trees", () => {
@@ -248,9 +177,9 @@ describe("drawing the art", () => {
 
 describe("the shop's hero follows the look", () => {
   const shop = (mode) => {
-    localStorage.setItem("ao-mode", mode);
+    wear(mode);
     Object.assign(server.routes, { "GET /products": [], "GET /origins": [], "GET /categories": [] });
-    return renderAt(<ModeProvider><Store /></ModeProvider>, { route: "/store" });
+    return renderAt(<Themed><Store /></Themed>, { route: "/store" });
   };
 
   test("default shows the craftsman painting a blue pottery vase", async () => {

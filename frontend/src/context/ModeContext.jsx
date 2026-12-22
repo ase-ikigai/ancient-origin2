@@ -1,6 +1,7 @@
-import { createContext, useContext, useEffect, useState } from "react";
+import { createContext, useContext, useEffect } from "react";
+import { useBrand } from "@/context/BrandContext";
 
-// The looks a shopper can choose. Each one is a palette in index.css ([data-mode="…"]) and its own
+// The themes the shop can wear, chosen for everyone by the owner under Company. Each one is a palette in index.css ([data-mode="…"]) and its own
 // backdrop (Backdrop.jsx); the typefaces are the same in every look. `swatch` previews it.
 export const MODES = [
   { k: "default", l: "Default", d: "Blue and white, like hand-painted porcelain", swatch: ["#F2F1EC", "#1F3FA6", "#B03C2A"] },
@@ -12,40 +13,16 @@ export const MODES = [
   { k: "handwork", l: "Hand Work", d: "Artisans' hands at work: printing, embroidery, pottery and clay", swatch: ["#FBD5C1", "#A8361F", "#2F49AE"] },
 ];
 
-const KEY = "ao-mode";
-const DOCK = "ao-looks-dock";
-const known = (k) => MODES.some((m) => m.k === k);
+const Ctx = createContext({ mode: "default" });
 
-// A link can open the shop in a look (?look=christmas); otherwise the shopper's last choice
-export function readMode() {
-  const asked = new URLSearchParams(window.location.search).get("look");
-  if (known(asked)) {
-    localStorage.setItem(KEY, asked);
-    return asked;
-  }
-  const saved = localStorage.getItem(KEY);
-  return known(saved) ? saved : "default";
-}
-
-const Ctx = createContext({ mode: "default", setMode: () => {}, dockOpen: false, setDockOpen: () => {} });
-
+// Marks the page with the shop's theme. A name this version doesn't know falls back to the default.
 export function ModeProvider({ children }) {
-  const [mode, set] = useState(readMode);
-  // The bar of looks along the bottom stays open until the shopper hides it, and stays hidden after
-  const [dockOpen, setDock] = useState(() => localStorage.getItem(DOCK) !== "closed");
-  const setDockOpen = (open) => {
-    localStorage.setItem(DOCK, open ? "open" : "closed");
-    setDock(open);
-  };
+  const { brand } = useBrand();
+  const mode = MODES.some((m) => m.k === brand.theme) ? brand.theme : "default";
   useEffect(() => {
     document.documentElement.dataset.mode = mode;
   }, [mode]);
-  const setMode = (m) => {
-    if (!known(m)) return;
-    localStorage.setItem(KEY, m);
-    set(m);
-  };
-  return <Ctx.Provider value={{ mode, setMode, dockOpen, setDockOpen }}>{children}</Ctx.Provider>;
+  return <Ctx.Provider value={{ mode }}>{children}</Ctx.Provider>;
 }
 
 export const useMode = () => useContext(Ctx);

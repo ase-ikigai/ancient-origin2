@@ -2,10 +2,12 @@ import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { toast } from "sonner";
 import { ArrowRight, CreditCard, Minus, Plus, ShieldCheck } from "lucide-react";
-import { Header } from "@/components/site/Header";
+import { BoutiqueFooter } from "@/components/site/BoutiqueFooter";
+import { BoutiqueHeader } from "@/components/site/BoutiqueHeader";
 import { LiveTracker } from "@/components/site/LiveTracker";
 import { useCart } from "@/context/CartContext";
 import { useAuth } from "@/context/AuthContext";
+import { useBrand } from "@/context/BrandContext";
 import { api, errMsg, img, inr } from "@/lib/api";
 
 const STEPS = ["Bag", "Delivery", "Payment", "Confirmed"];
@@ -74,6 +76,7 @@ function DeliveryStep({ f, setF, next, back }) {
 }
 
 function PaymentStep({ f, done, back }) {
+  const { brand } = useBrand();
   const { items, total, clear } = useCart();
   const [cfg, setCfg] = useState(null);
   const [busy, setBusy] = useState(false);
@@ -96,7 +99,7 @@ function PaymentStep({ f, done, back }) {
       if (!(await loadRzp())) throw new Error("Could not load Razorpay");
       new window.Razorpay({
         key: data.key_id, amount: data.amount, currency: "INR", order_id: data.razorpay_order_id,
-        name: "The Ancient Origins", description: data.order_number,
+        name: brand.name, description: data.order_number,
         prefill: { name: f.name, email: f.email, contact: f.phone },
         theme: { color: "#1F3FA6" },
         handler: async (r) => {
@@ -159,9 +162,9 @@ export default function Checkout() {
   const finish = (d) => { setDone(d); setStep(3); };
 
   return (
-    <div className="min-h-screen" data-testid="checkout-page">
-      <Header />
-      <div className="mx-auto max-w-6xl px-4 sm:px-8 pt-36 sm:pt-40 pb-20">
+    <div className="boutique min-h-screen flex flex-col" data-testid="checkout-page">
+      <BoutiqueHeader />
+      <div className="flex-1 mx-auto w-full max-w-6xl px-4 sm:px-8 pt-12 sm:pt-16">
         <Stepper step={step} />
         {done ? (
           <div className="text-center fade-up" data-testid="order-success">
@@ -183,6 +186,7 @@ export default function Checkout() {
           </div>
         )}
       </div>
+      <BoutiqueFooter />
     </div>
   );
 }

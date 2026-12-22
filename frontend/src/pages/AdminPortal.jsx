@@ -7,6 +7,7 @@ import { Inventory, ItemForm } from "@/components/admin/Inventory";
 import { Approvals, Reports, UserAccess } from "@/components/admin/Workspace";
 import { CategoryEditor } from "@/components/admin/CategoryEditor";
 import { StatesEditor } from "@/components/admin/StatesEditor";
+import { CompanyEditor } from "@/components/admin/CompanyEditor";
 import { api } from "@/lib/api";
 
 // The owner's workspace. Where you are lives in the address (?view=orders&order=…), so a
@@ -61,6 +62,7 @@ export default function AdminPortal() {
       {view === "approvals" && <Approvals products={products} reload={loadProducts} />}
       {view === "reports" && <Reports />}
       {view === "users" && <UserAccess list={mfrs} reload={loadMfrs} />}
+      {view === "company" && <CompanyEditor />}
     </AdminShell>
   );
 }

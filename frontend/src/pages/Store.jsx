@@ -13,6 +13,7 @@ import { WorkshopScene } from "@/components/site/WorkshopScene";
 import { HandworkArt } from "@/components/site/HandworkArt";
 import { PotteryScene } from "@/components/site/PotteryScene";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { useBrand } from "@/context/BrandContext";
 import { useCategories } from "@/context/CategoriesContext";
 import { useMode } from "@/context/ModeContext";
 import { SANTA_SRC } from "@/components/site/santa";
@@ -33,14 +34,18 @@ const ease = [0.22, 1, 0.36, 1];
 const reveal = (still, d) => ({ initial: still ? false : { opacity: 0, y: 22 }, animate: { opacity: 1, y: 0 }, transition: { duration: 0.9, delay: d, ease } });
 
 function HeroWords({ onShop, center = false, glow = false }) {
+  const { brand } = useBrand();
+  // The company's line in two parts, broken after its first comma when it has one
+  const line = brand.tagline || brand.name;
+  const cut = line.indexOf(",") + 1;
   const still = useReducedMotion();
   const shadow = glow ? "[text-shadow:0_2px_24px_rgba(13,10,42,0.9)]" : "";
   return (
     <>
       <motion.p {...reveal(still, 0.5)} className={`font-serif-it text-[26px] lg:text-[28px] text-ao-accent ${shadow}`}>Handcrafted in India</motion.p>
       <motion.h1 {...reveal(still, 0.7)} className={`ao-hero-title font-display text-[clamp(2.8rem,5.4vw,5.4rem)] leading-[1.02] tracking-[-0.01em] text-ao-ink mt-3 ${shadow}`} data-testid="hero-title">
-        Wear a story,
-        <span className="block font-serif-it text-ao-accent">carry a legacy.</span>
+        {line.slice(0, cut)}
+        <span className="block font-serif-it text-ao-accent">{line.slice(cut).trim()}</span>
       </motion.h1>
       <motion.p {...reveal(still, 0.9)} className={`hidden sm:block text-[19px] lg:text-[20px] leading-[1.7] text-ao-ink-2 mt-6 max-w-[34ch] ${center ? "mx-auto" : ""} ${shadow}`}>
         Sarees, jewellery and pieces for the home, straight from the towns that made them famous.

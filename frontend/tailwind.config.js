@@ -11,7 +11,8 @@ module.exports = {
     extend: {
       fontFamily: {
         sans: ['Lato', 'Helvetica Neue', 'Arial', 'sans-serif'],
-        serif: ['"Times New Roman"', 'Times', 'Tinos', 'serif'],
+        serif: ['Lato', 'Helvetica Neue', 'Arial', 'sans-serif'],
+        mono: ['Lato', 'Helvetica Neue', 'Arial', 'sans-serif'],
       },
       borderRadius: {
         lg: 'var(--radius)',

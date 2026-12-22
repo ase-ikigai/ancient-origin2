@@ -43,7 +43,7 @@ export function PortalShell({ title, tabs, active, setActive, unread, children }
         </div>
         <nav className="mx-auto max-w-7xl px-5 flex gap-1 overflow-x-auto scrollbar-thin">
           {tabs.map((t) => (
-            <button key={t.k} onClick={() => setActive(t.k)} className={`shrink-0 px-4 py-3 text-xs uppercase tracking-[0.18em] border-b-2 transition-colors ${active === t.k ? "border-ao-accent text-ao-accent-soft" : "border-transparent text-ao-faint hover:text-ao-muted"}`} data-testid={`portal-tab-${t.k}`}>
+            <button key={t.k} onClick={() => setActive(t.k)} className={`shrink-0 px-4 py-3 text-[14px] border-b-2 transition-colors ${active === t.k ? "border-ao-accent text-ao-accent-soft" : "border-transparent text-ao-faint hover:text-ao-muted"}`} data-testid={`portal-tab-${t.k}`}>
               {t.l}{t.badge ? <span className="ml-2 rounded-full bg-ao-pop-fill px-1.5 text-[10px] text-ao-pop-ink">{t.badge}</span> : null}
             </button>
           ))}

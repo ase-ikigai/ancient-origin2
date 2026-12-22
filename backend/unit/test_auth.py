@@ -181,9 +181,10 @@ def test_forgot_and_reset_round_trip(client, db, monkeypatch):
     add_user(db, "u1", "customer", "Asha", email="asha@example.com", password="oldpass1")
     monkeypatch.setenv("FRONTEND_URL", "https://shop.example/")
     sent = {}
-    monkeypatch.setattr(server, "send_reset_email", lambda to, name, link: sent.update(to=to, link=link))
+    monkeypatch.setattr(server, "send_reset_email", lambda to, name, link, company: sent.update(to=to, link=link, company=company))
     assert client.post("/api/auth/forgot", json={"email": "asha@example.com"}).status_code == 200
     assert sent["link"].startswith("https://shop.example/reset-password?token=")
+    assert sent["company"] == "The Ancient Origins"
     token = sent["link"].split("token=")[1]
     r = client.post("/api/auth/reset", json={"token": token, "password": "newpass1"})
     assert r.status_code == 200 and r.json()["user"]["id"] == "u1"
@@ -257,7 +258,7 @@ def test_send_reset_email_skips_without_smtp(monkeypatch):
     monkeypatch.delenv("SMTP_HOST", raising=False)
     FakeSMTP.instances.clear()
     monkeypatch.setattr(server.smtplib, "SMTP", FakeSMTP)
-    server.send_reset_email("a@b.co", "Asha", "https://x")
+    server.send_reset_email("a@b.co", "Asha", "https://x", "Rang")
     assert FakeSMTP.instances == []
 
 
@@ -269,7 +270,7 @@ def test_send_reset_email_uses_starttls_and_login(monkeypatch):
     monkeypatch.setenv("SMTP_USER", "shop@example.com")
     monkeypatch.setenv("SMTP_PASSWORD", "pw")
     monkeypatch.delenv("MAIL_FROM", raising=False)
-    server.send_reset_email("a@b.co", "Asha", "https://x")
+    server.send_reset_email("a@b.co", "Asha", "https://x", "Rang")
     calls = FakeSMTP.instances[0].calls
     assert calls[0] == "starttls" and calls[1] == ("login", "shop@example.com", "pw") and calls[2] == ("send", "a@b.co", "shop@example.com")
 
@@ -281,7 +282,7 @@ def test_send_reset_email_over_ssl_without_login(monkeypatch):
     monkeypatch.setenv("SMTP_PORT", "465")
     monkeypatch.delenv("SMTP_USER", raising=False)
     monkeypatch.setenv("MAIL_FROM", "hello@shop.example")
-    server.send_reset_email("a@b.co", "Asha", "https://x")
+    server.send_reset_email("a@b.co", "Asha", "https://x", "Rang")
     assert FakeSMTP.instances[0].calls == [("send", "a@b.co", "hello@shop.example")]
 
 

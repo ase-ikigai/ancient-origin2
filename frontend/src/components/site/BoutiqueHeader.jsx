@@ -9,7 +9,6 @@ import { useAuth } from "@/context/AuthContext";
 import { Logo } from "@/components/site/Logo";
 import { CategoryBar } from "@/components/site/CategoryBar";
 import { HeaderSearch } from "@/components/site/HeaderSearch";
-import { ModePicker } from "@/components/site/ModePicker";
 
 const LINKS = [
   { to: "/store", label: "Home", match: (l) => l.pathname === "/store" && !l.search },
@@ -93,8 +92,6 @@ export function BoutiqueHeader() {
           {!searching && <HeaderSearch className="order-last lg:order-none w-full lg:w-auto lg:flex-1 lg:max-w-[640px] lg:mx-auto" />}
 
           <div className="ml-auto flex items-center justify-end sm:gap-1 shrink-0">
-            {/* phones switch themes from the bar along the bottom, which leaves room for the name */}
-            <ModePicker className={`${icon} max-sm:hidden`} />
             <NavLink to="/wishlist" className={`${icon} max-[359px]:hidden`} aria-label={`Wishlist, ${saved} saved`} data-testid="nav-wishlist">
               <Heart className="h-[22px] w-[22px]" strokeWidth={1.6} />
               <Count n={saved} bump={saved} />

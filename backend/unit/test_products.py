@@ -322,3 +322,21 @@ def test_owner_adds_renames_and_removes_states(client, db, admin, maker, states)
     assert run(db.products.find_one({"id": "a"}))["state"] == ""
     assert "Kachchh" not in [s["name"] for s in client.get("/api/states").json()]
     assert client.delete(f"/api/admin/states/{sid}", headers=admin).status_code == 404
+
+
+# ---------- company details ----------
+def test_owner_sets_the_company_details(client, db, admin, maker):
+    assert client.get("/api/brand").json() == server.BRAND
+    logo = client.post("/api/upload", headers=admin, files={"file": ("logo.png", b"png", "image/png")}).json()["url"]
+    r = client.patch("/api/admin/brand", headers=admin, json={"name": "  Rang   Crafts ", "logo_url": logo, "email": "hello@example.com", "address": " Sample Road\nJaipur "})
+    assert r.status_code == 200
+    assert client.get("/api/brand").json() == {**server.BRAND, "name": "Rang Crafts", "logo_url": logo, "email": "hello@example.com", "address": "Sample Road\nJaipur"}
+    # Only what's sent changes, and the logo and line can be cleared
+    assert client.patch("/api/admin/brand", headers=admin, json={"logo_url": "", "tagline": ""}).json()["logo_url"] == ""
+    assert client.patch("/api/admin/brand", headers=admin, json={}).json()["name"] == "Rang Crafts"
+    # The theme is the shop's, for everyone who visits
+    client.patch("/api/admin/brand", headers=admin, json={"theme": "festive"})
+    assert client.get("/api/brand").json()["theme"] == "festive"
+    for bad in ({"name": "  "}, {"name": "x" * 41}, {"email": "nope"}, {"logo_url": "https://elsewhere.example/x.png"}, {"theme": "spooky"}):
+        assert client.patch("/api/admin/brand", headers=admin, json=bad).status_code == 422
+    assert client.patch("/api/admin/brand", headers=maker, json={"name": "X"}).status_code == 403
