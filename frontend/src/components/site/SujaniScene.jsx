@@ -588,8 +588,9 @@ function Durrie() {
   );
 }
 
-export function SujaniScene({ className = "" }) {
-  const still = useReducedMotion();
+// `rested` draws it finished: it has played on this device lately (lib/useOpening.js)
+export function SujaniScene({ className = "", rested = false }) {
+  const still = useReducedMotion() || rested;
   const [stage, setStage] = useState(still ? "reveal" : "bring");
   useEffect(() => {
     if (still) {

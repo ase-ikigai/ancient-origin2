@@ -230,7 +230,7 @@ def test_a_request_is_emailed_to_the_support_team(client, db, shopper, mails, mo
     make_category(db, "saree", "Sarees", parent="tex")
     run(db.states.insert_one({"id": "goa", "name": "Goa"}))
     r = client.post("/api/requests", json={"message": " A red Paithani, under 9000 ", "email": "ravi@example.com", "phone": " 98450  00000", "category": "saree"})
-    assert r.status_code == 200 and r.json()["message"] == "We have sent your request/clarification to the support team. They will get back to you soon."
+    assert r.status_code == 200 and r.json()["message"] == "We have sent your request/clarification to the support team. They will get back to you."
     m = mails[0]
     assert (m["to"], m["reply_to"], m["subject"]) == (SUPPORT, "ravi@example.com", "Request: Sarees") and SUPPORT in m["sender"]
     assert "What they need\nA red Paithani, under 9000\n" in m["text"] and "Category: Handloom/Textiles > Sarees" in m["text"] and "Email: ravi@example.com\nPhone: 98450 00000" in m["text"]
@@ -273,6 +273,42 @@ def test_the_workspace_shows_who_asked_for_what(client, db, admin, shopper, mail
     assert len(client.get(url, headers=admin).json()) == 1
     assert client.patch(f"{url}/gone", headers=admin, json={"done": True}).status_code == 404
     assert client.get(url, headers=shopper).status_code == 403 and client.get(url).status_code == 401
+
+
+def test_replies_reach_whoever_asked_in_their_notifications(client, db, admin, shopper, mails, monkeypatch):
+    monkeypatch.setenv("FRONTEND_URL", "https://shop.example/")
+    ask = {"message": "An elephant", "email": "ravi@example.com", "phone": "9845000000"}
+    guest, mine = (client.post("/api/requests", json=ask, headers=h).json()["id"] for h in ({}, shopper))
+    assert "https://shop.example/admin?view=support&tab=requests" in mails[0]["text"] and "notifications" in mails[0]["text"]
+    look = lambda headers={}, **ids: client.post("/api/notifications", headers=headers, json=ids).json()
+    assert look(request_ids=[guest]) == []
+    for rid, text in ((guest, " We have one. "), (mine, "In January.")):
+        r = client.post(f"/api/admin/support/requests/{rid}/reply", headers=admin, json={"text": text}).json()
+        assert r["done"] is True and r["replies"][0]["text"] == text.strip()
+    [n] = look(request_ids=[guest])
+    assert (n["kind"], n["source"], n["about"], n["text"], n["read"]) == ("request", guest, "An elephant", "We have one.", False)
+    # Someone signed in finds theirs on any device; nobody else can, even with its id
+    assert [x["text"] for x in look(shopper)] == ["In January."]
+    assert look(request_ids=[mine]) == [] and look() == []
+    assert client.post("/api/notifications/read", json={"request_ids": [mine, guest], "upto": n["at"]}).json() == {"ok": True}
+    assert look(request_ids=[guest])[0]["read"] is True and look(shopper)[0]["read"] is False
+    # A later reply is new again
+    client.post(f"/api/admin/support/requests/{guest}/reply", headers=admin, json={"text": "It has shipped."})
+    assert [(x["text"], x["read"]) for x in look(request_ids=[guest])] == [("It has shipped.", False), ("We have one.", True)]
+    url = "/api/admin/support/requests"
+    assert client.post(f"{url}/gone/reply", headers=admin, json={"text": "Hi"}).status_code == 404
+    assert client.post(f"{url}/{guest}/reply", headers=admin, json={"text": "  "}).status_code == 422
+    assert client.post(f"{url}/{guest}/reply", headers=shopper, json={"text": "Hi"}).status_code == 403
+
+
+def test_replies_in_the_chat_are_notified_too(client, db, admin, shopper):
+    line = lambda role, text, at: {"id": text, "role": role, "text": text, "at": at}
+    talk = [line("customer", "Any urlis?", "2026-12-22T10:00"), line("assistant", "One moment", "2026-12-22T10:01"), line("owner", "Yes, two", "2026-12-22T10:02"), line("customer", "Big ones?", "2026-12-22T10:03"), line("owner", "One is", "2026-12-22T10:04")]
+    run(db.chats.insert_one({"id": "c1", "user_id": "asha", "messages": talk}))
+    got = client.post("/api/notifications", headers=shopper, json={"chat_ids": ["c1"]}).json()
+    assert [(n["kind"], n["about"], n["text"]) for n in got] == [("chat", "Big ones?", "One is"), ("chat", "Any urlis?", "Yes, two")]
+    client.post("/api/notifications/read", headers=shopper, json={"chat_ids": ["c1"], "upto": "2026-12-22T10:02"})
+    assert [n["read"] for n in client.post("/api/notifications", headers=shopper, json={}).json()] == [False, True]
 
 
 def test_requests_cannot_flood_the_support_team(client, mails):

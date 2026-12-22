@@ -108,8 +108,9 @@ function choreography() {
 export const MOVES = choreography();
 const START = 0.6;
 
-export function WorkshopScene({ className = "" }) {
-  const still = useReducedMotion();
+// `rested` draws it finished: it has played on this device lately (lib/useOpening.js)
+export function WorkshopScene({ className = "", rested = false }) {
+  const still = useReducedMotion() || rested;
   const walk = still
     ? { initial: false, animate: { x: MOVES.last } }
     : { initial: { x: MOVES.x[0] }, animate: { x: MOVES.x }, transition: { duration: MOVES.duration, times: MOVES.times, delay: START, ease: "easeInOut" } };

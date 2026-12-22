@@ -189,7 +189,7 @@ describe("the owner's side", () => {
 
   test("item requests show who asked, and can be marked and deleted", async () => {
     const u = userEvent.setup();
-    const ask = { at, message: "An elephant", name: "", email: "ravi@example.com", phone: "98450 00000", user_id: null, category: "Handloom/Textiles > Sarees", state: "", done: false, emailed: true };
+    const ask = { at, message: "An elephant", name: "", email: "ravi@example.com", phone: "98450 00000", user_id: null, replies: [], category: "Handloom/Textiles > Sarees", state: "", done: false, emailed: true };
     let list = [{ ...ask, id: "r1" }, { ...ask, id: "r2", name: "Asha", email: "asha@example.com", phone: "", user_id: "asha", category: "", state: "Goa", done: true, emailed: false }];
     open("&tab=requests", {
       "GET /admin/support/requests": () => list,
@@ -207,6 +207,16 @@ describe("the owner's side", () => {
     await waitFor(() => expect(screen.getByTestId("request-done-r1")).toHaveTextContent("Mark as waiting"));
     await u.click(screen.getByTestId("request-done-r2"));
     await waitFor(() => expect(screen.getByTestId("request-done-r2")).toHaveTextContent("Mark as answered"));
+    // A reply goes to their notifications; one that can't be sent stays in the box
+    server.routes["POST /admin/support/requests/r1/reply"] = fail("down", 500);
+    await u.type(screen.getByTestId("request-reply-r1"), "We have one");
+    await u.click(screen.getByTestId("request-send-r1"));
+    await waitFor(() => expect(screen.getByTestId("request-send-r1")).toBeEnabled());
+    expect(screen.getByTestId("request-reply-r1")).toHaveValue("We have one");
+    server.routes["POST /admin/support/requests/r1/reply"] = ({ body }) => { list = list.map((r) => (r.id === "r1" ? { ...r, done: true, replies: [{ id: "a1", at, text: body.text }] } : r)); return {}; };
+    await u.click(screen.getByTestId("request-send-r1"));
+    await waitFor(() => expect(screen.getByTestId("request-r1")).toHaveTextContent(/You replied, .*We have one/));
+    expect(screen.getByTestId("request-reply-r1")).toHaveValue("");
     window.confirm.mockReturnValueOnce(false);
     await u.click(screen.getByTestId("request-delete-r1"));
     expect(called("DELETE", "/admin/support/requests/r1")).toHaveLength(0);
@@ -214,6 +224,12 @@ describe("the owner's side", () => {
     await waitFor(() => expect(screen.queryByTestId("request-r1")).toBeNull());
     await u.click(screen.getByTestId("request-delete-r2"));
     expect(await screen.findByText(/No requests yet/)).toBeInTheDocument();
+  });
+
+  test("a guest who asked before notifications existed can only be written to", async () => {
+    open("&tab=requests", { "GET /admin/support/requests": [{ id: "old", at, message: "A lamp", name: "", email: "ravi@example.com", phone: "", user_id: null, category: "", state: "", done: false, emailed: true }] });
+    expect(await screen.findByTestId("request-old")).toHaveTextContent("answer them by email or phone");
+    expect(screen.queryByTestId("request-reply-old")).toBeNull();
   });
 
   test("failures keep the reply, and deleting asks first", async () => {

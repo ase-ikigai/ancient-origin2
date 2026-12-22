@@ -106,7 +106,7 @@ def test_a_guests_question_goes_to_support_with_both_ways_to_reach_them(client, 
         r = client.post(url, json=bad)
         assert r.status_code == 422 and why in str(r.json()["detail"])
     done = client.post(url, json={"email": "ravi@example.com", "phone": "+91 98450 00000"}).json()
-    assert done["needs"] == [] and done["messages"][-1]["text"] == "We have sent your request/clarification to the support team. They will get back to you soon."
+    assert done["needs"] == [] and done["messages"][-1]["text"] == "We have sent your request/clarification to the support team. They will get back to you."
     run(timers.pop())
     m = mails[0]
     assert (m["to"], m["reply_to"], m["subject"]) == (SUPPORT, "ravi@example.com", "Chat question from A customer") and SUPPORT in m["sender"]

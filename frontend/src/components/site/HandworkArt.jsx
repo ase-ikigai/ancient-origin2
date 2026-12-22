@@ -295,8 +295,9 @@ export const CORNERS = [
   { k: "throw", at: "right-0 bottom-0", Art: Throw },
 ];
 
-export function HandworkArt() {
-  const still = useReducedMotion();
+// `rested` draws them at rest: they have worked on this device lately (lib/useOpening.js)
+export function HandworkArt({ rested = false }) {
+  const still = useReducedMotion() || rested;
   return (
     <div role="img" aria-label="An artisans' table seen from above: hands block printing cotton, embroidering a lotus in a hoop, painting a blue pottery plate and shaping a clay pot" data-testid="handwork-art">
       {CORNERS.map(({ k, at, Art }) => (

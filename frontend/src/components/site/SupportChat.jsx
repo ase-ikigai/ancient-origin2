@@ -3,8 +3,8 @@ import { Link, useLocation } from "react-router-dom";
 import { MessageCircle, Send, X } from "lucide-react";
 import { api, errMsg, img, inr } from "@/lib/api";
 import { useBrand } from "@/context/BrandContext";
+import { CHAT_KEY as KEY, LOOK } from "@/lib/notices";
 
-const KEY = "ao_chat";
 // Pages that aren't the shop: the workspace, staff sign-in, the story and the QR sheet
 const HIDDEN = /^\/(admin|login|intro|qr)/;
 const STARTERS = ["I can't find what I'm looking for", "Where is my order?", "How do I know it's handloom?"];
@@ -107,6 +107,7 @@ export function SupportChat() {
     load();
     const start = (e) => {
       setOpen(true);
+      load();
       if (e.detail) setInput(e.detail);
     };
     window.addEventListener("ao-chat", start);
@@ -126,6 +127,13 @@ export function SupportChat() {
     setSeen(fromOwner);
     end.current?.scrollIntoView({ block: "end" });
   }, [open, messages.length, needs.length, sending, fromOwner]);
+  // Replies read here don't also wait under the bell
+  const lastReply = messages.filter((m) => m.role === "owner").pop()?.at;
+  const id = chat?.id;
+  useEffect(() => {
+    if (!open || !lastReply) return;
+    api.post("/notifications/read", { chat_ids: [id], upto: lastReply }).then(() => window.dispatchEvent(new CustomEvent(LOOK))).catch(() => {});
+  }, [open, id, lastReply]);
   useEffect(() => {
     if (open) box.current?.focus();
   }, [open]);
@@ -181,7 +189,7 @@ export function SupportChat() {
           {sending && <li className="text-[17px] text-ao-muted" data-testid="chat-typing">Writing a reply…</li>}
         </ol>
         {needs.length > 0 && !sending && <ContactForm id={chat.id} needs={needs} onDone={setChat} />}
-        {chat?.waiting && !sending && !needs.length && messages[messages.length - 1]?.role === "customer" && <p className="mt-4 rounded-md bg-ao-sunk px-3 py-2 text-[16px] text-ao-muted" data-testid="chat-waiting">Our support team has your message. Their reply will appear here, or they'll contact you.</p>}
+        {chat?.waiting && !sending && !needs.length && messages[messages.length - 1]?.role === "customer" && <p className="mt-4 rounded-md bg-ao-sunk px-3 py-2 text-[16px] text-ao-muted" data-testid="chat-waiting">Our support team has your message. Their reply will appear here and in your notifications.</p>}
         <div ref={end} />
       </div>
       <form onSubmit={(e) => { e.preventDefault(); send(input); }} className="border-t border-ao-line p-3">

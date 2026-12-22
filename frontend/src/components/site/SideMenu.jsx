@@ -9,6 +9,7 @@ import { PayTo } from "@/components/site/PayTo";
 import { useCategories } from "@/context/CategoriesContext";
 import { OrderSteps } from "@/components/site/OrderSteps";
 import { api, inr } from "@/lib/api";
+import { OPEN } from "@/lib/notices";
 import { CANCELLED, isOld } from "@/lib/orderStates";
 
 export const MENU_TABS = [
@@ -125,6 +126,7 @@ function Account({ close, show }) {
       <ul className="mt-6 border-t border-ao-line">
         {[
           { l: "Your orders", on: () => show("orders") },
+          { l: "Notifications", on: () => { close(); window.dispatchEvent(new CustomEvent(OPEN)); } },
           { l: "Wishlist", to: "/wishlist" },
           { l: "Shopping bag", to: "/bag" },
           ...(user.role === "admin" ? [{ l: "Owner workspace", to: "/admin" }] : []),

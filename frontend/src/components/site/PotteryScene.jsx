@@ -491,8 +491,9 @@ function Kiln({ firing }) {
   );
 }
 
-export function PotteryScene({ className = "" }) {
-  const still = useReducedMotion();
+// `rested` draws it finished: it has played on this device lately (lib/useOpening.js)
+export function PotteryScene({ className = "", rested = false }) {
+  const still = useReducedMotion() || rested;
   const [stage, setStage] = useState(still ? "reveal" : "paint");
   useEffect(() => {
     if (still) {

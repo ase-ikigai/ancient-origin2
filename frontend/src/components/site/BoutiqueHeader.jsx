@@ -9,6 +9,7 @@ import { useAuth } from "@/context/AuthContext";
 import { Logo } from "@/components/site/Logo";
 import { CategoryBar } from "@/components/site/CategoryBar";
 import { ShadeToggle } from "@/components/site/ShadeToggle";
+import { Notifications } from "@/components/site/Notifications";
 import { HeaderSearch } from "@/components/site/HeaderSearch";
 
 const LINKS = [
@@ -92,7 +93,8 @@ export function BoutiqueHeader() {
 
           <div className="ml-auto flex items-center justify-end sm:gap-1 shrink-0">
             <ShadeToggle className={`${icon} max-sm:hidden`} />
-            <NavLink to="/wishlist" className={`${icon} max-[359px]:hidden`} aria-label={`Wishlist, ${saved} saved`} data-testid="nav-wishlist">
+            <Notifications className={icon} />
+            <NavLink to="/wishlist" className={`${icon} max-[479px]:hidden`} aria-label={`Wishlist, ${saved} saved`} data-testid="nav-wishlist">
               <Heart className="h-[22px] w-[22px]" strokeWidth={1.6} />
               <Count n={saved} bump={saved} />
             </NavLink>

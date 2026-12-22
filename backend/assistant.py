@@ -27,12 +27,12 @@ PHONE = re.compile(r"(?<!\w)\+?\d(?:[ -]?\d){9,13}(?!\w)")
 
 # What the chat and the request form say once something has gone to the support team, and what the
 # chat says to a guest first
-SENT = "We have sent your request/clarification to the support team. They will get back to you soon."
-ASK_CONTACT = "Please give us your email address and contact number below. We'll send them to our support team with your question, so they can get back to you."
+SENT = "We have sent your request/clarification to the support team. They will get back to you."
+ASK_CONTACT = "Provide your email address and contact number below. We'll send them to our support team with your question, so they can get back to you."
 
 # The first entries of the knowledge base. The owner edits them, and adds to them, in the workspace.
 # Only what holds for any order here: nothing on delivery times, returns or prices, which are the owner's to state.
-ORDERING = "Open a piece, choose Add to bag, then open your bag and choose Continue to delivery. Give your name, phone number, email address and delivery address, choose Pay or Place order, and you'll get an order number. You don't need an account; with one, your orders are kept together under Orders in the menu."
+ORDERING = "Choose a product, choose Add to bag, then open your bag and choose Continue to delivery. Give your name, phone number, email address and delivery address, choose Pay or Place order, and you'll get an order number. You don't need an account, though having one means that you can track your order status."
 TRANSFERRED = "Use your order number as the reference. The seller checks their account and marks the order as paid. If you ordered with an account, the payment details stay under Orders in the menu until then."
 ELSEWHERE = "Tell us what you're looking for: the kind of piece, colour, size, budget and when you need it. We'll pass it to our support team, who will reply to you."
 DIFFERS = "Each piece is made by hand, so small differences in colour, pattern and shape are normal. If something looks damaged or wrong, tell us and we'll pass it to our support team."

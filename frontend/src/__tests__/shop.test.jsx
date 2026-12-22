@@ -410,16 +410,17 @@ describe("a shelf with nothing to buy", () => {
     // What they wrote is kept when it can't be sent
     expect(await screen.findByTestId("request-problem")).toHaveTextContent("couldn't be sent");
     expect(screen.getByTestId("request-message")).toHaveValue("A carved elephant");
-    server.routes["POST /requests"] = { ok: true, message: SENT };
+    server.routes["POST /requests"] = { ok: true, id: "r1", message: SENT };
     await user.click(screen.getByTestId("request-send"));
     expect(await screen.findByTestId("request-sent")).toHaveTextContent(SENT);
+    expect(JSON.parse(localStorage.getItem("ao_requests"))).toEqual(["r1"]);
     expect(server.calls.filter((c) => c.url === "/requests").pop().body).toEqual({ message: "A carved elephant", email: "ravi@example.com", phone: "98450 00000", category: "wood", state: "" });
   });
 
   test("asks someone signed in which address to reply to, instead of using their account's", async () => {
     signIn("customer");
     stock([]);
-    server.routes["POST /requests"] = { ok: true, message: SENT };
+    server.routes["POST /requests"] = { ok: true, id: "r1", message: SENT };
     const user = userEvent.setup();
     renderAt(<Shop />, { route: "/shop?state=Goa" });
     await user.click(await screen.findByTestId("request-open"));
@@ -431,6 +432,7 @@ describe("a shelf with nothing to buy", () => {
     await user.type(screen.getByTestId("request-message"), "Tiles");
     await user.click(screen.getByTestId("request-send"));
     await screen.findByTestId("request-sent");
+    expect(localStorage.getItem("ao_requests")).toBeNull();
     expect(server.calls.filter((c) => c.url === "/requests").pop().body).toEqual({ message: "Tiles", email: "buyer@example.com", phone: "", category: "", state: "Goa" });
   });
 

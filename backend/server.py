@@ -32,7 +32,7 @@ from fastapi.responses import FileResponse, JSONResponse, Response
 from starlette.middleware.cors import CORSMiddleware
 from motor.motor_asyncio import AsyncIOMotorClient
 from pymongo.errors import PyMongoError
-from pydantic import AfterValidator, BaseModel, Field
+from pydantic import AfterValidator, BaseModel, Field, StringConstraints
 from pydantic_core import PydanticCustomError
 
 MONGO_URL = os.environ['MONGO_URL']
@@ -1240,12 +1240,14 @@ async def place_request(body: RequestIn, request: Request, user=Depends(optional
     b = await get_brand()
     shelf = next((path for path, cid in (await category_paths()).items() if cid == body.category), "")
     state = (await find_state(body.state) or {}).get("name", "")
+    base = os.environ.get("FRONTEND_URL", "").strip().rstrip("/")
     text = "\n\n".join(filter(None, [
         f"A shopper on {b['name']} is looking for something that isn't available.", f"What they need\n{wants}",
         "\n".join(filter(None, [shelf and f"Category: {shelf}", state and f"State: {state}"])),
-        "From\n" + "\n".join(filter(None, [(user or {}).get("name"), f"Email: {reply}", body.phone and f"Phone: {body.phone}"])), "Reply to this email to answer them."])) + "\n"
+        "From\n" + "\n".join(filter(None, [(user or {}).get("name"), f"Email: {reply}", body.phone and f"Phone: {body.phone}"])),
+        "Answer them in your workspace, under Customer chat > Item requests. Your reply appears in their notifications on the shop." + (f"\n{base}/admin?view=support&tab=requests" if base else "")])) + "\n"
     doc = {"id": str(uuid.uuid4()), "at": now_iso(), "message": wants, "name": (user or {}).get("name", ""), "email": reply, "phone": body.phone,
-           "user_id": (user or {}).get("id"), "category": shelf, "state": state, "done": False, "emailed": False}
+           "user_id": (user or {}).get("id"), "category": shelf, "state": state, "done": False, "emailed": False, "replies": []}
     await db.requests.insert_one(dict(doc))
     try:
         if not mail_ready():
@@ -1254,7 +1256,8 @@ async def place_request(body: RequestIn, request: Request, user=Depends(optional
         await db.requests.update_one({"id": doc["id"]}, {"$set": {"emailed": True}})
     except Exception:  # the team still finds it in the workspace, marked as not emailed
         logger.exception("could not email a shopper's request")
-    return {"ok": True, "message": assistant.SENT}
+    # The id is a long random secret. A guest's browser keeps it, to be shown the reply
+    return {"ok": True, "id": doc["id"], "message": assistant.SENT}
 
 
 @api.get("/admin/support/requests")
@@ -1273,6 +1276,61 @@ async def finish_request(rid: str, body: RequestDone, _=Depends(admin_only)):
     if not r:
         raise HTTPException(404, "Request not found")
     return r
+
+
+class ReplyIn(BaseModel):
+    text: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=2000)]
+
+
+@api.post("/admin/support/requests/{rid}/reply")
+async def reply_request(rid: str, body: ReplyIn, _=Depends(admin_only)):
+    """Answers a shopper's request. They read it in their notifications on the shop."""
+    r = await db.requests.find_one_and_update({"id": rid}, {"$push": {"replies": {"id": str(uuid.uuid4()), "text": body.text, "at": now_iso()}}, "$set": {"done": True}}, NO_ID, return_document=True)
+    if not r:
+        raise HTTPException(404, "Request not found")
+    return r
+
+
+# ---------- notifications ----------
+# The support team's replies, shown to whoever asked. Someone signed in sees the replies to everything
+# they asked from their account, on any device. A guest sees those to what they asked in this browser,
+# which kept the ids; knowing an id isn't enough for something asked from an account.
+Ids = Annotated[List[Annotated[str, Field(max_length=60)]], Field(max_length=50)]
+NOTICES_MAX = 50
+
+
+class MineIn(BaseModel):
+    chat_ids: Ids = []
+    request_ids: Ids = []
+
+
+class SeenIn(MineIn):
+    upto: str = Field(max_length=40)  # when the newest reply they were shown was written
+
+
+def theirs(ids: List[str], user) -> dict:
+    return {"id": {"$in": ids}, "user_id": {"$in": [None, user["id"]] if user else [None]}}
+
+
+@api.post("/notifications")
+async def notifications(body: MineIn, user=Depends(optional_user)):
+    out = []
+    for kind, table, ids in (("chat", db.chats, body.chat_ids), ("request", db.requests, body.request_ids)):
+        async for d in table.find({"$or": [theirs(ids, user), *([{"user_id": user["id"]}] if user else [])]}, NO_ID):
+            about = d.get("message", "")
+            for m in d["messages"] if kind == "chat" else d.get("replies", []):
+                if m.get("role") == "customer":
+                    about = m["text"]
+                elif m.get("role", "owner") == "owner":
+                    out.append({"id": m["id"], "kind": kind, "source": d["id"], "about": about[:200], "text": m["text"], "at": m["at"], "read": m["at"] <= d.get("seen_at", "")})
+    return sorted(out, key=lambda n: n["at"], reverse=True)[:NOTICES_MAX]
+
+
+@api.post("/notifications/read")
+async def notifications_read(body: SeenIn, user=Depends(optional_user)):
+    for table, ids in ((db.chats, body.chat_ids), (db.requests, body.request_ids)):
+        await table.update_many(theirs(ids, user), {"$max": {"seen_at": body.upto}})
+    return {"ok": True}
 
 
 @api.delete("/admin/support/requests/{rid}")
@@ -1700,13 +1758,9 @@ async def change_chat(cid: str, change: dict) -> dict:
     return chat
 
 
-class ReplyIn(BaseModel):
-    text: str = Field(min_length=1, max_length=2000)
-
-
 @api.post("/admin/support/chats/{cid}/reply")
 async def reply_chat(cid: str, body: ReplyIn, _=Depends(admin_only)):
-    return await change_chat(cid, {"$push": {"messages": chat_line("owner", body.text.strip())}, "$set": {"waiting": False, "emailed": False, "unread": False, "updated_at": now_iso()}})
+    return await change_chat(cid, {"$push": {"messages": chat_line("owner", body.text)}, "$set": {"waiting": False, "emailed": False, "unread": False, "updated_at": now_iso()}})
 
 
 @api.post("/admin/support/chats/{cid}/read")

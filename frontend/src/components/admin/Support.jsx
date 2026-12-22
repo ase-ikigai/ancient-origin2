@@ -52,6 +52,29 @@ function Contact({ email, phone, account }) {
   );
 }
 
+function Answer({ r, reload }) {
+  const [text, setText] = useState("");
+  const [busy, setBusy] = useState(false);
+  const send = async (e) => {
+    e.preventDefault();
+    setBusy(true);
+    if (await act(() => api.post(`/admin/support/requests/${r.id}/reply`, { text }), "Sent. They'll see it in their notifications.")) {
+      setText("");
+      reload();
+    }
+    setBusy(false);
+  };
+  // A guest's request from before replies were shown on the shop: their browser never kept its id
+  if (!r.user_id && !r.replies) return <p className="mt-2 text-[15px] text-ao-muted">This guest asked before notifications were added, so answer them by email or phone.</p>;
+  return (
+    <form onSubmit={send} className="mt-3 max-w-[640px]">
+      <label className={label} htmlFor={`answer-${r.id}`}>Your reply. It appears in their notifications on the shop{r.user_id ? "" : ", on the device they asked from"}.</label>
+      <textarea id={`answer-${r.id}`} required rows={2} maxLength={2000} value={text} onChange={(e) => setText(e.target.value)} className={`${field} py-2`} data-testid={`request-reply-${r.id}`} />
+      <button disabled={busy || !text.trim()} className="bq-btn mt-2 !h-10" data-testid={`request-send-${r.id}`}>Send reply</button>
+    </form>
+  );
+}
+
 // What shoppers asked for from a category or state with nothing in it, and who each of them is
 function Requests({ requests, reload }) {
   if (!requests.length) return <p className="text-ao-muted">No requests yet. When a shopper asks for something that isn't available, it appears here with their contact details.</p>;
@@ -71,6 +94,8 @@ function Requests({ requests, reload }) {
           {(r.category || r.state) && <p className="mt-2 text-[15px] text-ao-muted">Looking in {[r.category.replaceAll(" > ", " › "), r.state].filter(Boolean).join(", ")}</p>}
           <p className="mt-2 whitespace-pre-line break-words">{r.message}</p>
           {!r.emailed && <p className="mt-2 text-[15px] text-ao-alert">This one couldn't be emailed to your support address.</p>}
+          {r.replies?.map((x) => <p key={x.id} className="mt-3 border-l-2 border-ao-accent pl-3 whitespace-pre-line break-words"><span className="block text-[14px] text-ao-muted">You replied, {when(x.at)}</span>{x.text}</p>)}
+          <Answer r={r} reload={reload} />
           <p className="mt-2 flex gap-5 text-[15px]">
             <button onClick={() => mark(r)} className="text-ao-accent underline underline-offset-4" data-testid={`request-done-${r.id}`}>{r.done ? "Mark as waiting" : "Mark as answered"}</button>
             <button onClick={() => remove(r)} className="text-ao-muted hover:text-ao-alert" data-testid={`request-delete-${r.id}`}>Delete</button>
@@ -92,7 +117,7 @@ function Chat({ chat, replace, reload, back }) {
   const reply = async (e) => {
     e.preventDefault();
     setBusy(true);
-    const c = await act(() => api.post(`${url}/reply`, { text }), "Sent. They'll see it in the chat.");
+    const c = await act(() => api.post(`${url}/reply`, { text }), "Sent. They'll see it in the chat and their notifications.");
     if (c) {
       replace(c);
       setText("");

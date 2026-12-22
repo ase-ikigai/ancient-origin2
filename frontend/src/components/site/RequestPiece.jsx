@@ -2,10 +2,12 @@ import { useState } from "react";
 import { Link } from "react-router-dom";
 import { useAuth } from "@/context/AuthContext";
 import { api, errMsg } from "@/lib/api";
+import { rememberRequest } from "@/lib/notices";
 
 // Shown where a category or state has nothing to buy. The shopper says what they need in their own
-// words, and it is emailed to the support team. Everyone is asked which email address to reply to, signed
-// in or not; someone without an account also leaves a phone number.
+// words, and it is emailed to the support team. The reply comes to their
+// notifications. Everyone leaves an email address, signed in or not, and someone without an account a
+// phone number, in case the team needs to reach them another way.
 export function RequestPiece({ category, state, className = "" }) {
   const { user } = useAuth();
   const [step, setStep] = useState("ask"); // ask, write, sent
@@ -22,6 +24,7 @@ export function RequestPiece({ category, state, className = "" }) {
     setProblem("");
     try {
       const { data } = await api.post("/requests", { message, email, phone, category, state });
+      if (!user) rememberRequest(data.id);
       setSent(data.message);
       setStep("sent");
     } catch (err) {
@@ -35,6 +38,7 @@ export function RequestPiece({ category, state, className = "" }) {
     return (
       <div className={`py-16 text-center ${className}`} role="status" data-testid="request-sent">
         <p className="mx-auto max-w-[640px] font-display text-[28px] sm:text-[32px] leading-snug text-ao-ink">{sent}</p>
+        <p className="mt-3 text-[17px] text-ao-muted">Their reply will appear under the bell at the top of the page.</p>
         <Link to="/shop" className="bq-ghost mt-6">Show everything</Link>
       </div>
     );
@@ -61,7 +65,7 @@ export function RequestPiece({ category, state, className = "" }) {
               <input id="request-phone" type="tel" required={!user} minLength={7} maxLength={30} autoComplete="tel" value={phone} onChange={(e) => setPhone(e.target.value)} className="field" data-testid="request-phone" />
             </div>
           </div>
-          <p className="mt-3 text-[16px] text-ao-muted">We'll reply to the email address you enter here.</p>
+          <p className="mt-3 text-[16px] text-ao-muted">{user ? "You'll find our reply in your notifications: the bell at the top of the page." : "You'll find our reply under the bell at the top of the page, on this device."}</p>
           {problem && <p className="mt-4 text-[16px] text-ao-alert" role="alert" data-testid="request-problem">{problem}</p>}
           <button disabled={busy || !message.trim()} className="bq-btn mt-6" data-testid="request-send">{busy ? "Sending…" : "Send request"}</button>
         </form>

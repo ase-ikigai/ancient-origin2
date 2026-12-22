@@ -163,8 +163,9 @@ export const SPILL = spill();
 // The marigold garland lying along the top of the dresser
 const GARLAND = Array.from({ length: 23 }, (_, i) => ({ x: 34 + i * 26, y: 28 + Math.sin(i * 0.55) * 5 }));
 
-export function HeroScene({ className = "" }) {
-  const still = useReducedMotion();
+// `rested` draws it finished: it has played on this device lately (lib/useOpening.js)
+export function HeroScene({ className = "", rested = false }) {
+  const still = useReducedMotion() || rested;
   const play = (from, transition) => (still ? { initial: false } : { initial: from, animate: { opacity: 1, y: 0 }, transition });
 
   return (
