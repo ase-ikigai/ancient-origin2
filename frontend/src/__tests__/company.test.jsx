@@ -36,9 +36,6 @@ test("the owner changes the name, line, logo and contact details, and the shop f
   await u.type(screen.getByTestId("company-email"), "hello@example.com");
   await u.type(screen.getByTestId("company-phone"), "98450");
   await u.type(screen.getByTestId("company-address"), "Jaipur");
-  expect(screen.getByTestId("theme-default")).toHaveAttribute("aria-checked", "true");
-  await u.click(screen.getByTestId("theme-festive"));
-  expect(screen.getByTestId("theme-festive")).toHaveAttribute("aria-checked", "true");
   await u.click(screen.getByTestId("company-logo-upload"));
   await u.upload(screen.getByTestId("company-logo-file"), []);
   await u.upload(screen.getByTestId("company-logo-file"), new File(["x"], "rang.png", { type: "image/png" }));
@@ -47,11 +44,31 @@ test("the owner changes the name, line, logo and contact details, and the shop f
   expect(screen.getByTestId("nav-logo")).toHaveTextContent("THE ANCIENT ORIGINS");
   await u.click(screen.getByTestId("company-save"));
   await waitFor(() => expect(screen.getByTestId("nav-logo")).toHaveTextContent("RANG CRAFTS"));
-  expect(called("PATCH", "/admin/brand")[0].body).toEqual({ name: "Rang Crafts", tagline: "", email: "hello@example.com", phone: "98450", address: "Jaipur", logo_url: "/api/uploads/rang.png", theme: "festive" });
+  expect(called("PATCH", "/admin/brand")[0].body).toEqual({ name: "Rang Crafts", tagline: "", email: "hello@example.com", phone: "98450", address: "Jaipur", logo_url: "/api/uploads/rang.png" });
   expect(within(screen.getByTestId("nav-logo")).getByTestId("custom-logo")).toHaveAttribute("src", "/api/uploads/rang.png");
   expect(document.title).toBe("Rang Crafts");
   await u.click(screen.getByTestId("company-logo-reset"));
   expect(within(screen.getByTestId("company-editor")).queryByTestId("custom-logo")).toBeNull();
+});
+
+test("the theme is saved by itself, leaving the name and logo alone", async () => {
+  admin(RANG);
+  server.routes["PATCH /admin/brand"] = (req) => ({ ...RANG, ...req.body });
+  const u = userEvent.setup();
+  at(<AdminPortal />, "/admin?view=company");
+  await waitFor(() => expect(screen.getByTestId("company-name")).toHaveValue("Rang Crafts"));
+  expect(screen.getByTestId("theme-default")).toHaveAttribute("aria-checked", "true");
+  expect(screen.getByTestId("theme-save")).toBeDisabled();
+  await u.type(screen.getByTestId("company-name"), "!"); // typed, but not saved
+  await u.click(screen.getByTestId("theme-festive"));
+  await u.click(screen.getByTestId("theme-save"));
+  await waitFor(() => expect(screen.getByTestId("theme-save")).toBeDisabled());
+  expect(called("PATCH", "/admin/brand").map((c) => c.body)).toEqual([{ theme: "festive" }]);
+  expect(screen.getByTestId("theme-festive")).toHaveAttribute("aria-checked", "true");
+  // What was being typed in the other section is still there, for its own button
+  expect(screen.getByTestId("company-name")).toHaveValue("Rang Crafts!");
+  await u.click(screen.getByTestId("company-save"));
+  await waitFor(() => expect(called("PATCH", "/admin/brand")[1]?.body).toEqual({ name: "Rang Crafts!" }));
 });
 
 test("refusals keep what was typed", async () => {
