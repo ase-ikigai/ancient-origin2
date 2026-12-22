@@ -11,6 +11,7 @@ PY="${PYTHON:-python3}"
 echo "== Backend (pytest) =="
 (cd backend && "$PY" -m pytest -c unit/pytest.ini -p no:cacheprovider unit)
 backend=$?
+(cd backend && "$PY" unit/function_coverage.py) || backend=1
 
 echo
 echo "== Frontend (jest) =="

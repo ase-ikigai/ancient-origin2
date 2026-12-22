@@ -35,6 +35,7 @@ jobs:
         run: |
           pip install -r unit/requirements.txt
           python -m pytest -c unit/pytest.ini -p no:cacheprovider unit
+          python unit/function_coverage.py
 
       - uses: actions/setup-node@v7
         with:
