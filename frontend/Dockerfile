@@ -1,5 +1,5 @@
 # ---- build the CRA bundle ----
-FROM node:20-bullseye AS build
+FROM node:24-bookworm AS build
 
 WORKDIR /app
 
