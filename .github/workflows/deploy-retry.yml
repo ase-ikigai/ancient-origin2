@@ -1,0 +1,37 @@
+# Runs a failed deploy again by itself. A deploy can fail for reasons that pass: GitHub has no machine
+# to give, or the server can't be reached for a while. Only what failed is run again, twice at most
+# (three tries in all), and never when it was the tests that failed: those need a fix, not a retry.
+# Repeating a deploy is safe, since the server always goes to the newest commit on main.
+name: Retry a failed deploy
+
+on:
+  workflow_run:
+    workflows: [Deploy]
+    types: [completed]
+
+permissions:
+  actions: write
+
+jobs:
+  retry:
+    if: >-
+      github.event.workflow_run.conclusion == 'failure' &&
+      github.event.workflow_run.event != 'pull_request' &&
+      github.event.workflow_run.head_branch == 'main' &&
+      github.event.workflow_run.run_attempt < 3
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Run the deploy again, unless the tests failed
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          RUN_ID: ${{ github.event.workflow_run.id }}
+        run: |
+          tests=$(gh api "repos/$GH_REPO/actions/runs/$RUN_ID/jobs" --jq '.jobs[] | select(.name | startswith("Unit tests")) | .conclusion')
+          if [ "$tests" != "success" ]; then
+            echo "::notice::The tests did not pass (${tests:-no result}), so the deploy is not tried again."
+            exit 0
+          fi
+          sleep 120 # a shortage or a blocked address often clears in a moment
+          gh run rerun "$RUN_ID" --failed

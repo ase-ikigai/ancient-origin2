@@ -1,6 +1,7 @@
 """scripts/deploy-vps.sh, run against a fake ssh: connection failures are retried, then handed to
 another machine; real failures on the server are not. And the workflow that does the handing."""
 import os
+import re
 import subprocess
 from pathlib import Path
 
@@ -57,8 +58,10 @@ def test_a_connection_timeout_is_tried_again_until_it_connects(tmp_path):
 
 
 def test_a_failure_on_the_server_is_not_retried(tmp_path):
-    run, calls, _ = deploy(tmp_path, [1])
+    out = tmp_path / "out"
+    run, calls, _ = deploy(tmp_path, [1], GITHUB_OUTPUT=str(out), LAST_MACHINE="false")
     assert run.returncode == 1
+    assert out.read_text() == "reached=yes\n"  # nor handed to another machine
     assert len(calls) == 1
     assert "::error::The deploy failed on the server (exit 1)" in run.stdout
 
@@ -115,21 +118,59 @@ def test_nothing_is_replaced_when_the_code_cannot_be_fetched(tmp_path):
     assert sum(d.startswith("git pull") for d in did) == 3 and not any("compose" in d for d in did)
 
 
-def test_each_attempt_follows_the_one_that_could_not_connect():
+def goes_on(condition, result, reached, cancelled=False):
+    """Works out a job's `if` for how the machine before it ended."""
+    c = re.sub(r"needs\.[\w-]+\.result", repr(result), condition.strip("${} "))
+    c = re.sub(r"needs\.[\w-]+\.outputs\.reached", repr(reached), c).replace("!cancelled()", str(not cancelled))
+    return eval(c.replace("&&", "and"), {"__builtins__": {}})
+
+
+def test_each_attempt_follows_one_that_did_not_get_through():
     jobs = yaml.safe_load((ROOT / ".github/workflows/deploy.yml").read_text())["jobs"]
     attempt = yaml.safe_load((ROOT / ".github/workflows/deploy-attempt.yml").read_text())
     chain = [k for k in jobs if k.startswith("deploy")]
     assert len(chain) == 4 and jobs["deploy"]["needs"] == "test"
     for before, job in zip(chain, chain[1:]):
-        assert jobs[job]["needs"] == before and jobs[job]["if"] == f"needs.{before}.outputs.reached == 'no'"
+        cond = jobs[job]["if"]
+        assert jobs[job]["needs"] == before and set(re.findall(r"needs\.([\w-]+)\.", cond)) == {before}
+        assert goes_on(cond, "success", "no")
+        # A machine GitHub never handed out, or that died, says nothing: that once ended the deploy
+        assert goes_on(cond, "cancelled", "") and goes_on(cond, "failure", "")
+        assert not goes_on(cond, "success", "yes") and not goes_on(cond, "failure", "yes")
+        assert not goes_on(cond, "success", "none") and not goes_on(cond, "skipped", "")
+        assert not goes_on(cond, "cancelled", "", cancelled=True)
     # Only the last one fails for want of a connection, and none is on the same kind of machine as the one before
     assert [jobs[k]["with"].get("last", False) for k in chain] == [False, False, False, True]
     machines = [jobs[k]["with"]["machine"] for k in chain]
     assert all(a != b for a, b in zip(machines, machines[1:]))
+    assert all(m.startswith("ubuntu-") for m in machines)  # GitHub runs out of macOS machines
     assert all(jobs[k]["uses"] == "./.github/workflows/deploy-attempt.yml" and jobs[k]["secrets"] == "inherit" for k in chain)
     steps = attempt["jobs"]["deploy"]["steps"]
     assert any(st.get("id") == "deploy" and "deploy-vps.sh" in st["run"] for st in steps)
-    assert attempt["jobs"]["deploy"]["outputs"]["reached"] == "${{ steps.deploy.outputs.reached }}"
+    assert attempt["jobs"]["deploy"]["outputs"]["reached"] == "${{ steps.deploy.outputs.reached || steps.none.outputs.reached }}"
+    assert any(st.get("id") == "none" and "reached=none" in st["run"] for st in steps)
+
+
+def test_a_failed_deploy_is_run_again_but_not_failed_tests_or_forever(tmp_path):
+    flows = ROOT / ".github/workflows"
+    retry = yaml.safe_load((flows / "deploy-retry.yml").read_text())
+    deploy_flow = yaml.safe_load((flows / "deploy.yml").read_text())
+    # YAML reads the key `on` as True
+    assert retry[True]["workflow_run"] == {"workflows": [deploy_flow["name"]], "types": ["completed"]}
+    assert deploy_flow["jobs"]["test"]["name"].startswith("Unit tests")  # how the retry finds it
+    job = retry["jobs"]["retry"]
+    assert "run_attempt < 3" in job["if"] and "conclusion == 'failure'" in job["if"] and "head_branch == 'main'" in job["if"]
+    for name in ("gh", "sleep"):
+        (tmp_path / name).write_text(f'''#!/usr/bin/env bash
+echo "{name} $*" >> "{tmp_path}/log"
+[ "$1" != api ] || echo "$TESTS"
+''')
+        (tmp_path / name).chmod(0o755)
+    for tests, again in (("success", True), ("failure", False), ("", False)):
+        (tmp_path / "log").write_text("")
+        subprocess.run(["bash", "-e", "-c", job["steps"][0]["run"]], check=True, capture_output=True,
+                       env={**os.environ, "PATH": f"{tmp_path}:{os.environ['PATH']}", "TESTS": tests, "RUN_ID": "7", "GH_REPO": "o/r"})
+        assert ("gh run rerun 7 --failed" in (tmp_path / "log").read_text()) is again
 
 
 @pytest.mark.parametrize("missing", ["VPS_HOST", "VPS_USER", "VPS_KEY_FILE"])

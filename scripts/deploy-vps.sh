@@ -58,6 +58,7 @@ for ((i = 1; i <= TRIES; i++)); do
     exit 0
   fi
   if [ "$status" -ne 255 ]; then
+    report yes # it got through, so another machine would only fail the same way
     echo "::error::The deploy failed on the server (exit $status); its output is above."
     exit "$status"
   fi

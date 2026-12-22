@@ -44,7 +44,9 @@ docker image prune -f        # old images are kept otherwise and fill the disk
 
 If a run says it could not connect over SSH: some of GitHub's machines can't reach the server
 while others can at the same moment, so the deploy moves to another machine, up to four, before
-it fails. The site stays on its previous version until a deploy finishes. If all four fail and
+it fails. The same happens if GitHub never provides a machine. A deploy that still fails is run
+again by itself, up to twice, two minutes after it ends (`deploy-retry.yml`), unless it was the
+tests that failed. The site stays on its previous version until a deploy finishes. If all four fail and
 the site is up, port 22 is being refused: check Hostinger's firewall, and `fail2ban-client status
 sshd` on the server.
 

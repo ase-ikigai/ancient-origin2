@@ -91,8 +91,11 @@ jobs:
           if-no-files-found: ignore
 
   # The server can't be reached from some of GitHub's machines, whose addresses are refused
-  # somewhere on the way. Each attempt runs on a new machine, from different ranges of addresses,
-  # and the next one only starts if the one before couldn't connect.
+  # somewhere on the way. Each attempt runs on a new machine, and the next one starts unless the one
+  # before says it got through ("yes") or there is nothing to deploy to ("none"). Silence counts as
+  # not getting through: a machine GitHub never hands out, or that dies, reports nothing at all.
+  # Linux only: GitHub runs short of macOS machines, and waiting for one has stopped deploys.
+  # If all this fails, deploy-retry.yml runs it again.
   deploy:
     needs: test
     if: github.event_name != 'pull_request'
@@ -104,27 +107,27 @@ jobs:
   deploy-2:
     name: deploy from a second machine
     needs: deploy
-    if: needs.deploy.outputs.reached == 'no'
-    uses: ./.github/workflows/deploy-attempt.yml
-    with:
-      machine: macos-latest
-    secrets: inherit
-
-  deploy-3:
-    name: deploy from a third machine
-    needs: deploy-2
-    if: needs.deploy-2.outputs.reached == 'no'
+    if: ${{ !cancelled() && needs.deploy.result != 'skipped' && needs.deploy.outputs.reached != 'yes' && needs.deploy.outputs.reached != 'none' }}
     uses: ./.github/workflows/deploy-attempt.yml
     with:
       machine: ubuntu-24.04-arm
     secrets: inherit
 
-  deploy-4:
-    name: deploy from a fourth machine
-    needs: deploy-3
-    if: needs.deploy-3.outputs.reached == 'no'
+  deploy-3:
+    name: deploy from a third machine
+    needs: deploy-2
+    if: ${{ !cancelled() && needs.deploy-2.result != 'skipped' && needs.deploy-2.outputs.reached != 'yes' && needs.deploy-2.outputs.reached != 'none' }}
     uses: ./.github/workflows/deploy-attempt.yml
     with:
       machine: ubuntu-latest
+    secrets: inherit
+
+  deploy-4:
+    name: deploy from a fourth machine
+    needs: deploy-3
+    if: ${{ !cancelled() && needs.deploy-3.result != 'skipped' && needs.deploy-3.outputs.reached != 'yes' && needs.deploy-3.outputs.reached != 'none' }}
+    uses: ./.github/workflows/deploy-attempt.yml
+    with:
+      machine: ubuntu-24.04-arm
       last: true
     secrets: inherit

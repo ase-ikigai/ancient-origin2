@@ -1,5 +1,6 @@
 # One attempt at deploying, from one GitHub machine. deploy.yml calls it again on a different
-# machine when `reached` comes back as "no". See scripts/deploy-vps.sh.
+# machine unless `reached` comes back as "yes" (it got through, even if the deploy then failed there)
+# or "none" (no server is set up). See scripts/deploy-vps.sh.
 name: Deploy attempt
 
 on:
@@ -21,13 +22,16 @@ jobs:
     runs-on: ${{ inputs.machine }}
     timeout-minutes: 40
     outputs:
-      reached: ${{ steps.deploy.outputs.reached }}
+      reached: ${{ steps.deploy.outputs.reached || steps.none.outputs.reached }}
     env:
       HAS_SECRETS: ${{ secrets.VPS_HOST != '' && secrets.VPS_SSH_KEY != '' }}
     steps:
       - name: Skip without secrets
+        id: none
         if: env.HAS_SECRETS != 'true'
-        run: echo "::notice::VPS_HOST / VPS_USER / VPS_SSH_KEY are not set, so nothing was deployed. See DEPLOY.md."
+        run: |
+          echo "::notice::VPS_HOST / VPS_USER / VPS_SSH_KEY are not set, so nothing was deployed. See DEPLOY.md."
+          echo "reached=none" >> "$GITHUB_OUTPUT"
 
       - uses: actions/checkout@v7
         if: env.HAS_SECRETS == 'true'
