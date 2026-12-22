@@ -134,15 +134,16 @@ describe("sign-up and log-in page", () => {
     await waitFor(() => expect(loc()).toBe("/admin"));
   });
 
-  test("switching between sign-up and log-in swaps the photograph", async () => {
+  test("sign-up and log-in are just the form on the look's background, with no photograph", async () => {
     const u = user();
     renderAt(<AuthPage />, { route: "/account?mode=signup" });
-    expect(document.querySelector('img[src="/auth/arch.jpg"]')).toBeInTheDocument();
+    // the only picture left is the logo in the header
+    const main = screen.getByTestId("auth-page").querySelector("main");
+    expect(main.querySelector("img")).toBeNull();
+    expect(main).toHaveClass("justify-center");
     await u.click(screen.getByTestId("auth-switch"));
     expect(await screen.findByText("Welcome back.")).toBeInTheDocument();
-    // Logging in shows the saree from the chest down, blended into the page
-    await waitFor(() => expect(screen.getByTestId("auth-photo-lawn")).toBeInTheDocument());
-    expect(screen.getByAltText(/maroon silk saree/)).toHaveAttribute("src", "/auth/saree-lap.jpg");
+    expect(screen.getByTestId("auth-page").querySelector("main img")).toBeNull();
     expect(loc()).toBe("/account");
     await u.click(screen.getByTestId("auth-switch"));
     expect(await screen.findByText("Begin your story.")).toBeInTheDocument();

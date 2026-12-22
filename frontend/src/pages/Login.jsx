@@ -68,7 +68,7 @@ const portalFor = (u) => (u?.role === "admin" ? "/admin" : u?.role === "manufact
 // for the first time, or after signing out.
 export default function Login() {
   const { user } = useAuth();
-  if (user === null) return <AuthShell scene="lawn"><p className="text-ao-muted" data-testid="login-loading">One moment…</p></AuthShell>;
+  if (user === null) return <AuthShell><p className="text-ao-muted" data-testid="login-loading">One moment…</p></AuthShell>;
   if (portalFor(user)) return <Navigate to={portalFor(user)} replace />;
   return <LoginForm />;
 }
@@ -104,15 +104,15 @@ function LoginForm() {
   };
 
   if (setupNeeded === null) {
-    return <AuthShell scene="lawn"><p className="text-ao-muted" data-testid="login-loading">One moment…</p></AuthShell>;
+    return <AuthShell><p className="text-ao-muted" data-testid="login-loading">One moment…</p></AuthShell>;
   }
 
   if (setupNeeded) {
-    return <AuthShell scene="lawn"><ClaimStore onDone={() => nav("/admin", { replace: true })} /></AuthShell>;
+    return <AuthShell><ClaimStore onDone={() => nav("/admin", { replace: true })} /></AuthShell>;
   }
 
   return (
-    <AuthShell scene="lawn">
+    <AuthShell>
       <form onSubmit={submit} className="w-full fade-up" data-testid="login-form">
         <h1 className="font-display text-[clamp(2.3rem,3.4vw,3.1rem)] leading-[1.1] tracking-[-0.015em] text-ao-ink">Enter the sanctum.</h1>
         <p className="max-w-[44ch] text-[17px] text-ao-ink-2 leading-[1.8] mt-6">For The Ancient Origins team and our weaving partners.</p>

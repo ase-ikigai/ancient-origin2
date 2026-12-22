@@ -403,45 +403,6 @@ body {
     color: rgb(var(--ao-ink));
 }
 
-/* ---------- photographs that belong to the page ----------
-   A blended photo has no edge: a blurred copy of itself sits underneath as a halo, the sharp
-   picture fades into that halo, and the whole thing fades into the page. A tint pulls the
-   photo's shadows towards the page colour so the two read as one surface.
-   Shape it with --bx/--by (where the photo is sharpest) and --rx/--ry (how far the sharp part reaches). */
-.ao-blend {
-    position: relative;
-    overflow: hidden;
-    isolation: isolate;
-    -webkit-mask-image: radial-gradient(var(--ox, 72%) var(--oy, 78%) at var(--bx, 50%) var(--by, 50%), #000 55%, transparent 100%);
-    mask-image: radial-gradient(var(--ox, 72%) var(--oy, 78%) at var(--bx, 50%) var(--by, 50%), #000 55%, transparent 100%);
-}
-.ao-blend > .ao-blend-halo,
-.ao-blend > .ao-blend-sharp {
-    position: absolute;
-    inset: 0;
-    width: 100%;
-    height: 100%;
-    object-fit: cover;
-}
-.ao-blend > .ao-blend-halo { inset: -8%; width: 116%; height: 116%; filter: blur(34px) saturate(1.15); opacity: 0.85; }
-.ao-blend > .ao-blend-sharp {
-    -webkit-mask-image: radial-gradient(var(--rx, 52%) var(--ry, 60%) at var(--bx, 50%) var(--by, 50%), #000 50%, transparent 100%);
-    mask-image: radial-gradient(var(--rx, 52%) var(--ry, 60%) at var(--bx, 50%) var(--by, 50%), #000 50%, transparent 100%);
-}
-.ao-blend > .ao-blend-tint {
-    position: absolute;
-    inset: 0;
-    pointer-events: none;
-    background: radial-gradient(var(--rx, 52%) var(--ry, 60%) at var(--bx, 50%) var(--by, 50%), transparent 35%, rgb(var(--ao-page) / 0.8) 100%);
-}
-.ao-blend > .ao-blend-wash {
-    position: absolute;
-    inset: 0;
-    pointer-events: none;
-    background: linear-gradient(160deg, rgb(var(--ao-accent) / 0.22), transparent 50%, rgb(var(--ao-accent-soft) / 0.2));
-    mix-blend-mode: soft-light;
-}
-
 ::selection { background: rgb(var(--ao-accent) / 0.3); color: rgb(var(--ao-ink)); }
 
 .font-display { font-family: var(--ao-font-display); font-weight: var(--ao-display-weight); letter-spacing: -0.005em; }
@@ -608,8 +569,7 @@ textarea.field { height: auto; min-height: 112px; padding: 16px 20px; }
 }
 
 /* ---------- boutique (store, product, bag, search, wishlist) ----------
-   The shop pages are see-through: the look's backdrop behind them is the page colour, and
-   photographs blend into it (see .ao-blend). */
+   The shop pages are see-through: the look's backdrop behind them is the page colour. */
 .boutique {
     background: transparent;
     color: rgb(var(--ao-ink));

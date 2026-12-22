@@ -1,63 +1,24 @@
 import { useState } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
-import { motion, AnimatePresence, useReducedMotion } from "framer-motion";
+import { motion, AnimatePresence } from "framer-motion";
 import { ArrowLeft, ArrowRight, Eye, EyeOff, Lock, MailCheck } from "lucide-react";
 import { toast } from "sonner";
 import { BoutiqueHeader } from "@/components/site/BoutiqueHeader";
 import { GoogleButton } from "@/components/site/GoogleButton";
-import { BlendedPhoto } from "@/components/site/BlendedPhoto";
 import { useAuth } from "@/context/AuthContext";
 import { errMsg } from "@/lib/api";
 
-// Two photographs, one per door. Signing up opens on the carved arch with the gold spire beyond
-// it; logging in on the saree, shown from the chest down. Neither has an edge: each dissolves
-// into the royal night through a blurred halo of itself (BlendedPhoto), so it reads as part of
-// the background and the form sits in the open space beside it.
-// The --b/--r/--o values place the sharp centre and how far it reaches (see .ao-blend).
-const SCENES = {
-  arch: {
-    src: "/auth/arch.jpg",
-    alt: "A carved sandstone arch framing a gold temple spire at sunset",
-    side: "left",
-    photo: "lg:left-auto lg:right-0 lg:w-[58vw] [--by:44%] [--ry:46%] [--oy:60%] lg:[--bx:56%] lg:[--by:48%] lg:[--rx:46%] lg:[--ry:50%] lg:[--ox:62%] lg:[--oy:64%]",
-    fit: "object-[50%_62%]",
-  },
-  lawn: {
-    src: "/auth/saree-lap.jpg",
-    alt: "A maroon silk saree with a gold zari border, its wearer seated on a sunlit lawn",
-    side: "right",
-    photo: "lg:right-auto lg:left-0 lg:w-[64vw] [--bx:40%] [--by:44%] [--ry:46%] [--oy:60%] lg:[--bx:34%] lg:[--by:48%] lg:[--rx:54%] lg:[--ry:52%] lg:[--ox:66%] lg:[--oy:66%]",
-    fit: "object-[18%_50%]",
-  },
-};
-
 const ease = [0.22, 1, 0.36, 1];
 
-// Full-screen layout shared by the shop's sign-in pages and the staff portal login.
-export function AuthShell({ scene, children }) {
-  const s = SCENES[scene];
-  const still = useReducedMotion();
+// Full-screen layout shared by the shop's sign-in pages and the staff portal login: the header,
+// and the form centred on the look's own backdrop, with no photograph.
+export function AuthShell({ children }) {
   return (
     <div className="boutique relative min-h-screen flex flex-col" data-testid="auth-page">
       <BoutiqueHeader />
-      <div className="relative flex-1 flex flex-col lg:block">
-        <AnimatePresence initial={false}>
-          <motion.div
-            key={scene}
-            initial={still ? false : { opacity: 0 }}
-            animate={{ opacity: 1 }}
-            exit={{ opacity: 0 }}
-            transition={{ duration: 0.8, ease }}
-            className="relative h-[40vh] w-full lg:absolute lg:inset-y-0 lg:h-auto"
-            aria-hidden
-          >
-            <BlendedPhoto src={s.src} alt={s.alt} fit={s.fit} className={`h-full w-full lg:absolute lg:inset-y-0 ${s.photo}`} testId={`auth-photo-${scene}`} />
-          </motion.div>
-        </AnimatePresence>
-        <main className={`relative z-10 w-full max-w-[1520px] mx-auto px-5 sm:px-8 xl:px-12 -mt-20 lg:mt-0 pb-16 lg:py-16 lg:min-h-[calc(100vh-122px)] flex items-center ${s.side === "right" ? "lg:justify-end" : ""}`}>
-          <div className="w-full max-w-[460px]">{children}</div>
-        </main>
-      </div>
+      <main className="relative z-10 flex-1 w-full px-5 sm:px-8 py-12 lg:py-16 flex items-center justify-center">
+        <div className="w-full max-w-[460px]">{children}</div>
+      </main>
     </div>
   );
 }
@@ -161,11 +122,10 @@ export default function AuthPage({ initialMode }) {
     });
 
 
-  const scene = mode === "signup" ? "arch" : "lawn";
   const submitLabel = { signup: "Create account", login: "Log in", forgot: "Send reset link", reset: "Save new password" }[mode];
 
   return (
-    <AuthShell scene={scene}>
+    <AuthShell>
           <AnimatePresence mode="wait">
             <motion.form
               key={mode + sent}
