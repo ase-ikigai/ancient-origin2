@@ -1,10 +1,11 @@
 import { Fragment } from "react";
 
-// [words](address) becomes a link; everything else is as written
+// [words](address) becomes a link and **words** bold; everything else is as written
 const LINK = /\[([^\]]+)\]\(([^)]+)\)/;
+const bold = (text) => text.split("**").map((t, i) => (i % 2 ? <strong key={i} className="font-bold text-ao-ink">{t}</strong> : t));
 function Line({ text }) {
   const parts = text.split(LINK);
-  return parts.map((t, i) => (i % 3 === 0 ? <Fragment key={i}>{t}</Fragment> : i % 3 === 1 ? <a key={i} href={parts[i + 1]} className="link-gold break-words">{t}</a> : null));
+  return parts.map((t, i) => (i % 3 === 0 ? <Fragment key={i}>{bold(t)}</Fragment> : i % 3 === 1 ? <a key={i} href={parts[i + 1]} className="link-gold break-words">{t}</a> : null));
 }
 
 const KINDS = [["### ", "h4"], ["## ", "h3"], ["# ", "h2"], ["-- ", "sub"], ["- ", "item"]];

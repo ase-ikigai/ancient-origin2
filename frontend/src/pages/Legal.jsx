@@ -4,11 +4,13 @@ import { ContactLines } from "@/components/site/ContactLines";
 import { BoutiqueFooter } from "@/components/site/BoutiqueFooter";
 import { PeacockDoor } from "@/components/site/PeacockDoor";
 import { Policy } from "@/components/site/Policy";
+import { PeacockService } from "@/components/site/PeacockService";
 import { PRIVACY, UPDATED } from "@/content/privacy";
+import { TERMS, TERMS_UPDATED } from "@/content/terms";
 
 const PAGES = {
-  terms: { eyebrow: "Terms of service", title: "The terms of our story.", body: "[placeholder: your terms of service - orders, payments, delivery, returns and exchanges, handwoven irregularities, and governing law.]" },
-  privacy: { eyebrow: "Privacy policy", title: "Your details, held with care." },
+  terms: { eyebrow: "Terms of service", title: "The terms of our story.", doc: TERMS, updated: TERMS_UPDATED, Peacock: PeacockService },
+  privacy: { eyebrow: "Privacy policy", title: "Your details, held with care.", doc: PRIVACY, updated: UPDATED, Peacock: PeacockDoor },
   help: { eyebrow: "Need help?", title: "We're here for you.", body: "[placeholder: contact email, phone / WhatsApp number and working hours.]" },
 };
 
@@ -19,16 +21,16 @@ export default function Legal({ page }) {
   return (
     <div className="boutique min-h-screen flex flex-col" data-testid={`legal-${page}`}>
       <BoutiqueHeader />
-      {page === "privacy" ? (
-        <main className="flex-1 relative" data-testid="privacy-page">
-          {/* The peacock keeps its place while the policy scrolls: beside it on a wide screen, behind it on a small one */}
-          <PeacockDoor className="pointer-events-none fixed z-0 h-auto left-1/2 -translate-x-1/2 top-[176px] w-[min(62vw,290px)] sm:top-[190px] lg:left-auto lg:translate-x-0 lg:right-[max(2.5rem,calc(50vw-640px))] lg:top-[calc(50vh-150px)] lg:w-[340px] xl:w-[380px]" />
+      {p.doc ? (
+        <main className="flex-1 relative" data-testid={`${page}-page`}>
+          {/* The peacock keeps its place while the words scroll: beside it on a wide screen, behind it on a small one */}
+          <p.Peacock className="pointer-events-none fixed z-0 h-auto left-1/2 -translate-x-1/2 top-[176px] w-[min(62vw,290px)] sm:top-[190px] lg:left-auto lg:translate-x-0 lg:right-[max(2.5rem,calc(50vw-640px))] lg:top-[calc(50vh-150px)] lg:w-[340px] xl:w-[380px]" />
           <div className="relative z-10 mx-auto w-full max-w-[1280px] px-3 sm:px-8 lg:px-0 pt-[calc(min(62vw,290px)*1.175+28px)] sm:pt-[380px] lg:pt-14">
             <div className="lg:ml-10 lg:max-w-[min(800px,calc(100vw-480px))] rounded-md border border-ao-line bg-ao-page/[0.84] lg:bg-ao-page px-4 sm:px-10 py-8 sm:py-10">
               <p className="eyebrow">{p.eyebrow}</p>
               <h1 className="font-display text-5xl sm:text-6xl text-ao-ink mt-3 leading-tight">{p.title}</h1>
-              <p className="mt-4 mb-8 text-[17px] text-ao-muted">The Ancient Origins. Last updated: {UPDATED}</p>
-              <Policy doc={PRIVACY} />
+              <p className="mt-4 mb-8 text-[17px] text-ao-muted">The Ancient Origins. Last updated: {p.updated}</p>
+              <Policy doc={p.doc} />
             </div>
           </div>
         </main>

@@ -873,6 +873,20 @@ body {
 .pd-crest { transform-origin: 258px 192px; animation: pd-sway 2.2s ease-in-out infinite alternate; }
 .pd-eye { transform-origin: 270px 212px; animation: pd-blink 8s linear infinite; }
 .pd-sign { transform-origin: 182px 256px; animation: pd-sway 3.4s ease-in-out infinite alternate; }
+.pd-tail { transform-origin: 200px 286px; animation: pd-sway 6s ease-in-out infinite alternate; }
+.pd-tuft { transform-origin: 200px 122px; animation: pd-sway 2.2s ease-in-out infinite alternate; }
+/* The glasses come down, an eyebrow goes up, and the lid shows what is on the tray */
+@keyframes pd-look { 0%, 22%, 92%, 100% { transform: translateY(-19px); } 32%, 82% { transform: none; } }
+@keyframes pd-raise { 0%, 30%, 86%, 100% { transform: translateY(7px); } 40%, 78% { transform: none; } }
+@keyframes pd-cock { 0%, 26%, 90%, 100% { transform: none; } 38%, 80% { transform: rotate(5deg); } }
+@keyframes pd-serve { 0%, 44%, 80%, 100% { transform: none; } 52%, 72% { transform: translate(6px, -30px) rotate(14deg); } }
+@keyframes pd-ding { 0%, 6%, 100% { transform: none; } 2% { transform: rotate(-5deg); } 4% { transform: rotate(5deg); } }
+.pd-shades { animation: pd-look 8s ease-in-out infinite; }
+.pd-brow { animation: pd-raise 8s ease-in-out infinite; }
+.pd-tilt { transform-origin: 200px 250px; animation: pd-cock 8s ease-in-out infinite; }
+.pd-lid { transform-origin: 360px 226px; animation: pd-serve 8s ease-in-out infinite; }
+.pd-bell { transform-origin: 80px 384px; animation: pd-ding 8s ease-in-out infinite; }
+.pd-small { font-size: 14px; font-weight: 600; fill: #6B3A20; }
 .pd-words { font-family: var(--ao-font-head); font-weight: 700; font-size: 25px; fill: #8E1B30; }
 
 @media (prefers-reduced-motion: reduce) {

@@ -11,9 +11,9 @@ const FEATHERS = [
   ...[-4, 16, 36, 56, 76].map((a) => [a, 134]),
 ];
 
-function Feather({ angle, length }) {
+export function Feather({ x, y, angle, length }) {
   return (
-    <g transform={`translate(${FAN.x} ${FAN.y}) rotate(${angle})`} data-testid="feather">
+    <g transform={`translate(${x} ${y}) rotate(${angle})`} data-testid="feather">
       <path d={`M0 0C-5 ${-length * 0.4} -20 ${-length * 0.72} -19 ${-length * 0.88}C-18 ${-length - 8} 18 ${-length - 8} 19 ${-length * 0.88}C20 ${-length * 0.72} 5 ${-length * 0.4} 0 0Z`} fill="url(#pd-plume)" stroke="#0B5B57" strokeOpacity=".35" />
       <path d={`M0 0V${-length * 0.78}`} stroke="#D9B44A" strokeWidth="1.4" strokeLinecap="round" />
       <ellipse cy={-length * 0.88} rx="13" ry="15" fill="#E2A93B" />
@@ -26,7 +26,7 @@ function Feather({ angle, length }) {
 function Peacock() {
   return (
     <g className="pd-peep">
-      <g className="pd-fan">{FEATHERS.map(([a, l]) => <Feather key={`${a}-${l}`} angle={a} length={l} />)}</g>
+      <g className="pd-fan">{FEATHERS.map(([a, l]) => <Feather key={`${a}-${l}`} {...FAN} angle={a} length={l} />)}</g>
       <path d="M226 404V426M226 426l-8 5M226 426l9 5M246 402V426M246 426l-8 5M246 426l9 5" stroke="#C98A2B" strokeWidth="3.4" strokeLinecap="round" fill="none" />
       {/* Body and neck in one line, a long S up to the head */}
       <path d="M190 368C190 330 212 316 226 296C240 276 228 252 229 226C230 203 244 190 262 190C281 190 292 204 290 221C288 238 275 243 270 258C264 278 281 304 281 340C281 384 254 408 228 408C204 408 190 392 190 368Z" fill="url(#pd-neck)" />
