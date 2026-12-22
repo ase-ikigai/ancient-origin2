@@ -1229,8 +1229,8 @@ class RequestIn(BaseModel):
 
 @api.post("/requests")
 async def place_request(body: RequestIn, request: Request, user=Depends(optional_user)):
-    """Emails the support team what a shopper is looking for. It is sent before answering, so nobody is told
-    their request has gone when it hasn't."""
+    """Keeps what a shopper is looking for, and who they are, for the workspace, and emails it to the
+    support team."""
     wants, reply = body.message.strip(), body.email or (user or {}).get("email", "")
     if not wants:
         raise HTTPException(422, "Tell us what you're looking for.")
@@ -1244,14 +1244,41 @@ async def place_request(body: RequestIn, request: Request, user=Depends(optional
         f"A shopper on {b['name']} is looking for something that isn't available.", f"What they need\n{wants}",
         "\n".join(filter(None, [shelf and f"Category: {shelf}", state and f"State: {state}"])),
         "From\n" + "\n".join(filter(None, [(user or {}).get("name"), f"Email: {reply}", body.phone and f"Phone: {body.phone}"])), "Reply to this email to answer them."])) + "\n"
+    doc = {"id": str(uuid.uuid4()), "at": now_iso(), "message": wants, "name": (user or {}).get("name", ""), "email": reply, "phone": body.phone,
+           "user_id": (user or {}).get("id"), "category": shelf, "state": state, "done": False, "emailed": False}
+    await db.requests.insert_one(dict(doc))
     try:
         if not mail_ready():
             raise RuntimeError("SMTP_HOST is not set")
         await asyncio.to_thread(send_mail, support_desk(), "Request: " + (shelf.split(" > ")[-1] or state or "from the shop"), text, reply, formataddr((b["name"], support_desk())))
-    except Exception:
+        await db.requests.update_one({"id": doc["id"]}, {"$set": {"emailed": True}})
+    except Exception:  # the team still finds it in the workspace, marked as not emailed
         logger.exception("could not email a shopper's request")
-        raise HTTPException(503, "Your request couldn't be sent just now. Please try again later" + (f", or write to {b['email']}." if b["email"] else "."))
     return {"ok": True, "message": assistant.SENT}
+
+
+@api.get("/admin/support/requests")
+async def list_requests(_=Depends(admin_only)):
+    """What shoppers have asked for and who they are, those still to be answered first."""
+    return await db.requests.find({}, NO_ID).sort([("done", 1), ("at", -1)]).to_list(500)
+
+
+class RequestDone(BaseModel):
+    done: bool
+
+
+@api.patch("/admin/support/requests/{rid}")
+async def finish_request(rid: str, body: RequestDone, _=Depends(admin_only)):
+    r = await db.requests.find_one_and_update({"id": rid}, {"$set": {"done": body.done}}, NO_ID, return_document=True)
+    if not r:
+        raise HTTPException(404, "Request not found")
+    return r
+
+
+@api.delete("/admin/support/requests/{rid}")
+async def delete_request(rid: str, _=Depends(admin_only)):
+    await db.requests.delete_one({"id": rid})
+    return {"ok": True}
 
 
 @api.post("/orders")

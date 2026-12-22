@@ -254,19 +254,23 @@ def test_a_request_needs_words_and_somewhere_to_reply(client, mails):
     assert mails == []
 
 
-def test_a_request_that_cannot_be_sent_says_so(client, db, mails, monkeypatch):
-    def refuse(*_):
-        raise RuntimeError("refused")
-    ask = {"message": "A vase", "email": "a@b.co", "phone": "9845000000"}
-    with monkeypatch.context() as m:
-        m.setattr(server, "send_mail", refuse)
-        run(db.meta.update_one({"_id": server.BRAND_ID}, {"$set": {"email": "hello@example.com"}}, upsert=True))
-        r = client.post("/api/requests", json=ask)
-        assert r.status_code == 503 and r.json()["detail"].endswith("or write to hello@example.com.")
+def test_the_workspace_shows_who_asked_for_what(client, db, admin, shopper, mails, monkeypatch):
+    make_category(db, "wood", "Wooden handicrafts")
+    client.post("/api/requests", json={"message": "An elephant", "email": "ravi@example.com", "phone": "9845000000", "category": "wood"})
+    # One that can't be emailed is still kept, and says so
     monkeypatch.delenv("SMTP_HOST")
-    run(db.meta.update_one({"_id": server.BRAND_ID}, {"$set": {"email": ""}}))
-    r = client.post("/api/requests", json=ask)
-    assert r.status_code == 503 and r.json()["detail"].endswith("try again later.")
+    assert client.post("/api/requests", headers=shopper, json={"message": "A vase"}).status_code == 200
+    url = "/api/admin/support/requests"
+    vase, elephant = client.get(url, headers=admin).json()
+    assert (elephant["name"], elephant["email"], elephant["phone"], elephant["user_id"], elephant["category"], elephant["emailed"]) == ("", "ravi@example.com", "9845000000", None, "Wooden handicrafts", True)
+    assert (vase["name"], vase["email"], vase["user_id"], vase["message"], vase["emailed"]) == ("Asha", "asha@example.com", "asha", "A vase", False)
+    # Answered ones go below those still waiting
+    assert client.patch(f"{url}/{vase['id']}", headers=admin, json={"done": True}).json()["done"] is True
+    assert [r["message"] for r in client.get(url, headers=admin).json()] == ["An elephant", "A vase"]
+    client.delete(f"{url}/{vase['id']}", headers=admin)
+    assert len(client.get(url, headers=admin).json()) == 1
+    assert client.patch(f"{url}/gone", headers=admin, json={"done": True}).status_code == 404
+    assert client.get(url, headers=shopper).status_code == 403 and client.get(url).status_code == 401
 
 
 def test_requests_cannot_flood_the_support_team(client, mails):

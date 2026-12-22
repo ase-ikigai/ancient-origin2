@@ -9,12 +9,14 @@ const label = "block text-[14px] text-ao-muted mb-1.5";
 const when = (at) => new Date(at).toLocaleString("en-IN", { day: "numeric", month: "short", hour: "numeric", minute: "2-digit" });
 const NAMES = { customer: "Customer", owner: "You", assistant: "Assistant" };
 
-// Every chat, looked up again every 25 seconds while the workspace is on screen.
+// Every chat and item request, looked up again every 25 seconds while the workspace is on screen.
 export function useChats() {
   const [chats, setChats] = useState([]);
+  const [requests, setRequests] = useState([]);
   const reload = useCallback(() => {
     if (document.visibilityState === "hidden") return;
     api.get("/admin/support/chats").then((r) => setChats(r.data)).catch(() => {});
+    api.get("/admin/support/requests").then((r) => setRequests(r.data)).catch(() => {});
   }, []);
   useEffect(() => {
     reload();
@@ -22,7 +24,7 @@ export function useChats() {
     return () => clearInterval(t);
   }, [reload]);
   const replace = (c) => setChats((all) => all.map((x) => (x.id === c.id ? c : x)));
-  return { chats, reload, replace };
+  return { chats, requests, reload, replace };
 }
 
 const act = async (fn, ok) => {
@@ -35,6 +37,49 @@ const act = async (fn, ok) => {
     return null;
   }
 };
+
+// Whoever wrote: their name if they gave one, or else how they can be reached
+const whoIs = (name, contact) => name || contact.email || contact.phone || "A customer";
+
+function Contact({ email, phone, account }) {
+  const link = "text-ao-accent underline underline-offset-4 break-all";
+  return (
+    <>
+      {email && <a href={`mailto:${email}`} className={link}>{email}</a>}
+      {phone && <a href={`tel:${phone.replace(/[^\d+]/g, "")}`} className={link}>{phone}</a>}
+      <span className="text-ao-muted">{account ? "Has an account" : "Guest"}</span>
+    </>
+  );
+}
+
+// What shoppers asked for from a category or state with nothing in it, and who each of them is
+function Requests({ requests, reload }) {
+  if (!requests.length) return <p className="text-ao-muted">No requests yet. When a shopper asks for something that isn't available, it appears here with their contact details.</p>;
+  const url = (r) => `/admin/support/requests/${r.id}`;
+  const mark = async (r) => {
+    if (await act(() => api.patch(url(r), { done: !r.done }), r.done ? "Marked as waiting" : "Marked as answered")) reload();
+  };
+  const remove = async (r) => {
+    if (window.confirm("Delete this request?") && (await act(() => api.delete(url(r)), "Request deleted"))) reload();
+  };
+  return (
+    <ul data-testid="request-list">
+      {requests.map((r) => (
+        <li key={r.id} className="border-b border-ao-line py-4 text-[16px]" data-testid={`request-${r.id}`}>
+          <p className="flex flex-wrap gap-x-3"><span className={`flex-1 min-w-[160px] break-words ${r.done ? "" : "font-bold"}`}>{whoIs(r.name, r)}</span><span className={r.done ? "text-ao-muted" : "text-ao-alert"}>{r.done ? "Answered" : "Waiting for you"}</span><span className="text-ao-muted">{when(r.at)}</span></p>
+          <p className="mt-1 flex flex-wrap gap-x-4"><Contact email={r.email} phone={r.phone} account={r.user_id} /></p>
+          {(r.category || r.state) && <p className="mt-2 text-[15px] text-ao-muted">Looking in {[r.category.replaceAll(" > ", " › "), r.state].filter(Boolean).join(", ")}</p>}
+          <p className="mt-2 whitespace-pre-line break-words">{r.message}</p>
+          {!r.emailed && <p className="mt-2 text-[15px] text-ao-alert">This one couldn't be emailed to your support address.</p>}
+          <p className="mt-2 flex gap-5 text-[15px]">
+            <button onClick={() => mark(r)} className="text-ao-accent underline underline-offset-4" data-testid={`request-done-${r.id}`}>{r.done ? "Mark as waiting" : "Mark as answered"}</button>
+            <button onClick={() => remove(r)} className="text-ao-muted hover:text-ao-alert" data-testid={`request-delete-${r.id}`}>Delete</button>
+          </p>
+        </li>
+      ))}
+    </ul>
+  );
+}
 
 function Chat({ chat, replace, reload, back }) {
   const [text, setText] = useState("");
@@ -68,10 +113,9 @@ function Chat({ chat, replace, reload, back }) {
   return (
     <div data-testid="support-chat">
       <button onClick={back} className="text-[15px] text-ao-muted hover:text-ao-ink">Back to all chats</button>
-      <h2 className="font-display text-[26px] mt-3">{chat.name || "A customer"}</h2>
+      <h2 className="font-display text-[26px] mt-3">{whoIs(chat.name, chat.contact)}</h2>
       <p className="mt-1 text-[16px] flex flex-wrap gap-x-4">
-        {chat.contact.email && <a href={`mailto:${chat.contact.email}`} className="text-ao-accent underline underline-offset-4">{chat.contact.email}</a>}
-        {chat.contact.phone && <a href={`tel:${chat.contact.phone.replace(/[^\d+]/g, "")}`} className="text-ao-accent underline underline-offset-4">{chat.contact.phone}</a>}
+        <Contact {...chat.contact} account={chat.user_id} />
         {!chat.contact.email && !chat.contact.phone && <span className="text-ao-muted">No contact details yet. You can only reach them in this chat.</span>}
       </p>
       {chat.summary && <div className="mt-5 rounded-md bg-ao-hilite px-4 py-3 text-[16px] whitespace-pre-line" data-testid="support-summary"><p className="font-bold">Summary</p>{chat.summary}</div>}
@@ -102,7 +146,8 @@ function Chats({ chats, replace, reload, selected, go }) {
       {chats.map((c) => (
         <li key={c.id} className="border-b border-ao-line">
           <button onClick={() => go("support", { chat: c.id })} className="w-full text-left py-3.5 hover:bg-ao-ink/[0.03]" data-testid={`support-row-${c.id}`}>
-            <span className="flex gap-3 text-[16px]"><span className={`flex-1 truncate ${c.unread ? "font-bold" : ""}`}>{c.name || "A customer"}</span>{c.waiting && <span className="text-ao-alert">Waiting for you</span>}<span className="text-ao-muted">{when(c.updated_at)}</span></span>
+            <span className="flex gap-3 text-[16px]"><span className={`flex-1 truncate ${c.unread ? "font-bold" : ""}`}>{whoIs(c.name, c.contact)}</span>{c.waiting && <span className="text-ao-alert">Waiting for you</span>}<span className="text-ao-muted">{when(c.updated_at)}</span></span>
+            <span className="block mt-0.5 text-[15px] truncate">{[c.name && c.contact.email, (c.name || c.contact.email) && c.contact.phone, c.user_id ? "Has an account" : "Guest"].filter(Boolean).join(", ")}</span>
             <span className="block mt-0.5 text-[15px] text-ao-muted truncate">{(c.waiting && c.summary) || c.messages[c.messages.length - 1].text}</span>
           </button>
         </li>
@@ -249,17 +294,18 @@ function Settings() {
   );
 }
 
-const TABS = [["chats", "Chats"], ["knowledge", "Knowledge"], ["settings", "Settings"]];
+const TABS = [["chats", "Chats"], ["requests", "Item requests"], ["knowledge", "Knowledge"], ["settings", "Settings"]];
 
-export function Support({ chats, replace, reload, tab, selected, go }) {
+export function Support({ chats, requests, replace, reload, tab, selected, go }) {
   const on = TABS.some(([k]) => k === tab) ? tab : "chats";
   return (
     <div data-testid="support">
       <h1 className="font-display text-[40px] leading-none">Customer chat</h1>
-      <nav className="mt-6 mb-8 flex gap-6 border-b border-ao-line" aria-label="Customer chat">
+      <nav className="mt-6 mb-8 flex gap-6 overflow-x-auto whitespace-nowrap border-b border-ao-line" aria-label="Customer chat">
         {TABS.map(([k, l]) => <button key={k} onClick={() => go("support", k === "chats" ? {} : { tab: k })} aria-current={on === k ? "page" : undefined} className={`-mb-px pb-2.5 text-[16px] border-b-2 ${on === k ? "border-ao-accent text-ao-accent" : "border-transparent text-ao-muted hover:text-ao-ink"}`} data-testid={`support-tab-${k}`}>{l}</button>)}
       </nav>
       {on === "chats" && <Chats chats={chats} replace={replace} reload={reload} selected={selected} go={go} />}
+      {on === "requests" && <Requests requests={requests} reload={reload} />}
       {on === "knowledge" && <Knowledge />}
       {on === "settings" && <Settings />}
     </div>

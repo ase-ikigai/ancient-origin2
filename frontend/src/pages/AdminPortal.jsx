@@ -45,7 +45,7 @@ export default function AdminPortal() {
   const item = itemId && itemId !== "new" ? products.find((p) => p.id === itemId) : null;
   const counts = {
     orders: orders ? orders.filter((o) => nextStep(o).urgent).length : 0,
-    support: support.chats.filter((c) => c.waiting).length,
+    support: support.chats.filter((c) => c.waiting).length + support.requests.filter((r) => !r.done).length,
   };
   const crumb = view === "orders" && order ? order.order_number : view === "inventory" && itemId ? (item ? item.name : "Add an item") : null;
 

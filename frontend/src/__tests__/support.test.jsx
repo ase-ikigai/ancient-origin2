@@ -172,6 +172,7 @@ describe("the owner's side", () => {
       "POST /admin/support/chats/c1/done": chat({ unread: false, waiting: false }),
     });
     expect(await screen.findByTestId("support-row-c1")).toHaveTextContent("Waiting for you");
+    expect(screen.getByTestId("support-row-c1")).toHaveTextContent("ravi@example.com, +91 98450 00000, Guest");
     expect(screen.getByTestId("support-row-c2")).toHaveTextContent("A customer");
     await u.click(screen.getByTestId("support-row-c1"));
     expect(screen.getByTestId("support-summary")).toHaveTextContent("Wants a brass lamp.");
@@ -184,6 +185,35 @@ describe("the owner's side", () => {
     await waitFor(() => expect(screen.queryByTestId("support-done")).toBeNull());
     await u.click(screen.getByText("Back to all chats"));
     expect(screen.getByTestId("support-list")).toBeInTheDocument();
+  });
+
+  test("item requests show who asked, and can be marked and deleted", async () => {
+    const u = userEvent.setup();
+    const ask = { at, message: "An elephant", name: "", email: "ravi@example.com", phone: "98450 00000", user_id: null, category: "Handloom/Textiles > Sarees", state: "", done: false, emailed: true };
+    let list = [{ ...ask, id: "r1" }, { ...ask, id: "r2", name: "Asha", email: "asha@example.com", phone: "", user_id: "asha", category: "", state: "Goa", done: true, emailed: false }];
+    open("&tab=requests", {
+      "GET /admin/support/requests": () => list,
+      "PATCH /admin/support/requests/*": ({ url, body }) => { list = list.map((r) => (url.endsWith(r.id) ? { ...r, ...body } : r)); return {}; },
+      "DELETE /admin/support/requests/*": ({ url }) => { list = list.filter((r) => !url.endsWith(r.id)); return { ok: true }; },
+    });
+    const guest = await screen.findByTestId("request-r1");
+    expect(guest).toHaveTextContent("Guest");
+    expect(guest).toHaveTextContent("Looking in Handloom/Textiles › SareesAn elephant");
+    expect(within(guest).getByRole("link", { name: "98450 00000" })).toHaveAttribute("href", "tel:9845000000");
+    expect(guest).not.toHaveTextContent("couldn't be emailed");
+    const known = screen.getByTestId("request-r2");
+    for (const part of ["Asha", "asha@example.com", "Has an account", "Looking in Goa", "Answered", "couldn't be emailed"]) expect(known).toHaveTextContent(part);
+    await u.click(screen.getByTestId("request-done-r1"));
+    await waitFor(() => expect(screen.getByTestId("request-done-r1")).toHaveTextContent("Mark as waiting"));
+    await u.click(screen.getByTestId("request-done-r2"));
+    await waitFor(() => expect(screen.getByTestId("request-done-r2")).toHaveTextContent("Mark as answered"));
+    window.confirm.mockReturnValueOnce(false);
+    await u.click(screen.getByTestId("request-delete-r1"));
+    expect(called("DELETE", "/admin/support/requests/r1")).toHaveLength(0);
+    await u.click(screen.getByTestId("request-delete-r1"));
+    await waitFor(() => expect(screen.queryByTestId("request-r1")).toBeNull());
+    await u.click(screen.getByTestId("request-delete-r2"));
+    expect(await screen.findByText(/No requests yet/)).toBeInTheDocument();
   });
 
   test("failures keep the reply, and deleting asks first", async () => {
