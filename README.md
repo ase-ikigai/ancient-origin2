@@ -24,6 +24,12 @@ Forgot-password emails (any SMTP provider; for Gmail use an App Password):
 
 - `backend/.env`: `FRONTEND_URL=https://your-site`, `SMTP_HOST`, `SMTP_PORT` (587 or 465), `SMTP_USER`, `SMTP_PASSWORD`, `MAIL_FROM`
 
+Customer chat (Customer chat in the admin workspace):
+
+- AI answers need a Claude API key. The main admin pastes one under Customer chat > Settings, or set `ANTHROPIC_API_KEY` on the server, which takes precedence. Without a key, the chat still answers from its saved questions and the items on sale.
+- Emails about waiting customers use the same SMTP settings as password resets, and `FRONTEND_URL` for the link to the chat.
+- A pasted key is encrypted with `JWT_SECRET`, as are payment details; if that changes, enter them again.
+
 Without these, the Google button says sign-in isn't set up yet, and reset emails are skipped (a warning is logged).
 
 ## Tests

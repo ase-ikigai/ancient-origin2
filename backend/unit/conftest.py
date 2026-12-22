@@ -6,7 +6,7 @@ from pathlib import Path
 
 os.environ.setdefault("MONGO_URL", "mongodb://localhost/unit")
 os.environ.setdefault("JWT_SECRET", "unit-test-secret-" + "x" * 32)
-for k in ("RAZORPAY_KEY_ID", "RAZORPAY_KEY_SECRET", "GOOGLE_CLIENT_ID", "SMTP_HOST", "FRONTEND_URL"):
+for k in ("RAZORPAY_KEY_ID", "RAZORPAY_KEY_SECRET", "GOOGLE_CLIENT_ID", "SMTP_HOST", "ANTHROPIC_API_KEY", "FRONTEND_URL"):
     os.environ.pop(k, None)
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 

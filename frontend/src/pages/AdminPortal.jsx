@@ -8,6 +8,7 @@ import { Approvals, Reports, UserAccess } from "@/components/admin/Workspace";
 import { CategoryEditor } from "@/components/admin/CategoryEditor";
 import { PaymentsEditor } from "@/components/admin/PaymentsEditor";
 import { StatesEditor } from "@/components/admin/StatesEditor";
+import { Support, useChats } from "@/components/admin/Support";
 import { CompanyEditor } from "@/components/admin/CompanyEditor";
 import { api } from "@/lib/api";
 
@@ -26,6 +27,8 @@ export default function AdminPortal() {
   const [mfrs, setMfrs] = useState([]);
   const [, refreshUnread] = useUnread();
   const { orders, replace, markRead } = useOrders(refreshUnread);
+
+  const support = useChats();
 
   const loadProducts = () => api.get("/portal/products").then((r) => setProducts(r.data)).catch(() => {});
   const loadMfrs = () => api.get("/admin/manufacturers").then((r) => setMfrs(r.data)).catch(() => {});
@@ -46,6 +49,7 @@ export default function AdminPortal() {
   const item = itemId && itemId !== "new" ? products.find((p) => p.id === itemId) : null;
   const counts = {
     orders: orders ? orders.filter((o) => nextStep(o).urgent).length : 0,
+    support: support.chats.filter((c) => c.waiting).length,
     approvals: products.filter((p) => p.status === "pending").length,
   };
   const crumb = view === "orders" && order ? order.order_number : view === "inventory" && itemId ? (item ? item.name : "Add an item") : null;
@@ -63,6 +67,7 @@ export default function AdminPortal() {
       {view === "approvals" && <Approvals products={products} reload={loadProducts} />}
       {view === "reports" && <Reports />}
       {view === "users" && <UserAccess list={mfrs} reload={loadMfrs} />}
+      {view === "support" && <Support {...support} tab={sp.get("tab")} selected={sp.get("chat")} go={go} />}
       {view === "payments" && <PaymentsEditor />}
       {view === "company" && <CompanyEditor />}
     </AdminShell>

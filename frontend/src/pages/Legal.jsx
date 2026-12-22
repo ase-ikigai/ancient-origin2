@@ -5,7 +5,7 @@ import { BoutiqueFooter } from "@/components/site/BoutiqueFooter";
 
 const PAGES = {
   terms: { eyebrow: "Terms of service", title: "The terms of our story.", body: "[placeholder: your terms of service - orders, payments, delivery, returns and exchanges, handwoven irregularities, and governing law.]" },
-  privacy: { eyebrow: "Privacy policy", title: "Your details, held with care.", body: "[placeholder: your privacy policy - what you collect (name, email, phone, address, Google profile when used to sign in), why, who you share it with (payment and delivery partners), how long you keep it, and how customers can ask for it to be deleted.]" },
+  privacy: { eyebrow: "Privacy policy", title: "Your details, held with care.", body: "[placeholder: your privacy policy - what you collect (name, email, phone, address, Google profile when used to sign in, chat messages), why, who you share it with (payment and delivery partners, and Anthropic, whose AI answers the chat), how long you keep it, and how customers can ask for it to be deleted.]" },
   help: { eyebrow: "Need help?", title: "We're here for you.", body: "[placeholder: contact email, phone / WhatsApp number and working hours.]" },
 };
 

@@ -6,6 +6,7 @@ import { BoutiqueHeader } from "@/components/site/BoutiqueHeader";
 import { BoutiqueFooter } from "@/components/site/BoutiqueFooter";
 import { ProductCard } from "@/components/site/ProductCard";
 import { api } from "@/lib/api";
+import { openChat } from "@/lib/chat";
 import { useCategories } from "@/context/CategoriesContext";
 
 const norm = (s) => String(s || "").toLowerCase();
@@ -87,6 +88,7 @@ export default function Search() {
           <div className="py-10" data-testid="search-empty">
             <p className="font-display text-3xl text-ao-ink">Nothing matches “{q.trim()}”.</p>
             <p className="text-ao-muted mt-3">Check the spelling, or search by a town such as Kanchipuram or a material such as silk.</p>
+            <button onClick={() => openChat(`I'm looking for ${q.trim()}. Can you help me find it?`)} className="bq-ghost mt-6" data-testid="search-ask">Ask us to find it</button>
           </div>
         )}
 

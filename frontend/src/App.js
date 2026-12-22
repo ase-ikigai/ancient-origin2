@@ -23,6 +23,7 @@ import Special from "@/pages/Special";
 import QrSticker from "@/pages/QrSticker";
 import AdminPortal from "@/pages/AdminPortal";
 import ManufacturerPortal from "@/pages/ManufacturerPortal";
+import { SupportChat } from "@/components/site/SupportChat";
 import { CartDrawer } from "@/components/site/CartDrawer";
 import { Backdrop } from "@/components/site/Backdrop";
 import { ModeProvider } from "@/context/ModeContext";
@@ -93,6 +94,7 @@ function App() {
               <Route path="*" element={<Navigate to="/" replace />} />
             </Routes>
             <CartDrawer />
+            <SupportChat />
           </BrowserRouter>
           <Toaster theme="dark" position="top-center" toastOptions={{ style: { background: "rgb(var(--ao-raised))", border: "1px solid rgba(44,196,165,0.3)", color: "rgb(var(--ao-ink))" } }} />
         </CategoriesProvider>

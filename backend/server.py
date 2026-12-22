@@ -19,6 +19,7 @@ from email.message import EmailMessage
 from datetime import datetime, timezone, timedelta
 from typing import List, Optional
 
+import assistant
 import bcrypt
 import httpx
 import razorpay
@@ -250,16 +251,19 @@ def frontend_url() -> str:
     return url.rstrip("/")
 
 
-def send_reset_email(to: str, name: str, link: str, company: str):
-    host = os.environ.get("SMTP_HOST", "").strip()
-    if not host:
-        logger.warning("SMTP_HOST is not set, so the password reset email was not sent")
-        return
+def mail_ready() -> bool:
+    return bool(os.environ.get("SMTP_HOST", "").strip())
+
+
+def send_mail(to: str, subject: str, text: str, reply_to: str = ""):
+    host = os.environ["SMTP_HOST"].strip()
     msg = EmailMessage()
-    msg["Subject"] = f"Reset your password for {company}"
+    msg["Subject"] = " ".join(subject.split())
     msg["From"] = os.environ.get("MAIL_FROM") or os.environ.get("SMTP_USER", "")
     msg["To"] = to
-    msg.set_content(f"Namaste {name},\n\nUse this link to choose a new password. It works once and expires in 30 minutes:\n\n{link}\n\nIf you didn't ask for this, you can ignore this email.\n\n{company}")
+    if reply_to:
+        msg["Reply-To"] = reply_to
+    msg.set_content(text)
     port = int(os.environ.get("SMTP_PORT", "587"))
     with (smtplib.SMTP_SSL(host, port, timeout=20) if port == 465 else smtplib.SMTP(host, port, timeout=20)) as s:
         if port != 465:
@@ -267,6 +271,13 @@ def send_reset_email(to: str, name: str, link: str, company: str):
         if os.environ.get("SMTP_USER"):
             s.login(os.environ["SMTP_USER"], os.environ.get("SMTP_PASSWORD", ""))
         s.send_message(msg)
+
+
+def send_reset_email(to: str, name: str, link: str, company: str):
+    if not mail_ready():
+        logger.warning("SMTP_HOST is not set, so the password reset email was not sent")
+        return
+    send_mail(to, f"Reset your password for {company}", f"Namaste {name},\n\nUse this link to choose a new password. It works once and expires in 30 minutes:\n\n{link}\n\nIf you didn't ask for this, you can ignore this email.\n\n{company}")
 
 
 def token_hash(raw: str) -> str:
@@ -1343,6 +1354,314 @@ async def track(order_number: str):
     return public_order(o)
 
 
+# ---------- the assistant ----------
+# Customers chat with it on the shop. It answers from the knowledge base and the collection (see
+# assistant.py). What it can't settle waits for the owner: they're expected to answer in the
+# workspace if it's open, and are emailed a summary if it isn't, or if nobody answers in time.
+SUPPORT_ID = "support"
+KNOWLEDGE_MARK = "knowledge_2026_12_22"
+OWNER_SEEN = timedelta(seconds=75)     # the workspace checks in every 25 seconds while it's on screen
+OWNER_WAIT = 5 * 60                    # how long a customer waits for an owner who's there before the email goes
+OWNER_TALKING = timedelta(minutes=10)  # after the owner writes, the assistant leaves the conversation to them
+CHAT_LIMITS = (30, 600)                # messages an hour from one address, and a day from everyone
+CATALOGUE_MAX = 500
+_later = set()
+
+
+def later(coro):
+    """Runs something after the response, keeping hold of it so it isn't dropped halfway."""
+    task = asyncio.create_task(coro)
+    _later.add(task)
+    task.add_done_callback(_later.discard)
+
+
+def ago(d: timedelta) -> str:
+    return (datetime.now(timezone.utc) - d).isoformat()
+
+
+async def support_settings() -> dict:
+    return {"enabled": True, "notify_email": "", "api_key": "", **(await db.meta.find_one({"_id": SUPPORT_ID}, NO_ID) or {})}
+
+
+async def seed_knowledge_once():
+    res = await db.meta.update_one({"_id": KNOWLEDGE_MARK}, {"$setOnInsert": {"at": now_iso()}}, upsert=True)
+    if res.upserted_id is not None:
+        await db.knowledge.insert_many([{"id": str(uuid.uuid4()), "question": q, "answer": a, "created_at": now_iso(), "position": n} for n, (q, a) in enumerate(assistant.STARTER)])
+
+
+async def knowledge_list() -> List[dict]:
+    return await db.knowledge.find({}, NO_ID).sort([("created_at", 1), ("position", 1)]).to_list(1000)
+
+
+async def count_message(who: str):
+    """Keeps one visitor, or a flood of them, from running up the bill."""
+    now = datetime.now(timezone.utc)
+    for key, most in ((f"{hashlib.sha256(who.encode()).hexdigest()[:24]}:{now:%Y-%m-%dT%H}", CHAT_LIMITS[0]), (f"all:{now:%Y-%m-%d}", CHAT_LIMITS[1])):
+        n = await db.chat_usage.find_one_and_update({"_id": key}, {"$inc": {"n": 1}, "$setOnInsert": {"at": now}}, upsert=True, return_document=True)
+        if n["n"] > most:
+            raise HTTPException(429, "That's a lot of messages. Please try again in a while.")
+
+
+async def for_sale() -> List[dict]:
+    names = {cid: path for path, cid in (await category_paths()).items()}
+    found = await db.products.find(dict(LIVE), {"_id": 0, "id": 1, "name": 1, "category_id": 1, "origin": 1, "price": 1, "sale_price": 1, "in_stock": 1, "image_url": 1}).sort("id", 1).to_list(10000)
+    return [{"n": n, "id": p["id"], "name": p["name"], "category": names.get(p.get("category_id"), ""), "origin": p.get("origin") or "",
+             "price": p.get("sale_price") or p["price"], "in_stock": p.get("in_stock", True), "image_url": p.get("image_url") or ""} for n, p in enumerate(found, 1)]
+
+
+def find_contact(text: str) -> dict:
+    email = re.search(r"[\w.+-]+@[\w-]+(?:\.[\w-]+)+", text)
+    phone = re.search(r"(?<!\w)\+?\d(?:[ -]?\d){9,13}(?!\w)", text)
+    return {**({"email": email.group()} if email else {}), **({"phone": phone.group()} if phone else {})}
+
+
+def chat_line(role: str, text: str, **extra) -> dict:
+    return {"id": str(uuid.uuid4()), "role": role, "text": text, "at": now_iso(), **extra}
+
+
+def owner_talking(chat: dict) -> bool:
+    return any(m["role"] == "owner" and m["at"] > ago(OWNER_TALKING) for m in chat["messages"])
+
+
+async def work_out_answer(chat: dict, user: Optional[dict]) -> tuple:
+    """What to say next, and the pieces to show with it."""
+    knowledge, items, s, b = await knowledge_list(), await for_sale(), await support_settings(), await get_brand()
+    said = " ".join(m["text"] for m in chat["messages"][-6:] if m["role"] == "customer")
+    partial = len(items) > CATALOGUE_MAX
+    shown = assistant.matching(items, said)[:60] if partial else items
+    contact = " or ".join(chat["contact"].values())
+    ans, key = None, support_key(s)
+    if key:
+        about = [f"Name: {chat['name'] or 'not known'}", f"How the owner can reach them: {contact or 'NOT KNOWN YET'}", f"Already passed to the owner: {chat['summary'] if chat['waiting'] else 'no'}"]
+        if user:
+            orders = await db.orders.find({"user_id": user["id"], **PAID_FILTER}, NO_ID).sort("created_at", -1).to_list(5)
+            about += [f"Order {o['order_number']}: {o.get('public_status', 'Placed')}, Rs {o['total']:g}, {', '.join(i['name'] for i in o['items'])}" for o in orders] or ["No orders yet"]
+        else:
+            about.append("Not signed in, so their orders can't be looked up here; they can sign in and open Orders in the menu")
+        history = [{"role": "user", "content": m["text"]} if m["role"] == "customer" else
+                   {"role": "assistant", "content": ("[The owner wrote] " if m["role"] == "owner" else "") + m["text"]} for m in chat["messages"][-40:]]
+        while history[0]["role"] != "user":
+            history.pop(0)
+        ans = await assistant.ask_claude(key, assistant.shop_text(b["name"], ", ".join(filter(None, (b["email"], b["phone"], b["address"]))), knowledge, shown, partial), "\n".join(about), history)
+    if not ans:
+        wrote = [m["text"] for m in chat["messages"] if m["role"] == "customer"]
+        ans = assistant.basic(wrote[-1], knowledge, items, bool(contact), chat["waiting"])
+        if ans.owner_request:  # nothing here can summarise, so the owner gets all of it
+            ans.owner_request = "The customer wrote:\n" + "\n".join(wrote[-20:])
+    by_n = {i["n"]: i for i in items}
+    cards = [{k: by_n[n][k] for k in ("id", "name", "price", "image_url")} for n in dict.fromkeys(ans.items) if n in by_n][:4]
+    return ans, cards
+
+
+async def tell_owner(cid: str, wait: float = 0):
+    """Emails the owner a summary of a chat that's still waiting for them. Once per request, however often it's tried."""
+    await asyncio.sleep(wait)
+    if not mail_ready():
+        logger.warning("SMTP_HOST is not set, so the owner was not emailed about a chat")
+        return
+    chat = await db.chats.find_one_and_update({"id": cid, "waiting": True, "emailed": False}, {"$set": {"emailed": True}}, NO_ID)
+    if not chat:
+        return
+    b, s, owner = await get_brand(), await support_settings(), await main_admin()
+    base = os.environ.get("FRONTEND_URL", "").strip().rstrip("/")
+    who = chat["name"] or "A customer"
+    talk = "\n".join(f"{ {'customer': who, 'owner': 'You', 'assistant': 'Assistant'}[m['role']] }: {m['text']}" for m in chat["messages"][-30:])
+    text = (f"{who} is waiting for a reply on {b['name']}.\n\nSummary\n{chat['summary']}\n\nHow to reach them\n"
+            f"{chr(10).join(chat['contact'].values()) or 'They have not left an email address or phone number.'}\n\n"
+            + (f"Reply in your workspace\n{base}/admin?view=support&chat={cid}\n\n" if base else "") + f"The conversation\n{talk}\n")
+    try:
+        await asyncio.to_thread(send_mail, s["notify_email"] or owner["email"], f"{who} is waiting for you on {b['name']}", text, chat["contact"].get("email", ""))
+    except Exception:
+        logger.exception("could not email the owner about a chat")
+        await db.chats.update_one({"id": cid}, {"$set": {"emailed": False}})
+
+
+async def call_owner(chat: dict):
+    seen = (await db.meta.find_one({"_id": "owner_seen"}) or {}).get("at", "")
+    # Give an owner who's there the chance to answer, and a customer the chance to leave their contact details
+    later(tell_owner(chat["id"], 0 if chat["contact"] and seen < ago(OWNER_SEEN) else OWNER_WAIT))
+
+
+def chat_view(chat: dict) -> dict:
+    return {"id": chat["id"], "waiting": chat["waiting"], "messages": [{k: m[k] for k in ("id", "role", "text", "at", "items") if k in m} for m in chat["messages"]]}
+
+
+class ChatIn(BaseModel):
+    chat_id: Optional[str] = Field(None, max_length=60)
+    message: str = Field(min_length=1, max_length=1000)
+
+
+@api.get("/support")
+async def support_on():
+    return {"enabled": (await support_settings())["enabled"]}
+
+
+@api.get("/support/chat/{cid}")
+async def read_chat(cid: str):
+    # The id is a long random secret held only by the customer's browser
+    chat = await db.chats.find_one({"id": cid}, NO_ID)
+    if not chat:
+        raise HTTPException(404, "Chat not found")
+    return chat_view(chat)
+
+
+@api.post("/support/chat")
+async def send_chat(body: ChatIn, request: Request):
+    if not (await support_settings())["enabled"]:
+        raise HTTPException(403, "The chat is closed at the moment.")
+    text = body.message.strip()
+    if not text:
+        raise HTTPException(422, "Write a message first")
+    await count_message(request.client.host if request.client else "")
+    user = await optional_user(request)
+    user = user if user and user["role"] == "customer" else None
+    chat = await db.chats.find_one({"id": body.chat_id}, NO_ID) if body.chat_id else None
+    if not chat:
+        chat = {"id": secrets.token_urlsafe(24), "user_id": None, "name": "", "contact": {}, "messages": [], "waiting": False, "unread": True, "emailed": False, "summary": "", "created_at": now_iso()}
+        await db.chats.insert_one(dict(chat))
+    new = {"unread": True, "updated_at": now_iso(), "contact": {**({"email": user["email"]} if user else {}), **chat["contact"], **find_contact(text)}}
+    if user:
+        new.update({"user_id": user["id"], "name": chat["name"] or user["name"]})
+    if chat["waiting"] and new["contact"] and not chat["contact"]:
+        new["emailed"] = False  # an email that went without a way to reach them goes again with one
+    chat = await db.chats.find_one_and_update({"id": chat["id"]}, {"$set": new, "$push": {"messages": chat_line("customer", text)}}, NO_ID, return_document=True)
+    if owner_talking(chat):
+        chat = await db.chats.find_one_and_update({"id": chat["id"]}, {"$set": {"waiting": True, "emailed": False, "summary": chat["summary"] or text}}, NO_ID, return_document=True)
+        later(tell_owner(chat["id"], OWNER_WAIT))
+        return chat_view(chat)
+    ans, cards = await work_out_answer(chat, user)
+    upd = {"name": chat["name"] or ans.customer_name.strip()[:100]}
+    if ans.owner_request.strip():
+        upd.update({"waiting": True, "summary": ans.owner_request.strip()[:3000]})
+    chat = await db.chats.find_one_and_update({"id": chat["id"]}, {"$set": upd, "$push": {"messages": chat_line("assistant", ans.reply.strip(), items=cards)}}, NO_ID, return_document=True)
+    if ans.unanswered.strip():
+        q = ans.unanswered.strip()[:300]
+        await db.questions.update_one({"key": " ".join(sorted(assistant.words(q))) or q.lower()}, {"$setOnInsert": {"id": str(uuid.uuid4()), "question": q}, "$inc": {"count": 1}, "$set": {"at": now_iso()}}, upsert=True)
+    if chat["waiting"] and not chat["emailed"]:
+        await call_owner(chat)
+    return chat_view(chat)
+
+
+@api.get("/admin/support/chats")
+async def list_chats(here: bool = False, _=Depends(admin_only)):
+    if here:  # sent while the workspace is on the owner's screen
+        await db.meta.update_one({"_id": "owner_seen"}, {"$set": {"at": now_iso()}}, upsert=True)
+    return await db.chats.find({"messages.0": {"$exists": True}}, NO_ID).sort([("waiting", -1), ("updated_at", -1)]).to_list(100)
+
+
+async def change_chat(cid: str, change: dict) -> dict:
+    chat = await db.chats.find_one_and_update({"id": cid}, change, NO_ID, return_document=True)
+    if not chat:
+        raise HTTPException(404, "Chat not found")
+    return chat
+
+
+class ReplyIn(BaseModel):
+    text: str = Field(min_length=1, max_length=2000)
+
+
+@api.post("/admin/support/chats/{cid}/reply")
+async def reply_chat(cid: str, body: ReplyIn, _=Depends(admin_only)):
+    return await change_chat(cid, {"$push": {"messages": chat_line("owner", body.text.strip())}, "$set": {"waiting": False, "emailed": False, "unread": False, "updated_at": now_iso()}})
+
+
+@api.post("/admin/support/chats/{cid}/read")
+async def mark_chat_read(cid: str, _=Depends(admin_only)):
+    return await change_chat(cid, {"$set": {"unread": False}})
+
+
+@api.post("/admin/support/chats/{cid}/done")
+async def finish_chat(cid: str, _=Depends(admin_only)):
+    return await change_chat(cid, {"$set": {"waiting": False, "emailed": False, "unread": False}})
+
+
+@api.delete("/admin/support/chats/{cid}")
+async def delete_chat(cid: str, _=Depends(admin_only)):
+    await db.chats.delete_one({"id": cid})
+    return {"ok": True}
+
+
+@api.get("/admin/support/questions")
+async def open_questions(_=Depends(admin_only)):
+    return await db.questions.find({}, {"_id": 0, "key": 0}).sort([("count", -1), ("at", -1)]).to_list(200)
+
+
+@api.delete("/admin/support/questions/{qid}")
+async def drop_question(qid: str, _=Depends(admin_only)):
+    await db.questions.delete_one({"id": qid})
+    return {"ok": True}
+
+
+class KnowledgeIn(BaseModel):
+    question: str = Field(min_length=3, max_length=300)
+    answer: str = Field(min_length=1, max_length=3000)
+    question_id: Optional[str] = None  # the customer question this answers
+
+
+@api.get("/admin/knowledge")
+async def get_knowledge(_=Depends(admin_only)):
+    return await knowledge_list()
+
+
+@api.post("/admin/knowledge")
+async def add_knowledge(body: KnowledgeIn, _=Depends(admin_only)):
+    doc = {"id": str(uuid.uuid4()), "question": body.question.strip(), "answer": body.answer.strip(), "created_at": now_iso(), "position": 0}
+    await db.knowledge.insert_one(dict(doc))
+    if body.question_id:
+        await db.questions.delete_one({"id": body.question_id})
+    return doc
+
+
+@api.patch("/admin/knowledge/{kid}")
+async def edit_knowledge(kid: str, body: KnowledgeIn, _=Depends(admin_only)):
+    doc = await db.knowledge.find_one_and_update({"id": kid}, {"$set": {"question": body.question.strip(), "answer": body.answer.strip()}}, NO_ID, return_document=True)
+    if not doc:
+        raise HTTPException(404, "That entry no longer exists")
+    return doc
+
+
+@api.delete("/admin/knowledge/{kid}")
+async def delete_knowledge(kid: str, _=Depends(admin_only)):
+    await db.knowledge.delete_one({"id": kid})
+    return {"ok": True}
+
+
+def support_key(s: dict) -> str:
+    return os.environ.get("ANTHROPIC_API_KEY", "").strip() or unseal(s["api_key"])
+
+
+async def settings_view() -> dict:
+    s = await support_settings()
+    key = support_key(s)
+    return {"enabled": s["enabled"], "notify_email": s["notify_email"], "default_email": (await main_admin())["email"], "ai": bool(key), "key_last4": key[-4:],
+            "key_from_server": bool(os.environ.get("ANTHROPIC_API_KEY", "").strip()), "email_ready": mail_ready()}
+
+
+class SupportIn(BaseModel):
+    enabled: bool
+    notify_email: str = Field("", max_length=200, pattern=r"^$|^[^@\s]+@[^@\s]+\.[^@\s]+$")
+    api_key: str = Field("", max_length=300)  # empty keeps the saved one
+    remove_key: bool = False
+
+
+@api.get("/admin/support/settings")
+async def get_support_settings(_=Depends(admin_only)):
+    return await settings_view()
+
+
+@api.put("/admin/support/settings")
+async def save_support_settings(body: SupportIn, _=Depends(main_admin_only)):
+    new, key = {"enabled": body.enabled, "notify_email": body.notify_email}, body.api_key.strip()
+    if key:
+        if await assistant.key_works(key) is False:
+            raise HTTPException(422, "Claude didn't accept that API key. Copy it again from the Claude Console.")
+        new["api_key"] = seal(key)
+    elif body.remove_key:
+        new["api_key"] = ""
+    await db.meta.update_one({"_id": SUPPORT_ID}, {"$set": new}, upsert=True)
+    return await settings_view()
+
+
 @api.get("/admin/stats")
 async def stats(_=Depends(admin_only)):
     return {
@@ -1617,6 +1936,12 @@ async def seed():
     await seed_categories_once()
     await seed_states_once()
     await seed_demo_once()
+    await seed_knowledge_once()
+    await db.chats.create_index("id", unique=True)
+    await db.chat_usage.create_index("at", expireAfterSeconds=2 * 24 * 3600)
+    # A restart loses the timers of customers who were waiting for the owner
+    async for c in db.chats.find({"waiting": True, "emailed": False}, {"_id": 0, "id": 1}):
+        later(tell_owner(c["id"], OWNER_WAIT))
     # Older items may predate the status field; without it they'd never reach the store
     async for p in db.products.find({}, {"_id": 0, "id": 1, "status": 1, "origin": 1, "state": 1, "created_at": 1}):
         fix = {}

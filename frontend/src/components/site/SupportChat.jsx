@@ -1,0 +1,155 @@
+import { useCallback, useEffect, useRef, useState } from "react";
+import { Link, useLocation } from "react-router-dom";
+import { MessageCircle, Send, X } from "lucide-react";
+import { api, errMsg, img, inr } from "@/lib/api";
+import { useBrand } from "@/context/BrandContext";
+
+const KEY = "ao_chat";
+// Pages that aren't the shop: the workspace, the makers' portal, staff sign-in, the story and the QR sheet
+const HIDDEN = /^\/(admin|manufacturer|login|intro|qr)/;
+const STARTERS = ["I can't find what I'm looking for", "Where is my order?", "How do I know it's handloom?"];
+
+function Message({ m, close }) {
+  const mine = m.role === "customer";
+  return (
+    <li className={mine ? "pl-10 flex justify-end" : "pr-8"} data-testid={`chat-${m.role}`}>
+      <div className={mine ? "rounded-2xl rounded-br-sm bg-ao-btn text-ao-btn-ink px-3.5 py-2" : ""}>
+        {m.role === "owner" && <p className="text-[13px] font-bold text-ao-accent">From the owner</p>}
+        <p className="text-[16px] leading-relaxed whitespace-pre-line break-words">{m.text}</p>
+        {m.items?.length > 0 && (
+          <ul className="mt-2 space-y-1.5">
+            {m.items.map((i) => (
+              <li key={i.id}>
+                <Link to={`/saree/${i.id}`} onClick={close} className="flex items-center gap-3 rounded-md border border-ao-line bg-ao-raised p-2 hover:border-ao-accent" data-testid={`chat-item-${i.id}`}>
+                  <span className="h-12 w-12 shrink-0 rounded bg-ao-well overflow-hidden">{i.image_url && <img src={img(i.image_url)} alt="" className="h-full w-full object-cover" />}</span>
+                  <span className="min-w-0 flex-1 text-[14px]"><span className="block truncate">{i.name}</span><span className="text-ao-muted">{inr(i.price)}</span></span>
+                </Link>
+              </li>
+            ))}
+          </ul>
+        )}
+      </div>
+    </li>
+  );
+}
+
+// The chat on every shop page. The conversation lives on the server; this browser keeps only its
+// id, so it carries on after a refresh and shows the owner's reply when one comes.
+export function SupportChat() {
+  const { pathname } = useLocation();
+  const { brand } = useBrand();
+  const [on, setOn] = useState(false);
+  const [open, setOpen] = useState(false);
+  const [chat, setChat] = useState(null);
+  const [sending, setSending] = useState("");
+  const [error, setError] = useState("");
+  const [input, setInput] = useState("");
+  const [seen, setSeen] = useState(0);
+  const end = useRef(null);
+  const box = useRef(null);
+  const messages = chat?.messages || [];
+  const fromOwner = messages.filter((m) => m.role === "owner").length;
+
+  const load = useCallback(() => {
+    const id = localStorage.getItem(KEY);
+    if (!id || document.visibilityState === "hidden") return;
+    // A chat the owner has deleted starts afresh; anything else is tried again next time
+    api.get(`/support/chat/${id}`).then((r) => setChat(r.data)).catch((e) => {
+      if (e.response?.status !== 404) return;
+      localStorage.removeItem(KEY);
+      setChat(null);
+    });
+  }, []);
+
+  useEffect(() => {
+    api.get("/support").then((r) => setOn(r.data.enabled)).catch(() => {});
+    load();
+    const start = (e) => {
+      setOpen(true);
+      if (e.detail) setInput(e.detail);
+    };
+    window.addEventListener("ao-chat", start);
+    return () => window.removeEventListener("ao-chat", start);
+  }, [load]);
+
+  // Look for the owner's reply: often while the chat is open, now and then while it's closed
+  const started = Boolean(chat);
+  useEffect(() => {
+    if (!started) return undefined;
+    const t = setInterval(load, open ? 8000 : 30000);
+    return () => clearInterval(t);
+  }, [started, open, load]);
+
+  useEffect(() => {
+    if (!open) return;
+    setSeen(fromOwner);
+    end.current?.scrollIntoView({ block: "end" });
+  }, [open, messages.length, sending, fromOwner]);
+  useEffect(() => {
+    if (open) box.current?.focus();
+  }, [open]);
+
+  if (!on || pathname === "/" || HIDDEN.test(pathname)) return null;
+
+  const send = async (text) => {
+    if (!text.trim() || sending) return;
+    setSending(text.trim());
+    setInput("");
+    setError("");
+    try {
+      const { data } = await api.post("/support/chat", { chat_id: localStorage.getItem(KEY), message: text.trim() });
+      localStorage.setItem(KEY, data.id);
+      setChat(data);
+    } catch (e) {
+      setInput(text);
+      setError(errMsg(e));
+    } finally {
+      setSending("");
+    }
+  };
+
+  if (!open) {
+    const fresh = fromOwner > seen;
+    return (
+      <button onClick={() => setOpen(true)} className="no-print fixed bottom-5 right-4 sm:right-6 z-40 inline-flex items-center gap-2 rounded-full bg-ao-btn text-ao-btn-ink h-12 px-5 text-[16px] font-bold shadow-lg" data-testid="chat-open">
+        <MessageCircle className="h-5 w-5" /> {fresh ? "The owner replied" : "Ask us"}
+      </button>
+    );
+  }
+  return (
+    <section role="dialog" aria-label={`Chat with ${brand.name}`} onKeyDown={(e) => e.key === "Escape" && setOpen(false)} className="boutique no-print fixed z-50 inset-x-0 bottom-0 sm:inset-x-auto sm:right-6 sm:bottom-6 sm:w-[400px] h-[85dvh] sm:h-[600px] sm:max-h-[85dvh] flex flex-col rounded-t-xl sm:rounded-xl border border-ao-line !bg-ao-page text-ao-ink shadow-2xl overflow-hidden" data-testid="chat-panel">
+      <header className="flex items-start gap-3 px-5 py-4 border-b border-ao-line">
+        <div className="flex-1">
+          <h2 className="text-[20px] font-bold leading-tight">How can we help?</h2>
+          <p className="text-[14px] text-ao-muted mt-1">You're chatting with our automatic assistant. It can pass a message to the owner.</p>
+        </div>
+        <button onClick={() => setOpen(false)} className="h-9 w-9 -mr-2 grid place-items-center rounded-full text-ao-muted hover:text-ao-ink" aria-label="Close chat" data-testid="chat-close"><X className="h-5 w-5" /></button>
+      </header>
+      <div className="flex-1 overflow-y-auto px-5 py-4">
+        {!messages.length && !sending && (
+          <div>
+            <p className="text-[16px]">Ask about a piece, your order or a craft. If we don't have what you want, tell us and we'll ask the owner.</p>
+            <div className="mt-4 flex flex-col items-start gap-2">
+              {STARTERS.map((s) => <button key={s} onClick={() => send(s)} className="rounded-full border border-ao-line px-4 py-2 text-[16px] text-ao-accent text-left hover:border-ao-accent" data-testid="chat-starter">{s}</button>)}
+            </div>
+          </div>
+        )}
+        <ol className="space-y-4" role="log" aria-live="polite" data-testid="chat-messages">
+          {messages.map((m) => <Message key={m.id} m={m} close={() => setOpen(false)} />)}
+          {sending && <Message m={{ role: "customer", text: sending }} />}
+          {sending && <li className="text-[16px] text-ao-muted" data-testid="chat-typing">Writing a reply…</li>}
+        </ol>
+        {chat?.waiting && !sending && <p className="mt-4 rounded-md bg-ao-sunk px-3 py-2 text-[14px] text-ao-muted" data-testid="chat-waiting">This is with the owner. Their reply will appear here, or they'll contact you.</p>}
+        <div ref={end} />
+      </div>
+      <form onSubmit={(e) => { e.preventDefault(); send(input); }} className="border-t border-ao-line p-3">
+        {error && <p className="px-1 pb-2 text-[14px] text-ao-alert" role="alert" data-testid="chat-error">{error}</p>}
+        <div className="flex gap-2">
+          <input ref={box} value={input} onChange={(e) => setInput(e.target.value)} maxLength={1000} placeholder="Write a message" aria-label="Your message" className="min-w-0 flex-1 h-11 rounded-md bg-ao-sunk border border-ao-line px-3 text-[16px] outline-none focus:border-ao-accent" data-testid="chat-input" />
+          <button disabled={Boolean(sending) || !input.trim()} className="h-11 w-11 shrink-0 grid place-items-center rounded-md bg-ao-btn text-ao-btn-ink disabled:opacity-40" aria-label="Send" data-testid="chat-send"><Send className="h-5 w-5" /></button>
+        </div>
+        <p className="mt-2 px-1 text-[12px] text-ao-muted">Please don't share passwords or card details here.</p>
+      </form>
+    </section>
+  );
+}

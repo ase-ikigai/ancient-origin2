@@ -1,0 +1,263 @@
+import { act, fireEvent, screen, waitFor, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { renderAt, signIn, CATS } from "@/test-utils/render";
+import { SupportChat } from "@/components/site/SupportChat";
+import AdminPortal from "@/pages/AdminPortal";
+import Search from "@/pages/Search";
+
+jest.mock("@/lib/api", () => require("@/test-utils/mockApi").apiModule());
+const { server, fail, called } = require("@/test-utils/mockApi");
+
+const at = "2026-12-22T05:30:00Z";
+const line = (id, role, text, extra) => ({ id, role, text, at, ...extra });
+const onScreen = (state) => Object.defineProperty(document, "visibilityState", { value: state, configurable: true });
+
+afterEach(() => {
+  jest.useRealTimers();
+  onScreen("visible");
+});
+
+describe("the chat on the shop", () => {
+  const VASE = { id: "p1", name: "Neel Vase", price: 1850, image_url: "/demo/neel-floral-vase.jpg" };
+
+  test("asks, shows pieces, and says when it's with the owner", async () => {
+    const u = userEvent.setup();
+    let answer;
+    server.routes["GET /support"] = { enabled: true };
+    server.routes["POST /support/chat"] = () => new Promise((r) => { answer = r; });
+    renderAt(<SupportChat />, { route: "/store" });
+    await u.click(await screen.findByTestId("chat-open"));
+    expect(screen.getByTestId("chat-input")).toHaveFocus();
+    expect(screen.getByTestId("chat-send")).toBeDisabled();
+    await u.click(screen.getAllByTestId("chat-starter")[0]);
+    expect(await screen.findByTestId("chat-typing")).toBeInTheDocument();
+    // One message at a time
+    await u.type(screen.getByTestId("chat-input"), "And red{Enter}");
+    expect(called("POST", "/support/chat")).toHaveLength(1);
+    await act(async () => answer({ id: "c1", waiting: true, messages: [line("1", "customer", "Hi"), line("2", "assistant", "These?", { items: [VASE, { ...VASE, id: "p2", image_url: "" }] })] }));
+    expect(screen.getByTestId("chat-item-p1")).toHaveTextContent("₹1,850");
+    expect(screen.getByTestId("chat-waiting")).toBeInTheDocument();
+    expect(localStorage.getItem("ao_chat")).toBe("c1");
+    await u.click(screen.getByTestId("chat-item-p1"));
+    expect(screen.getByTestId("location")).toHaveTextContent("/saree/p1");
+    expect(screen.queryByTestId("chat-panel")).toBeNull();
+  });
+
+  test("a message that fails to send isn't lost", async () => {
+    const u = userEvent.setup();
+    server.routes["GET /support"] = { enabled: true };
+    server.routes["POST /support/chat"] = fail("That's a lot of messages.", 429);
+    renderAt(<SupportChat />, { route: "/store" });
+    await u.click(await screen.findByTestId("chat-open"));
+    await u.type(screen.getByTestId("chat-input"), "A lamp{Enter}");
+    expect(await screen.findByTestId("chat-error")).toHaveTextContent("a lot of messages");
+    expect(screen.getByTestId("chat-input")).toHaveValue("A lamp");
+    fireEvent.submit(screen.getByTestId("chat-input").closest("form"));
+    await waitFor(() => expect(called("POST", "/support/chat")).toHaveLength(2));
+    fireEvent.keyDown(screen.getByTestId("chat-panel"), { key: "a" });
+    fireEvent.keyDown(screen.getByTestId("chat-panel"), { key: "Escape" });
+    expect(screen.queryByTestId("chat-panel")).toBeNull();
+  });
+
+  test("the owner's reply is found while the chat is closed, and shown when it opens", async () => {
+    jest.useFakeTimers();
+    localStorage.setItem("ao_chat", "c1");
+    server.routes["GET /support"] = { enabled: true };
+    server.routes["GET /support/chat/c1"] = { id: "c1", waiting: true, messages: [line("1", "customer", "Hi")] };
+    renderAt(<SupportChat />, { route: "/store" });
+    expect(await screen.findByText("Ask us")).toBeInTheDocument();
+    server.routes["GET /support/chat/c1"] = { id: "c1", waiting: false, messages: [line("1", "customer", "Hi"), line("2", "owner", "Yes, we can")] };
+    onScreen("hidden");
+    await act(async () => { jest.advanceTimersByTime(30000); });
+    expect(called("GET", "/support/chat/c1")).toHaveLength(1);
+    onScreen("visible");
+    await act(async () => { jest.advanceTimersByTime(30000); });
+    fireEvent.click(await screen.findByText("The owner replied"));
+    expect(screen.getByTestId("chat-owner")).toHaveTextContent("From the ownerYes, we can");
+    fireEvent.click(screen.getByTestId("chat-close"));
+    expect(screen.getByText("Ask us")).toBeInTheDocument();
+  });
+
+  test("a deleted chat starts afresh, a failed look-up doesn't", async () => {
+    server.routes["GET /support"] = { enabled: true };
+    localStorage.setItem("ao_chat", "c1");
+    server.routes["GET /support/chat/c1"] = fail("down", 500);
+    const { unmount } = renderAt(<SupportChat />, { route: "/store" });
+    await screen.findByTestId("chat-open");
+    expect(localStorage.getItem("ao_chat")).toBe("c1");
+    unmount();
+    server.routes["GET /support/chat/c1"] = fail("Chat not found", 404);
+    renderAt(<SupportChat />, { route: "/store" });
+    await waitFor(() => expect(localStorage.getItem("ao_chat")).toBeNull());
+  });
+
+  test.each([["/admin", true], ["/", true], ["/store", false]])("isn't shown on %s when enabled is %s", async (route, enabled) => {
+    server.routes["GET /support"] = { enabled };
+    renderAt(<SupportChat />, { route });
+    await waitFor(() => expect(called("GET", "/support")).toHaveLength(1));
+    expect(screen.queryByTestId("chat-open")).toBeNull();
+  });
+
+  test("a search that finds nothing offers to ask for it", async () => {
+    const u = userEvent.setup();
+    Object.assign(server.routes, { "GET /support": { enabled: true }, "GET /products": [], "GET /categories": CATS });
+    renderAt(<><Search /><SupportChat /></>, { route: "/search?q=brass+lamp" });
+    await screen.findByTestId("chat-open");
+    await u.click(await screen.findByTestId("search-ask"));
+    expect(screen.getByTestId("chat-input")).toHaveValue("I'm looking for brass lamp. Can you help me find it?");
+    act(() => { require("@/lib/chat").openChat(); });
+    expect(screen.getByTestId("chat-input")).toHaveValue("I'm looking for brass lamp. Can you help me find it?");
+  });
+});
+
+describe("the owner's side", () => {
+  const chat = (over) => ({ id: "c1", name: "Ravi", contact: { email: "ravi@example.com", phone: "+91 98450 00000" }, waiting: true, unread: true, summary: "Wants a brass lamp.", updated_at: at, messages: [line("1", "customer", "A lamp?"), line("2", "assistant", "I'll ask")], ...over });
+  const SETTINGS = { enabled: true, notify_email: "", default_email: "owner@example.com", ai: false, key_last4: "", key_from_server: false, email_ready: false };
+
+  function open(query, over = {}) {
+    signIn("admin");
+    Object.assign(server.routes, {
+      "GET /admin/admins": [{ id: "owner", name: "Owner", main: true, me: true }], "GET /orders": [], "GET /orders/unread": { count: 0 }, "GET /activity": [], "GET /portal/products": [], "GET /admin/manufacturers": [], "GET /categories": CATS,
+      "GET /admin/support/chats": [chat(), chat({ id: "c2", name: "", contact: {}, waiting: false, unread: false, summary: "" })], ...over,
+    });
+    return renderAt(<AdminPortal />, { route: `/admin?view=support${query}` });
+  }
+
+  test("reads a chat, replies and marks it answered", async () => {
+    const u = userEvent.setup();
+    open("", {
+      "POST /admin/support/chats/c1/read": chat({ unread: false }),
+      "POST /admin/support/chats/c1/reply": ({ body }) => chat({ unread: false, messages: [line("3", "owner", body.text)] }),
+      "POST /admin/support/chats/c1/done": chat({ unread: false, waiting: false }),
+    });
+    expect(await screen.findByTestId("support-row-c1")).toHaveTextContent("Waiting for you");
+    expect(screen.getByTestId("support-row-c2")).toHaveTextContent("A customer");
+    expect(called("GET", "/admin/support/chats")[0].params).toEqual({ here: true });
+    await u.click(screen.getByTestId("support-row-c1"));
+    expect(screen.getByTestId("support-summary")).toHaveTextContent("Wants a brass lamp.");
+    expect(screen.getByText("+91 98450 00000")).toHaveAttribute("href", "tel:+919845000000");
+    await u.type(screen.getByTestId("support-reply"), "We can make one");
+    await u.click(screen.getByTestId("support-send"));
+    expect(await screen.findByText("We can make one")).toBeInTheDocument();
+    expect(screen.getByTestId("support-reply")).toHaveValue("");
+    await u.click(screen.getByTestId("support-done"));
+    await waitFor(() => expect(screen.queryByTestId("support-done")).toBeNull());
+    await u.click(screen.getByText("Back to all chats"));
+    expect(screen.getByTestId("support-list")).toBeInTheDocument();
+  });
+
+  test("failures keep the reply, and deleting asks first", async () => {
+    const u = userEvent.setup();
+    open("&chat=c2", { "POST /admin/support/chats/c2/reply": fail("down", 500), "DELETE /admin/support/chats/c2": { ok: true } });
+    expect(await screen.findByText(/No contact details yet/)).toBeInTheDocument();
+    await u.type(screen.getByTestId("support-reply"), "Hello");
+    await u.click(screen.getByTestId("support-send"));
+    await waitFor(() => expect(called("POST", "/admin/support/chats/c2/reply")).toHaveLength(1));
+    expect(screen.getByTestId("support-reply")).toHaveValue("Hello");
+    window.confirm.mockReturnValueOnce(false);
+    await u.click(screen.getByTestId("support-delete"));
+    expect(called("DELETE", "/admin/support/chats/c2")).toHaveLength(0);
+    server.routes["GET /admin/support/chats"] = [];
+    await u.click(screen.getByTestId("support-delete"));
+    expect(await screen.findByText(/No chats yet/)).toBeInTheDocument();
+  });
+
+  test("a waiting chat that can't be closed or deleted stays", async () => {
+    const u = userEvent.setup();
+    open("&chat=c1");
+    await u.click(await screen.findByTestId("support-done"));
+    await u.click(screen.getByTestId("support-delete"));
+    await waitFor(() => expect(called("DELETE", "/admin/support/chats/c1")).toHaveLength(1));
+    expect(screen.getByTestId("support-done")).toBeInTheDocument();
+  });
+
+  test("the workspace only says the owner is here while it's on screen", async () => {
+    jest.useFakeTimers();
+    open("");
+    await screen.findByTestId("support-list");
+    const before = called("GET", "/admin/support/chats").length;
+    onScreen("hidden");
+    await act(async () => { jest.advanceTimersByTime(25000); });
+    expect(called("GET", "/admin/support/chats")).toHaveLength(before);
+  });
+
+  test("answering a question it missed teaches it, and entries can be edited and deleted", async () => {
+    const u = userEvent.setup();
+    let asked = [{ id: "q1", question: "Do you gift wrap?", count: 3 }, { id: "q2", question: "Ship abroad?", count: 1 }];
+    open("&tab=knowledge", {
+      "GET /admin/knowledge": [{ id: "k1", question: "What is Dhokra?", answer: "Metal casting" }],
+      "GET /admin/support/questions": () => asked,
+      "POST /admin/knowledge": ({ body }) => { asked = asked.filter((q) => q.id !== body.question_id); return body; },
+      "DELETE /admin/support/questions/q2": { ok: true }, "PATCH /admin/knowledge/k1": {}, "DELETE /admin/knowledge/k1": { ok: true },
+    });
+    expect(await screen.findByTestId("asked-q1")).toHaveTextContent("asked 3 times");
+    await u.click(screen.getByTestId("answer-q1"));
+    await u.click(screen.getByText("Cancel"));
+    await u.click(screen.getByTestId("answer-q1"));
+    const form = screen.getByTestId("answer-form");
+    expect(within(form).getByLabelText("Question")).toHaveValue("Do you gift wrap?");
+    await u.type(within(form).getByLabelText("Answer"), "Yes");
+    await u.click(screen.getByTestId("answer-form-save"));
+    await waitFor(() => expect(screen.queryByTestId("asked-q1")).toBeNull());
+    expect(called("POST", "/admin/knowledge")[0].body).toEqual({ question: "Do you gift wrap?", answer: "Yes", question_id: "q1" });
+    await u.click(screen.getByTestId("dismiss-q2"));
+    await waitFor(() => expect(called("DELETE", "/admin/support/questions/q2")).toHaveLength(1));
+
+    const add = screen.getByTestId("knowledge-form");
+    await u.type(within(add).getByLabelText("Question"), "Returns?");
+    await u.type(within(add).getByLabelText("Answer"), "Within 7 days");
+    await u.click(screen.getByTestId("knowledge-form-save"));
+    await waitFor(() => expect(within(add).getByLabelText("Question")).toHaveValue(""));
+
+    await u.click(screen.getByTestId("edit-k1"));
+    await u.click(screen.getByText("Cancel"));
+    await u.click(screen.getByTestId("edit-k1"));
+    await u.click(screen.getByTestId("edit-form-save"));
+    await waitFor(() => expect(called("PATCH", "/admin/knowledge/k1")).toHaveLength(1));
+    window.confirm.mockReturnValueOnce(false);
+    await u.click(await screen.findByTestId("delete-k1"));
+    await u.click(screen.getByTestId("delete-k1"));
+    await waitFor(() => expect(called("DELETE", "/admin/knowledge/k1")).toHaveLength(1));
+  });
+
+  test("a failed save keeps what was written", async () => {
+    const u = userEvent.setup();
+    open("&tab=knowledge", { "POST /admin/knowledge": fail("down", 500) });
+    const add = await screen.findByTestId("knowledge-form");
+    await u.type(within(add).getByLabelText("Question"), "Returns?");
+    await u.type(within(add).getByLabelText("Answer"), "Yes");
+    await u.click(screen.getByTestId("knowledge-form-save"));
+    await waitFor(() => expect(screen.getByTestId("knowledge-form-save")).toBeEnabled());
+    expect(within(add).getByLabelText("Question")).toHaveValue("Returns?");
+  });
+
+  test("the key is pasted once, shown only by its ending, and can be removed", async () => {
+    const u = userEvent.setup();
+    let s = SETTINGS;
+    open("", { "GET /admin/support/settings": () => s, "PUT /admin/support/settings": ({ body }) => { s = { ...s, ...body, ai: !body.remove_key, key_last4: "1234", api_key: undefined, email_ready: true }; return s; } });
+    await u.click(await screen.findByTestId("support-tab-settings"));
+    expect(await screen.findByTestId("support-ai")).toHaveTextContent("AI is off");
+    expect(screen.getByTestId("support-email-state")).toHaveTextContent("isn't set up");
+    await u.type(screen.getByTestId("support-key"), "sample-1234");
+    await u.type(screen.getByTestId("support-email"), "me@example.com");
+    await u.click(screen.getByTestId("support-enabled"));
+    await u.click(screen.getByTestId("support-save"));
+    await waitFor(() => expect(screen.getByTestId("support-ai")).toHaveTextContent("AI is on."));
+    expect(called("PUT", "/admin/support/settings")[0].body).toEqual({ enabled: false, notify_email: "me@example.com", api_key: "sample-1234" });
+    expect(screen.getByTestId("support-key")).toHaveValue("");
+    expect(screen.getByTestId("support-key")).toHaveAttribute("placeholder", "Saved, ends 1234");
+    expect(screen.getByTestId("support-email-state")).toHaveTextContent("5 minutes");
+    await u.click(screen.getByTestId("support-remove-key"));
+    await waitFor(() => expect(screen.getByTestId("support-ai")).toHaveTextContent("AI is off"));
+    server.routes["PUT /admin/support/settings"] = fail("Claude didn't accept that API key.", 422);
+    await u.click(screen.getByTestId("support-save"));
+    await waitFor(() => expect(screen.getByTestId("support-save")).toBeEnabled());
+  });
+
+  test("other admins can look at the settings but not change them", async () => {
+    open("&tab=settings", { "GET /admin/support/settings": { ...SETTINGS, ai: true, key_from_server: true }, "GET /admin/admins": [{ id: "x", name: "Owner", main: true }, { id: "owner", name: "Meera", me: true }] });
+    expect(await screen.findByText("Only the main admin can change these.")).toBeInTheDocument();
+    expect(screen.getByTestId("support-ai")).toHaveTextContent("set on the server");
+    expect(screen.getByTestId("support-save")).toBeDisabled();
+  });
+});
