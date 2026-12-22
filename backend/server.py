@@ -1257,10 +1257,26 @@ async def place_request(body: RequestIn, request: Request, user=Depends(optional
     return {"ok": True, "id": doc["id"], "message": assistant.SENT}
 
 
+async def with_contacts(docs: List[dict]) -> List[dict]:
+    """Chats and requests for the workspace, with how to reach whoever has an account: its email address
+    and the phone number on their latest order, unless they gave others when they wrote."""
+    ids = list({d["user_id"] for d in docs if d.get("user_id")})
+    known = {i: {} for i in ids}
+    if ids:
+        async for u in db.users.find({"id": {"$in": ids}}, {"_id": 0, "id": 1, "email": 1}):
+            known[u["id"]]["email"] = u["email"]
+        async for o in db.orders.find({"user_id": {"$in": ids}}, {"_id": 0, "user_id": 1, "customer.phone": 1}).sort("created_at", 1):
+            known[o["user_id"]]["phone"] = o["customer"].get("phone", "")
+    for d in docs:
+        theirs_on_file, box = known.get(d.get("user_id"), {}), d["contact"] if "contact" in d else d
+        box.update({k: v for k, v in theirs_on_file.items() if not box.get(k)})
+    return docs
+
+
 @api.get("/admin/support/requests")
 async def list_requests(_=Depends(admin_only)):
     """What shoppers have asked for and who they are, those still to be answered first."""
-    return await db.requests.find({}, NO_ID).sort([("done", 1), ("at", -1)]).to_list(500)
+    return await with_contacts(await db.requests.find({}, NO_ID).sort([("done", 1), ("at", -1)]).to_list(500))
 
 
 class RequestDone(BaseModel):
@@ -1280,9 +1296,9 @@ class ReplyIn(BaseModel):
 
 
 @api.post("/admin/support/requests/{rid}/reply")
-async def reply_request(rid: str, body: ReplyIn, _=Depends(admin_only)):
+async def reply_request(rid: str, body: ReplyIn, user=Depends(admin_only)):
     """Answers a shopper's request. They read it in their notifications on the shop."""
-    r = await db.requests.find_one_and_update({"id": rid}, {"$push": {"replies": {"id": str(uuid.uuid4()), "text": body.text, "at": now_iso()}}, "$set": {"done": True}}, NO_ID, return_document=True)
+    r = await db.requests.find_one_and_update({"id": rid}, {"$push": {"replies": {"id": str(uuid.uuid4()), "text": body.text, "at": now_iso(), "by": user["name"]}}, "$set": {"done": True}}, NO_ID, return_document=True)
     if not r:
         raise HTTPException(404, "Request not found")
     return r
@@ -1638,7 +1654,7 @@ async def tell_support(cid: str, wait: float = 0):
     b, s = await get_brand(), await support_settings()
     base = os.environ.get("FRONTEND_URL", "").strip().rstrip("/")
     who = chat["name"] or "A customer"
-    talk = "\n".join(f"{ {'customer': who, 'owner': 'You', 'assistant': 'Assistant'}[m['role']] }: {m['text']}" for m in chat["messages"][-30:])
+    talk = "\n".join(f"{ {'customer': who, 'owner': m.get('by', 'You'), 'assistant': 'Assistant'}[m['role']] }: {m['text']}" for m in chat["messages"][-30:])
     reach = "\n".join(f"{label}: {chat['contact'][k]}" for label, k in (("Email", "email"), ("Phone", "phone")) if chat["contact"].get(k))
     text = (f"{who} asked a question in the chat on {b['name']}.\n\nSummary\n{chat['summary']}\n\nHow to reach them\n"
             f"{reach or 'They have not left an email address or phone number.'}\n\n"
@@ -1746,19 +1762,20 @@ async def leave_contact(cid: str, body: ContactIn, request: Request):
 
 @api.get("/admin/support/chats")
 async def list_chats(_=Depends(admin_only)):
-    return await db.chats.find({"messages.0": {"$exists": True}}, NO_ID).sort([("waiting", -1), ("updated_at", -1)]).to_list(100)
+    return await with_contacts(await db.chats.find({"messages.0": {"$exists": True}}, NO_ID).sort([("waiting", -1), ("updated_at", -1)]).to_list(300))
 
 
 async def change_chat(cid: str, change: dict) -> dict:
     chat = await db.chats.find_one_and_update({"id": cid}, change, NO_ID, return_document=True)
     if not chat:
         raise HTTPException(404, "Chat not found")
-    return chat
+    return (await with_contacts([chat]))[0]
 
 
 @api.post("/admin/support/chats/{cid}/reply")
-async def reply_chat(cid: str, body: ReplyIn, _=Depends(admin_only)):
-    return await change_chat(cid, {"$push": {"messages": chat_line("owner", body.text)}, "$set": {"waiting": False, "emailed": False, "unread": False, "updated_at": now_iso()}})
+async def reply_chat(cid: str, body: ReplyIn, user=Depends(admin_only)):
+    """Anyone with a workspace account can answer. The workspace shows the team which of them did."""
+    return await change_chat(cid, {"$push": {"messages": chat_line("owner", body.text, by=user["name"])}, "$set": {"waiting": False, "emailed": False, "unread": False, "updated_at": now_iso()}})
 
 
 @api.post("/admin/support/chats/{cid}/read")

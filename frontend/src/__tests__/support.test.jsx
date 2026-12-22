@@ -181,9 +181,9 @@ describe("the owner's side", () => {
     await u.click(screen.getByTestId("support-send"));
     expect(await screen.findByText("We can make one")).toBeInTheDocument();
     expect(screen.getByTestId("support-reply")).toHaveValue("");
-    await u.click(screen.getByTestId("support-done"));
-    await waitFor(() => expect(screen.queryByTestId("support-done")).toBeNull());
-    await u.click(screen.getByText("Back to all chats"));
+    await u.click(screen.getByTestId("support-done-c1"));
+    await waitFor(() => expect(screen.queryByTestId("support-done-c1")).toBeNull());
+    await u.click(screen.getByText("Back to all customers"));
     expect(screen.getByTestId("support-list")).toBeInTheDocument();
   });
 
@@ -215,7 +215,7 @@ describe("the owner's side", () => {
     expect(screen.getByTestId("request-reply-r1")).toHaveValue("We have one");
     server.routes["POST /admin/support/requests/r1/reply"] = ({ body }) => { list = list.map((r) => (r.id === "r1" ? { ...r, done: true, replies: [{ id: "a1", at, text: body.text }] } : r)); return {}; };
     await u.click(screen.getByTestId("request-send-r1"));
-    await waitFor(() => expect(screen.getByTestId("request-r1")).toHaveTextContent(/You replied, .*We have one/));
+    await waitFor(() => expect(screen.getByTestId("request-r1")).toHaveTextContent(/Your team replied, .*We have one/));
     expect(screen.getByTestId("request-reply-r1")).toHaveValue("");
     window.confirm.mockReturnValueOnce(false);
     await u.click(screen.getByTestId("request-delete-r1"));
@@ -235,26 +235,70 @@ describe("the owner's side", () => {
   test("failures keep the reply, and deleting asks first", async () => {
     const u = userEvent.setup();
     open("&chat=c2", { "POST /admin/support/chats/c2/reply": fail("down", 500), "DELETE /admin/support/chats/c2": { ok: true } });
-    expect(await screen.findByText(/No contact details yet/)).toBeInTheDocument();
+    expect(await screen.findByText(/No contact details/)).toBeInTheDocument();
     await u.type(screen.getByTestId("support-reply"), "Hello");
     await u.click(screen.getByTestId("support-send"));
     await waitFor(() => expect(called("POST", "/admin/support/chats/c2/reply")).toHaveLength(1));
     expect(screen.getByTestId("support-reply")).toHaveValue("Hello");
     window.confirm.mockReturnValueOnce(false);
-    await u.click(screen.getByTestId("support-delete"));
+    await u.click(screen.getByTestId("support-delete-c2"));
     expect(called("DELETE", "/admin/support/chats/c2")).toHaveLength(0);
     server.routes["GET /admin/support/chats"] = [];
-    await u.click(screen.getByTestId("support-delete"));
+    await u.click(screen.getByTestId("support-delete-c2"));
     expect(await screen.findByText(/No chats yet/)).toBeInTheDocument();
+  });
+
+  test("everything one customer wrote is one thread, with how to reach them", async () => {
+    const u = userEvent.setup();
+    const asha = { user_id: "asha", name: "Asha", contact: { email: "asha@example.com", phone: "90000 11111" } };
+    const ask = { id: "r1", at: "2026-12-22T06:00:00Z", message: "An elephant", name: "Asha", email: "asha@example.com", phone: "90000 11111", user_id: "asha", replies: [{ id: "a0", at: "2026-12-22T07:00:00Z", text: "Looking", by: "Meera" }], category: "Wood", state: "", done: false, emailed: true };
+    let asks = [ask, { ...ask, id: "old", user_id: null, name: "", email: "RAVI@example.com", phone: "", replies: undefined, message: "A lamp stand" }];
+    open("", {
+      "GET /admin/support/chats": [chat({ ...asha, waiting: false, unread: false }), chat({ id: "c2" }), chat({ id: "c3", contact: { email: "asha@example.com" }, name: "", waiting: false, unread: false }), chat({ id: "c4", contact: { phone: "+91 98450 00000" }, waiting: false, unread: false }), chat({ id: "c5", contact: { phone: "9845000000" }, waiting: false, unread: false })],
+      "GET /admin/support/requests": () => asks, "POST /admin/support/chats/c2/read": fail("down", 500),
+      "POST /admin/support/requests/r1/reply": ({ body }) => { asks = asks.map((r) => (r.id === "r1" ? { ...r, done: true, replies: [{ id: "a1", at, text: body.text, by: "Meera" }] } : r)); return {}; },
+      "PATCH /admin/support/requests/old": () => { asks = asks.map((r) => ({ ...r, done: true })); return {}; }, "DELETE /admin/support/requests/*": ({ url }) => { asks = asks.filter((r) => !url.endsWith(r.id)); return {}; },
+      "POST /admin/support/chats/c1/reply": ({ body }) => chat({ ...asha, waiting: false, unread: false, messages: [line("9", "owner", body.text, { by: "Kiran" })] }),
+    });
+    // Asha's account, the guest Ravi, a guest who typed Asha's address, and one phone number written two ways
+    const row = await screen.findByTestId("support-row-r1");
+    await waitFor(() => expect(screen.getByTestId("support-list").children).toHaveLength(4));
+    expect(row).toHaveTextContent("Asha (2 conversations)");
+    expect(row).toHaveTextContent("asha@example.com, 90000 11111, Has an account");
+    await u.click(row);
+    expect(screen.getByRole("link", { name: "90000 11111" })).toHaveAttribute("href", "tel:9000011111");
+    expect(screen.getByRole("link", { name: "asha@example.com" })).toHaveAttribute("href", "mailto:asha@example.com");
+    expect(screen.getByTestId("conversation-r1")).toHaveTextContent(/Item request: Wood.*An elephant.*Meera, .*Looking/);
+    // What is waiting is answered first; another conversation can be picked
+    expect(screen.getByTestId("support-about")).toHaveValue("r1");
+    await u.type(screen.getByTestId("support-reply"), "Found one");
+    await u.click(screen.getByTestId("support-send"));
+    expect(await within(screen.getByTestId("conversation-r1")).findByText("Found one")).toBeInTheDocument();
+    await u.selectOptions(screen.getByTestId("support-about"), "c1");
+    await u.type(screen.getByTestId("support-reply"), "And a lamp");
+    await u.click(screen.getByTestId("support-send"));
+    expect(await screen.findByText(/^Kiran, /)).toBeInTheDocument();
+    // Deleting one conversation leaves the rest of the thread open
+    await u.click(screen.getByTestId("support-delete-c1"));
+    expect(screen.getByTestId("support-chat")).toBeInTheDocument();
+    await u.click(screen.getByText("Back to all customers"));
+    await u.click(screen.getByTestId("support-row-old"));
+    expect(screen.getByTestId("conversation-old")).toHaveTextContent("answer them by email or phone");
+    expect(screen.queryByTestId("support-about")).toBeNull();
+    await u.click(screen.getByTestId("support-done-old"));
+    await waitFor(() => expect(screen.queryByTestId("support-done-old")).toBeNull());
+    await u.click(screen.getByTestId("support-delete-old"));
+    await waitFor(() => expect(screen.queryByTestId("conversation-old")).toBeNull());
+    expect(screen.getByTestId("conversation-c2")).toBeInTheDocument();
   });
 
   test("a waiting chat that can't be closed or deleted stays", async () => {
     const u = userEvent.setup();
     open("&chat=c1");
-    await u.click(await screen.findByTestId("support-done"));
-    await u.click(screen.getByTestId("support-delete"));
+    await u.click(await screen.findByTestId("support-done-c1"));
+    await u.click(screen.getByTestId("support-delete-c1"));
     await waitFor(() => expect(called("DELETE", "/admin/support/chats/c1")).toHaveLength(1));
-    expect(screen.getByTestId("support-done")).toBeInTheDocument();
+    expect(screen.getByTestId("support-done-c1")).toBeInTheDocument();
   });
 
   test("the workspace only looks for new chats while it's on screen", async () => {

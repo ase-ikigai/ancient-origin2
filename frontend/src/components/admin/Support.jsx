@@ -2,12 +2,14 @@ import { useCallback, useEffect, useState } from "react";
 import { toast } from "sonner";
 import { Pencil, Trash2 } from "lucide-react";
 import { api, errMsg } from "@/lib/api";
+import { threads } from "@/lib/threads";
 import { useAdmins } from "@/components/admin/AdminAccounts";
 
 const field = "w-full rounded-md border border-ao-line bg-ao-sunk px-3 text-[16px] text-ao-ink placeholder:text-ao-faint outline-none focus:border-ao-accent/70";
 const label = "block text-[14px] text-ao-muted mb-1.5";
 const when = (at) => new Date(at).toLocaleString("en-IN", { day: "numeric", month: "short", hour: "numeric", minute: "2-digit" });
-const NAMES = { customer: "Customer", owner: "You", assistant: "Assistant" };
+const NAMES = { customer: "Customer", owner: "Your team", assistant: "Assistant" };
+const BEFORE = "This guest asked before notifications were added, so answer them by email or phone.";
 
 // Every chat and item request, looked up again every 25 seconds while the workspace is on screen.
 export function useChats() {
@@ -65,7 +67,7 @@ function Answer({ r, reload }) {
     setBusy(false);
   };
   // A guest's request from before replies were shown on the shop: their browser never kept its id
-  if (!r.user_id && !r.replies) return <p className="mt-2 text-[15px] text-ao-muted">This guest asked before notifications were added, so answer them by email or phone.</p>;
+  if (!r.user_id && !r.replies) return <p className="mt-2 text-[15px] text-ao-muted">{BEFORE}</p>;
   return (
     <form onSubmit={send} className="mt-3 max-w-[640px]">
       <label className={label} htmlFor={`answer-${r.id}`}>Your reply. It appears in their notifications on the shop{r.user_id ? "" : ", on the device they asked from"}.</label>
@@ -91,10 +93,10 @@ function Requests({ requests, reload }) {
         <li key={r.id} className="border-b border-ao-line py-4 text-[16px]" data-testid={`request-${r.id}`}>
           <p className="flex flex-wrap gap-x-3"><span className={`flex-1 min-w-[160px] break-words ${r.done ? "" : "font-bold"}`}>{whoIs(r.name, r)}</span><span className={r.done ? "text-ao-muted" : "text-ao-alert"}>{r.done ? "Answered" : "Waiting for you"}</span><span className="text-ao-muted">{when(r.at)}</span></p>
           <p className="mt-1 flex flex-wrap gap-x-4"><Contact email={r.email} phone={r.phone} account={r.user_id} /></p>
-          {(r.category || r.state) && <p className="mt-2 text-[15px] text-ao-muted">Looking in {[r.category.replaceAll(" > ", " › "), r.state].filter(Boolean).join(", ")}</p>}
+          {(r.category || r.state) && <p className="mt-2 text-[15px] text-ao-muted">Looking in {looking(r)}</p>}
           <p className="mt-2 whitespace-pre-line break-words">{r.message}</p>
           {!r.emailed && <p className="mt-2 text-[15px] text-ao-alert">This one couldn't be emailed to your support address.</p>}
-          {r.replies?.map((x) => <p key={x.id} className="mt-3 border-l-2 border-ao-accent pl-3 whitespace-pre-line break-words"><span className="block text-[14px] text-ao-muted">You replied, {when(x.at)}</span>{x.text}</p>)}
+          {r.replies?.map((x) => <p key={x.id} className="mt-3 border-l-2 border-ao-accent pl-3 whitespace-pre-line break-words"><span className="block text-[14px] text-ao-muted">{x.by || "Your team"} replied, {when(x.at)}</span>{x.text}</p>)}
           <Answer r={r} reload={reload} />
           <p className="mt-2 flex gap-5 text-[15px]">
             <button onClick={() => mark(r)} className="text-ao-accent underline underline-offset-4" data-testid={`request-done-${r.id}`}>{r.done ? "Mark as waiting" : "Mark as answered"}</button>
@@ -106,77 +108,115 @@ function Requests({ requests, reload }) {
   );
 }
 
-function Chat({ chat, replace, reload, back }) {
+const looking = (r) => [r.category.replaceAll(" > ", " › "), r.state].filter(Boolean).join(", ");
+const titleOf = (i) => (i.kind === "chat" ? "Chat" : ["Item request", looking(i)].filter(Boolean).join(": "));
+
+// One chat or item request, inside its customer's thread
+function Conversation({ item, reload, replace, removed }) {
+  const chat = item.kind === "chat";
+  const url = `/admin/support/${chat ? "chats" : "requests"}/${item.id}`;
+  const done = async () => {
+    const r = await act(() => (chat ? api.post(`${url}/done`) : api.patch(url, { done: true })), "Marked as answered");
+    if (r) chat ? replace(r) : reload();
+  };
+  const remove = async () => {
+    if (!window.confirm(`Delete this ${chat ? "chat" : "request"}? The customer won't be able to see it any more either.`)) return;
+    if (await act(() => api.delete(url), chat ? "Chat deleted" : "Request deleted")) {
+      reload();
+      removed(item.id);
+    }
+  };
+  return (
+    <section className="mt-6 border-t border-ao-line pt-5" data-testid={`conversation-${item.id}`}>
+      <h3 className="flex flex-wrap gap-x-3 text-[16px]"><span className="flex-1 font-bold">{titleOf(item)}</span>{item.waiting && <span className="text-ao-alert">Waiting for an answer</span>}</h3>
+      {chat && item.summary && <div className="mt-3 rounded-md bg-ao-hilite px-4 py-3 text-[16px] whitespace-pre-line" data-testid="support-summary"><p className="font-bold">Summary</p>{item.summary}</div>}
+      <ol className="mt-4 space-y-4">
+        {item.messages.map((m) => (
+          <li key={m.id} className="text-[16px]"><p className="text-[14px] text-ao-muted">{m.by || NAMES[m.role]}, {when(m.at)}</p><p className="whitespace-pre-line break-words">{m.text}</p></li>
+        ))}
+      </ol>
+      {!item.canReply && <p className="mt-3 text-[15px] text-ao-muted">{BEFORE}</p>}
+      <p className="mt-3 flex gap-5 text-[15px]">
+        {item.waiting && <button onClick={done} className="text-ao-accent underline underline-offset-4" data-testid={`support-done-${item.id}`}>Mark as answered</button>}
+        <button onClick={remove} className="text-ao-muted hover:text-ao-alert" data-testid={`support-delete-${item.id}`}>Delete</button>
+      </p>
+    </section>
+  );
+}
+
+// Everything one customer wrote, how to reach them, and one box to answer in
+function Thread({ thread, selected, replace, reload, show }) {
+  const open = thread.items.filter((i) => i.canReply);
   const [text, setText] = useState("");
   const [busy, setBusy] = useState(false);
-  const url = `/admin/support/chats/${chat.id}`;
+  // Opened from an email, it answers what the email was about; otherwise whatever is waiting
+  const [about, setAbout] = useState(() => (open.find((i) => i.id === selected && i.waiting) || open.find((i) => i.waiting) || open[0])?.id);
+  const to = open.find((i) => i.id === about) || open[0];
+  const unread = thread.items.filter((i) => i.unread).map((i) => i.id).join(" ");
   useEffect(() => {
-    if (chat.unread) api.post(`${url}/read`).then((r) => replace(r.data)).catch(() => {});
-  }, [chat.unread]); // eslint-disable-line react-hooks/exhaustive-deps
+    if (unread) unread.split(" ").forEach((id) => api.post(`/admin/support/chats/${id}/read`).then((r) => replace(r.data)).catch(() => {}));
+  }, [unread]); // eslint-disable-line react-hooks/exhaustive-deps
 
+  // The rest of the thread stays open, unless that was all of it
+  const removed = (id) => show(thread.items.find((i) => i.id !== id)?.id);
   const reply = async (e) => {
     e.preventDefault();
     setBusy(true);
-    const c = await act(() => api.post(`${url}/reply`, { text }), "Sent. They'll see it in the chat and their notifications.");
-    if (c) {
-      replace(c);
+    const chat = to.kind === "chat";
+    const r = await act(() => api.post(`/admin/support/${chat ? "chats" : "requests"}/${to.id}/reply`, { text }), chat ? "Sent. They'll see it in the chat and their notifications." : "Sent. They'll see it in their notifications.");
+    if (r) {
+      chat ? replace(r) : reload();
       setText("");
     }
     setBusy(false);
   };
-  const done = async () => {
-    const c = await act(() => api.post(`${url}/done`), "Marked as answered");
-    if (c) replace(c);
-  };
-  const remove = async () => {
-    if (!window.confirm("Delete this chat? The customer won't be able to see it any more either.")) return;
-    if (await act(() => api.delete(url), "Chat deleted")) {
-      reload();
-      back();
-    }
-  };
   return (
     <div data-testid="support-chat">
-      <button onClick={back} className="text-[15px] text-ao-muted hover:text-ao-ink">Back to all chats</button>
-      <h2 className="font-display text-[26px] mt-3">{whoIs(chat.name, chat.contact)}</h2>
-      <p className="mt-1 text-[16px] flex flex-wrap gap-x-4">
-        <Contact {...chat.contact} account={chat.user_id} />
-        {!chat.contact.email && !chat.contact.phone && <span className="text-ao-muted">No contact details yet. You can only reach them in this chat.</span>}
+      <button onClick={() => show()} className="text-[15px] text-ao-muted hover:text-ao-ink">Back to all customers</button>
+      <h2 className="font-display text-[26px] mt-3">{whoIs(thread.name, thread.contact)}</h2>
+      <p className="mt-1 text-[16px] flex flex-wrap gap-x-4" data-testid="support-contact">
+        <Contact {...thread.contact} account={thread.account} />
+        {!thread.contact.email && !thread.contact.phone && <span className="text-ao-muted">No contact details. You can only reach them here.</span>}
       </p>
-      {chat.summary && <div className="mt-5 rounded-md bg-ao-hilite px-4 py-3 text-[16px] whitespace-pre-line" data-testid="support-summary"><p className="font-bold">Summary</p>{chat.summary}</div>}
-      <ol className="mt-5 space-y-4">
-        {chat.messages.map((m) => (
-          <li key={m.id} className="text-[16px]"><p className="text-[14px] text-ao-muted">{NAMES[m.role]}, {when(m.at)}</p><p className="whitespace-pre-line break-words">{m.text}</p></li>
-        ))}
-      </ol>
-      <form onSubmit={reply} className="mt-6">
-        <label className={label} htmlFor="support-reply">Your reply. The assistant stays quiet for 10 minutes after you write.</label>
-        <textarea id="support-reply" required rows={3} maxLength={2000} value={text} onChange={(e) => setText(e.target.value)} className={`${field} py-2`} data-testid="support-reply" />
-        <div className="mt-3 flex flex-wrap gap-3">
-          <button disabled={busy || !text.trim()} className="bq-btn" data-testid="support-send">Send reply</button>
-          {chat.waiting && <button type="button" onClick={done} className="bq-ghost" data-testid="support-done">Mark as answered</button>}
-          <button type="button" onClick={remove} className="px-3 text-[15px] text-ao-muted hover:text-ao-alert" data-testid="support-delete">Delete chat</button>
-        </div>
-      </form>
+      {[...thread.items].reverse().map((i) => <Conversation key={i.id} item={i} replace={replace} reload={reload} removed={removed} />)}
+      {to && (
+        <form onSubmit={reply} className="mt-8 border-t border-ao-line pt-5">
+          {open.length > 1 && (
+            <div className="mb-4">
+              <label className={label} htmlFor="support-about">Replying to</label>
+              <select id="support-about" value={to.id} onChange={(e) => setAbout(e.target.value)} className={`${field} h-10`} data-testid="support-about">
+                {open.map((i) => <option key={i.id} value={i.id}>{`${titleOf(i)}, ${when(i.at)}`}</option>)}
+              </select>
+            </div>
+          )}
+          <label className={label} htmlFor="support-reply">Your reply. It appears in their notifications on the shop{to.user_id ? "" : ", on the device they wrote from"}.{to.kind === "chat" && " The assistant stays quiet for 10 minutes after you write."}</label>
+          <textarea id="support-reply" required rows={3} maxLength={2000} value={text} onChange={(e) => setText(e.target.value)} className={`${field} py-2`} data-testid="support-reply" />
+          <button disabled={busy || !text.trim()} className="bq-btn mt-3" data-testid="support-send">Send reply</button>
+        </form>
+      )}
     </div>
   );
 }
 
-function Chats({ chats, replace, reload, selected, go }) {
-  const chat = chats.find((c) => c.id === selected);
-  if (chat) return <Chat key={chat.id} chat={chat} replace={replace} reload={reload} back={() => go("support")} />;
-  if (!chats.length) return <p className="text-ao-muted">No chats yet. When a customer writes on the shop, it appears here.</p>;
+function Customers({ chats, requests, replace, reload, selected, go }) {
+  const all = threads(chats, requests);
+  const thread = all.find((t) => t.items.some((i) => i.id === selected));
+  if (thread) return <Thread key={thread.key} thread={thread} selected={selected} replace={replace} reload={reload} show={(id) => go("support", id ? { chat: id } : {})} />;
+  if (!all.length) return <p className="text-ao-muted">No chats yet. When a customer writes on the shop, it appears here.</p>;
   return (
     <ul data-testid="support-list">
-      {chats.map((c) => (
-        <li key={c.id} className="border-b border-ao-line">
-          <button onClick={() => go("support", { chat: c.id })} className="w-full text-left py-3.5 hover:bg-ao-ink/[0.03]" data-testid={`support-row-${c.id}`}>
-            <span className="flex gap-3 text-[16px]"><span className={`flex-1 truncate ${c.unread ? "font-bold" : ""}`}>{whoIs(c.name, c.contact)}</span>{c.waiting && <span className="text-ao-alert">Waiting for you</span>}<span className="text-ao-muted">{when(c.updated_at)}</span></span>
-            <span className="block mt-0.5 text-[15px] truncate">{[c.name && c.contact.email, (c.name || c.contact.email) && c.contact.phone, c.user_id ? "Has an account" : "Guest"].filter(Boolean).join(", ")}</span>
-            <span className="block mt-0.5 text-[15px] text-ao-muted truncate">{(c.waiting && c.summary) || c.messages[c.messages.length - 1].text}</span>
-          </button>
-        </li>
-      ))}
+      {all.map((t) => {
+        const top = t.items.find((i) => i.waiting) || t.items[0];
+        return (
+          <li key={t.key} className="border-b border-ao-line">
+            <button onClick={() => go("support", { chat: top.id })} className="w-full text-left py-3.5 hover:bg-ao-ink/[0.03]" data-testid={`support-row-${top.id}`}>
+              <span className="flex gap-3 text-[16px]"><span className={`flex-1 truncate ${t.unread ? "font-bold" : ""}`}>{whoIs(t.name, t.contact)}{t.items.length > 1 && <span className="font-normal text-ao-muted"> ({t.items.length} conversations)</span>}</span>{t.waiting && <span className="text-ao-alert">Waiting for you</span>}<span className="text-ao-muted">{when(t.at)}</span></span>
+              <span className="block mt-0.5 text-[15px] truncate">{[t.name && t.contact.email, (t.name || t.contact.email) && t.contact.phone, t.account ? "Has an account" : "Guest"].filter(Boolean).join(", ")}</span>
+              <span className="block mt-0.5 text-[15px] text-ao-muted truncate">{(top.waiting && top.summary) || top.messages[top.messages.length - 1].text}</span>
+            </button>
+          </li>
+        );
+      })}
     </ul>
   );
 }
@@ -319,7 +359,7 @@ function Settings() {
   );
 }
 
-const TABS = [["chats", "Chats"], ["requests", "Item requests"], ["knowledge", "Knowledge"], ["settings", "Settings"]];
+const TABS = [["chats", "Customers"], ["requests", "Item requests"], ["knowledge", "Knowledge"], ["settings", "Settings"]];
 
 export function Support({ chats, requests, replace, reload, tab, selected, go }) {
   const on = TABS.some(([k]) => k === tab) ? tab : "chats";
@@ -329,7 +369,7 @@ export function Support({ chats, requests, replace, reload, tab, selected, go })
       <nav className="mt-6 mb-8 flex gap-6 overflow-x-auto whitespace-nowrap border-b border-ao-line" aria-label="Customer chat">
         {TABS.map(([k, l]) => <button key={k} onClick={() => go("support", k === "chats" ? {} : { tab: k })} aria-current={on === k ? "page" : undefined} className={`-mb-px pb-2.5 text-[16px] border-b-2 ${on === k ? "border-ao-accent text-ao-accent" : "border-transparent text-ao-muted hover:text-ao-ink"}`} data-testid={`support-tab-${k}`}>{l}</button>)}
       </nav>
-      {on === "chats" && <Chats chats={chats} replace={replace} reload={reload} selected={selected} go={go} />}
+      {on === "chats" && <Customers chats={chats} requests={requests} replace={replace} reload={reload} selected={selected} go={go} />}
       {on === "requests" && <Requests requests={requests} reload={reload} />}
       {on === "knowledge" && <Knowledge />}
       {on === "settings" && <Settings />}
