@@ -164,7 +164,7 @@ def test_the_workspace_has_the_phone_number_from_someones_latest_order(client, d
     # Whoever on the team answers is named to the team, not to the customer
     c = client.post("/api/admin/support/chats/c1/reply", headers=admin, json={"text": "Hello"}).json()
     assert c["messages"][-1]["by"] == "Owner" and c["contact"]["phone"] == "90000 22222"
-    assert "by" not in client.get("/api/support/chat/c1").json()["messages"][-1]
+    assert "by" not in client.get("/api/support/chat/c1", headers=shopper).json()["messages"][-1]
     assert client.post(f"/api/admin/support/requests/{r['id']}/reply", headers=admin, json={"text": "Yes"}).json()["replies"][0]["by"] == "Owner"
 
 
@@ -219,6 +219,37 @@ def test_a_failed_reply_email_does_not_undo_the_reply(client, db, admin, mails, 
     assert r.status_code == 200 and r.json()["messages"][-1]["text"] == "Hi"  # saved despite the email failing
     run(timers.pop())  # the error is caught and logged, not raised
     assert mails == []
+
+
+def test_a_chat_opens_only_to_whoever_it_belongs_to(client, db, admin, shopper, claude):
+    add_user(db, "bina", "customer", "Bina")
+    bina = auth("bina", "customer")
+    cid = say(client, "Asha here", headers=shopper)["id"]
+    url = f"/api/support/chat/{cid}"
+    assert client.get(url, headers=shopper).status_code == 200
+    # Signed out, or as somebody else, in the same browser
+    for h in ({}, bina, admin):
+        assert client.get(url, headers=h).status_code == 404
+        assert client.post(f"{url}/contact", headers=h, json={"email": "x@example.com", "phone": "9845000000"}).status_code == 404
+        assert say(client, "Hello", cid, h)["id"] != cid  # a chat of their own instead
+    assert stored(db, cid)["user_id"] == "asha" and len(stored(db, cid)["messages"]) == 2
+    # A guest's chat opens to its browser, but not to an account with another email address
+    guest_chat(db, "g9")
+    assert [client.get("/api/support/chat/g9", headers=h).status_code for h in ({}, bina)] == [200, 404]
+
+
+def test_signing_in_brings_back_your_own_chat_and_nobody_elses(client, db, admin, shopper):
+    mine = lambda h, *ids: client.post("/api/support/mine", headers=h, json={"chat_ids": ids})
+    look = lambda h, *ids: [n["source"] for n in client.post("/api/notifications", headers=h, json={"chat_ids": ids}).json()]
+    said = [{"id": "m", "role": "owner", "text": "Yes", "at": "2026-12-22T10:00"}]
+    guest_chat(db, "ravi", messages=said, updated_at="2026-12-22T12:00")
+    guest_chat(db, "early", messages=said, name="", contact={"email": "Asha@Example.com"}, updated_at="2026-12-22T11:00")
+    assert mine({}, "early").status_code == 401 and mine(admin, "early").json() == {"chat_id": None}
+    assert look(shopper, "ravi", "early") == []  # what a guest asked in this browser isn't hers
+    assert mine(shopper, "ravi").json() == {"chat_id": None} and stored(db, "ravi")["user_id"] is None
+    assert mine(shopper, "ravi", "early").json() == {"chat_id": "early"}
+    assert stored(db, "early")["user_id"] == "asha" and stored(db, "early")["name"] == "Asha"
+    assert look(shopper) == ["early"] and look({}, "ravi", "early") == ["ravi"]
 
 
 def test_an_older_address_for_chat_emails_gives_way_once(db):

@@ -3,7 +3,7 @@ import { Link, useLocation } from "react-router-dom";
 import { MessageCircle, Send, X } from "lucide-react";
 import { api, errMsg, img, inr } from "@/lib/api";
 import { useBrand } from "@/context/BrandContext";
-import { CHAT_KEY as KEY, LOOK } from "@/lib/notices";
+import { CHAT_KEY as KEY, FORGET, LOOK, RESUME, turn } from "@/lib/notices";
 
 // Pages that aren't the shop: the workspace, staff sign-in, the story and the QR sheet
 const HIDDEN = /^\/(admin|login|intro|qr)/;
@@ -94,9 +94,10 @@ export function SupportChat() {
   const load = useCallback(() => {
     const id = localStorage.getItem(KEY);
     if (!id || document.visibilityState === "hidden") return;
-    // A chat the owner has deleted starts afresh; anything else is tried again next time
-    api.get(`/support/chat/${id}`).then((r) => setChat(r.data)).catch((e) => {
-      if (e.response?.status !== 404) return;
+    const at = turn.now;
+    // A chat the owner has deleted, or that is someone else's, starts afresh; anything else is tried again next time
+    api.get(`/support/chat/${id}`).then((r) => at === turn.now && setChat(r.data)).catch((e) => {
+      if (e.response?.status !== 404 || at !== turn.now) return;
       localStorage.removeItem(KEY);
       setChat(null);
     });
@@ -110,8 +111,23 @@ export function SupportChat() {
       load();
       if (e.detail) setInput(e.detail);
     };
+    // Somebody signed in or out: nothing of the last person's chat stays on the screen
+    const clear = () => {
+      setChat(null);
+      setOpen(false);
+      setInput("");
+      setSending("");
+      setError("");
+      setSeen(0);
+    };
     window.addEventListener("ao-chat", start);
-    return () => window.removeEventListener("ao-chat", start);
+    window.addEventListener(FORGET, clear);
+    window.addEventListener(RESUME, load);
+    return () => {
+      window.removeEventListener("ao-chat", start);
+      window.removeEventListener(FORGET, clear);
+      window.removeEventListener(RESUME, load);
+    };
   }, [load]);
 
   // Look for the owner's reply: often while the chat is open, now and then while it's closed
@@ -142,19 +158,21 @@ export function SupportChat() {
 
   const send = async (text) => {
     if (!text.trim() || sending) return;
+    const at = turn.now;
     setSending(text.trim());
     setInput("");
     setError("");
     try {
       const { data } = await api.post("/support/chat", { chat_id: localStorage.getItem(KEY), message: text.trim() });
+      if (at !== turn.now) return;
       localStorage.setItem(KEY, data.id);
       setChat(data);
     } catch (e) {
+      if (at !== turn.now) return;
       setInput(text);
       setError(errMsg(e));
-    } finally {
-      setSending("");
     }
+    setSending("");
   };
 
   if (!open) {

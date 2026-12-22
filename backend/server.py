@@ -32,7 +32,7 @@ from fastapi.responses import FileResponse, JSONResponse, Response
 from starlette.middleware.cors import CORSMiddleware
 from motor.motor_asyncio import AsyncIOMotorClient
 from pymongo.errors import PyMongoError
-from pydantic import AfterValidator, BaseModel, Field, StringConstraints
+from pydantic import AfterValidator, BaseModel, Field, StringConstraints, model_validator
 from pydantic_core import PydanticCustomError
 
 MONGO_URL = os.environ['MONGO_URL']
@@ -1108,8 +1108,23 @@ class OrderIn(BaseModel):
     name: str = Field(min_length=2, max_length=100)
     phone: str = Field(min_length=6, max_length=20)
     email: str = Field("", pattern=r"^$|^[^@\s]+@[^@\s]+\.[^@\s]+$")
-    address: str = Field(min_length=5, max_length=500)
+    address_line1: str = Field("", max_length=150)  # house or flat, and building
+    address_line2: str = Field("", max_length=150)  # street, area, landmark
+    address_line3: str = Field("", max_length=150)  # city, state and PIN code
+    address: str = Field("", max_length=500)  # all of it, one line under another
     items: List[CartItem]
+
+    @model_validator(mode="after")
+    def whole_address(self):
+        lines = [" ".join(v.split()) for v in (self.address_line1, self.address_line2, self.address_line3)]
+        if any(lines):
+            if not lines[0] or not lines[2]:
+                raise PydanticCustomError("address", "Enter address line 1, and the city, state and PIN code in line 3")
+            self.address = "\n".join(filter(None, lines))
+        # A checkout page opened before there were three lines still sends it as one
+        if len(self.address.strip()) < 5:
+            raise PydanticCustomError("address", "Enter your full delivery address")
+        return self
 
 
 def tl(user_role, name, status, note=""):
@@ -1305,9 +1320,10 @@ async def reply_request(rid: str, body: ReplyIn, user=Depends(admin_only)):
 
 
 # ---------- notifications ----------
-# The support team's replies, shown to whoever asked. Someone signed in sees the replies to everything
-# they asked from their account, on any device. A guest sees those to what they asked in this browser,
-# which kept the ids; knowing an id isn't enough for something asked from an account.
+# The support team's replies, shown to whoever asked and nobody else. A customer who is signed in sees
+# the replies to what they asked from their account, on any device, and nothing a guest asked in the same
+# browser. A guest sees those to what they asked in this browser, which kept the ids; knowing an id isn't
+# enough for something asked from an account. (The team asks as guests do when they try the shop.)
 Ids = Annotated[List[Annotated[str, Field(max_length=60)]], Field(max_length=50)]
 NOTICES_MAX = 50
 
@@ -1329,6 +1345,8 @@ def theirs(ids: List[str], user) -> dict:
 async def notifications(body: MineIn, user=Depends(optional_user)):
     out = []
     for kind, table, ids in (("chat", db.chats, body.chat_ids), ("request", db.requests, body.request_ids)):
+        if user and user["role"] == "customer":
+            ids = []
         async for d in table.find({"$or": [theirs(ids, user), *([{"user_id": user["id"]}] if user else [])]}, NO_ID):
             about = d.get("message", "")
             for m in d["messages"] if kind == "chat" else d.get("replies", []):
@@ -1681,13 +1699,46 @@ async def support_on():
     return {"enabled": s["enabled"], "ai": assistant.NAMES.get(support_ai(s)[0], "")}
 
 
+def same_email(chat: dict, user: dict) -> bool:
+    return (chat.get("contact") or {}).get("email", "").strip().lower() == user["email"].strip().lower()
+
+
+async def own_chat(cid: Optional[str], user: Optional[dict]) -> Optional[dict]:
+    """The chat, if it is this person's. One from an account opens only to that account, since people
+    share browsers. A guest's opens to whoever holds its id, a long random secret kept by the browser,
+    but not to an account with a different email address from the one the guest left."""
+    chat = await db.chats.find_one({"id": cid}, NO_ID) if cid else None
+    if not chat:
+        return None
+    if chat.get("user_id"):
+        return chat if user and user["id"] == chat["user_id"] else None
+    left = (chat.get("contact") or {}).get("email")
+    return None if left and user and user["role"] == "customer" and not same_email(chat, user) else chat
+
+
 @api.get("/support/chat/{cid}")
-async def read_chat(cid: str):
-    # The id is a long random secret held only by the customer's browser
-    chat = await db.chats.find_one({"id": cid}, NO_ID)
+async def read_chat(cid: str, user=Depends(optional_user)):
+    chat = await own_chat(cid, user)
     if not chat:
         raise HTTPException(404, "Chat not found")
     return chat_view(chat)
+
+
+class MyChatsIn(BaseModel):
+    chat_ids: Ids = []
+
+
+@api.post("/support/mine")
+async def my_chats(body: MyChatsIn, user=Depends(current_user)):
+    """Called on signing in. A chat this browser had as a guest joins the account if the guest left the
+    account's own email address. Returns the account's latest chat, to carry on with."""
+    if user["role"] != "customer":
+        return {"chat_id": None}
+    async for chat in db.chats.find({"id": {"$in": body.chat_ids}, "user_id": None}, NO_ID):
+        if same_email(chat, user):
+            await db.chats.update_one({"id": chat["id"], "user_id": None}, {"$set": {"user_id": user["id"], "name": chat.get("name") or user["name"]}})
+    latest = await db.chats.find_one({"user_id": user["id"]}, NO_ID, sort=[("updated_at", -1)])
+    return {"chat_id": latest["id"] if latest else None}
 
 
 @api.post("/support/chat")
@@ -1700,7 +1751,7 @@ async def send_chat(body: ChatIn, request: Request):
     await count_message(request.client.host if request.client else "")
     user = await optional_user(request)
     user = user if user and user["role"] == "customer" else None
-    chat = await db.chats.find_one({"id": body.chat_id}, NO_ID) if body.chat_id else None
+    chat = await own_chat(body.chat_id, user)
     if not chat:
         chat = {"id": secrets.token_urlsafe(24), "user_id": None, "name": "", "contact": {}, "messages": [], "waiting": False, "unread": True, "emailed": False, "summary": "", "created_at": now_iso()}
         await db.chats.insert_one(dict(chat))
@@ -1740,10 +1791,10 @@ class ContactIn(BaseModel):
 
 
 @api.post("/support/chat/{cid}/contact")
-async def leave_contact(cid: str, body: ContactIn, request: Request):
+async def leave_contact(cid: str, body: ContactIn, request: Request, user=Depends(optional_user)):
     """How to reach a guest, from the form in the chat. Their question goes to the support team with it."""
     await count_message(request.client.host if request.client else "")
-    chat = await db.chats.find_one({"id": cid}, NO_ID)
+    chat = await own_chat(cid, user)
     if not chat:
         raise HTTPException(404, "Chat not found")
     was_missing = missing_contact(chat)

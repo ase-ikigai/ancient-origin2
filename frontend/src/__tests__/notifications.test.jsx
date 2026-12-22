@@ -3,6 +3,7 @@ import userEvent from "@testing-library/user-event";
 import { renderAt, signIn, CATS } from "@/test-utils/render";
 import { BoutiqueHeader } from "@/components/site/BoutiqueHeader";
 import { SupportChat } from "@/components/site/SupportChat";
+import { useAuth } from "@/context/AuthContext";
 
 jest.mock("@/lib/api", () => require("@/test-utils/mockApi").apiModule());
 const { server, called } = require("@/test-utils/mockApi");
@@ -84,4 +85,76 @@ test("it looks again every half minute, but not while the page is hidden", async
   Object.defineProperty(document, "visibilityState", { value: "hidden", configurable: true });
   await act(async () => jest.advanceTimersByTime(30000));
   expect(called("POST", "/notifications")).toHaveLength(before + 1);
+});
+
+describe("when somebody signs in or out", () => {
+  let auth;
+  const Grab = () => {
+    auth = useAuth();
+    return null;
+  };
+  const msg = (role, text) => ({ id: text, role, text, at: "2026-12-22T05:30:00Z" });
+  const asha = { id: "asha", role: "customer", name: "Asha", email: "asha@example.com" };
+  const chats = { g1: "For the guest", a1: "For Asha" };
+  beforeEach(() => {
+    Object.assign(server.routes, {
+      "GET /support": { enabled: true }, "POST /auth/login": { token: "t", user: asha }, "POST /support/mine": { chat_id: "a1" },
+      "POST /notifications": () => (localStorage.getItem("ao_token") ? [note({ id: "na", text: "For Asha" })] : [note({ id: "ng", text: "For the guest" })]),
+      ...Object.fromEntries(Object.entries(chats).map(([id, text]) => [`GET /support/chat/${id}`, { id, waiting: false, needs: [], messages: [msg("owner", text)] }])),
+    });
+    localStorage.setItem("ao_chat", "g1");
+    localStorage.setItem("ao_requests", JSON.stringify(["r1"]));
+  });
+
+  test("each sees only their own replies, in the box and in the chat", async () => {
+    const u = userEvent.setup();
+    header(<><SupportChat /><Grab /></>);
+    await screen.findByTestId("notifications-count");
+    await u.click(bell());
+    expect(screen.getByTestId("notifications-box")).toHaveTextContent("For the guest");
+    await act(async () => { await auth.login("asha@example.com", "pw"); });
+    expect(called("POST", "/support/mine")[0].body).toEqual({ chat_ids: ["g1"] });
+    await waitFor(() => expect(screen.getByTestId("notifications-box")).toHaveTextContent("For Asha"));
+    expect(screen.getByTestId("notifications-box")).not.toHaveTextContent("For the guest");
+    expect([localStorage.getItem("ao_chat"), localStorage.getItem("ao_requests")]).toEqual(["a1", null]);
+    await u.click(await screen.findByText("Our team replied"));
+    expect(await screen.findByTestId("chat-owner")).toHaveTextContent("For Asha");
+    // Signed out, nothing of hers is left
+    await act(async () => auth.logout());
+    expect(screen.queryByTestId("chat-panel")).toBeNull();
+    expect(screen.getByTestId("chat-open")).toHaveTextContent("Ask us");
+    expect(localStorage.getItem("ao_chat")).toBeNull();
+    await u.click(bell());
+    if (!screen.queryByTestId("notifications-box")) await u.click(bell());
+    expect(screen.getByTestId("notifications-box")).toHaveTextContent("Nothing yet");
+  });
+
+  test("an answer still on its way to the last person is dropped", async () => {
+    localStorage.removeItem("ao_chat");
+    const held = {};
+    const hold = (k) => () => new Promise((ok, no) => { held[k] = { ok, no }; });
+    Object.assign(server.routes, { "POST /notifications": hold("notes"), "POST /support/chat": hold("say"), "POST /support/mine": hold("mine") });
+    header(<><SupportChat /><Grab /></>);
+    const say = async () => {
+      fireEvent.click(await screen.findByTestId("chat-open"));
+      fireEvent.change(screen.getByTestId("chat-input"), { target: { value: "Hello" } });
+      fireEvent.click(screen.getByTestId("chat-send"));
+    };
+    await say();
+    await act(async () => { await auth.login("asha@example.com", "pw"); });
+    const first = { ...held };
+    await act(async () => { first.say.ok({ id: "g2", waiting: false, needs: [], messages: [msg("owner", "Late")] }); });
+    await say();
+    await act(async () => auth.logout());
+    await act(async () => {
+      held.say.no(new Error("late"));
+      held.mine.ok({ chat_id: "a1" });
+      held.notes.ok([note()]);
+    });
+    expect(localStorage.getItem("ao_chat")).toBeNull();
+    expect(screen.queryByTestId("notifications-count")).toBeNull();
+    fireEvent.click(screen.getByTestId("chat-open"));
+    expect(screen.queryByTestId("chat-owner")).toBeNull();
+    expect(screen.queryByTestId("chat-error")).toBeNull();
+  });
 });

@@ -219,6 +219,19 @@ def test_a_confirmed_payment_is_emailed(client, db, admin, product, mails):
     assert "We have received your payment" in mails[0]["text"] and "✓ Order placed" in mails[0]["text"] and "Payment: Paid" in mails[1]["text"]
 
 
+def test_the_address_is_kept_line_by_line(client, db, admin, product, mails):
+    who = {k: v for k, v in ORDER.items() if k != "address"}
+    place = lambda **lines: client.post("/api/orders", json={**who, **lines, "items": [{"product_id": "p1", "qty": 1}]})
+    assert place(address_line1=" Flat 1,  Lotus ", address_line2="Sample Road", address_line3="Bengaluru 560001").status_code == 200
+    assert place(address_line1="Flat 1", address_line3="Bengaluru 560001").status_code == 200
+    got = [o["customer"]["address"] for o in run(db.orders.find({}).to_list(9))]
+    assert got == ["Flat 1, Lotus\nSample Road\nBengaluru 560001", "Flat 1\nBengaluru 560001"]
+    assert any(got[0] in m["text"] for m in mails)
+    for bad in ({}, {"address_line1": "Flat 1"}, {"address_line3": "Bengaluru 560001"}, {"address": "Road"}):
+        r = place(**bad)
+        assert r.status_code == 422 and "address" in r.json()["detail"][0]["msg"]
+
+
 def test_a_guest_can_order_but_has_to_leave_an_email_address(client, db, shopper, product):
     r = place(client, email="")
     assert r.status_code == 422 and "email address" in r.json()["detail"] and run(db.orders.count_documents({})) == 0

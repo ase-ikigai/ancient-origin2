@@ -273,8 +273,8 @@ describe("App routing", () => {
     expect(await screen.findByTestId("checkout-form")).toBeInTheDocument();
     expect(window.location.pathname).toBe("/checkout");
     expect(screen.getByTestId("checkout-login")).toHaveAttribute("href", "/account?mode=login&next=/checkout");
-    for (const k of ["name", "phone", "email", "address"]) {
-      expect(screen.getByTestId(`checkout-${k}`)).toBeRequired();
+    for (const k of ["name", "phone", "email", "address_line1", "address_line2", "address_line3"]) {
+      expect(screen.getByTestId(`checkout-${k}`).required).toBe(k !== "address_line2");
       expect(screen.getByTestId(`checkout-${k}`)).toHaveValue("");
     }
     first.unmount();
@@ -358,7 +358,7 @@ describe("the story", () => {
 
 describe("checkout", () => {
   const fill = async (u) => {
-    for (const [k, v] of [["name", "Asha Rao"], ["phone", "9845000000"], ["email", "asha@example.com"], ["address", "Sample Road, Bengaluru"]]) {
+    for (const [k, v] of [["name", "Asha Rao"], ["phone", "9845000000"], ["email", "asha@example.com"], ["address_line1", "Flat 1"], ["address_line2", "Sample Road"], ["address_line3", "Bengaluru 560001"]]) {
       await u.clear(screen.getByTestId(`checkout-${k}`));
       await u.type(screen.getByTestId(`checkout-${k}`), v);
     }
@@ -389,6 +389,7 @@ describe("checkout", () => {
     await u.click(screen.getByTestId("bag-continue-button"));
     await fill(u);
     expect(await screen.findByTestId("payment-later")).toBeInTheDocument();
+    expect(screen.getByTestId("delivering-to")).toHaveTextContent("Delivering to Asha Rao, 9845000000, Flat 1, Sample Road, Bengaluru 560001");
     await u.click(screen.getByTestId("payment-back-button"));
     await u.click(screen.getByTestId("delivery-continue-button"));
     await u.click(await screen.findByTestId("pay-button"));
@@ -412,7 +413,7 @@ describe("checkout", () => {
     await fill(u);
     await u.click(await screen.findByTestId("pay-button"));
     expect(await screen.findByText("This order was cancelled.")).toBeInTheDocument();
-    expect(called("POST", "/orders")[0].body).toMatchObject({ name: "Asha Rao", phone: "9845000000", email: "asha@example.com", address: "Sample Road, Bengaluru" });
+    expect(called("POST", "/orders")[0].body).toMatchObject({ name: "Asha Rao", phone: "9845000000", email: "asha@example.com", address_line1: "Flat 1", address_line2: "Sample Road", address_line3: "Bengaluru 560001" });
     expect(screen.getByTestId("order-news")).toHaveTextContent("We'll email asha@example.com each time your order moves on.");
   });
 

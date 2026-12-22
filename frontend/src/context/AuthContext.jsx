@@ -1,5 +1,6 @@
 import { createContext, useContext, useEffect, useState } from "react";
 import { api, getToken, setToken } from "@/lib/api";
+import { asked, CHAT_KEY, forget, LOOK, RESUME, turn } from "@/lib/notices";
 
 const AuthCtx = createContext(null);
 
@@ -29,6 +30,7 @@ export function AuthProvider({ children }) {
       }).catch((e) => {
         if (gone) return;
         if (e?.response?.status === 401) {
+          forget();
           setToken(null);
           setUser(false);
         } else {
@@ -43,8 +45,18 @@ export function AuthProvider({ children }) {
   }, []);
 
   const signedIn = (data, remember = true) => {
+    const { chat_ids } = asked();
+    forget();
     setToken(data.token, remember);
     setUser(data.user);
+    // Their own chat comes back, with one they began as a guest under the same email address
+    const mine = turn.now;
+    api.post("/support/mine", { chat_ids }).then((r) => {
+      if (mine !== turn.now) return;
+      if (r.data.chat_id && !localStorage.getItem(CHAT_KEY)) localStorage.setItem(CHAT_KEY, r.data.chat_id);
+      window.dispatchEvent(new CustomEvent(RESUME));
+      window.dispatchEvent(new CustomEvent(LOOK));
+    }).catch(() => {});
     return data;
   };
 
@@ -78,6 +90,7 @@ export function AuthProvider({ children }) {
   };
 
   const logout = () => {
+    forget();
     setToken(null);
     setUser(false);
   };

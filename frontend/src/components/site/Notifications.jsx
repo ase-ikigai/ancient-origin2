@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Bell, X } from "lucide-react";
 import { useAuth } from "@/context/AuthContext";
-import { asked, CHAT_KEY, LOOK, OPEN } from "@/lib/notices";
+import { asked, CHAT_KEY, FORGET, LOOK, OPEN, turn } from "@/lib/notices";
 import { api, fmtDate } from "@/lib/api";
 
 const EVERY = 30000;
@@ -25,17 +25,21 @@ export function Notifications({ className }) {
       setList([]);
       return;
     }
-    api.post("/notifications", mine).then((r) => setList(r.data)).catch(() => {});
+    const at = turn.now;
+    api.post("/notifications", mine).then((r) => at === turn.now && setList(r.data)).catch(() => {});
   }, [known, who]);
 
   useEffect(() => {
     look();
     const t = setInterval(look, EVERY);
     const show = () => setOpen(true);
+    const clear = () => setList([]);
+    window.addEventListener(FORGET, clear);
     window.addEventListener(LOOK, look);
     window.addEventListener(OPEN, show);
     return () => {
       clearInterval(t);
+      window.removeEventListener(FORGET, clear);
       window.removeEventListener(LOOK, look);
       window.removeEventListener(OPEN, show);
     };

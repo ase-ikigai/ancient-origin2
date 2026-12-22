@@ -61,6 +61,12 @@ function BagStep({ next }) {
   );
 }
 
+const LINES = [
+  { k: "address_line1", l: "house or flat, and building", hint: "Flat 12, Lotus Apartments", autoComplete: "address-line1", required: true },
+  { k: "address_line2", l: "street, area and landmark (optional)", hint: "MG Road, near the post office", autoComplete: "address-line2" },
+  { k: "address_line3", l: "city, state and PIN code", hint: "Bengaluru, Karnataka 560001", autoComplete: "address-line3", required: true, minLength: 3 },
+];
+
 function DeliveryStep({ f, setF, next, back }) {
   const { user } = useAuth();
   const ch = (k) => (e) => setF({ ...f, [k]: e.target.value });
@@ -71,7 +77,12 @@ function DeliveryStep({ f, setF, next, back }) {
       <div><label htmlFor="c-name" className="field-label">Full name</label><input id="c-name" required minLength={2} placeholder="Enter your full name" autoComplete="name" value={f.name} onChange={ch("name")} className="field" data-testid="checkout-name" /></div>
       <div><label htmlFor="c-phone" className="field-label">Phone number</label><input id="c-phone" required minLength={6} placeholder="+91 98765 43210" autoComplete="tel" value={f.phone} onChange={ch("phone")} className="field" data-testid="checkout-phone" /></div>
       <div><label htmlFor="c-email" className="field-label">Email address</label><input id="c-email" required type="email" placeholder="you@example.com" autoComplete="email" value={f.email} onChange={ch("email")} className="field" aria-describedby="c-email-why" data-testid="checkout-email" /><p id="c-email-why" className="mt-1.5 text-[15px] text-ao-muted">For news of your order.</p></div>
-      <div><label htmlFor="c-addr" className="field-label">Delivery address</label><textarea id="c-addr" required minLength={5} placeholder="House, street, city, PIN code" autoComplete="street-address" value={f.address} onChange={ch("address")} className="field" data-testid="checkout-address" /></div>
+      {LINES.map(({ k, l, hint, ...rest }, i) => (
+        <div key={k}>
+          <label htmlFor={`c-${k}`} className="field-label">Address line {i + 1}: {l}</label>
+          <input id={`c-${k}`} maxLength={150} placeholder={hint} value={f[k]} onChange={ch(k)} className="field" data-testid={`checkout-${k}`} {...rest} />
+        </div>
+      ))}
       <button className={gold} data-testid="delivery-continue-button">Continue to payment <Arrow /></button>
       <button type="button" onClick={back} className={subtle} data-testid="delivery-back-button">Back to bag</button>
     </form>
@@ -153,7 +164,7 @@ function PaymentStep({ f, done, back }) {
           </div>
         </div>
       ))}
-      <p className="flex items-center gap-2 text-[15px] text-ao-muted"><ShieldCheck className="h-4 w-4" /> Delivering to {f.name}, {f.phone}</p>
+      <p className="flex items-center gap-2 text-[15px] text-ao-muted"><ShieldCheck className="h-4 w-4 shrink-0" /> <span className="min-w-0 break-words" data-testid="delivering-to">Delivering to {[f.name, f.phone, ...LINES.map(({ k }) => f[k].trim())].filter(Boolean).join(", ")}</span></p>
       <button disabled={busy || !parts} onClick={pay} className={gold} data-testid="pay-button">
         {busy ? "Processing…" : allOnline ? `Pay ${inr(total)}` : `Place order · ${inr(total)}`} <Arrow />
       </button>
@@ -208,7 +219,7 @@ export default function Checkout() {
   // The bag has just been seen, so this opens on where the order is going
   const [step, setStep] = useState(items.length ? 1 : 0);
   const { user } = useAuth();
-  const [f, setF] = useState({ name: user?.role === "customer" ? user.name : "", phone: "", email: user?.role === "customer" ? user.email : "", address: "" });
+  const [f, setF] = useState({ name: user?.role === "customer" ? user.name : "", phone: "", email: user?.role === "customer" ? user.email : "", address_line1: "", address_line2: "", address_line3: "" });
   const [done, setDone] = useState(null);
   const finish = (d) => { setDone(d); setStep(3); };
   // Each step opens at its top, so where to pay is never missed below a scrolled page
