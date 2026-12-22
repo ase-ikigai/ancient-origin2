@@ -3,6 +3,7 @@ Claude's real SDK runs here, with only the network replaced."""
 import json
 
 import anthropic
+import httpx
 import httpx2
 import pytest
 
@@ -192,7 +193,113 @@ def test_when_claude_cannot_be_reached(client, db, claude):
         raise httpx2.ConnectError("no route")
     claude.handle = down
     assert say(client, "Hello there")["messages"][-1]["role"] == "assistant"
-    assert run(assistant.key_works("x")) is None
+    assert run(assistant.key_works("sk-ant-x")) is None
+
+
+# ---------- with Gemini ----------
+@pytest.fixture
+def google(monkeypatch):
+    """Answers Google's API. `.replies` maps a model to its response; `.reply` is what any other says."""
+    class Fake:
+        def __init__(self):
+            self.asked, self.replies, self.reply = [], {}, {}
+
+        def handle(self, request):
+            assert request.headers["x-goog-api-key"] == "sample-google-key"
+            model = request.url.path.split("/")[-1].split(":")[0]
+            if request.method == "GET":
+                return self.replies.get("key", httpx.Response(200, json={"name": f"models/{model}"}))
+            self.asked.append((model, json.loads(request.content)))
+            return self.replies.get(model) or said(json.dumps({"reply": "Namaste", "items": [], "owner_request": "", "unanswered": "", "customer_name": "", **self.reply}))
+
+    fake = Fake()
+    real = httpx.AsyncClient
+    monkeypatch.setenv("GEMINI_API_KEY", "sample-google-key")
+    monkeypatch.setattr(assistant.httpx, "AsyncClient", lambda **kw: real(**kw, transport=httpx.MockTransport(lambda r: fake.handle(r))))
+    return fake
+
+
+def said(text, *before):
+    return httpx.Response(200, json={"candidates": [{"content": {"role": "model", "parts": [*before, {"text": text}]}, "finishReason": "STOP"}]})
+
+
+def test_gemini_answers_with_cards_from_the_shop(client, db, google):
+    make_product(db, id="a", name="Neel Vase", sale_price=800.0)
+    google.reply = {"reply": "Try this vase.", "items": [1]}
+    last = say(client, "A blue vase?")["messages"][-1]
+    assert last["text"] == "Try this vase." and [i["name"] for i in last["items"]] == ["Neel Vase"]
+    model, body = google.asked[0]
+    assert model == assistant.GEMINI_MODELS[0] and "Neel Vase" in body["systemInstruction"]["parts"][0]["text"]
+    assert body["contents"] == [{"role": "user", "parts": [{"text": "A blue vase?"}]}]
+    assert set(body["generationConfig"]["responseJsonSchema"]["properties"]) == {"reply", "items", "owner_request", "unanswered", "customer_name"}
+    assert client.get("/api/support").json() == {"enabled": True, "ai": "Google Gemini"}
+
+
+def test_google_is_not_sent_contact_details_or_the_name_on_the_account(client, db, google, shopper, timers):
+    google.reply = {"owner_request": "Wants a call."}
+    cid = say(client, "Call me on 98765 43210 or write to a.b@example.com", headers=shopper)["id"]
+    say(client, "Anything yet?", cid, shopper)
+    everything = json.dumps([body for _, body in google.asked])
+    assert "[phone number]" in everything and "[email address]" in everything
+    for private in ("98765 43210", "a.b@example.com", stored(db, cid)["contact"]["email"], stored(db, cid)["name"]):
+        assert private and private not in everything
+    # The owner still gets them
+    assert stored(db, cid)["contact"]["phone"] == "98765 43210"
+
+
+def test_when_one_free_model_is_used_up_the_next_answers(client, db, google):
+    first, second, *rest = assistant.GEMINI_MODELS
+    google.replies = {first: httpx.Response(429), second: httpx.Response(503)}
+    assert say(client, "Hi")["messages"][-1]["text"] == "Namaste"
+    assert [m for m, _ in google.asked] == [first, second, rest[0]]
+
+
+def test_when_every_free_model_is_used_up_the_shop_still_answers(client, db, google):
+    run(server.seed_knowledge_once())
+    google.replies = {m: httpx.Response(429) for m in assistant.GEMINI_MODELS}
+    assert "lost-wax" in say(client, "What is Dhokra?")["messages"][-1]["text"]
+    assert len(google.asked) == len(assistant.GEMINI_MODELS)
+
+
+@pytest.mark.parametrize("response", [
+    httpx.Response(400, json={"error": {"message": "no"}}),
+    httpx.Response(200, json={"promptFeedback": {"blockReason": "SAFETY"}}),
+    said("{not json"),
+    said(json.dumps({"reply": " ", "items": [], "owner_request": "", "unanswered": "", "customer_name": ""})),
+])
+def test_when_gemini_cannot_answer_the_shop_still_does(client, db, google, response):
+    run(server.seed_knowledge_once())
+    google.replies = {assistant.GEMINI_MODELS[0]: response}
+    assert "lost-wax" in say(client, "What is Dhokra?")["messages"][-1]["text"]
+    assert len(google.asked) == 1
+
+
+def test_geminis_thoughts_are_left_out_of_its_answer(client, db, google):
+    text = json.dumps({"reply": "Yes", "items": [], "owner_request": "", "unanswered": "", "customer_name": ""})
+    google.replies = {assistant.GEMINI_MODELS[0]: said(text, {"text": "Let me think", "thought": True})}
+    assert say(client, "Hi")["messages"][-1]["text"] == "Yes"
+
+
+def test_when_google_cannot_be_reached(client, db, google):
+    def down(request):
+        raise httpx.ConnectError("no route")
+    google.handle = down
+    assert say(client, "Hello there")["messages"][-1]["role"] == "assistant"
+    assert run(assistant.key_works("sample-google-key")) is None
+
+
+def test_a_pasted_google_key_is_checked_and_recognised(client, db, admin, google, monkeypatch):
+    monkeypatch.delenv("GEMINI_API_KEY")
+    url, body = "/api/admin/support/settings", {"enabled": True, "api_key": "sample-google-key"}
+    google.replies = {"key": httpx.Response(400)}
+    r = client.put(url, json=body, headers=admin)
+    assert r.status_code == 422 and "Google AI Studio" in r.json()["detail"]
+    google.replies = {"key": httpx.Response(500)}
+    assert run(assistant.key_works("sample-google-key")) is None
+    google.replies = {}
+    d = client.put(url, json=body, headers=admin).json()
+    assert (d["ai"], d["ai_name"], d["key_last4"], d["key_from_server"]) == (True, "Google Gemini", "-key", False)
+    assert say(client, "Hi")["messages"][-1]["text"] == "Namaste"
 
 
 # ---------- without a key ----------
@@ -272,16 +379,16 @@ def test_a_customer_never_sees_the_owners_notes(client, db, claude):
 def test_the_key_is_checked_kept_secret_and_removable(client, db, admin, claude, monkeypatch):
     monkeypatch.delenv("ANTHROPIC_API_KEY")
     url = "/api/admin/support/settings"
-    assert client.get(url, headers=admin).json() == {"enabled": True, "notify_email": "", "default_email": "owner@example.com", "ai": False, "key_last4": "", "key_from_server": False, "email_ready": False}
-    r = client.put(url, json={"enabled": True, "notify_email": "me@example.com", "api_key": "sample-key-1234"}, headers=admin)
-    assert r.json()["ai"] is True and r.json()["key_last4"] == "1234" and "sample" not in r.text
+    assert client.get(url, headers=admin).json() == {"enabled": True, "notify_email": "", "default_email": "owner@example.com", "ai": False, "ai_name": "", "key_last4": "", "key_from_server": False, "email_ready": False}
+    r = client.put(url, json={"enabled": True, "notify_email": "me@example.com", "api_key": "sk-ant-sample-1234"}, headers=admin)
+    assert r.json()["ai"] is True and r.json()["ai_name"] == "Claude" and r.json()["key_last4"] == "1234" and "sample" not in r.text
     assert "sample" not in str(run(db.meta.find_one({"_id": server.SUPPORT_ID})))
     # Saving other settings keeps it
     assert client.put(url, json={"enabled": True}, headers=admin).json()["ai"] is True
     claude.respond = httpx2.Response(401, json={"type": "error", "error": {"type": "authentication_error", "message": "no"}})
-    assert client.put(url, json={"enabled": True, "api_key": "wrong"}, headers=admin).status_code == 422
+    assert client.put(url, json={"enabled": True, "api_key": "sk-ant-wrong"}, headers=admin).status_code == 422
     assert client.put(url, json={"enabled": False, "remove_key": True}, headers=admin).json()["ai"] is False
-    assert client.get("/api/support").json() == {"enabled": False}
+    assert client.get("/api/support").json() == {"enabled": False, "ai": ""}
     assert client.post("/api/support/chat", json={"message": "Hi"}).status_code == 403
     add_user(db, "meera", "admin", "Meera")
     assert client.put(url, json={"enabled": True}, headers=auth("meera", "admin")).status_code == 403

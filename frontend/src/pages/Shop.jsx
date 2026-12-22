@@ -42,7 +42,7 @@ function Shelf({ id, set }) {
       {kids.length > 0 && (
         <div className="mt-3 flex flex-wrap gap-2">
           {kids.map((k) => (
-            <button key={k.id} onClick={() => set("category", k.id)} className="rounded-full border border-ao-line px-3.5 py-1.5 text-[17px] text-ao-ink-2 hover:border-ao-accent/60 hover:text-ao-ink" data-testid={`subcategory-${k.id}`}>
+            <button key={k.id} onClick={() => set("category", k.id)} className="rounded-full border border-ao-line bg-ao-raised px-3.5 py-1.5 text-[17px] text-ao-ink-2 hover:border-ao-accent/60 hover:text-ao-ink" data-testid={`subcategory-${k.id}`}>
               {k.name} <span className="text-ao-faint tabular-nums">{k.total}</span>
             </button>
           ))}
@@ -149,13 +149,13 @@ export default function Shop() {
               {(place || category || section !== "all") && <Link to="/shop" className="bq-ghost mt-6">Show everything</Link>}
             </div>
           )}
-          <motion.div key={sp.toString()} initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ duration: 0.4 }} className="grid grid-cols-2 lg:grid-cols-4 gap-x-3 sm:gap-x-6 gap-y-9 sm:gap-y-12" data-testid="product-grid">
+          <motion.div key={sp.toString()} initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ duration: 0.4 }} className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-6" data-testid="product-grid">
             {items === null && !failed &&
               Array.from({ length: 8 }, (_, i) => (
                 <div key={i}>
-                  <div className="aspect-[4/5] bg-ao-well animate-pulse" />
-                  <div className="mt-3 h-3 w-16 rounded bg-ao-well" />
-                  <div className="mt-2 h-4 w-32 rounded bg-ao-well" />
+                  <div className="aspect-square rounded-[18px] bg-ao-well animate-pulse" />
+                  <div className="mx-auto mt-4 h-4 w-32 rounded bg-ao-well" />
+                  <div className="mx-auto mt-2 h-4 w-16 rounded bg-ao-well" />
                 </div>
               ))}
             {items?.map((p) => <ProductCard key={p.id} p={p} />)}

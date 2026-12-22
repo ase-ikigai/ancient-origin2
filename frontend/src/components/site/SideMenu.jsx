@@ -4,6 +4,7 @@ import { motion, AnimatePresence } from "framer-motion";
 import { ChevronRight } from "lucide-react";
 import { Sheet, SheetContent, SheetDescription, SheetTitle } from "@/components/ui/sheet";
 import { useAuth } from "@/context/AuthContext";
+import { ShadeSwitch } from "@/components/site/ShadeToggle";
 import { PayTo } from "@/components/site/PayTo";
 import { useCategories } from "@/context/CategoriesContext";
 import { api, fmtDate, inr } from "@/lib/api";
@@ -223,6 +224,7 @@ export function SideMenu({ open, setOpen, tab, setTab }) {
           {tab === "account" && <Account close={close} show={setTab} />}
           {tab === "orders" && <Orders close={close} />}
         </div>
+        <ShadeSwitch className="mx-6 py-3.5 border-t border-ao-line" />
         <nav className="px-6 py-4 border-t border-ao-line flex flex-wrap gap-x-5 gap-y-2 text-[17px] text-ao-muted">
           <Link to="/home" onClick={close} className="hover:text-ao-ink">Our story</Link>
           <Link to="/wishlist" onClick={close} className="hover:text-ao-ink">Wishlist</Link>

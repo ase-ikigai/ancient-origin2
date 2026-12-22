@@ -218,11 +218,23 @@ function Settings() {
       <fieldset disabled={locked || busy} className="space-y-6">
         <label className="flex items-center gap-3 text-[16px]"><input type="checkbox" checked={f.enabled} onChange={(e) => setF({ ...f, enabled: e.target.checked })} className="h-4 w-4" data-testid="support-enabled" /> Show the chat on the shop</label>
         <div>
-          <label className={label} htmlFor="s-key">Claude API key</label>
+          <label className={label} htmlFor="s-key">AI key, from Google Gemini or Claude</label>
           <input id="s-key" type="password" autoComplete="off" disabled={s.key_from_server} value={f.api_key} onChange={(e) => setF({ ...f, api_key: e.target.value })} placeholder={s.ai ? `Saved, ends ${s.key_last4}` : "Paste your key"} className={`${field} h-10`} data-testid="support-key" />
           <p className="text-[15px] text-ao-muted mt-1.5" data-testid="support-ai">
-            {s.key_from_server ? "AI is on, with the key set on the server." : s.ai ? "AI is on." : "AI is off. Until you add a key, the assistant only matches words against its saved answers and your items. Create a key at platform.claude.com, under API keys; Anthropic charges you for what it uses."}
+            {s.ai ? `AI is on, with ${s.ai_name}${s.key_from_server ? ", using the key set on the server" : ""}.` : "AI is off. Until you add a key, the assistant only matches words against its saved answers and your items."}
           </p>
+          {!s.ai && (
+            <div className="mt-4 rounded-md border border-ao-line bg-ao-raised px-4 py-3.5 text-[15px] text-ao-ink-2" data-testid="gemini-steps">
+              <p className="font-bold text-ao-ink">Turn AI on for free, with Google Gemini</p>
+              <ol className="mt-2 list-decimal pl-5 space-y-1">
+                <li>Open <a href="https://aistudio.google.com/apikey" target="_blank" rel="noreferrer" className="link-gold">Google AI Studio</a> and sign in with a Google account.</li>
+                <li>Choose Create API key, then copy it. No card is needed.</li>
+                <li>Paste it above and choose Save.</li>
+              </ol>
+              <p className="mt-2 text-ao-muted">It answers a limited number of messages a day. After that, the assistant goes back to matching words until the next day. A Claude key from platform.claude.com works too, but is paid.</p>
+            </div>
+          )}
+          {s.ai_name === "Google Gemini" && <p className="text-[15px] text-ao-muted mt-1.5" data-testid="gemini-note">On the free plan, Google may read chats and use them to improve its products. The shop removes email addresses and phone numbers first, but not what customers write about themselves. Your privacy policy needs to name Google Gemini and say this.</p>}
           {s.ai && !s.key_from_server && <button type="button" onClick={() => save({ ...f, api_key: "", remove_key: true }, "Key removed. AI is off.")} className="mt-1 text-[15px] text-ao-alert underline underline-offset-4" data-testid="support-remove-key">Remove the key</button>}
         </div>
         <div>

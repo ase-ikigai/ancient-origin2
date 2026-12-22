@@ -2,10 +2,13 @@ import { BoutiqueHeader } from "@/components/site/BoutiqueHeader";
 import { useBrand } from "@/context/BrandContext";
 import { ContactLines } from "@/components/site/ContactLines";
 import { BoutiqueFooter } from "@/components/site/BoutiqueFooter";
+import { PeacockDoor } from "@/components/site/PeacockDoor";
+import { Policy } from "@/components/site/Policy";
+import { PRIVACY, UPDATED } from "@/content/privacy";
 
 const PAGES = {
   terms: { eyebrow: "Terms of service", title: "The terms of our story.", body: "[placeholder: your terms of service - orders, payments, delivery, returns and exchanges, handwoven irregularities, and governing law.]" },
-  privacy: { eyebrow: "Privacy policy", title: "Your details, held with care.", body: "[placeholder: your privacy policy - what you collect (name, email, phone, address, Google profile when used to sign in, chat messages), why, who you share it with (payment and delivery partners, and Anthropic, whose AI answers the chat), how long you keep it, and how customers can ask for it to be deleted.]" },
+  privacy: { eyebrow: "Privacy policy", title: "Your details, held with care." },
   help: { eyebrow: "Need help?", title: "We're here for you.", body: "[placeholder: contact email, phone / WhatsApp number and working hours.]" },
 };
 
@@ -16,11 +19,26 @@ export default function Legal({ page }) {
   return (
     <div className="boutique min-h-screen flex flex-col" data-testid={`legal-${page}`}>
       <BoutiqueHeader />
+      {page === "privacy" ? (
+        <main className="flex-1 relative" data-testid="privacy-page">
+          {/* The peacock keeps its place while the policy scrolls: beside it on a wide screen, behind it on a small one */}
+          <PeacockDoor className="pointer-events-none fixed z-0 h-auto left-1/2 -translate-x-1/2 top-[176px] w-[min(62vw,290px)] sm:top-[190px] lg:left-auto lg:translate-x-0 lg:right-[max(2.5rem,calc(50vw-640px))] lg:top-[calc(50vh-150px)] lg:w-[340px] xl:w-[380px]" />
+          <div className="relative z-10 mx-auto w-full max-w-[1280px] px-3 sm:px-8 lg:px-0 pt-[calc(min(62vw,290px)*1.175+28px)] sm:pt-[380px] lg:pt-14">
+            <div className="lg:ml-10 lg:max-w-[min(800px,calc(100vw-480px))] rounded-md border border-ao-line bg-ao-page/[0.84] lg:bg-ao-page px-4 sm:px-10 py-8 sm:py-10">
+              <p className="eyebrow">{p.eyebrow}</p>
+              <h1 className="font-display text-5xl sm:text-6xl text-ao-ink mt-3 leading-tight">{p.title}</h1>
+              <p className="mt-4 mb-8 text-[17px] text-ao-muted">The Ancient Origins. Last updated: {UPDATED}</p>
+              <Policy doc={PRIVACY} />
+            </div>
+          </div>
+        </main>
+      ) : (
       <section className="flex-1 mx-auto w-full max-w-3xl px-4 sm:px-8 pt-14 sm:pt-20">
         <p className="eyebrow">{p.eyebrow}</p>
         <h1 className="font-display text-5xl sm:text-6xl text-ao-ink mt-4 leading-tight">{p.title}</h1>
         {reachable ? <ContactLines className="text-[18px] text-ao-ink-2 leading-relaxed mt-8" /> : <p className="text-[18px] text-ao-ink-2 leading-relaxed mt-8">{p.body}</p>}
       </section>
+      )}
       <BoutiqueFooter />
     </div>
   );

@@ -1,5 +1,7 @@
 import { Link } from "react-router-dom";
 import { ContactLines } from "@/components/site/ContactLines";
+import { Trees } from "@/components/site/LookArt";
+import { useMode } from "@/context/ModeContext";
 import { useBrand } from "@/context/BrandContext";
 import { Logo } from "@/components/site/Logo";
 import { useCategories } from "@/context/CategoriesContext";
@@ -18,9 +20,12 @@ function Column({ title, children }) {
 export function BoutiqueFooter() {
   const { roots } = useCategories();
   const { brand } = useBrand();
+  const { mode } = useMode();
   const stocked = roots.filter((r) => r.total > 0).slice(0, 5);
   return (
-    <footer className="mt-20 sm:mt-28 border-t border-ao-line bg-ao-sunk" data-testid="site-footer">
+    <footer className="relative mt-20 sm:mt-28" data-testid="site-footer">
+      {mode === "christmas" && <Trees className="-mb-2" />}
+      <div className="relative border-t border-ao-line bg-ao-sunk">
       <div className="mx-auto max-w-[1520px] px-4 sm:px-8 xl:px-12 py-14 grid grid-cols-2 lg:grid-cols-[1.7fr_1fr_1fr_1fr] gap-x-8 gap-y-10">
         <div className="col-span-2 lg:col-span-1">
           <Logo />
@@ -52,6 +57,7 @@ export function BoutiqueFooter() {
             <Link to="/login" className="hover:text-ao-ink" data-testid="footer-portal-link">Staff portal</Link>
           </div>
         </div>
+      </div>
       </div>
     </footer>
   );

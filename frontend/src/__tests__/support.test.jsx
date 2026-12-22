@@ -43,6 +43,17 @@ describe("the chat on the shop", () => {
     expect(screen.queryByTestId("chat-panel")).toBeNull();
   });
 
+  test.each([
+    ["", /^Please don't share/],
+    ["Claude", /^Answers are written by AI \(Claude\) and can be wrong\. Please/],
+    ["Google Gemini", /^Answers are written by AI \(Google Gemini\) and can be wrong\. Google may use chats/],
+  ])("it says who writes the answers: %s", async (ai, notice) => {
+    server.routes["GET /support"] = { enabled: true, ai };
+    renderAt(<SupportChat />, { route: "/store" });
+    await userEvent.click(await screen.findByTestId("chat-open"));
+    expect(screen.getByTestId("chat-notice")).toHaveTextContent(notice);
+  });
+
   test("a message that fails to send isn't lost", async () => {
     const u = userEvent.setup();
     server.routes["GET /support"] = { enabled: true };
@@ -112,7 +123,7 @@ describe("the chat on the shop", () => {
 
 describe("the owner's side", () => {
   const chat = (over) => ({ id: "c1", name: "Ravi", contact: { email: "ravi@example.com", phone: "+91 98450 00000" }, waiting: true, unread: true, summary: "Wants a brass lamp.", updated_at: at, messages: [line("1", "customer", "A lamp?"), line("2", "assistant", "I'll ask")], ...over });
-  const SETTINGS = { enabled: true, notify_email: "", default_email: "owner@example.com", ai: false, key_last4: "", key_from_server: false, email_ready: false };
+  const SETTINGS = { enabled: true, notify_email: "", default_email: "owner@example.com", ai: false, ai_name: "", key_last4: "", key_from_server: false, email_ready: false };
 
   function open(query, over = {}) {
     signIn("admin");
@@ -234,15 +245,19 @@ describe("the owner's side", () => {
   test("the key is pasted once, shown only by its ending, and can be removed", async () => {
     const u = userEvent.setup();
     let s = SETTINGS;
-    open("", { "GET /admin/support/settings": () => s, "PUT /admin/support/settings": ({ body }) => { s = { ...s, ...body, ai: !body.remove_key, key_last4: "1234", api_key: undefined, email_ready: true }; return s; } });
+    open("", { "GET /admin/support/settings": () => s, "PUT /admin/support/settings": ({ body }) => { s = { ...s, ...body, ai: !body.remove_key, ai_name: body.remove_key ? "" : "Google Gemini", key_last4: "1234", api_key: undefined, email_ready: true }; return s; } });
     await u.click(await screen.findByTestId("support-tab-settings"));
     expect(await screen.findByTestId("support-ai")).toHaveTextContent("AI is off");
+    expect(screen.getByRole("link", { name: "Google AI Studio" })).toHaveAttribute("href", "https://aistudio.google.com/apikey");
+    expect(screen.queryByTestId("gemini-note")).toBeNull();
     expect(screen.getByTestId("support-email-state")).toHaveTextContent("isn't set up");
     await u.type(screen.getByTestId("support-key"), "sample-1234");
     await u.type(screen.getByTestId("support-email"), "me@example.com");
     await u.click(screen.getByTestId("support-enabled"));
     await u.click(screen.getByTestId("support-save"));
-    await waitFor(() => expect(screen.getByTestId("support-ai")).toHaveTextContent("AI is on."));
+    await waitFor(() => expect(screen.getByTestId("support-ai")).toHaveTextContent("AI is on, with Google Gemini."));
+    expect(screen.queryByTestId("gemini-steps")).toBeNull();
+    expect(screen.getByTestId("gemini-note")).toHaveTextContent("Google may read chats");
     expect(called("PUT", "/admin/support/settings")[0].body).toEqual({ enabled: false, notify_email: "me@example.com", api_key: "sample-1234" });
     expect(screen.getByTestId("support-key")).toHaveValue("");
     expect(screen.getByTestId("support-key")).toHaveAttribute("placeholder", "Saved, ends 1234");
@@ -255,7 +270,7 @@ describe("the owner's side", () => {
   });
 
   test("other admins can look at the settings but not change them", async () => {
-    open("&tab=settings", { "GET /admin/support/settings": { ...SETTINGS, ai: true, key_from_server: true }, "GET /admin/admins": [{ id: "x", name: "Owner", main: true }, { id: "owner", name: "Meera", me: true }] });
+    open("&tab=settings", { "GET /admin/support/settings": { ...SETTINGS, ai: true, ai_name: "Claude", key_from_server: true }, "GET /admin/admins": [{ id: "x", name: "Owner", main: true }, { id: "owner", name: "Meera", me: true }] });
     expect(await screen.findByText("Only the main admin can change these.")).toBeInTheDocument();
     expect(screen.getByTestId("support-ai")).toHaveTextContent("set on the server");
     expect(screen.getByTestId("support-save")).toBeDisabled();

@@ -84,6 +84,11 @@ export function CompanyEditor() {
       <div className="mt-7 space-y-4">
         <div><label className={label} htmlFor="c-name">Company name</label><input id="c-name" required maxLength={40} value={f.name} onChange={ch("name")} className={field} data-testid="company-name" /></div>
         <div><label className={label} htmlFor="c-line">Line under the name, optional</label><input id="c-line" maxLength={80} value={f.tagline} onChange={ch("tagline")} className={field} data-testid="company-tagline" /></div>
+        <div>
+          <label className={label} htmlFor="c-ship">Delivery line on every item, optional</label>
+          <input id="c-ship" maxLength={60} value={f.shipping_note} onChange={ch("shipping_note")} placeholder="e.g. Free shipping on orders over ₹899" className={field} data-testid="company-shipping" />
+          <p className="text-[14px] text-ao-faint mt-1.5">It only tells shoppers; the checkout doesn't add a delivery charge.</p>
+        </div>
       </div>
 
       <p className="font-display text-[24px] text-ao-accent mt-9">Theme</p>

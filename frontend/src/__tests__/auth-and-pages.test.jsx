@@ -9,6 +9,7 @@ import PreLanding from "@/pages/PreLanding";
 import Landing from "@/pages/Landing";
 import Checkout from "@/pages/Checkout";
 import Legal from "@/pages/Legal";
+import { PRIVACY } from "@/content/privacy";
 import Special from "@/pages/Special";
 import QrSticker from "@/pages/QrSticker";
 
@@ -515,6 +516,39 @@ describe("other pages", () => {
   test.each(["terms", "privacy", "help"])("legal: %s", (page) => {
     renderAt(<Legal page={page} />);
     expect(screen.getByTestId(`legal-${page}`)).toBeInTheDocument();
+  });
+
+  test("the privacy policy is all there, with headings to jump to, nested lists and working links", () => {
+    renderAt(<Legal page="privacy" />);
+    const doc = screen.getByTestId("policy");
+    const jumps = within(within(doc).getByRole("navigation", { name: "On this page" })).getAllByRole("link");
+    expect(jumps).toHaveLength(8);
+    for (const a of jumps) expect(document.getElementById(a.getAttribute("href").slice(1))).toHaveTextContent(a.textContent);
+    // Every word of it, and none of the marks it is written with
+    const words = PRIVACY.split("\n").map((l) => l.replace(/^(#{1,3}|--?) /, "").replace(/\[([^\]]+)\]\([^)]+\)/g, "$1"));
+    for (const w of words) expect(doc.textContent).toContain(w);
+    expect(doc.textContent).not.toMatch(/\]\(|^#|\n- /);
+    expect(within(doc).getByText(/^Chat transcripts/).closest("ul").parentElement.closest("li")).toHaveTextContent(/^Customer Support Data/);
+    expect(within(doc).getByRole("link", { name: "8861248333" })).toHaveAttribute("href", "tel:+918861248333");
+    expect(within(doc).getAllByRole("link", { name: "Read their Privacy Policy here." })).toHaveLength(2);
+    expect(screen.getByText(/Last updated: 22 December 2026/)).toBeInTheDocument();
+  });
+
+  test("the peacock peeps round a half-open door, behind the door, with the sign on the handle", () => {
+    renderAt(<Legal page="privacy" />);
+    const art = screen.getByRole("img", { name: /peacock peeping round a half-open door.*Do not disturb!/ });
+    expect(within(art).getByTestId("door-sign")).toHaveTextContent("Do notdisturb!");
+    expect(within(art).getAllByTestId("feather").length).toBeGreaterThan(10);
+    const css = require("fs").readFileSync("src/index.css", "utf8");
+    for (const part of ["pd-peep", "pd-eye", "pd-sign", "pd-fan", "pd-crest"]) {
+      expect(art.querySelector(`.${part}`)).not.toBeNull();
+      expect(css).toMatch(new RegExp(`\\.${part} \\{[^}]*animation:`));
+    }
+    expect(css).toContain('[class^="pd-"] { animation: none; }');
+    // It keeps its place on the screen, behind the policy, while the page scrolls
+    expect(art).toHaveClass("fixed", "z-0", "pointer-events-none");
+    expect(screen.getByTestId("policy").closest(".z-10")).not.toBeNull();
+    expect(screen.getByTestId("site-footer")).toHaveClass("relative");
   });
 
   test("the QR landing page", () => {

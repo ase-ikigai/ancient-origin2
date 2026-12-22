@@ -36,7 +36,7 @@ export function crackle(size = 320, seed = 7) {
 }
 
 // Christmas: snow. `kind` "dots" is round flakes; "flakes" draws six-armed snowflakes.
-export function snow(size, count, [rMin, rMax], seed, kind = "dots") {
+export function snow(size, count, [rMin, rMax], seed, kind = "dots", color = "#fff") {
   const rnd = seeded(seed);
   const out = [];
   for (let i = 0; i < count; i++) {
@@ -45,13 +45,51 @@ export function snow(size, count, [rMin, rMax], seed, kind = "dots") {
     const r = rMin + rnd() * (rMax - rMin);
     const o = n(0.55 + rnd() * 0.45);
     if (kind === "dots") {
-      out.push(`<circle cx="${x}" cy="${y}" r="${n(r)}" fill="#fff" fill-opacity="${o}"/>`);
+      out.push(`<circle cx="${x}" cy="${y}" r="${n(r)}" fill="${color}" fill-opacity="${o}"/>`);
     } else {
       const arms = [0, 60, 120].map((a) => `<path d="M0 -${n(r)}V${n(r)}M-${n(r * 0.3)} -${n(r * 0.7)}L0 -${n(r * 0.45)}L${n(r * 0.3)} -${n(r * 0.7)}M-${n(r * 0.3)} ${n(r * 0.7)}L0 ${n(r * 0.45)}L${n(r * 0.3)} ${n(r * 0.7)}" transform="rotate(${a})"/>`).join("");
-      out.push(`<g transform="translate(${x} ${y}) rotate(${Math.round(rnd() * 60)})" stroke="#fff" stroke-opacity="${o}" stroke-width="1.2" stroke-linecap="round" fill="none">${arms}</g>`);
+      out.push(`<g transform="translate(${x} ${y}) rotate(${Math.round(rnd() * 60)})" stroke="${color}" stroke-opacity="${o}" stroke-width="1.2" stroke-linecap="round" fill="none">${arms}</g>`);
     }
   }
   return svg(size, size, out.join(""));
+}
+
+// Christmas: a wood of snowy firs, [x, height, shade of green], back row then front row
+export const WOOD_SIZE = [1200, 200];
+export const TREES = [
+  [20, 120, 3], [105, 138, 3], [195, 112, 3], [285, 130, 3], [372, 118, 3], [462, 140, 3], [548, 114, 3], [640, 134, 3], [728, 120, 3], [815, 142, 3], [905, 116, 3], [992, 136, 3], [1080, 122, 3], [1160, 132, 3],
+  [62, 150, 1], [150, 118, 0], [242, 168, 2], [330, 126, 1], [420, 156, 0], [508, 122, 2], [596, 172, 1], [686, 128, 0], [774, 152, 2], [862, 120, 1], [950, 166, 0], [1038, 126, 2], [1122, 154, 1],
+];
+const FIRS = ["#0F3B22", "#17502F", "#1F6139", "#3C7A58"];
+const BAUBLES = ["#F6C744", "#D7263D", "#FFF4D6"];
+
+// A whole fir: a trunk, four layers of branches that overlap and widen on the way down, and snow
+// lying along the edge of each. The front row wears baubles and a star.
+function fir([x, h, shade], base) {
+  const front = shade < 3;
+  const top = base - h;
+  const body = h * 0.9; // the rest is trunk
+  const layers = [0, 1, 2, 3].map((i) => {
+    const y0 = top + body * 0.2 * i;
+    const y1 = top + body * (0.34 + 0.22 * i);
+    const w = h * (0.13 + 0.065 * i);
+    const branch = `M${n(x)} ${n(y0)}Q${n(x + w * 0.45)} ${n(y0 + (y1 - y0) * 0.62)} ${n(x + w)} ${n(y1)}Q${n(x + w * 0.5)} ${n(y1 + h * 0.035)} ${n(x)} ${n(y1 + h * 0.02)}Q${n(x - w * 0.5)} ${n(y1 + h * 0.035)} ${n(x - w)} ${n(y1)}Q${n(x - w * 0.45)} ${n(y0 + (y1 - y0) * 0.62)} ${n(x)} ${n(y0)}Z`;
+    const snowy = `M${n(x - w)} ${n(y1)}Q${n(x - w * 0.6)} ${n(y1 - h * 0.05)} ${n(x - w * 0.36)} ${n(y1 - h * 0.015)}Q${n(x - w * 0.1)} ${n(y1 - h * 0.045)} ${n(x + w * 0.16)} ${n(y1 - h * 0.012)}Q${n(x + w * 0.55)} ${n(y1 - h * 0.05)} ${n(x + w)} ${n(y1)}Q${n(x + w * 0.5)} ${n(y1 + h * 0.035)} ${n(x)} ${n(y1 + h * 0.02)}Q${n(x - w * 0.5)} ${n(y1 + h * 0.035)} ${n(x - w)} ${n(y1)}Z`;
+    const ball = front && i ? `<circle cx="${n(x + w * (i % 2 ? 0.34 : -0.3))}" cy="${n(y1 - h * 0.085)}" r="3" fill="${BAUBLES[(i + shade) % 3]}"/>` : "";
+    return `<path d="${branch}" fill="${FIRS[shade]}"/><path d="${snowy}" fill="#fff" fill-opacity="${front ? 0.95 : 0.7}"/>${ball}`;
+  });
+  // The lowest layer first, so each one above lies over it
+  const star = front ? `<path d="M0-7L1.9-2.2L7-2.2L2.9 1L4.4 6L0 3L-4.4 6L-2.9 1L-7-2.2L-1.9-2.2Z" transform="translate(${n(x)} ${n(top)})" fill="#F6C744"/>` : "";
+  return `<g class="fir"><rect x="${n(x - h * 0.035)}" y="${n(base - h * 0.14)}" width="${n(h * 0.07)}" height="${n(h * 0.16)}" fill="#4A2E1C"/>${layers.reverse().join("")}${star}</g>`;
+}
+
+// The strip repeats sideways, so a tree over one edge is drawn again over the other
+export function wood() {
+  const [w, h] = WOOD_SIZE;
+  const row = (trees, base) => trees.flatMap(([x, ...t]) => [0, x < 60 ? w : x > w - 60 ? -w : 0].filter((d, i) => !i || d).map((d) => fir([x + d, ...t], base))).join("");
+  // A bank of snow for them to stand in, soft along the top and the bottom
+  const drift = (y, o) => `<path d="M0 ${y}Q150 ${y - 12} 300 ${y}T600 ${y}T900 ${y}T1200 ${y}V${h - 5}Q1050 ${h + 3} 900 ${h - 5}T600 ${h - 5}T300 ${h - 5}T0 ${h - 5}Z" fill="#fff" fill-opacity="${o}"/>`;
+  return svg(w, h, row(TREES.filter((t) => t[2] === 3), 176) + drift(172, 0.75) + row(TREES.filter((t) => t[2] < 3), 188) + drift(187, 1));
 }
 
 // Fun: sprinkles. Mostly round hundreds-and-thousands, with a few long sprinkles mixed in.

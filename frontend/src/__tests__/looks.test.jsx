@@ -1,10 +1,12 @@
-import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { renderAt } from "@/test-utils/render";
 import { BrandProvider } from "@/context/BrandContext";
 import { MODES, ModeProvider, useMode } from "@/context/ModeContext";
 import { Backdrop } from "@/components/site/Backdrop";
-import { ART, TOYS_AT, TREES } from "@/components/site/LookArt";
-import { blockPrint, CRAFT_COLOURS, crackle, handTable, MIRROR_CELLS, mirrorwork, seeded, snow, sprinkles, SPRINKLES, TABLE_CELLS } from "@/components/site/looks";
+import { ART, TOYS_AT } from "@/components/site/LookArt";
+import { AdminShell } from "@/components/admin/AdminShell";
+import { BoutiqueHeader } from "@/components/site/BoutiqueHeader";
+import { blockPrint, CRAFT_COLOURS, crackle, handTable, MIRROR_CELLS, mirrorwork, seeded, snow, sprinkles, SPRINKLES, TABLE_CELLS, TREES, wood, WOOD_SIZE } from "@/components/site/looks";
 import { TOOLS } from "@/components/site/handTools";
 import { BURSTS, diwaliScene, diwaliSrc } from "@/components/site/diwali";
 import { TOYS, toySrc } from "@/components/site/toys";
@@ -18,6 +20,7 @@ const at = (search) => window.history.replaceState(null, "", `/store${search}`);
 afterEach(() => {
   at("");
   delete document.documentElement.dataset.mode;
+  delete document.documentElement.dataset.shade;
 });
 
 const Themed = ({ children }) => <BrandProvider><ModeProvider>{children}</ModeProvider></BrandProvider>;
@@ -52,25 +55,140 @@ describe("the shop's theme", () => {
   });
 });
 
+const css = require("fs").readFileSync("src/index.css", "utf8");
+
+describe("light and dark", () => {
+  const shade = () => document.documentElement.dataset.shade;
+  const shell = (theme) => {
+    wear(theme);
+    return renderAt(<Themed><AdminShell view="orders" go={() => {}} counts={{}}><p>Hello</p></AdminShell></Themed>, { route: "/admin", session: { token: "t", user: { id: "o", name: "Owner", role: "admin" } } });
+  };
+
+  test.each([["default", "light"], ["christmas", "dark"], ["festive", "dark"], ["fun", "light"]])("until someone chooses, %s is %s, as it was drawn", (theme, natural) => {
+    wear(theme);
+    render(<Themed><Show /></Themed>);
+    expect(shade()).toBe(natural);
+  });
+
+  test("the header's sun and moon switch it, and the choice is kept for the next visit and the next theme", async () => {
+    Object.assign(server.routes, { "GET /categories": [] });
+    wear("default");
+    const { unmount } = renderAt(<Themed><BoutiqueHeader /></Themed>, { route: "/store" });
+    fireEvent.click(screen.getByRole("button", { name: "Switch to dark mode" }));
+    expect(shade()).toBe("dark");
+    expect(document.documentElement.dataset.mode).toBe("default");
+    expect(screen.getByRole("button", { name: "Switch to light mode" })).toBeInTheDocument();
+    unmount();
+    wear("handwork");
+    render(<Themed><Show /></Themed>);
+    expect(shade()).toBe("dark");
+  });
+
+  test("the menu has it as a labelled switch, which is where phones find it", async () => {
+    Object.assign(server.routes, { "GET /categories": [] });
+    wear("festive");
+    renderAt(<Themed><BoutiqueHeader /></Themed>, { route: "/store" });
+    fireEvent.click(screen.getByTestId("nav-menu"));
+    const dark = await screen.findByRole("switch", { name: "Dark mode" });
+    expect(dark).toHaveAttribute("aria-checked", "true");
+    fireEvent.click(dark);
+    expect(dark).toHaveAttribute("aria-checked", "false");
+    expect(shade()).toBe("light");
+    expect(localStorage.getItem("ao_shade")).toBe("light");
+  });
+
+  test("a saved choice that means nothing is ignored", () => {
+    localStorage.setItem("ao_shade", "sepia");
+    wear("christmas");
+    render(<Themed><Show /></Themed>);
+    expect(shade()).toBe("dark");
+  });
+
+  test("the owner's workspace wears the theme too, on a solid page, and can be switched", () => {
+    shell("christmas");
+    const page = screen.getByTestId("portal-shell");
+    expect(page.closest("[data-mode]")).toBe(document.documentElement);
+    expect(page).not.toHaveAttribute("data-mode");
+    expect(css).toMatch(/\.boutique\.admin-grid \{\s*background: rgb\(var\(--ao-page\)\);/);
+    fireEvent.click(screen.getByTestId("shade-toggle"));
+    expect(shade()).toBe("light");
+  });
+
+  // Every theme in both shades, read from the stylesheet itself
+  const roles = (selector) => {
+    const at = css.indexOf(`${selector} {\n    --ao-`);
+    expect(at).toBeGreaterThan(-1);
+    return Object.fromEntries([...css.slice(at, css.indexOf("\n}", at)).matchAll(/--ao-([\w-]+): (\d+) (\d+) (\d+);/g)].map(([, k, ...rgb]) => [k, rgb.map(Number)]));
+  };
+  const light = (rgb) => {
+    const [r, g, b] = rgb.map((v) => v / 255).map((v) => (v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4));
+    return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+  };
+  const contrast = (a, b) => {
+    const [hi, lo] = [light(a), light(b)].sort((x, y) => y - x);
+    return (hi + 0.05) / (lo + 0.05);
+  };
+  const LOOKS = MODES.flatMap((m) => ["light", "dark"].map((s) => [m.k, s, m.shade === s ? `[data-mode="${m.k}"]` : `[data-mode="${m.k}"][data-shade="${s}"]`]));
+
+  test.each(LOOKS)("%s in %s: all text can be read on everything it sits on", (_, s, selector) => {
+    const c = roles(selector);
+    expect(light(c.page) > 0.35).toBe(s === "light");
+    const pairs = [
+      ...["ink", "ink-2", "muted", "accent", "accent-soft", "pop", "alert"].flatMap((t) => ["page", "raised", "well", "sunk"].map((bg) => [t, bg, 4.5])),
+      ...["page", "raised", "well", "sunk"].map((bg) => ["faint", bg, 3.9]),
+      ...["ink", "ink-2", "accent"].map((t) => [t, "hilite", 4.5]),
+      ["btn-ink", "btn", 4.5], ["btn-ink", "btn-hover", 4.5], ["pop-ink", "pop-fill", 4.5],
+      ...["chrome-ink", "chrome-ink-2", "chrome-muted", "chrome-accent"].map((t) => [t, "chrome", 4.5]),
+    ];
+    const poor = pairs.filter(([t, bg, least]) => contrast(c[t], c[bg]) < least).map(([t, bg]) => `${t} on ${bg} ${contrast(c[t], c[bg]).toFixed(2)}`);
+    expect(poor).toEqual([]);
+  });
+
+  test("main headings are in the sharp serif, which the site serves itself, and the rest in Inter", () => {
+    const start = require("fs").readFileSync("src/index.js", "utf8");
+    for (const font of ["inter", "cormorant-garamond", "cormorant-garamond/wght-italic.css"]) expect(start).toContain(`import "@fontsource-variable/${font}";`);
+    expect(css).toContain("--ao-font-head: 'Cormorant Garamond Variable'");
+    expect(css).toMatch(/h1, h2,\nh1\.font-display, h2\.font-display,\n\.font-heading, \.font-serif \{\n    font-family: var\(--ao-font-head\);/);
+    expect(css).toContain("--ao-font-body: 'Inter Variable'");
+  });
+});
+
 describe("each look's backdrop", () => {
   const show = (mode) => {
     wear(mode);
     return render(<Themed><Backdrop /></Themed>);
   };
 
-  test("Christmas: snow in three depths and a row of fir trees", () => {
+  test("Christmas: snow in three depths, white by night and blue against a light sky", () => {
     show("christmas");
     expect(screen.getByTestId("backdrop")).toHaveAttribute("data-look", "christmas");
     const snowLayers = screen.getAllByTestId("art-snow");
     expect(snowLayers).toHaveLength(3);
     expect(snowLayers[0].style.getPropertyValue("--fall")).toBe("900px");
     expect(snowLayers[0].style.getPropertyValue("--drift")).toBe("300px");
-    expect(screen.getByTestId("art-trees").querySelectorAll("rect")).toHaveLength(TREES.length);
+    // The trees stand in the page, so the backdrop never runs them behind the words
+    expect(screen.queryByTestId("art-trees")).toBeNull();
+    const night = snowLayers[2].style.getPropertyValue("--tile");
+    cleanup();
+    localStorage.setItem("ao_shade", "light");
+    show("christmas");
+    expect(screen.getAllByTestId("art-snow")[2].style.getPropertyValue("--tile")).not.toBe(night);
   });
 
   test("Festive: the Diwali night by the river", () => {
     show("festive");
-    expect(screen.getByTestId("art-diwali").getAttribute("src")).toMatch(/^data:image\/svg\+xml,/);
+    expect(screen.getByTestId("art-diwali")).toHaveAttribute("src", diwaliSrc("night"));
+  });
+
+  test("Festive in light mode is the dawn after it: a sun, no stars, and every firework", () => {
+    localStorage.setItem("ao_shade", "light");
+    show("festive");
+    expect(screen.getByTestId("art-diwali")).toHaveAttribute("src", diwaliSrc("dawn"));
+    const dawn = diwaliScene("dawn");
+    expect(dawn).toContain('class="sun"');
+    expect(diwaliScene()).not.toContain('class="sun"');
+    expect(dawn.match(/class="burst"/g)).toHaveLength(BURSTS.length);
+    expect(dawn).not.toContain("undefined");
   });
 
   test("Fun: sprinkles, with toys and jewellery floating at the edges", () => {
@@ -142,6 +260,25 @@ describe("drawing the art", () => {
     expect(flakes.match(/rotate\((0|60|120)\)"/g)).toHaveLength(12);
   });
 
+  test("every fir is whole: inside the strip from its star to its trunk, or finished on the other side", () => {
+    const [w, h] = WOOD_SIZE;
+    const strip = wood();
+    for (const [x, tall] of TREES) {
+      expect(tall).toBeLessThan(h - 24);
+      const half = tall * 0.33;
+      const crosses = x - half < 0 || x + half > w;
+      const trunks = strip.split(`<rect x="${Math.round((x - tall * 0.035) * 10) / 10}"`).length - 1;
+      const wrapped = [x + w, x - w].filter((o) => strip.includes(`<rect x="${Math.round((o - tall * 0.035) * 10) / 10}"`));
+      expect(trunks).toBeGreaterThan(0);
+      if (crosses) expect(wrapped).toHaveLength(1);
+    }
+    // Four layers of branches and a trunk each
+    const firs = strip.match(/<g class="fir">.*?<\/g>/g);
+    expect(firs.length).toBeGreaterThan(TREES.length);
+    for (const f of firs) expect(f.match(/<path d="M[^"]*" fill="#(?!fff)/gi).length).toBeGreaterThanOrEqual(4);
+    expect(css).toMatch(/\.ao-trees \{[^}]*repeat-x[^}]*auto 100%/);
+  });
+
   test("sprinkles are round or long, in the sprinkle colours", () => {
     const s = sprinkles(200, 4, 40);
     const round = (s.match(/<circle/g) || []).length / 2;
@@ -203,6 +340,9 @@ describe("the shop's hero follows the look", () => {
     shop("christmas");
     expect(await screen.findByTestId("christmas-hero")).toBeInTheDocument();
     expect(screen.getByTestId("santa")).toHaveAttribute("alt", "Santa Claus waving and holding a wrapped gift");
+    // One row of firs under Santa, one along the top of the footer
+    expect(screen.getByTestId("christmas-hero")).toContainElement(screen.getAllByTestId("art-trees")[0]);
+    expect(screen.getByTestId("site-footer")).toContainElement(screen.getAllByTestId("art-trees")[1]);
     sameWords();
     fireEvent.click(screen.getByTestId("explore-store-button"));
   });

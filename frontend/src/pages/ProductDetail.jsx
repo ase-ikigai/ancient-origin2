@@ -1,16 +1,17 @@
 import { useEffect, useState } from "react";
 import { Link, useParams } from "react-router-dom";
 import { motion, AnimatePresence } from "framer-motion";
-import { Check } from "lucide-react";
+import { Check, Star } from "lucide-react";
 import { BoutiqueHeader } from "@/components/site/BoutiqueHeader";
 import { BoutiqueFooter } from "@/components/site/BoutiqueFooter";
 import { HeartButton } from "@/components/site/HeartButton";
 import { QtyStepper as Stepper } from "@/components/site/QtyStepper";
 import { Gallery } from "@/components/site/Gallery";
 import { RichText } from "@/components/site/RichText";
-import { ProductCard } from "@/components/site/ProductCard";
+import { Off, ProductCard, ShippingNote } from "@/components/site/ProductCard";
+import { useBrand } from "@/context/BrandContext";
 import { useCart } from "@/context/CartContext";
-import { api, img, inr, place } from "@/lib/api";
+import { api, inr, off, place } from "@/lib/api";
 import { useCategories } from "@/context/CategoriesContext";
 
 // Care follows what the piece is made of, read from its place in the tree (most specific rule first)
@@ -35,6 +36,7 @@ export default function ProductDetail() {
   const [added, setAdded] = useState(false);
   const [related, setRelated] = useState([]);
   const { add } = useCart();
+  const { brand } = useBrand();
   const { path } = useCategories();
 
   useEffect(() => {
@@ -88,54 +90,60 @@ export default function ProductDetail() {
         )}
 
         {!p && !missing && (
-          <div className="grid md:grid-cols-[1.25fr_1fr] gap-10 lg:gap-14 mt-7">
-            <div className="aspect-[4/5] bg-ao-well animate-pulse" />
+          <div className="grid md:grid-cols-[1.1fr_1fr] gap-10 lg:gap-14 mt-7">
+            <div className="aspect-square rounded-[22px] bg-ao-well animate-pulse" />
             <div className="space-y-4 pt-4"><div className="h-4 w-28 rounded bg-ao-well" /><div className="h-10 w-72 rounded bg-ao-well" /><div className="h-6 w-24 rounded bg-ao-well" /></div>
           </div>
         )}
 
         {p && (
-          <div className="grid md:grid-cols-[1.25fr_1fr] gap-8 lg:gap-14 mt-7">
+          <div className="grid md:grid-cols-[1.1fr_1fr] gap-8 lg:gap-14 mt-7">
             <motion.div initial={{ opacity: 0, scale: 0.985 }} animate={{ opacity: 1, scale: 1 }} transition={{ duration: 0.6, ease: [0.22, 1, 0.36, 1] }}>
               <Gallery key={p.id} p={p} />
             </motion.div>
-            <div className="md:pt-4 max-w-[480px]">
+            <div className="md:pt-2 max-w-[620px]">
               <p className="text-[17px] text-ao-accent">{[place(p), trail.length ? trail[trail.length - 1].name : null].filter(Boolean).join(", ") || "Handmade in India"}</p>
               <h1 className="font-display text-[40px] sm:text-[48px] leading-[1.05] text-ao-ink mt-2" data-testid="product-name">{p.name}</h1>
-              <div className="flex items-baseline gap-3 mt-3">
-                <span className="text-[22px] text-ao-accent" data-testid="product-price">{inr(p.sale_price || p.price)}</span>
-                {p.sale_price && <span className="text-ao-faint line-through">{inr(p.price)}</span>}
-                {p.sale_price && <span className="text-[15px] font-medium bg-ao-pop-fill text-ao-pop-ink px-2 py-0.5 rounded-sm">Clearance</span>}
+              <div className="flex flex-wrap items-center gap-3 mt-4">
+                {p.sale_price && <span className="text-[19px] text-ao-faint line-through">{inr(p.price)}</span>}
+                <span className="text-[30px] font-extrabold leading-none text-ao-ink" data-testid="product-price">{inr(p.sale_price || p.price)}</span>
+                {p.sale_price && off(p) > 0 && <Off p={p} />}
               </div>
-              <RichText text={p.description} className="text-[18px] text-ao-ink-2 leading-[1.8] mt-5" testid="product-description" />
 
-              <div className="border-t border-ao-line mt-7 pt-5">
-                {p.in_stock ? (
-                  <>
-                    <div className="flex items-center justify-between">
-                      <span className="text-[17px] text-ao-ink">Quantity</span>
-                      <Stepper qty={qty} setQty={setQty} />
-                    </div>
-                    <div className="flex gap-3 mt-5">
-                      <button onClick={addToBag} className="bq-btn flex-1 overflow-hidden" data-testid="add-to-cart-button">
+              <div className="mt-7">
+                {p.in_stock && (
+                  <div>
+                    <p className="mb-2 text-[17px] text-ao-ink">Quantity</p>
+                    <Stepper qty={qty} setQty={setQty} />
+                  </div>
+                )}
+                <div className="mt-6">
+                  {brand.shipping_note && <ShippingNote>{brand.shipping_note}</ShippingNote>}
+                  <div className="flex gap-3">
+                    {p.in_stock ? (
+                      <button onClick={addToBag} className="bq-btn flex-1 !h-[62px] !rounded-none !text-[19px] overflow-hidden" data-testid="add-to-cart-button">
                         <AnimatePresence mode="wait" initial={false}>
                           <motion.span key={String(added)} initial={{ y: 16, opacity: 0 }} animate={{ y: 0, opacity: 1 }} exit={{ y: -16, opacity: 0 }} transition={{ duration: 0.2 }} className="inline-flex items-center gap-2">
-                            {added ? <><Check className="h-4 w-4" strokeWidth={2.2} /> Added to bag</> : "Add to bag"}
+                            {added ? <><Check className="h-5 w-5" strokeWidth={2.2} /> Added to bag</> : "Add to bag"}
                           </motion.span>
                         </AnimatePresence>
                       </button>
-                      <HeartButton p={p} size="h-5 w-5" className="relative h-12 w-12 !rounded-md border border-ao-line hover:border-ao-accent/60" testid="product-wish" />
-                    </div>
-                  </>
-                ) : (
-                  <div className="flex items-center gap-3">
-                    <p className="flex-1 font-display text-2xl text-ao-faint" data-testid="out-of-stock-label">Out of stock</p>
-                    <HeartButton p={p} size="h-5 w-5" className="relative h-12 w-12 !rounded-md border border-ao-line" testid="product-wish" />
+                    ) : (
+                      <p className="flex-1 h-[62px] grid place-items-center bg-ao-well text-[19px] font-bold text-ao-muted" data-testid="out-of-stock-label">Sold out</p>
+                    )}
+                    <HeartButton p={p} size="h-6 w-6" className="relative h-[62px] w-[62px] !rounded-none border border-ao-line-strong hover:border-ao-accent" testid="product-wish" />
                   </div>
+                </div>
+                {p.highlights?.length > 0 && (
+                  <ul className="mt-5 flex flex-wrap justify-center gap-x-6 gap-y-2 text-[17px] font-semibold text-ao-ink" data-testid="product-highlights">
+                    {p.highlights.map((h) => <li key={h} className="flex items-center gap-2"><Star className="h-[18px] w-[18px] text-ao-accent" fill="currentColor" strokeWidth={0} aria-hidden /> {h}</li>)}
+                  </ul>
                 )}
               </div>
 
-              <div className="border-b border-ao-line pb-5 mt-7">
+              <RichText text={p.description} className="text-[18px] text-ao-ink-2 leading-[1.8] mt-8" testid="product-description" />
+
+              <div className="border-y border-ao-line py-5 mt-8">
                 <p className="text-[17px] font-semibold text-ao-ink">Material &amp; care</p>
                 <p className="text-[17px] text-ao-muted leading-[1.8] mt-2">
                   {care[1]}{p.origin ? ` in ${p.origin}` : ""}. Small irregularities are the mark of the hand that made it.<br />

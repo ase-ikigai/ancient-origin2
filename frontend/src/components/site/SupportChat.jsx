@@ -39,6 +39,7 @@ export function SupportChat() {
   const { pathname } = useLocation();
   const { brand } = useBrand();
   const [on, setOn] = useState(false);
+  const [ai, setAi] = useState("");
   const [open, setOpen] = useState(false);
   const [chat, setChat] = useState(null);
   const [sending, setSending] = useState("");
@@ -62,7 +63,7 @@ export function SupportChat() {
   }, []);
 
   useEffect(() => {
-    api.get("/support").then((r) => setOn(r.data.enabled)).catch(() => {});
+    api.get("/support").then((r) => { setOn(r.data.enabled); setAi(r.data.ai); }).catch(() => {});
     load();
     const start = (e) => {
       setOpen(true);
@@ -148,7 +149,7 @@ export function SupportChat() {
           <input ref={box} value={input} onChange={(e) => setInput(e.target.value)} maxLength={1000} placeholder="Write a message" aria-label="Your message" className="min-w-0 flex-1 h-11 rounded-md bg-ao-sunk border border-ao-line px-3 text-[17px] outline-none focus:border-ao-accent" data-testid="chat-input" />
           <button disabled={Boolean(sending) || !input.trim()} className="h-11 w-11 shrink-0 grid place-items-center rounded-md bg-ao-btn text-ao-btn-ink disabled:opacity-40" aria-label="Send" data-testid="chat-send"><Send className="h-5 w-5" /></button>
         </div>
-        <p className="mt-2 px-1 text-[14px] text-ao-muted">Please don't share passwords or card details here.</p>
+        <p className="mt-2 px-1 text-[14px] text-ao-muted" data-testid="chat-notice">{ai && `Answers are written by AI (${ai}) and can be wrong. `}{ai === "Google Gemini" && "Google may use chats to improve its products. "}Please don't share passwords or card details here.</p>
       </form>
     </section>
   );

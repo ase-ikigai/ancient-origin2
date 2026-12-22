@@ -6,6 +6,7 @@ import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover
 import { useAuth } from "@/context/AuthContext";
 import { Logo } from "@/components/site/Logo";
 import { useBrand } from "@/context/BrandContext";
+import { ShadeToggle } from "@/components/site/ShadeToggle";
 import { LiveActivity } from "@/components/admin/LiveActivity";
 
 export const VIEWS = [
@@ -61,7 +62,7 @@ export function AdminShell({ view, go, counts, crumb, children }) {
   const [open, setOpen] = useState(false);
   const label = VIEWS.find((v) => v.k === view)?.l;
   return (
-    <div data-mode="default" className="admin-grid boutique bg-ao-page min-h-screen lg:grid lg:grid-cols-[240px_1fr]" data-testid="portal-shell">
+    <div className="admin-grid boutique bg-ao-page min-h-screen lg:grid lg:grid-cols-[240px_1fr]" data-testid="portal-shell">
       <aside className="no-print hidden lg:block sticky top-0 h-screen border-r border-ao-line bg-ao-page">
         <Nav view={view} go={go} counts={counts} />
       </aside>
@@ -83,6 +84,7 @@ export function AdminShell({ view, go, counts, crumb, children }) {
             <span className="hidden sm:inline">{brand.name} / </span>
             {crumb ? <><button onClick={() => go(view)} className="hover:text-ao-ink">{label}</button> / <span className="text-ao-ink">{crumb}</span></> : <span className="text-ao-ink">{label}</span>}
           </nav>
+          <ShadeToggle className="h-9 w-9" />
           <Popover>
             <PopoverTrigger className="relative h-9 w-9 grid place-items-center rounded-full text-ao-ink hover:bg-ao-ink/5" aria-label="Recent activity" data-testid="notification-bell">
               <Bell className="h-[18px] w-[18px]" strokeWidth={1.6} />

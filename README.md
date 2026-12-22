@@ -28,7 +28,8 @@ Forgot-password emails (any SMTP provider; for Gmail use an App Password):
 
 Customer chat (Customer chat in the admin workspace):
 
-- AI answers need a Claude API key. The main admin pastes one under Customer chat > Settings, or set `ANTHROPIC_API_KEY` on the server, which takes precedence. Without a key, the chat still answers from its saved questions and the items on sale.
+- AI answers need an API key. The main admin pastes one under Customer chat > Settings: either a free Google Gemini key from [Google AI Studio](https://aistudio.google.com/apikey), or a Claude key (`sk-ant-…`), which is paid. The shop tells them apart by itself. `GEMINI_API_KEY` or `ANTHROPIC_API_KEY` on the server takes precedence. Without a key, the chat still answers from its saved questions and the items on sale.
+- On Gemini's free plan Google may keep and review what it is sent and use it to improve its products, so email addresses, phone numbers and the names on accounts are removed first. When one free model's allowance runs out, the next answers. With billing turned on for the Google project, Google doesn't use the content that way.
 - Emails about waiting customers use the same SMTP settings as password resets, and `FRONTEND_URL` for the link to the chat.
 - A pasted key is encrypted with `JWT_SECRET`, as are payment details; if that changes, enter them again.
 

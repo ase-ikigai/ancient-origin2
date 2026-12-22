@@ -3,6 +3,7 @@ import userEvent from "@testing-library/user-event";
 import { renderAt, product, signIn, CATS } from "@/test-utils/render";
 import Store from "@/pages/Store";
 import Shop from "@/pages/Shop";
+import { BrandProvider } from "@/context/BrandContext";
 import ProductDetail from "@/pages/ProductDetail";
 import Bag from "@/pages/Bag";
 import Search from "@/pages/Search";
@@ -82,8 +83,8 @@ describe("the shop page", () => {
     expect(heading()).toHaveTextContent("Everything in the shop");
     expect(screen.queryByTestId("store-hero")).toBeNull();
     expect(await screen.findByText("Banarasi Silk Saree")).toBeInTheDocument();
-    expect(screen.getByText("Out of stock")).toBeInTheDocument();
-    expect(screen.getByText("Sale")).toBeInTheDocument();
+    expect(screen.getAllByText("Sold out")).toHaveLength(2); // its badge and its button
+    expect(screen.getByTestId("percent-off")).toBeInTheDocument();
     expect(screen.getByText("New")).toBeInTheDocument();
     // Only categories with pieces are offered
     expect(await screen.findByTestId("subcategory-tex")).toBeInTheDocument();
@@ -103,13 +104,30 @@ describe("the shop page", () => {
     await waitFor(() => expect(loc()).toBe("/shop"));
   });
 
-  test("the photographs are whole and never zoom", async () => {
+  test("a card's photograph fills its square edge to edge, and never zooms", async () => {
     stock([VASE]);
     renderAt(<Shop />, { route: "/shop" });
     const photo = await screen.findByAltText("Neel Floral Vase");
-    expect(photo.className).toContain("object-contain");
-    expect(photo.className).not.toMatch(/scale|object-cover/);
-    expect(screen.getByTestId("saree-card").innerHTML).not.toMatch(/overflow-hidden rounded/);
+    expect(photo).toHaveClass("aspect-square", "w-full", "object-cover");
+    expect(photo.className).not.toMatch(/scale/);
+  });
+
+  test("a card shows what is true of the item: badges, messages, what's off, and the owner's delivery line", async () => {
+    stock([product({ id: "a", name: "Lamp", price: 1000, sale_price: 780, is_new: true, is_best: true, highlights: ["Plastic free", "Handmade", "Ready to gift"] }), product({ id: "b", name: "Bowl", price: 500, in_stock: false, is_new: false, origin: "", state: "" })]);
+    server.routes["GET /brand"] = { shipping_note: "Free shipping over ₹899" };
+    renderAt(<BrandProvider><Shop /></BrandProvider>, { route: "/shop" });
+    const lamp = (await screen.findByTestId("saree-card-link-a")).closest("article");
+    expect(within(lamp).getByText("Best-seller")).toBeInTheDocument();
+    expect(within(lamp).getByText("New")).toBeInTheDocument();
+    expect(within(lamp).getByTestId("saree-card-highlights")).toHaveTextContent("Plastic free ★ Handmade");
+    expect(within(lamp).getByTestId("saree-card-price")).toHaveTextContent("₹1,000₹78022% off");
+    expect(await within(lamp).findByTestId("shipping-note")).toHaveTextContent("Free shipping over ₹899");
+    const bowl = screen.getByTestId("saree-card-link-b").closest("article");
+    expect(within(bowl).getAllByText("Sold out")).toHaveLength(2);
+    expect(within(bowl).getByTestId("quick-add-b")).toBeDisabled();
+    expect(within(bowl).getByText("Handmade in India")).toBeInTheDocument();
+    expect(within(bowl).queryByTestId("saree-card-highlights")).toBeNull();
+    expect(within(bowl).queryByTestId("percent-off")).toBeNull();
   });
 
   test("the dropdowns drive the query", async () => {
@@ -195,7 +213,7 @@ describe("product cards, hearts and the bag drawer", () => {
     expect(loc()).toBe("/shop");
   });
 
-  test("touch screens get a small add button; hearts save and unsave", async () => {
+  test("every card has an add button, on touch screens too; hearts save and unsave", async () => {
     stock([VASE]);
     const user = userEvent.setup();
     renderAt(<Shop />, { route: "/shop" });
@@ -262,10 +280,29 @@ describe("Product page", () => {
     expect(await screen.findByTestId("no-photo")).toBeInTheDocument();
   });
 
+  test("its video comes after the photographs, and its messages sit under the button", async () => {
+    Object.assign(server.routes, { "GET /categories": CATS, "GET /products": [], "GET /brand": { shipping_note: "Free shipping" }, "GET /products/p1": product({ images: ["/a.jpg"], video_url: "/api/uploads/v.mp4", highlights: ["Plastic free", "Handmade"] }) });
+    const { unmount } = renderAt(<BrandProvider><ProductDetail /></BrandProvider>, { route: "/saree/p1", path: "/saree/:id" });
+    expect(await screen.findByTestId("gallery-main")).toHaveAttribute("alt", "Neel Floral Vase");
+    fireEvent.click(screen.getByRole("button", { name: "Play the video" }));
+    const video = screen.getByTestId("gallery-video");
+    expect(video.getAttribute("src")).toMatch(/\/api\/uploads\/v\.mp4$/);
+    expect(video).toHaveAttribute("poster", "/a.jpg");
+    expect(video).toHaveAttribute("controls");
+    expect(within(screen.getByTestId("product-highlights")).getAllByRole("listitem").map((l) => l.textContent.trim())).toEqual(["Plastic free", "Handmade"]);
+    expect(await screen.findByTestId("shipping-note")).toHaveTextContent("Free shipping");
+    unmount();
+    // With no photograph yet, the video stands alone
+    server.routes["GET /products/p1"] = product({ images: [], image_url: "", video_url: "/api/uploads/v.mp4" });
+    at();
+    expect(await screen.findByTestId("gallery-video")).not.toHaveAttribute("poster");
+    expect(screen.queryByTestId("gallery-thumb-0")).toBeNull();
+  });
+
   test("sale, sold-out and uncategorised pieces, and care by material", async () => {
     Object.assign(server.routes, { "GET /categories": CATS, "GET /products/p2": SAREE, "GET /products": fail("x") });
     const { unmount } = at("p2");
-    expect(await screen.findByText("Clearance")).toBeInTheDocument();
+    expect(await screen.findByTestId("percent-off")).toHaveTextContent(/^\d+% off$/);
     expect(await screen.findByText(/Dry clean only/)).toBeInTheDocument();
     expect(screen.getByRole("link", { name: "Sarees" })).toHaveAttribute("href", "/shop?category=sarees");
     unmount();

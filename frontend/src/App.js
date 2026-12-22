@@ -25,7 +25,7 @@ import AdminPortal from "@/pages/AdminPortal";
 import { SupportChat } from "@/components/site/SupportChat";
 import { CartDrawer } from "@/components/site/CartDrawer";
 import { Backdrop } from "@/components/site/Backdrop";
-import { ModeProvider } from "@/context/ModeContext";
+import { ModeProvider, useMode } from "@/context/ModeContext";
 
 function Protected({ roles, children }) {
   const { user } = useAuth();
@@ -55,6 +55,12 @@ function NeedsAccount({ children }) {
   const { user } = useAuth();
   if (user === null) return <div className="min-h-screen ao-surface" />;
   return user ? children : <Navigate to="/account?mode=login&next=/checkout" replace />;
+}
+
+// Short messages at the top of the screen, in the theme's own colours
+function Toasts() {
+  const { shade } = useMode();
+  return <Toaster theme={shade} position="top-center" toastOptions={{ style: { background: "rgb(var(--ao-raised))", border: "1px solid rgb(var(--ao-line-strong))", color: "rgb(var(--ao-ink))" } }} />;
 }
 
 function App() {
@@ -95,7 +101,7 @@ function App() {
             <CartDrawer />
             <SupportChat />
           </BrowserRouter>
-          <Toaster theme="dark" position="top-center" toastOptions={{ style: { background: "rgb(var(--ao-raised))", border: "1px solid rgba(44,196,165,0.3)", color: "rgb(var(--ao-ink))" } }} />
+          <Toasts />
         </CategoriesProvider>
         </WishlistProvider>
         </CartProvider>

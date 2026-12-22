@@ -22,7 +22,15 @@ export const BURSTS = [
   { x: 90, y: 430, r: 52, c: "#FF5FA2", d: 2.9 },
 ];
 
-function burst({ x, y, r, c, d }, rnd) {
+// The two times of day the scene is drawn at: Diwali night, and the dawn after it. `fire` deepens
+// each firework's colour so it shows against a bright sky.
+const DAWN_FIRE = { "#FFC53D": "#E08A00", "#FF5FA2": "#D6336C", "#4FE3D0": "#1E9C90", "#B98CFF": "#8A5CD6", "#FF8A3D": "#E0601A", "#FFE27A": "#D99A00" };
+const TIMES = {
+  night: { fire: (c) => c, sky: ["#0D0A2A", "#251450", "#5A1E5C"], water: ["#1E1240", "#0A0720"], far: "#1A0F33", flag: "#2A1748", steps: ["#2B1A4A", "#24153F"], edge: "#3C2763", spark: "#FFF6D8", glint: "#FFB347", window: "#FFC861", haze: ["#FF8A3D", 0.06] },
+  dawn: { fire: (c) => DAWN_FIRE[c], sky: ["#FFE9CF", "#FFDCC0", "#FFC9B4"], water: ["#FFE2C2", "#F9CDB6"], far: "#E6BCBB", flag: "#D98A6A", steps: ["#F6DDBC", "#F2D3AE"], edge: "#E2BC90", spark: "#FFFFFF", glint: "#F29A4A", window: "#FFF3CF", haze: ["#FFF6E0", 0.45] },
+};
+
+function burst({ x, y, r, c, d }, rnd, spark) {
   const rays = [];
   const count = 26;
   for (let i = 0; i < count; i++) {
@@ -34,13 +42,13 @@ function burst({ x, y, r, c, d }, rnd) {
   }
   const inner = Array.from({ length: 12 }, (_, i) => {
     const a = (i / 12) * Math.PI * 2;
-    return `<circle cx="${n(x + Math.cos(a) * r * 0.42)}" cy="${n(y + Math.sin(a) * r * 0.42)}" r="2" fill="#FFF6D8" stroke="none"/>`;
+    return `<circle cx="${n(x + Math.cos(a) * r * 0.42)}" cy="${n(y + Math.sin(a) * r * 0.42)}" r="2" fill="${spark}" stroke="none"/>`;
   }).join("");
   return `<g class="burst" style="animation-delay:${d}s"><circle cx="${x}" cy="${y}" r="${n(r * 1.05)}" fill="url(#glow-${c.slice(1)})"/><g stroke="${c}" stroke-width="2.2" stroke-linecap="round">${rays.join("")}</g>${inner}</g>`;
 }
 
 // Temples (a curved shikhara with a flag), and houses with lit windows, along the far bank
-function skyline(rnd) {
+function skyline(rnd, t) {
   const out = [];
   const lit = [];
   let x = -20;
@@ -51,8 +59,8 @@ function skyline(rnd) {
       const h = 150 + rnd() * 90;
       const top = BANK - h;
       out.push(`<path d="M${n(x)} ${BANK}V${n(BANK - h * 0.35)}H${n(x + w * 0.18)}C${n(x + w * 0.2)} ${n(top + h * 0.3)} ${n(x + w * 0.38)} ${n(top + 8)} ${n(x + w / 2)} ${n(top)}C${n(x + w * 0.62)} ${n(top + 8)} ${n(x + w * 0.8)} ${n(top + h * 0.3)} ${n(x + w * 0.82)} ${n(BANK - h * 0.35)}H${n(x + w)}V${BANK}Z"/>`);
-      out.push(`<path d="M${n(x + w / 2)} ${n(top)}V${n(top - 26)}l18 6-18 6" fill="none" stroke="#2A1748" stroke-width="2"/>`);
-      lit.push(`<rect x="${n(x + w / 2 - 7)}" y="${n(BANK - 46)}" width="14" height="30" rx="7" fill="#FFC861"/>`);
+      out.push(`<path d="M${n(x + w / 2)} ${n(top)}V${n(top - 26)}l18 6-18 6" fill="none" stroke="${t.flag}" stroke-width="2"/>`);
+      lit.push(`<rect x="${n(x + w / 2 - 7)}" y="${n(BANK - 46)}" width="14" height="30" rx="7" fill="${t.window}"/>`);
       x += w + 10 + rnd() * 30;
     } else {
       const w = 60 + rnd() * 70;
@@ -60,7 +68,7 @@ function skyline(rnd) {
       out.push(`<rect x="${n(x)}" y="${n(BANK - h)}" width="${n(w)}" height="${n(h)}"/>`);
       for (let wy = BANK - h + 14; wy < BANK - 18; wy += 26) {
         for (let wx = x + 10; wx < x + w - 16; wx += 22) {
-          if (rnd() < 0.55) lit.push(`<rect x="${n(wx)}" y="${n(wy)}" width="9" height="12" fill="${rnd() < 0.5 ? "#FFC861" : "#FF9F43"}" opacity="${n(0.6 + rnd() * 0.4)}"/>`);
+          if (rnd() < 0.55) lit.push(`<rect x="${n(wx)}" y="${n(wy)}" width="9" height="12" fill="${rnd() < 0.5 ? t.window : "#FF9F43"}" opacity="${n(0.6 + rnd() * 0.4)}"/>`);
         }
       }
       // a string of lights along the roof
@@ -68,7 +76,7 @@ function skyline(rnd) {
       x += w + 4 + rnd() * 16;
     }
   }
-  return `<g fill="#1A0F33">${out.join("")}</g><g>${lit.join("")}</g>`;
+  return `<g fill="${t.far}">${out.join("")}</g><g>${lit.join("")}</g>`;
 }
 
 function diya(x, y, s, flicker) {
@@ -76,33 +84,33 @@ function diya(x, y, s, flicker) {
 }
 
 // Steps down to the water, every step lined with diyas
-function ghat(rnd) {
+function ghat(rnd, t) {
   const steps = [];
   const lamps = [];
   const rows = 4;
   const sh = (WATER - BANK) / rows;
   for (let i = 0; i < rows; i++) {
     const y = BANK + i * sh;
-    steps.push(`<rect x="0" y="${n(y)}" width="${W}" height="${n(sh)}" fill="${i % 2 ? "#24153F" : "#2B1A4A"}"/><rect x="0" y="${n(y)}" width="${W}" height="2" fill="#3C2763"/>`);
+    steps.push(`<rect x="0" y="${n(y)}" width="${W}" height="${n(sh)}" fill="${t.steps[i % 2]}"/><rect x="0" y="${n(y)}" width="${W}" height="2" fill="${t.edge}"/>`);
     for (let lx = 14 + rnd() * 20; lx < W; lx += 34 + rnd() * 26) lamps.push(diya(lx, y + 4, 0.8, rnd() < 0.3));
   }
   return steps.join("") + lamps.join("");
 }
 
 // The river: every bright thing above it reflected as a broken column of light
-function river(rnd) {
+function river(rnd, t) {
   const refl = [];
   BURSTS.forEach((b) => {
     for (let k = 0; k < 10; k++) {
       const y = WATER + 18 + k * 20 + rnd() * 6;
       const w = (b.r * 0.9) * (1 - k * 0.07) * (0.5 + rnd() * 0.5);
-      refl.push(`<rect x="${n(b.x - w / 2 + (rnd() - 0.5) * 14)}" y="${n(y)}" width="${n(w)}" height="2.4" rx="1.2" fill="${b.c}" opacity="${n(0.32 - k * 0.025)}"/>`);
+      refl.push(`<rect x="${n(b.x - w / 2 + (rnd() - 0.5) * 14)}" y="${n(y)}" width="${n(w)}" height="2.4" rx="1.2" fill="${t.fire(b.c)}" opacity="${n(0.32 - k * 0.025)}"/>`);
     }
   });
   for (let i = 0; i < 70; i++) {
     const x = rnd() * W;
     const y = WATER + 10 + rnd() * (H - WATER - 10);
-    refl.push(`<rect x="${n(x)}" y="${n(y)}" width="${n(10 + rnd() * 26)}" height="2" rx="1" fill="#FFB347" opacity="${n(0.12 + rnd() * 0.2)}"/>`);
+    refl.push(`<rect x="${n(x)}" y="${n(y)}" width="${n(10 + rnd() * 26)}" height="2" rx="1" fill="${t.glint}" opacity="${n(0.12 + rnd() * 0.2)}"/>`);
   }
   const floating = [];
   for (let i = 0; i < 14; i++) {
@@ -118,15 +126,17 @@ function stars(rnd) {
   return Array.from({ length: 110 }, () => `<circle cx="${n(rnd() * W)}" cy="${n(rnd() * (BANK - 120))}" r="${n(0.6 + rnd() * 1.3)}" fill="#FFF6E0" opacity="${n(0.3 + rnd() * 0.6)}"/>`).join("");
 }
 
-export function diwaliScene(seed = 21) {
-  const rnd = seeded(seed);
-  const glows = [...new Set(BURSTS.map((b) => b.c))]
+export function diwaliScene(time = "night") {
+  const rnd = seeded(21);
+  const t = TIMES[time];
+  const fires = BURSTS.map((b) => ({ ...b, c: t.fire(b.c) }));
+  const glows = [...new Set(fires.map((b) => b.c))]
     .map((c) => `<radialGradient id="glow-${c.slice(1)}"><stop offset="0" stop-color="${c}" stop-opacity=".28"/><stop offset="1" stop-color="${c}" stop-opacity="0"/></radialGradient>`)
     .join("");
   return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${W} ${H}" width="${W}" height="${H}" preserveAspectRatio="xMidYMax slice">
 <defs>
-  <linearGradient id="sky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#0D0A2A"/><stop offset=".55" stop-color="#251450"/><stop offset="1" stop-color="#5A1E5C"/></linearGradient>
-  <linearGradient id="water" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#1E1240"/><stop offset="1" stop-color="#0A0720"/></linearGradient>
+  <linearGradient id="sky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${t.sky[0]}"/><stop offset=".55" stop-color="${t.sky[1]}"/><stop offset="1" stop-color="${t.sky[2]}"/></linearGradient>
+  <linearGradient id="water" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${t.water[0]}"/><stop offset="1" stop-color="${t.water[1]}"/></linearGradient>
   <radialGradient id="lamp"><stop offset="0" stop-color="#FFB347" stop-opacity=".6"/><stop offset="1" stop-color="#FFB347" stop-opacity="0"/></radialGradient>
   ${glows}
   <style>
@@ -140,13 +150,13 @@ export function diwaliScene(seed = 21) {
   </style>
 </defs>
 <rect width="${W}" height="${H}" fill="url(#sky)"/>
-${stars(rnd)}
-${BURSTS.map((b) => burst(b, rnd)).join("")}
-<rect y="${BANK - 160}" width="${W}" height="160" fill="#FF8A3D" opacity=".06"/>
-${skyline(rnd)}
-${ghat(rnd)}
-${river(rnd)}
+${time === "night" ? stars(rnd) : `<circle class="sun" cx="800" cy="${BANK - 70}" r="105" fill="#FFF3D6"/>`}
+${fires.map((b) => burst(b, rnd, t.spark)).join("")}
+<rect y="${BANK - 160}" width="${W}" height="160" fill="${t.haze[0]}" opacity="${t.haze[1]}"/>
+${skyline(rnd, t)}
+${ghat(rnd, t)}
+${river(rnd, t)}
 </svg>`;
 }
 
-export const diwaliSrc = (seed) => `data:image/svg+xml,${encodeURIComponent(diwaliScene(seed))}`;
+export const diwaliSrc = (time) => `data:image/svg+xml,${encodeURIComponent(diwaliScene(time))}`;

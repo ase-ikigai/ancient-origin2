@@ -50,6 +50,7 @@ module.exports = {
           'pop-ink': 'rgb(var(--ao-pop-ink) / <alpha-value>)',
           'alert': 'rgb(var(--ao-alert) / <alpha-value>)',
           'hilite': 'rgb(var(--ao-hilite) / <alpha-value>)',
+          'good': 'rgb(var(--ao-good) / <alpha-value>)',
           'chrome': 'rgb(var(--ao-chrome) / <alpha-value>)',
           'gilt': 'rgb(var(--ao-gilt) / <alpha-value>)',
         },

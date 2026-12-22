@@ -169,7 +169,7 @@ export default function AuthPage({ initialMode }) {
               )}
 
               {sent ? (
-                <div className="mt-11 flex items-center gap-4 rounded-2xl border border-ao-ink/10 bg-black/20 p-5 text-ao-ink-2" data-testid="reset-sent">
+                <div className="mt-11 flex items-center gap-4 rounded-2xl border border-ao-line bg-ao-sunk p-5 text-ao-ink-2" data-testid="reset-sent">
                   <MailCheck className="h-6 w-6 text-ao-accent shrink-0" strokeWidth={1.5} />
                   <p className="text-sm">Didn't get it? Check spam, or <button type="button" onClick={() => setSent(false)} className="link-gold">try again</button>.</p>
                 </div>

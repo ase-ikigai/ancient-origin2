@@ -7,6 +7,7 @@ import { useAdmins } from "@/components/admin/AdminAccounts";
 import { CategoryPicker, realCategory } from "@/components/admin/CategoryPicker";
 import { DescriptionEditor } from "@/components/admin/DescriptionEditor";
 import { MAX_PHOTOS, PhotoPicker } from "@/components/admin/PhotoPicker";
+import { HighlightPicker, VideoPicker } from "@/components/admin/ShowOff";
 import { AddInline, useSuggestions } from "@/components/admin/Suggestions";
 import { api, errMsg, img, inr, place } from "@/lib/api";
 
@@ -163,7 +164,7 @@ export function Inventory({ products, reload, edit }) {
   );
 }
 
-const EMPTY = { sku: "", name: "", category_id: "", origin: "", state: "", price: "", sale_price: "", cost_price: "", description: "", images: [], is_new: true, is_best: false, is_deal: false, in_stock: true, in_store: true, payee_id: "" };
+const EMPTY = { sku: "", name: "", category_id: "", origin: "", state: "", price: "", sale_price: "", cost_price: "", description: "", images: [], video_url: "", highlights: [], is_new: true, is_best: false, is_deal: false, in_stock: true, in_store: true, payee_id: "" };
 const blankIfNone = (p) => ({ sale_price: p.sale_price ?? "", cost_price: p.cost_price ?? "", category_id: p.category_id || "" });
 // Items from before they could have several photographs carry just the one
 const photosOf = (p) => (p.images?.length ? p.images : [p.image_url].filter(Boolean));
@@ -192,6 +193,7 @@ export function ItemForm({ initial, done, category = "", stateId = "" }) {
   const paidTo = admins.find((a) => a.id === payee);
   const [busy, setBusy] = useState(false);
   const [uploading, setUploading] = useState(false);
+  const [filming, setFilming] = useState(false);
   const ch = (k) => (e) => setF({ ...f, [k]: e.target.value });
   const everyState = useMemo(() => [...new Set([...states, ...usualStates, f.state].filter(Boolean))].sort((a, b) => a.localeCompare(b)), [states, usualStates, f.state]);
 
@@ -309,6 +311,14 @@ export function ItemForm({ initial, done, category = "", stateId = "" }) {
             <span className={label}>Photographs, up to {MAX_PHOTOS}</span>
             <PhotoPicker images={f.images} onChange={(fn) => setF((x) => ({ ...x, images: fn(x.images) }))} onBusy={setUploading} />
           </div>
+          <div className="sm:col-span-3">
+            <span className={label}>Video, optional</span>
+            <VideoPicker src={f.video_url} onChange={(video_url) => setF((x) => ({ ...x, video_url }))} onBusy={setFilming} />
+          </div>
+          <div className="sm:col-span-3">
+            <span className={label}>Messages for shoppers, optional</span>
+            <HighlightPicker value={f.highlights} onChange={(highlights) => setF((x) => ({ ...x, highlights }))} />
+          </div>
           <div className="sm:col-span-3"><label className={label} htmlFor="desc">Description</label>
             <DescriptionEditor id="desc" value={f.description} onChange={(description) => setF((x) => ({ ...x, description }))} className={`${field} h-auto py-2.5`} />
           </div>
@@ -328,7 +338,7 @@ export function ItemForm({ initial, done, category = "", stateId = "" }) {
         </>
       ) })}
       <div className="flex gap-3 mt-10">
-        <button disabled={busy || uploading} className="bq-btn min-w-[160px]" data-testid="product-form-submit">{busy ? "Saving…" : initial ? "Save changes" : "Add to store"}</button>
+        <button disabled={busy || uploading || filming} className="bq-btn min-w-[160px]" data-testid="product-form-submit">{busy ? "Saving…" : initial ? "Save changes" : "Add to store"}</button>
         <button type="button" onClick={() => done(false)} className="bq-ghost">Cancel</button>
       </div>
     </form>

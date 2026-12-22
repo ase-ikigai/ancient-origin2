@@ -30,7 +30,7 @@ from fastapi.responses import FileResponse, JSONResponse, Response
 from starlette.middleware.cors import CORSMiddleware
 from motor.motor_asyncio import AsyncIOMotorClient
 from pymongo.errors import PyMongoError
-from pydantic import BaseModel, Field
+from pydantic import AfterValidator, BaseModel, Field
 
 MONGO_URL = os.environ['MONGO_URL']
 # Without these, an unreachable database makes every request hang for 30s before erroring
@@ -64,6 +64,7 @@ UPLOAD_DIR = ROOT_DIR / "uploads"
 UPLOAD_DIR.mkdir(exist_ok=True)
 ALLOWED_EXT = {".jpg", ".jpeg", ".png", ".webp", ".gif"}
 MAX_SIZE = 5 * 1024 * 1024
+MAX_VIDEO = 15 * 1024 * 1024  # each upload is one Mongo document, which can hold 16 MB
 
 
 PAID_FILTER = {"payment_status": {"$ne": "pending"}}
@@ -358,29 +359,51 @@ async def create_first_admin(body: SetupIn):
 # Stored in Mongo, not on disk: the app's filesystem is wiped on every restart/redeploy,
 # which is what left already-saved products showing a blank image.
 CONTENT_TYPES = {".jpg": "image/jpeg", ".jpeg": "image/jpeg", ".png": "image/png", ".webp": "image/webp", ".gif": "image/gif"}
+VIDEO_TYPES = {".mp4": "video/mp4", ".webm": "video/webm"}
 
 
 @api.post("/upload")
 async def upload_image(file: UploadFile = File(...), _=Depends(admin_only)):
     ext = Path(file.filename or "").suffix.lower()
-    if ext not in ALLOWED_EXT:
-        raise HTTPException(400, f"File type {ext} not allowed. Use jpg, png, webp or gif.")
+    video = ext in VIDEO_TYPES
+    if ext not in ALLOWED_EXT and not video:
+        raise HTTPException(400, f"File type {ext} not allowed. Use jpg, png, webp or gif for a photo, or mp4 or webm for a video.")
     data = await file.read()
     if not data:
         raise HTTPException(400, "That file is empty.")
-    if len(data) > MAX_SIZE:
-        raise HTTPException(400, "File too large. Max 5 MB.")
+    if len(data) > (MAX_VIDEO if video else MAX_SIZE):
+        raise HTTPException(400, f"File too large. Max {15 if video else 5} MB.")
     name = f"{uuid.uuid4().hex}{ext}"
-    await db.uploads.insert_one({"name": name, "data": data, "content_type": CONTENT_TYPES[ext], "at": now_iso()})
+    await db.uploads.insert_one({"name": name, "data": data, "content_type": VIDEO_TYPES[ext] if video else CONTENT_TYPES[ext], "at": now_iso()})
     return {"url": f"/api/uploads/{name}"}
 
 
+def part_of(data: bytes, wanted: str) -> Optional[tuple]:
+    """(first byte, last byte) of a "bytes=…" request, or None if it isn't one that can be met."""
+    m = re.fullmatch(r"bytes=(\d*)-(\d*)", wanted.strip())
+    if not m or not any(m.groups()):
+        return None
+    first, last = m.groups()
+    if not first:  # the last so many bytes
+        return (max(0, len(data) - int(last)), len(data) - 1) if int(last) else None
+    end = min(int(last), len(data) - 1) if last else len(data) - 1
+    return (int(first), end) if int(first) <= end else None
+
+
 @api.get("/uploads/{name}")
-async def serve_upload(name: str):
+async def serve_upload(name: str, request: Request):
     doc = await db.uploads.find_one({"name": name})
     if doc:
-        return Response(content=doc["data"], media_type=doc.get("content_type", "application/octet-stream"),
-                        headers={"Cache-Control": "public, max-age=31536000, immutable"})
+        data, kind = bytes(doc["data"]), doc.get("content_type", "application/octet-stream")
+        headers = {"Cache-Control": "public, max-age=31536000, immutable", "Accept-Ranges": "bytes"}
+        wanted = request.headers.get("range")
+        if not wanted:
+            return Response(content=data, media_type=kind, headers=headers)
+        # Browsers ask for a video a part at a time, and Safari won't play one it can't get that way
+        part = part_of(data, wanted)
+        if not part:
+            return Response(status_code=416, headers={"Content-Range": f"bytes */{len(data)}"})
+        return Response(content=data[part[0]:part[1] + 1], status_code=206, media_type=kind, headers={**headers, "Content-Range": f"bytes {part[0]}-{part[1]}/{len(data)}"})
     # Anything uploaded before images moved into Mongo may still be on disk
     path = UPLOAD_DIR / name
     if path.is_file() and path.parent == UPLOAD_DIR:
@@ -391,7 +414,7 @@ async def serve_upload(name: str):
 # ---------- company details ----------
 # What the shop calls itself, its logo and how to reach it. An empty logo_url is the original logo.
 BRAND_ID = "brand"
-BRAND = {"name": "The Ancient Origins", "tagline": "Wear a story, carry a legacy.", "logo_url": "", "email": "", "phone": "", "address": "", "theme": "default"}
+BRAND = {"name": "The Ancient Origins", "tagline": "Wear a story, carry a legacy.", "logo_url": "", "email": "", "phone": "", "address": "", "theme": "default", "shipping_note": ""}
 # How the shop looks (the palettes are in the frontend's index.css). Only the owner chooses it.
 THEMES = ("default", "christmas", "festive", "fun", "handicrafts", "blockprint", "handwork")
 
@@ -404,6 +427,7 @@ class BrandPatch(BaseModel):
     phone: Optional[str] = Field(None, max_length=40)
     address: Optional[str] = Field(None, max_length=300)
     theme: Optional[str] = None
+    shipping_note: Optional[str] = Field(None, max_length=60)  # shown on every item, e.g. "Free shipping over ₹899"
 
 
 async def get_brand() -> dict:
@@ -443,6 +467,15 @@ Photo = Annotated[str, Field(min_length=1, max_length=500)]
 Photos = Annotated[List[Photo], Field(max_length=MAX_IMAGES)]
 
 
+def tidy(messages: List[str]) -> List[str]:
+    """One line each, without empty ones or repeats."""
+    return list(dict.fromkeys(t for m in messages if (t := " ".join(m.split()))))
+
+
+# Short promises the owner puts on an item, like "Plastic free" or "Handmade"
+Highlights = Annotated[List[Annotated[str, Field(max_length=40)]], Field(max_length=6), AfterValidator(tidy)]
+
+
 class ProductIn(BaseModel):
     name: str = Field(min_length=2, max_length=120)
     description: str = ""
@@ -455,6 +488,8 @@ class ProductIn(BaseModel):
     sku: str = Field("", max_length=40)
     image_url: str = ""
     images: Photos = []
+    video_url: str = Field("", max_length=500)
+    highlights: Highlights = []
     is_new: bool = False
     # Ticked by the owner to put it on the home page
     is_best: bool = False
@@ -478,6 +513,8 @@ class ProductPatch(BaseModel):
     sku: Optional[str] = None
     image_url: Optional[str] = None
     images: Optional[Photos] = None
+    video_url: Optional[str] = Field(None, max_length=500)
+    highlights: Optional[Highlights] = None
     is_new: Optional[bool] = None
     is_best: Optional[bool] = None
     is_deal: Optional[bool] = None
@@ -1322,8 +1359,7 @@ async def for_sale() -> List[dict]:
 
 
 def find_contact(text: str) -> dict:
-    email = re.search(r"[\w.+-]+@[\w-]+(?:\.[\w-]+)+", text)
-    phone = re.search(r"(?<!\w)\+?\d(?:[ -]?\d){9,13}(?!\w)", text)
+    email, phone = assistant.EMAIL.search(text), assistant.PHONE.search(text)
     return {**({"email": email.group()} if email else {}), **({"phone": phone.group()} if phone else {})}
 
 
@@ -1342,9 +1378,9 @@ async def work_out_answer(chat: dict, user: Optional[dict]) -> tuple:
     partial = len(items) > CATALOGUE_MAX
     shown = assistant.matching(items, said)[:60] if partial else items
     contact = " or ".join(chat["contact"].values())
-    ans, key = None, support_key(s)
+    ans, (ai, key) = None, support_ai(s)
     if key:
-        about = [f"Name: {chat['name'] or 'not known'}", f"How the owner can reach them: {contact or 'NOT KNOWN YET'}", f"Already passed to the owner: {chat['summary'] if chat['waiting'] else 'no'}"]
+        about = [f"Name: {(chat['name'] if ai == 'claude' else '') or 'not known'}", f"How the owner can reach them: {contact or 'NOT KNOWN YET'}", f"Already passed to the owner: {chat['summary'] if chat['waiting'] else 'no'}"]
         if user:
             orders = await db.orders.find({"user_id": user["id"], **PAID_FILTER}, NO_ID).sort("created_at", -1).to_list(5)
             about += [f"Order {o['order_number']}: {o.get('public_status', 'Placed')}, Rs {o['total']:g}, {', '.join(i['name'] for i in o['items'])}" for o in orders] or ["No orders yet"]
@@ -1354,7 +1390,7 @@ async def work_out_answer(chat: dict, user: Optional[dict]) -> tuple:
                    {"role": "assistant", "content": ("[The owner wrote] " if m["role"] == "owner" else "") + m["text"]} for m in chat["messages"][-40:]]
         while history[0]["role"] != "user":
             history.pop(0)
-        ans = await assistant.ask_claude(key, assistant.shop_text(b["name"], ", ".join(filter(None, (b["email"], b["phone"], b["address"]))), knowledge, shown, partial), "\n".join(about), history)
+        ans = await assistant.ask(ai, key, assistant.shop_text(b["name"], ", ".join(filter(None, (b["email"], b["phone"], b["address"]))), knowledge, shown, partial), "\n".join(about), history)
     if not ans:
         wrote = [m["text"] for m in chat["messages"] if m["role"] == "customer"]
         ans = assistant.basic(wrote[-1], knowledge, items, bool(contact), chat["waiting"])
@@ -1405,7 +1441,8 @@ class ChatIn(BaseModel):
 
 @api.get("/support")
 async def support_on():
-    return {"enabled": (await support_settings())["enabled"]}
+    s = await support_settings()
+    return {"enabled": s["enabled"], "ai": assistant.NAMES.get(support_ai(s)[0], "")}
 
 
 @api.get("/support/chat/{cid}")
@@ -1538,15 +1575,29 @@ async def delete_knowledge(kid: str, _=Depends(admin_only)):
     return {"ok": True}
 
 
-def support_key(s: dict) -> str:
-    return os.environ.get("ANTHROPIC_API_KEY", "").strip() or unseal(s["api_key"])
+def server_ai() -> tuple:
+    """The AI set on the server itself, as (whose, key). It takes precedence over a pasted key."""
+    for ai, name in (("claude", "ANTHROPIC_API_KEY"), ("gemini", "GEMINI_API_KEY")):
+        key = os.environ.get(name, "").strip()
+        if key:
+            return ai, key
+    return "", ""
+
+
+def support_ai(s: dict) -> tuple:
+    """Who answers the chat, as (whose, key), or two empty strings if no AI is set up."""
+    ai, key = server_ai()
+    if not key:
+        key = unseal(s["api_key"])
+        ai = assistant.provider(key) if key else ""
+    return ai, key
 
 
 async def settings_view() -> dict:
     s = await support_settings()
-    key = support_key(s)
-    return {"enabled": s["enabled"], "notify_email": s["notify_email"], "default_email": (await main_admin())["email"], "ai": bool(key), "key_last4": key[-4:],
-            "key_from_server": bool(os.environ.get("ANTHROPIC_API_KEY", "").strip()), "email_ready": mail_ready()}
+    ai, key = support_ai(s)
+    return {"enabled": s["enabled"], "notify_email": s["notify_email"], "default_email": (await main_admin())["email"], "ai": bool(key), "ai_name": assistant.NAMES.get(ai, ""), "key_last4": key[-4:],
+            "key_from_server": bool(server_ai()[1]), "email_ready": mail_ready()}
 
 
 class SupportIn(BaseModel):
@@ -1566,7 +1617,8 @@ async def save_support_settings(body: SupportIn, _=Depends(main_admin_only)):
     new, key = {"enabled": body.enabled, "notify_email": body.notify_email}, body.api_key.strip()
     if key:
         if await assistant.key_works(key) is False:
-            raise HTTPException(422, "Claude didn't accept that API key. Copy it again from the Claude Console.")
+            raise HTTPException(422, "Claude didn't accept that API key. Copy it again from the Claude Console." if assistant.provider(key) == "claude" else
+                                "Google didn't accept that key. Copy it again from Google AI Studio. A new key can take a minute to start working.")
         new["api_key"] = seal(key)
     elif body.remove_key:
         new["api_key"] = ""

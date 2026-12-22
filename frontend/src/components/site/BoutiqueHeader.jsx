@@ -8,6 +8,7 @@ import { useWishlist } from "@/context/WishlistContext";
 import { useAuth } from "@/context/AuthContext";
 import { Logo } from "@/components/site/Logo";
 import { CategoryBar } from "@/components/site/CategoryBar";
+import { ShadeToggle } from "@/components/site/ShadeToggle";
 import { HeaderSearch } from "@/components/site/HeaderSearch";
 
 const LINKS = [
@@ -89,6 +90,7 @@ export function BoutiqueHeader() {
           {!searching && <HeaderSearch className="order-last lg:order-none w-full lg:w-auto lg:flex-1 lg:max-w-[640px] lg:mx-auto" />}
 
           <div className="ml-auto flex items-center justify-end sm:gap-1 shrink-0">
+            <ShadeToggle className={`${icon} max-sm:hidden`} />
             <NavLink to="/wishlist" className={`${icon} max-[359px]:hidden`} aria-label={`Wishlist, ${saved} saved`} data-testid="nav-wishlist">
               <Heart className="h-[22px] w-[22px]" strokeWidth={1.6} />
               <Count n={saved} bump={saved} />

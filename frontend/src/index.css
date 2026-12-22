@@ -6,8 +6,11 @@
 /* ---------- looks ----------
    Every colour in the shop is a role (page, raised, ink, accent, btn…), stored as an RGB triplet so
    Tailwind can add opacity (bg-ao-raised/70). A look fills every role; <html data-mode="…"> picks
-   one (see ModeContext.jsx), and any element can set data-mode="default" to keep the default look
-   (the owner and maker workspaces do). Header bars use the chrome-* roles: .ao-sheen swaps them in. */
+   one (see ModeContext.jsx), for the shop and the owner's workspace alike. Header bars use the
+   chrome-* roles: .ao-sheen swaps them in.
+   Each look comes in a light and a dark shade, <html data-shade="…">. The first seven palettes are
+   the looks as they were drawn (Christmas and Festive dark, the rest light); the seven after them
+   are their other shade, and fill every role again. looks.test.jsx measures the contrast of all 14. */
 
 /* Default: blue-and-white porcelain. A warm ivory page and white header bars, painted in cobalt and
    indigo, with turquoise for links, the coral-red of the flower hearts for warnings, and a thin gilt
@@ -25,11 +28,11 @@
     --ao-muted: 66 74 108;
     --ao-faint: 92 98 126;
     --ao-accent: 31 63 166;
-    --ao-accent-soft: 30 128 136;
+    --ao-accent-soft: 26 112 120;
     --ao-btn: 25 50 145;
     --ao-btn-ink: 255 255 255;
     --ao-btn-hover: 16 36 112;
-    --ao-pop: 26 120 128;
+    --ao-pop: 24 110 118;
     --ao-pop-fill: 31 63 166;
     --ao-pop-ink: 255 255 255;
     --ao-alert: 176 60 42;
@@ -166,15 +169,15 @@
     --ao-ink-2: 110 26 88;
     --ao-muted: 122 52 102;
     --ao-faint: 140 72 120;
-    --ao-accent: 163 36 126;
-    --ao-accent-soft: 11 111 120;
-    --ao-btn: 163 36 126;
+    --ao-accent: 150 28 114;
+    --ao-accent-soft: 8 86 94;
+    --ao-btn: 150 28 114;
     --ao-btn-ink: 255 255 255;
-    --ao-btn-hover: 136 24 104;
-    --ao-pop: 27 84 190;
+    --ao-btn-hover: 124 20 94;
+    --ao-pop: 24 70 168;
     --ao-pop-fill: 106 43 217;
     --ao-pop-ink: 255 255 255;
-    --ao-alert: 179 20 31;
+    --ao-alert: 164 16 26;
     --ao-hilite: 250 211 234;
     --ao-chrome: 142 31 110;
     --ao-chrome-ink: 255 255 255;
@@ -214,17 +217,17 @@
     --ao-ink: 46 26 51;
     --ao-ink-2: 74 46 80;
     --ao-muted: 110 80 114;
-    --ao-faint: 138 110 142;
-    --ao-accent: 214 51 108;
-    --ao-accent-soft: 15 124 124;
+    --ao-faint: 120 92 124;
+    --ao-accent: 188 36 90;
+    --ao-accent-soft: 10 104 104;
     --ao-btn: 46 26 51;
     --ao-btn-ink: 255 255 255;
     --ao-btn-hover: 74 46 80;
-    --ao-pop: 15 124 124;
+    --ao-pop: 10 104 104;
     --ao-pop-fill: 214 51 108;
     --ao-pop-ink: 255 255 255;
     --ao-alert: 176 20 40;
-    --ao-hilite: 255 214 107;
+    --ao-hilite: 255 230 170;
     --ao-chrome: 46 26 51;
     --ao-chrome-ink: 255 246 234;
     --ao-chrome-ink-2: 240 222 230;
@@ -264,8 +267,8 @@
     --ao-ink: 43 26 16;
     --ao-ink-2: 62 39 22;
     --ao-muted: 92 59 30;
-    --ao-faint: 110 74 38;
-    --ao-accent: 142 42 30;
+    --ao-faint: 94 62 30;
+    --ao-accent: 126 34 24;
     --ao-accent-soft: 31 63 122;
     --ao-btn: 43 26 16;
     --ao-btn-ink: 246 236 216;
@@ -349,9 +352,354 @@
     --ring: 9 72% 36%;
 }
 
-/* Type: one font, Inter, for the whole site in every look, served by the site itself (see index.js).
-   It is upright everywhere, a little heavier than usual to read, and much heavier for headings. */
+/* ---------- the other shade of each look ---------- */
+
+/* Porcelain at night: deep indigo glaze, moon-white text, pale cobalt and turquoise. */
+[data-mode="default"][data-shade="dark"] {
+    --ao-page: 14 20 44;
+    --ao-raised: 25 33 66;
+    --ao-well: 20 27 56;
+    --ao-sunk: 9 14 32;
+    --ao-line: 52 64 110;
+    --ao-line-strong: 92 106 158;
+    --ao-ink: 243 240 230;
+    --ao-ink-2: 220 220 226;
+    --ao-muted: 180 186 212;
+    --ao-faint: 152 160 192;
+    --ao-accent: 150 178 255;
+    --ao-accent-soft: 112 208 210;
+    --ao-btn: 58 92 206;
+    --ao-btn-ink: 255 255 255;
+    --ao-btn-hover: 46 76 180;
+    --ao-pop: 112 208 210;
+    --ao-pop-fill: 58 92 206;
+    --ao-pop-ink: 255 255 255;
+    --ao-alert: 255 156 136;
+    --ao-hilite: 40 54 106;
+    --ao-gilt: 214 176 104;
+    --ao-chrome: 10 15 36;
+    --ao-chrome-ink: 243 240 230;
+    --ao-chrome-ink-2: 220 220 226;
+    --ao-chrome-muted: 180 186 212;
+    --ao-chrome-line: 44 54 96;
+    --ao-chrome-accent: 150 178 255;
+    --background: 228 52% 11%;
+    --foreground: 46 35% 93%;
+    --card: 228 45% 18%;
+    --card-foreground: 46 35% 93%;
+    --popover: 228 45% 18%;
+    --popover-foreground: 46 35% 93%;
+    --primary: 226 60% 52%;
+    --primary-foreground: 0 0% 100%;
+    --secondary: 228 47% 15%;
+    --secondary-foreground: 46 35% 93%;
+    --muted: 228 47% 15%;
+    --muted-foreground: 229 27% 77%;
+    --accent: 227 45% 29%;
+    --accent-foreground: 46 35% 93%;
+    --border: 228 36% 32%;
+    --input: 228 36% 32%;
+    --ring: 224 100% 79%;
+}
+
+/* A bright snowy morning: snow-white page, holly green bars, berry red text and buttons. */
+[data-mode="christmas"][data-shade="light"] {
+    --ao-page: 243 247 247;
+    --ao-raised: 255 255 255;
+    --ao-well: 228 238 236;
+    --ao-sunk: 255 255 255;
+    --ao-line: 206 220 218;
+    --ao-line-strong: 150 176 170;
+    --ao-ink: 74 14 18;
+    --ao-ink-2: 98 28 30;
+    --ao-muted: 102 60 58;
+    --ao-faint: 118 78 74;
+    --ao-accent: 172 24 32;
+    --ao-accent-soft: 20 92 52;
+    --ao-btn: 172 24 32;
+    --ao-btn-ink: 255 255 255;
+    --ao-btn-hover: 138 16 24;
+    --ao-pop: 20 92 52;
+    --ao-pop-fill: 20 92 52;
+    --ao-pop-ink: 255 255 255;
+    --ao-alert: 160 20 60;
+    --ao-hilite: 253 233 190;
+    --ao-gilt: 184 134 40;
+    --ao-chrome: 18 63 37;
+    --ao-chrome-ink: 255 248 238;
+    --ao-chrome-ink-2: 230 240 228;
+    --ao-chrome-muted: 190 214 196;
+    --ao-chrome-line: 40 95 62;
+    --ao-chrome-accent: 246 199 68;
+    --background: 180 20% 96%;
+    --foreground: 356 68% 17%;
+    --card: 0 0% 100%;
+    --card-foreground: 356 68% 17%;
+    --popover: 0 0% 100%;
+    --popover-foreground: 356 68% 17%;
+    --primary: 357 76% 38%;
+    --primary-foreground: 0 0% 100%;
+    --secondary: 168 23% 91%;
+    --secondary-foreground: 356 68% 17%;
+    --muted: 168 23% 91%;
+    --muted-foreground: 3 28% 31%;
+    --accent: 41 94% 87%;
+    --accent-foreground: 356 68% 17%;
+    --border: 171 17% 84%;
+    --input: 171 17% 84%;
+    --ring: 357 76% 38%;
+}
+
+/* Diwali at dawn: a peach sky over the river, deep violet text, rani pink and marigold. */
+[data-mode="festive"][data-shade="light"] {
+    --ao-page: 255 241 220;
+    --ao-raised: 255 252 246;
+    --ao-well: 253 228 202;
+    --ao-sunk: 255 249 238;
+    --ao-line: 238 204 172;
+    --ao-line-strong: 204 146 108;
+    --ao-ink: 58 20 66;
+    --ao-ink-2: 82 38 88;
+    --ao-muted: 100 58 98;
+    --ao-faint: 112 72 104;
+    --ao-accent: 168 28 80;
+    --ao-accent-soft: 132 66 0;
+    --ao-btn: 168 28 80;
+    --ao-btn-ink: 255 255 255;
+    --ao-btn-hover: 138 20 64;
+    --ao-pop: 132 66 0;
+    --ao-pop-fill: 168 28 80;
+    --ao-pop-ink: 255 255 255;
+    --ao-alert: 160 20 28;
+    --ao-hilite: 255 221 158;
+    --ao-gilt: 184 124 30;
+    --ao-chrome: 66 24 84;
+    --ao-chrome-ink: 255 244 224;
+    --ao-chrome-ink-2: 245 226 196;
+    --ao-chrome-muted: 216 192 220;
+    --ao-chrome-line: 98 52 118;
+    --ao-chrome-accent: 255 190 70;
+    --background: 36 100% 93%;
+    --foreground: 290 53% 17%;
+    --card: 40 100% 98%;
+    --card-foreground: 290 53% 17%;
+    --popover: 40 100% 98%;
+    --popover-foreground: 290 53% 17%;
+    --primary: 338 71% 38%;
+    --primary-foreground: 0 0% 100%;
+    --secondary: 31 93% 89%;
+    --secondary-foreground: 290 53% 17%;
+    --muted: 31 93% 89%;
+    --muted-foreground: 303 27% 31%;
+    --accent: 39 100% 81%;
+    --accent-foreground: 290 53% 17%;
+    --border: 29 66% 80%;
+    --input: 29 66% 80%;
+    --ring: 338 71% 38%;
+}
+
+/* A disco in the sweet shop: deep plum, bubblegum text, hot pink buttons, lemon yellow. */
+[data-mode="fun"][data-shade="dark"] {
+    --ao-page: 46 12 44;
+    --ao-raised: 74 24 68;
+    --ao-well: 60 17 56;
+    --ao-sunk: 33 8 33;
+    --ao-line: 122 52 112;
+    --ao-line-strong: 172 90 154;
+    --ao-ink: 255 234 247;
+    --ao-ink-2: 250 214 236;
+    --ao-muted: 238 182 218;
+    --ao-faint: 218 154 198;
+    --ao-accent: 255 146 210;
+    --ao-accent-soft: 124 228 228;
+    --ao-btn: 255 120 198;
+    --ao-btn-ink: 52 8 44;
+    --ao-btn-hover: 255 156 214;
+    --ao-pop: 156 200 255;
+    --ao-pop-fill: 120 66 228;
+    --ao-pop-ink: 255 255 255;
+    --ao-alert: 255 166 166;
+    --ao-hilite: 100 34 92;
+    --ao-gilt: 255 210 63;
+    --ao-chrome: 27 6 30;
+    --ao-chrome-ink: 255 240 250;
+    --ao-chrome-ink-2: 250 214 236;
+    --ao-chrome-muted: 238 182 218;
+    --ao-chrome-line: 84 32 80;
+    --ao-chrome-accent: 255 210 63;
+    --background: 304 59% 11%;
+    --foreground: 323 100% 96%;
+    --card: 307 51% 19%;
+    --card-foreground: 323 100% 96%;
+    --popover: 307 51% 19%;
+    --popover-foreground: 323 100% 96%;
+    --primary: 325 100% 74%;
+    --primary-foreground: 311 73% 12%;
+    --secondary: 306 56% 15%;
+    --secondary-foreground: 323 100% 96%;
+    --muted: 306 56% 15%;
+    --muted-foreground: 321 62% 82%;
+    --accent: 307 49% 26%;
+    --accent-foreground: 323 100% 96%;
+    --border: 309 40% 34%;
+    --input: 309 40% 34%;
+    --ring: 325 100% 79%;
+}
+
+/* The jacket's plum lining: rani pink and marigold stitches, mirror-bright text. */
+[data-mode="handicrafts"][data-shade="dark"] {
+    --ao-page: 34 20 40;
+    --ao-raised: 54 34 62;
+    --ao-well: 45 27 53;
+    --ao-sunk: 25 14 31;
+    --ao-line: 92 62 102;
+    --ao-line-strong: 136 98 146;
+    --ao-ink: 255 244 232;
+    --ao-ink-2: 240 222 230;
+    --ao-muted: 212 188 210;
+    --ao-faint: 184 158 184;
+    --ao-accent: 255 138 176;
+    --ao-accent-soft: 108 216 210;
+    --ao-btn: 255 184 77;
+    --ao-btn-ink: 46 26 51;
+    --ao-btn-hover: 255 206 126;
+    --ao-pop: 108 216 210;
+    --ao-pop-fill: 196 40 94;
+    --ao-pop-ink: 255 255 255;
+    --ao-alert: 255 160 160;
+    --ao-hilite: 86 50 88;
+    --ao-gilt: 255 184 77;
+    --ao-chrome: 22 11 28;
+    --ao-chrome-ink: 255 246 234;
+    --ao-chrome-ink-2: 240 222 230;
+    --ao-chrome-muted: 204 180 200;
+    --ao-chrome-line: 70 46 78;
+    --ao-chrome-accent: 255 184 77;
+    --background: 282 33% 12%;
+    --foreground: 31 100% 95%;
+    --card: 283 29% 19%;
+    --card-foreground: 31 100% 95%;
+    --popover: 283 29% 19%;
+    --popover-foreground: 31 100% 95%;
+    --primary: 36 100% 65%;
+    --primary-foreground: 288 32% 15%;
+    --secondary: 282 33% 16%;
+    --secondary-foreground: 31 100% 95%;
+    --muted: 282 33% 16%;
+    --muted-foreground: 305 22% 78%;
+    --accent: 297 28% 27%;
+    --accent-foreground: 31 100% 95%;
+    --border: 285 24% 32%;
+    --input: 285 24% 32%;
+    --ring: 341 100% 77%;
+}
+
+/* Syahi, the iron-black ink, for a ground, printed in harda yellow and pale indigo. */
+[data-mode="blockprint"][data-shade="dark"] {
+    --ao-page: 32 21 14;
+    --ao-raised: 54 38 26;
+    --ao-well: 43 29 19;
+    --ao-sunk: 22 14 8;
+    --ao-line: 94 68 44;
+    --ao-line-strong: 146 110 70;
+    --ao-ink: 250 238 214;
+    --ao-ink-2: 236 218 186;
+    --ao-muted: 212 188 150;
+    --ao-faint: 186 160 120;
+    --ao-accent: 240 190 92;
+    --ao-accent-soft: 156 188 240;
+    --ao-btn: 233 190 92;
+    --ao-btn-ink: 43 26 16;
+    --ao-btn-hover: 246 212 132;
+    --ao-pop: 156 188 240;
+    --ao-pop-fill: 158 48 34;
+    --ao-pop-ink: 246 236 216;
+    --ao-alert: 255 156 136;
+    --ao-hilite: 80 54 28;
+    --ao-gilt: 214 128 92;
+    --ao-chrome: 19 12 7;
+    --ao-chrome-ink: 246 236 216;
+    --ao-chrome-ink-2: 234 219 192;
+    --ao-chrome-muted: 205 184 146;
+    --ao-chrome-line: 70 50 34;
+    --ao-chrome-accent: 233 190 92;
+    --background: 23 39% 9%;
+    --foreground: 40 78% 91%;
+    --card: 26 35% 16%;
+    --card-foreground: 40 78% 91%;
+    --popover: 26 35% 16%;
+    --popover-foreground: 40 78% 91%;
+    --primary: 42 76% 64%;
+    --primary-foreground: 22 46% 12%;
+    --secondary: 25 39% 12%;
+    --secondary-foreground: 40 78% 91%;
+    --muted: 25 39% 12%;
+    --muted-foreground: 37 42% 71%;
+    --accent: 30 48% 21%;
+    --accent-foreground: 40 78% 91%;
+    --border: 29 36% 27%;
+    --input: 29 36% 27%;
+    --ring: 40 83% 65%;
+}
+
+/* The artisans' table by lamplight: dark walnut, terracotta and cobalt thread. */
+[data-mode="handwork"][data-shade="dark"] {
+    --ao-page: 44 26 22;
+    --ao-raised: 66 42 36;
+    --ao-well: 55 33 28;
+    --ao-sunk: 33 19 16;
+    --ao-line: 106 72 60;
+    --ao-line-strong: 154 110 92;
+    --ao-ink: 255 240 228;
+    --ao-ink-2: 246 220 204;
+    --ao-muted: 224 188 168;
+    --ao-faint: 198 160 140;
+    --ao-accent: 255 168 132;
+    --ao-accent-soft: 164 186 255;
+    --ao-btn: 255 156 116;
+    --ao-btn-ink: 52 20 12;
+    --ao-btn-hover: 255 180 146;
+    --ao-pop: 164 186 255;
+    --ao-pop-fill: 60 88 200;
+    --ao-pop-ink: 255 255 255;
+    --ao-alert: 255 160 150;
+    --ao-hilite: 94 58 44;
+    --ao-gilt: 255 168 132;
+    --ao-chrome: 27 15 12;
+    --ao-chrome-ink: 255 240 228;
+    --ao-chrome-ink-2: 246 220 204;
+    --ao-chrome-muted: 224 188 168;
+    --ao-chrome-line: 78 50 42;
+    --ao-chrome-accent: 255 168 132;
+    --background: 11 33% 13%;
+    --foreground: 27 100% 95%;
+    --card: 12 29% 20%;
+    --card-foreground: 27 100% 95%;
+    --popover: 12 29% 20%;
+    --popover-foreground: 27 100% 95%;
+    --primary: 17 100% 73%;
+    --primary-foreground: 12 62% 13%;
+    --secondary: 11 33% 16%;
+    --secondary-foreground: 27 100% 95%;
+    --muted: 11 33% 16%;
+    --muted-foreground: 21 47% 77%;
+    --accent: 17 36% 27%;
+    --accent-foreground: 27 100% 95%;
+    --border: 16 28% 33%;
+    --input: 16 28% 33%;
+    --ring: 18 100% 76%;
+}
+
+/* Form controls and scrollbars follow the shade, and so does the green that says "live" */
+:root { --ao-good: 4 108 78; }
+[data-shade="light"] { color-scheme: light; }
+[data-shade="dark"] { color-scheme: dark; --ao-good: 110 231 183; }
+
+/* Type, the same in every look and served by the site itself (see index.js). Main headings (every
+   h1 and h2, and the name in the logo) are in Cormorant Garamond, a sharp, high-contrast serif;
+   everything else is in Inter, upright, a little heavier than usual to read. */
 :root {
+    --ao-font-head: 'Cormorant Garamond Variable', 'Cormorant Garamond', 'Times New Roman', Times, serif;
     --ao-font-display: var(--ao-font-body);
     --ao-display-weight: 800;
     --ao-display-italic: normal;
@@ -390,6 +738,17 @@ body {
     --glow-a: transparent;
     --glow-b: transparent;
 }
+[data-mode="festive"][data-shade="light"] .ao-backdrop { background: #FFE6C8; }
+[data-mode="christmas"][data-shade="light"] .ao-backdrop {
+    background: linear-gradient(180deg, #D8E8EE, #F3F7F7 55%, #FFFFFF);
+    --glow-a: rgb(255 255 255 / 0.7);
+    --glow-b: rgb(246 199 68 / 0.10);
+}
+[data-mode="default"][data-shade="dark"] .ao-backdrop {
+    background: radial-gradient(90vw 70vh at 80% -10%, #1B2A5C, transparent 70%), #0E142C;
+    --glow-a: rgb(92 130 230 / 0.14);
+    --glow-b: rgb(112 208 210 / 0.07);
+}
 [data-mode="handicrafts"] .ao-backdrop {
     background: radial-gradient(70vw 60vh at 90% -10%, #FFD9E6, transparent 70%), radial-gradient(70vw 60vh at -10% 110%, #D2F1EA, transparent 70%), #FFF6EA;
     --glow-a: rgb(255 184 77 / 0.16);
@@ -410,6 +769,30 @@ body {
     --glow-a: rgb(255 255 255 / 0.35);
     --glow-b: rgb(255 210 63 / 0.18);
 }
+[data-mode="handicrafts"][data-shade="dark"] .ao-backdrop {
+    background: radial-gradient(70vw 60vh at 90% -10%, #5A1F48, transparent 70%), radial-gradient(70vw 60vh at -10% 110%, #163F48, transparent 70%), #221428;
+    --glow-a: rgb(255 184 77 / 0.08);
+    --glow-b: rgb(108 216 210 / 0.05);
+}
+[data-mode="blockprint"][data-shade="dark"] .ao-backdrop {
+    background: radial-gradient(90vw 70vh at 80% -10%, #4A2E17, transparent 70%), #20150E;
+    --glow-a: rgb(233 190 92 / 0.08);
+    --glow-b: rgb(158 48 34 / 0.14);
+}
+[data-mode="handwork"][data-shade="dark"] .ao-backdrop {
+    background: #2C1A16;
+    --glow-a: rgb(255 168 132 / 0.10);
+    --glow-b: rgb(60 88 200 / 0.08);
+}
+[data-mode="fun"][data-shade="dark"] .ao-backdrop {
+    background: radial-gradient(90vw 70vh at 20% 10%, #5A1856, transparent 70%), #2E0C2C;
+    --glow-a: rgb(255 120 198 / 0.12);
+    --glow-b: rgb(120 66 228 / 0.18);
+}
+/* The tiles are drawn in ink for a light page; on a dark one they are lifted so they still show */
+[data-shade="dark"] .ao-backdrop { --tile-lift: brightness(2.2); }
+[data-mode="default"][data-shade="dark"] .ao-backdrop { --tile-lift: brightness(3.2) saturate(0.8); }
+[data-shade="dark"]:is([data-mode="christmas"], [data-mode="fun"], [data-mode="handicrafts"]) .ao-backdrop { --tile-lift: none; }
 .ao-backdrop::before,
 .ao-backdrop::after {
     content: "";
@@ -443,6 +826,15 @@ body {
     inset: 0;
     background-image: var(--tile);
     background-repeat: repeat;
+    filter: var(--tile-lift, none);
+}
+/* Christmas: a row of fir trees, under Santa and along the top of the footer. It is part of the page,
+   so no words ever run over it, and it repeats sideways at its own height, so every tree is whole
+   however wide or narrow the screen is. */
+.ao-trees {
+    height: clamp(104px, 13vw, 176px);
+    background: var(--tile) repeat-x 50% 100% / auto 100%;
+    pointer-events: none;
 }
 
 /* Snow: three layers of flakes at different sizes and speeds, falling and drifting */
@@ -472,7 +864,19 @@ body {
 @keyframes float-spin { 0%, 100% { transform: translateY(0) rotate(var(--r, 0deg)); } 50% { transform: translateY(-14px) rotate(calc(var(--r, 0deg) + 8deg)); } }
 .ao-toy { animation: float-spin 9s ease-in-out infinite; }
 
+/* The privacy page's peacock leans out from behind its door and back, and blinks; the sign swings */
+@keyframes pd-peep { 0%, 12%, 88%, 100% { transform: translateX(-30px) rotate(-3deg); } 34%, 66% { transform: none; } }
+@keyframes pd-sway { from { transform: rotate(-3deg); } to { transform: rotate(3deg); } }
+@keyframes pd-blink { 0%, 44%, 48%, 58%, 62%, 100% { transform: none; } 46%, 60% { transform: scaleY(0.08); } }
+.pd-peep { transform-origin: 230px 420px; animation: pd-peep 8s ease-in-out infinite; }
+.pd-fan { transform-origin: 214px 338px; animation: pd-sway 5s ease-in-out infinite alternate; }
+.pd-crest { transform-origin: 258px 192px; animation: pd-sway 2.2s ease-in-out infinite alternate; }
+.pd-eye { transform-origin: 270px 212px; animation: pd-blink 8s linear infinite; }
+.pd-sign { transform-origin: 182px 256px; animation: pd-sway 3.4s ease-in-out infinite alternate; }
+.pd-words { font-family: var(--ao-font-head); font-weight: 700; font-size: 25px; fill: #8E1B30; }
+
 @media (prefers-reduced-motion: reduce) {
+    [class^="pd-"] { animation: none; }
     .ao-backdrop::before, .ao-backdrop::after, .ao-snow, .ao-flame, .ao-bob, .ao-toy { animation: none; }
     .ao-burst { animation: none; opacity: 0.9; }
 }
@@ -491,12 +895,14 @@ body {
 .hs-velvet-deep { fill: var(--hs-velvet-deep); }
 .hs-ground { fill: rgb(var(--ao-ink) / 0.06); }
 
-/* Fun: the hero headline is a sticker, tilted and outlined in yellow */
+/* Fun: the hero headline is a sticker, tilted and outlined in yellow (violet after dark) */
+[data-mode="fun"] { --sticker: #FFD23F; }
+[data-mode="fun"][data-shade="dark"] { --sticker: #7A2BC4; }
 [data-mode="fun"] .ao-hero-title {
     transform: rotate(-3deg);
     transform-origin: left center;
     color: rgb(var(--ao-accent));
-    text-shadow: 3px 3px 0 #FFD23F;
+    text-shadow: 3px 3px 0 var(--sticker);
     letter-spacing: -0.01em;
     line-height: 0.98;
 }
@@ -518,7 +924,19 @@ body {
 
 .font-display { font-family: var(--ao-font-display); font-weight: var(--ao-display-weight); letter-spacing: -0.022em; }
 .font-serif-it { font-family: var(--ao-font-display); font-style: var(--ao-display-italic); }
-.font-serif { font-family: var(--ao-font-display); }
+/* Main headings. Cormorant's small letters are small for its size, so it is set to the same letter
+   height as other serifs (font-size-adjust); its figures line up with the capitals. */
+h1, h2,
+h1.font-display, h2.font-display,
+.font-heading, .font-serif {
+    font-family: var(--ao-font-head);
+    font-weight: 700;
+    font-size-adjust: 0.44;
+    font-variant-numeric: lining-nums;
+    letter-spacing: -0.008em;
+}
+h1 .font-serif-it, h2 .font-serif-it, .font-heading.font-serif-it { font-family: var(--ao-font-head); font-style: italic; }
+.font-heading.font-serif-it { font-weight: 600; }
 
 .grain::after {
     content: "";
@@ -721,19 +1139,27 @@ textarea.field { height: auto; min-height: 112px; padding: 16px 20px; }
 .boutique :focus-visible { outline: 2px solid rgb(var(--ao-pop)); outline-offset: 3px; border-radius: 4px; }
 .bq-place { font-size: 15px; color: rgb(var(--ao-muted)); letter-spacing: 0.01em; }
 
-/* Export PDF prints the report alone, in the workspace's own colours */
+/* Export PDF prints the report alone, dark on white paper whatever the theme */
 @media print {
     .no-print { display: none !important; }
     .grain::after { display: none; }
-    .admin-grid { display: block !important; }
+    .admin-grid {
+        display: block !important;
+        --ao-page: 255 255 255; --ao-raised: 255 255 255; --ao-well: 240 240 240; --ao-sunk: 248 248 248;
+        --ao-line: 210 210 210; --ao-line-strong: 160 160 160; --ao-hilite: 236 236 236;
+        --ao-ink: 20 20 20; --ao-ink-2: 45 45 45; --ao-muted: 80 80 80; --ao-faint: 105 105 105;
+        --ao-accent: 20 33 94; --ao-accent-soft: 24 100 108; --ao-pop: 24 100 108; --ao-alert: 160 30 30;
+    }
     .boutique { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
 }
 
 /* A panel or drawer: the page colour, solid. It comes after .boutique, whose see-through background
    would otherwise let the page show through the menu. A panel that opens from a header bar (the
-   category panel) wears the bar's colour instead. */
+   category panel) wears the bar's colour instead. The owner's workspace is solid too, so snow and
+   fireworks never run behind its tables. */
 .ao-surface,
-.boutique.ao-surface {
+.boutique.ao-surface,
+.boutique.admin-grid {
     background: rgb(var(--ao-page));
 }
 .ao-sheen .ao-surface { background: rgb(var(--ao-chrome)); }

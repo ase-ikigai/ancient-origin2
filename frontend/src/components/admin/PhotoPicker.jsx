@@ -45,7 +45,7 @@ export function PhotoPicker({ images, onChange, onBusy }) {
       <ul className="grid grid-cols-2 sm:grid-cols-5 gap-3">
         {images.map((src, i) => (
           <li key={src} className="border border-ao-line bg-ao-raised" data-testid={`photo-${i}`}>
-            <img src={img(src)} alt={`Photo ${i + 1}`} className="aspect-[4/5] w-full object-contain" />
+            <img src={img(src)} alt={`Photo ${i + 1}`} className="aspect-square w-full object-cover" />
             <div className="flex items-center justify-between border-t border-ao-line px-1">
               <button type="button" className={small} disabled={i === 0} onClick={() => swap(i, i - 1)} aria-label={`Move photo ${i + 1} earlier`}><ArrowLeft className="h-4 w-4" /></button>
               <span className="text-[15px] font-semibold text-ao-muted">{i ? i + 1 : "Main"}</span>
@@ -62,7 +62,7 @@ export function PhotoPicker({ images, onChange, onBusy }) {
           </li>
         )}
       </ul>
-      <p className="mt-2 text-[15px] text-ao-muted">{images.length} of {MAX_PHOTOS} photos. Large, sharp photos (1,200 pixels wide or more, up to 5 MB each) look best.</p>
+      <p className="mt-2 text-[15px] text-ao-muted">{images.length} of {MAX_PHOTOS} photos. Large, sharp photos (1,200 pixels wide or more, up to 5 MB each) look best. Cards crop them to a square, so keep the piece in the middle; its own page shows them whole.</p>
     </div>
   );
 }

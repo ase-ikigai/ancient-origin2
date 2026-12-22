@@ -1,53 +1,55 @@
 import { Link } from "react-router-dom";
-import { ShoppingBag } from "lucide-react";
 import { useCart } from "@/context/CartContext";
+import { useBrand } from "@/context/BrandContext";
 import { HeartButton } from "@/components/site/HeartButton";
-import { img, inr, place } from "@/lib/api";
+import { img, inr, off, place } from "@/lib/api";
 
-// The whole photograph, never cropped or zoomed, the town it was woven in, its name and price. Adding to the bag
-// sits on the photograph: a full bar on hover or keyboard focus, a small button on touch screens.
+// One outlined card for each item: its photograph edge to edge, its name, where it's from, the
+// owner's messages about it ("Plastic free"), its price with what's taken off, and a wide button.
+// It lifts and tilts a little under a mouse.
 export function ProductCard({ p }) {
   const { add } = useCart();
+  const { brand } = useBrand();
   const onSale = p.sale_price && p.in_stock;
   return (
-    <div className="group" data-testid="saree-card">
-      <div className="relative overflow-hidden bg-ao-raised">
+    <article className="group relative flex h-full flex-col overflow-hidden rounded-[18px] border border-ao-line-strong bg-ao-raised transition duration-300 ease-out motion-safe:[@media(hover:hover)]:hover:-translate-y-1 motion-safe:[@media(hover:hover)]:hover:rotate-[0.7deg] hover:shadow-xl" data-testid="saree-card">
+      <div className="relative">
         <Link to={`/saree/${p.id}`} className="block" data-testid={`saree-card-link-${p.id}`}>
-          <img src={img(p.image_url)} alt={p.name} loading="lazy" className={`aspect-[4/5] w-full object-contain ${p.in_stock ? "" : "grayscale opacity-60"}`} />
+          <img src={img(p.image_url)} alt={p.name} loading="lazy" className={`aspect-square w-full object-cover bg-ao-well ${p.in_stock ? "" : "grayscale opacity-60"}`} />
         </Link>
-        <HeartButton p={p} className="absolute top-2.5 right-2.5 h-8 w-8 bg-ao-page/70 backdrop-blur hover:bg-ao-page" />
-        <div className="absolute top-2.5 left-2.5 flex gap-1.5 pointer-events-none">
-          {!p.in_stock && <Tag cls="bg-ao-page/85 text-ao-muted">Out of stock</Tag>}
-          {onSale && <Tag cls="bg-ao-pop-fill text-ao-pop-ink">Sale</Tag>}
+        <HeartButton p={p} className="absolute top-2.5 right-2.5 h-9 w-9 bg-ao-page/80 backdrop-blur hover:bg-ao-page" />
+        <div className="absolute top-2.5 left-2.5 right-14 flex flex-wrap gap-1.5 pointer-events-none">
+          {!p.in_stock && <Tag cls="bg-ao-page text-ao-ink">Sold out</Tag>}
+          {p.is_best && <Tag cls="bg-ao-pop-fill text-ao-pop-ink">Best-seller</Tag>}
           {p.is_new && p.in_stock && <Tag cls="bg-ao-btn text-ao-btn-ink">New</Tag>}
         </div>
-        {p.in_stock && (
-          <button
-            onClick={() => add(p)}
-            className="absolute inset-x-2.5 bottom-2.5 h-10 rounded-[5px] bg-ao-btn text-ao-btn-ink text-base font-semibold items-center justify-center gap-2 hidden [@media(hover:hover)]:flex translate-y-[calc(100%+12px)] group-hover:translate-y-0 focus-visible:translate-y-0 transition-transform duration-300 ease-out"
-            data-testid={`quick-add-${p.id}`}
-          >
-            <ShoppingBag className="h-4 w-4" strokeWidth={1.7} /> Add to bag
-          </button>
-        )}
-        {p.in_stock && (
-          <button onClick={() => add(p)} aria-label={`Add ${p.name} to bag`} className="absolute bottom-2.5 right-2.5 h-9 w-9 rounded-full bg-ao-btn text-ao-btn-ink grid place-items-center [@media(hover:hover)]:hidden">
-            <ShoppingBag className="h-4 w-4" strokeWidth={1.7} />
-          </button>
-        )}
       </div>
-      <Link to={`/saree/${p.id}`} className="block pt-3">
-        <p className="bq-place">{place(p) || "Heritage apparel"}</p>
-        <p className="font-display text-[24px] leading-[1.15] text-ao-ink mt-1 line-clamp-2">{p.name}</p>
-        <p className="text-[17px] mt-0.5 text-ao-accent" data-testid="saree-card-price">
-          {inr(onSale ? p.sale_price : p.price)}
-          {onSale && <span className="ml-2 text-ao-faint line-through">{inr(p.price)}</span>}
+      <div className="flex flex-1 flex-col px-2.5 pt-3.5 pb-3 sm:px-4 sm:pt-5 sm:pb-4 text-center">
+        <Link to={`/saree/${p.id}`} className="block">
+          <p className="text-[17px] sm:text-[20px] font-bold leading-[1.25] text-ao-ink line-clamp-2 group-hover:underline underline-offset-4 decoration-1">{p.name}</p>
+          <p className="bq-place mt-1">{place(p) || "Handmade in India"}</p>
+        </Link>
+        {p.highlights?.length > 0 && <p className="mt-1 text-[15px] font-semibold leading-snug text-ao-pop line-clamp-2" data-testid="saree-card-highlights">{p.highlights.slice(0, 2).join(" ★ ")}</p>}
+        <p className="mt-2 mb-3.5 flex flex-wrap items-center justify-center gap-x-2.5 gap-y-1" data-testid="saree-card-price">
+          {onSale && <span className="text-[16px] text-ao-faint line-through">{inr(p.price)}</span>}
+          <span className="text-[20px] sm:text-[23px] font-extrabold text-ao-ink">{inr(onSale ? p.sale_price : p.price)}</span>
+          {onSale && off(p) > 0 && <Off p={p} />}
         </p>
-      </Link>
-    </div>
+        <div className="mt-auto">
+          {brand.shipping_note && <ShippingNote>{brand.shipping_note}</ShippingNote>}
+          <button onClick={() => add(p)} disabled={!p.in_stock} className="h-11 sm:h-[52px] w-full bg-ao-btn text-ao-btn-ink text-[16px] sm:text-[17px] font-bold hover:bg-ao-btn-hover disabled:bg-ao-well disabled:text-ao-muted transition-colors" aria-label={p.in_stock ? `Add ${p.name} to bag` : undefined} data-testid={`quick-add-${p.id}`}>
+            {p.in_stock ? "Add to bag" : "Sold out"}
+          </button>
+        </div>
+      </div>
+    </article>
   );
 }
 
 function Tag({ cls, children }) {
-  return <span className={`text-[15px] font-medium px-2 py-0.5 rounded-sm ${cls}`}>{children}</span>;
+  return <span className={`text-[14px] font-semibold px-2.5 py-0.5 rounded-full ${cls}`}>{children}</span>;
 }
+
+// What the sale takes off, and the delivery line the owner wrote; the item's own page shows both too
+export const Off = ({ p }) => <span className="rounded-[5px] bg-ao-pop-fill px-2 py-0.5 text-[14px] font-bold text-ao-pop-ink whitespace-nowrap" data-testid="percent-off">{off(p)}% off</span>;
+export const ShippingNote = ({ children }) => <p className="bg-ao-ink px-2 py-1.5 text-center text-[15px] font-medium leading-snug text-ao-page" data-testid="shipping-note">{children}</p>;

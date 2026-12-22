@@ -34,3 +34,6 @@ export function errMsg(e) {
   if (Array.isArray(d)) return d.map((x) => x?.msg || JSON.stringify(x)).join(" ");
   return d.msg || String(d);
 }
+
+// How much a sale takes off, as a whole per cent
+export const off = (p) => Math.round((1 - p.sale_price / p.price) * 100);

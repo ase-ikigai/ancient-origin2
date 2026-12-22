@@ -161,6 +161,40 @@ def test_upload_rejects_bad_files(client, admin, name, data, msg):
     assert r.status_code == 400 and msg in r.json()["detail"]
 
 
+def test_a_video_is_kept_and_sent_a_part_at_a_time(client, admin, monkeypatch):
+    film = bytes(range(100))
+    monkeypatch.setattr(server, "MAX_SIZE", 50)  # photographs have a limit of their own
+    url = client.post("/api/upload", headers=admin, files={"file": ("loom.MP4", film, "video/mp4")}).json()["url"]
+    whole = client.get(url)
+    assert whole.content == film and whole.headers["content-type"] == "video/mp4" and whole.headers["accept-ranges"] == "bytes"
+    for wanted, first, last in (("bytes=0-1", 0, 1), ("bytes=90-", 90, 99), ("bytes=95-400", 95, 99), ("bytes=-10", 90, 99)):
+        r = client.get(url, headers={"Range": wanted})
+        assert (r.status_code, r.content, r.headers["content-range"]) == (206, film[first:last + 1], f"bytes {first}-{last}/100")
+    for wrong in ("bytes=100-", "bytes=-0", "bytes=-", "bytes=9-3", "lines=1-2"):
+        r = client.get(url, headers={"Range": wrong})
+        assert r.status_code == 416 and r.headers["content-range"] == "bytes */100"
+    monkeypatch.setattr(server, "MAX_VIDEO", 99)
+    r = client.post("/api/upload", headers=admin, files={"file": ("loom.webm", film, "video/webm")})
+    assert r.status_code == 400 and "15 MB" in r.json()["detail"]
+
+
+def test_an_item_has_a_video_and_short_messages(client, db, admin):
+    make_product(db, id="a", name="Neel Vase")
+    url = "/api/portal/products/a"
+    r = client.patch(url, headers=admin, json={"video_url": "/api/uploads/v.mp4", "highlights": ["  Plastic   free ", "Handmade", "Plastic free", " "]})
+    assert r.json()["highlights"] == ["Plastic free", "Handmade"]
+    seen = client.get("/api/products/a").json()
+    assert seen["video_url"] == "/api/uploads/v.mp4" and seen["highlights"] == ["Plastic free", "Handmade"]
+    assert client.patch(url, headers=admin, json={"highlights": ["x" * 41]}).status_code == 422
+    assert client.patch(url, headers=admin, json={"highlights": [str(n) for n in range(7)]}).status_code == 422
+    assert client.patch(url, headers=admin, json={"video_url": "", "highlights": []}).json()["video_url"] == ""
+
+
+def test_the_owners_delivery_line(client, admin):
+    assert client.get("/api/brand").json()["shipping_note"] == ""
+    assert client.patch("/api/admin/brand", headers=admin, json={"shipping_note": " Free shipping  over ₹899 "}).json()["shipping_note"] == "Free shipping over ₹899"
+
+
 def test_old_uploads_on_disk_are_still_served(client, tmp_path):
     (tmp_path / "old.png").write_bytes(b"png")
     assert client.get("/api/uploads/old.png").content == b"png"

@@ -12,6 +12,7 @@ import { PotteryScene } from "@/components/site/PotteryScene";
 import { useAuth } from "@/context/AuthContext";
 import { useBrand } from "@/context/BrandContext";
 import { useMode } from "@/context/ModeContext";
+import { Trees } from "@/components/site/LookArt";
 import { SANTA_SRC } from "@/components/site/santa";
 import { useTop } from "@/lib/useTop";
 import { api } from "@/lib/api";
@@ -29,10 +30,10 @@ function HeroWords({ onShop, center = false, glow = false }) {
   const line = brand.tagline || brand.name;
   const cut = line.indexOf(",") + 1;
   const still = useReducedMotion();
-  const shadow = glow ? "[text-shadow:0_2px_24px_rgba(13,10,42,0.9)]" : "";
+  const shadow = glow ? "[text-shadow:0_2px_24px_rgb(var(--ao-page)/0.9)]" : "";
   return (
     <>
-      <motion.p {...reveal(still, 0.5)} className={`font-serif-it text-[26px] lg:text-[28px] text-ao-accent ${shadow}`}>Handcrafted in India</motion.p>
+      <motion.p {...reveal(still, 0.5)} className={`font-heading font-serif-it text-[26px] lg:text-[28px] text-ao-accent ${shadow}`}>Handcrafted in India</motion.p>
       <motion.h1 {...reveal(still, 0.7)} className={`ao-hero-title font-display text-[clamp(2.8rem,5.4vw,5.4rem)] leading-[1.02] tracking-[-0.01em] text-ao-ink mt-3 ${shadow}`} data-testid="hero-title">
         {line.slice(0, cut)}
         <span className="block font-serif-it text-ao-accent">{line.slice(cut).trim()}</span>
@@ -73,20 +74,22 @@ function SceneHero({ onShop, scene }) {
   );
 }
 
-// The Christmas theme's picture: Santa in front of a full moon, waving, with a wrapped gift
+// The Christmas theme's picture: Santa in front of a full moon, waving, with a wrapped gift, behind
+// a wood of snowy firs
 function ChristmasHero({ onShop }) {
   const still = useReducedMotion();
   return (
     <section className="relative overflow-hidden" data-testid="christmas-hero">
-      <div className="mx-auto max-w-[1520px] px-5 sm:px-8 xl:px-12 pt-10 pb-4 md:py-14 grid md:grid-cols-[1.1fr_1fr] items-center gap-6">
-        <div className="flex flex-col items-center text-center md:items-start md:text-left">
+      <div className="mx-auto max-w-[1520px] px-5 sm:px-8 xl:px-12 pt-10 md:pt-14 grid md:grid-cols-[1.1fr_1fr] items-center gap-6">
+        <div className="flex flex-col items-center text-center md:items-start md:text-left md:pb-32">
           <HeroWords onShop={onShop} />
         </div>
         <motion.div initial={still ? false : { opacity: 0, scale: 0.92 }} animate={{ opacity: 1, scale: 1 }} transition={{ duration: 1.1, delay: 0.3, ease }} className="relative mx-auto w-[min(78vw,400px)] aspect-square">
-          <div aria-hidden className="absolute inset-[4%] rounded-full bg-[radial-gradient(circle_at_40%_38%,#FFF8E1,#F6E7BC_62%,#E9D49A)] shadow-[0_0_80px_10px_rgba(255,240,200,0.35)]" />
+          <div aria-hidden className="absolute top-[2%] inset-x-[2%] aspect-square rounded-full bg-[radial-gradient(circle_at_40%_38%,#FFF8E1,#F6E7BC_62%,#E9D49A)] shadow-[0_0_80px_10px_rgba(255,240,200,0.35)]" />
           <img src={SANTA_SRC} alt="Santa Claus waving and holding a wrapped gift" className="relative w-[82%] mx-auto pt-[6%]" data-testid="santa" />
         </motion.div>
       </div>
+      <Trees className="relative -mt-14 sm:-mt-20" />
     </section>
   );
 }
@@ -129,7 +132,7 @@ function Row({ title, note, section, items }) {
         </div>
         {items.length > MOST && <Link to={`/shop?section=${section}`} className="bq-ghost" data-testid={`home-${section}-all`}>View all</Link>}
       </div>
-      <div className="mt-8 grid grid-cols-2 lg:grid-cols-4 gap-x-3 sm:gap-x-6 gap-y-9 sm:gap-y-12">
+      <div className="mt-8 grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-6">
         {items.slice(0, MOST).map((p) => <ProductCard key={p.id} p={p} />)}
       </div>
     </section>

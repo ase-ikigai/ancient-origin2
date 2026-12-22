@@ -3,7 +3,7 @@ import { api } from "@/lib/api";
 
 // The company's name, line, logo, contact details and theme, which the owner sets in the workspace under
 // Company. Until they're loaded (or if they can't be) the store shows these.
-export const DEFAULT_BRAND = { name: "The Ancient Origins", tagline: "Wear a story, carry a legacy.", logo_url: "", email: "", phone: "", address: "", theme: "default" };
+export const DEFAULT_BRAND = { name: "The Ancient Origins", tagline: "Wear a story, carry a legacy.", logo_url: "", email: "", phone: "", address: "", theme: "default", shipping_note: "" };
 const KEY = "ao_brand";
 
 const Ctx = createContext({ brand: DEFAULT_BRAND, setBrand: () => {} });
