@@ -10,6 +10,7 @@ import { SlideRow } from "@/components/site/SlideRow";
 import { HeroScene } from "@/components/site/HeroScene";
 import { SujaniScene } from "@/components/site/SujaniScene";
 import { WorkshopScene } from "@/components/site/WorkshopScene";
+import { HandworkArt } from "@/components/site/HandworkArt";
 import { PotteryScene } from "@/components/site/PotteryScene";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { useCategories } from "@/context/CategoriesContext";
@@ -106,6 +107,19 @@ function FestiveHero({ onShop }) {
   );
 }
 
+// The Hand Work theme's picture runs round all four corners of the banner, so the words take the
+// clear space in its middle; on a phone the hands work above and below them
+function HandworkHero({ onShop }) {
+  return (
+    <section className="relative overflow-hidden border-b border-ao-line bg-ao-page" data-testid="handwork-hero">
+      <HandworkArt />
+      <div className="relative z-10 mx-auto max-w-[1520px] px-5 py-[calc(33vw+28px)] md:py-0 md:h-[clamp(440px,47vw,800px)] flex flex-col items-center justify-center text-center">
+        <HeroWords onShop={onShop} center />
+      </div>
+    </section>
+  );
+}
+
 // The arches are the top-level categories that have pieces in them; each wears the photograph of
 // one of its own pieces.
 function Categories({ active, onPick, covers }) {
@@ -127,7 +141,7 @@ function Categories({ active, onPick, covers }) {
               <ArchFrame on={on}>
                 {src ? <img src={src} alt="" loading="lazy" className="h-full w-full object-cover transition-transform duration-700 ease-out group-hover:scale-[1.06]" /> : <span className="h-full w-full grid place-items-center font-display text-4xl text-ao-accent/70">{c.name[0]}</span>}
               </ArchFrame>
-              <span className={`mt-3 flex items-center justify-center gap-1.5 text-[14px] sm:text-[18px] leading-tight font-bold transition-colors ${on ? "text-ao-accent" : "text-ao-ink group-hover:text-ao-accent"}`}>
+              <span className={`mt-3 flex items-center justify-center gap-1.5 text-[14px] sm:text-[15px] lg:text-[18px] leading-tight font-bold transition-colors ${on ? "text-ao-accent" : "text-ao-ink group-hover:text-ao-accent"}`}>
                 {on && <Check aria-hidden className="h-4 w-4 shrink-0" strokeWidth={2.6} />}
                 {c.name}
               </span>
@@ -294,7 +308,7 @@ export default function Store() {
   return (
     <div className="boutique min-h-screen" data-testid="store-page">
       <BoutiqueHeader />
-      {mode === "christmas" ? <ChristmasHero onShop={toCollection} /> : mode === "festive" ? <FestiveHero onShop={toCollection} /> : <SceneHero onShop={toCollection} scene={mode === "default" ? "pottery" : mode === "handicrafts" ? "sujani" : mode === "blockprint" ? "workshop" : "drawer"} />}
+      {mode === "christmas" ? <ChristmasHero onShop={toCollection} /> : mode === "festive" ? <FestiveHero onShop={toCollection} /> : mode === "handwork" ? <HandworkHero onShop={toCollection} /> : <SceneHero onShop={toCollection} scene={mode === "default" ? "pottery" : mode === "handicrafts" ? "sujani" : mode === "blockprint" ? "workshop" : "drawer"} />}
       <Categories active={category} onPick={pickCategory} covers={covers} />
       {browsing && <Fresh pieces={pieces} />}
       {browsing && <Towns pieces={pieces} />}

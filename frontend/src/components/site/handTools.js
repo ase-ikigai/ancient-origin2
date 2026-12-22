@@ -1,0 +1,17 @@
+// The things on an artisan's table, each drawn round 0 0 as SVG markup so that the hero of the
+// Hand Work look (HandworkArt.jsx) and its backdrop tile (handTable, in looks.js) share them.
+const INK = "#34201A";
+const ring = (n, f) => Array.from({ length: n }, (_, i) => f((i * 360) / n)).join("");
+
+export const TOOLS = {
+  spool: `<g><rect x="-13" y="-17" width="26" height="34" fill="#3E57B8"/><path d="M-13-9L13-13M-13-2L13-6M-13 5L13 1M-13 12L13 8" stroke="#24378A" stroke-width="1.8"/><rect x="-18" y="-24" width="36" height="8" rx="3" fill="#D99A5B"/><rect x="-18" y="16" width="36" height="8" rx="3" fill="#D99A5B"/><path d="M13 10C34 14 20 32 42 30" stroke="#3E57B8" stroke-width="2" fill="none" stroke-linecap="round"/></g>`,
+  yarn: `<g><circle r="25" fill="#E9A92F"/><path d="M-22-10C-6-22 12-20 23-8M-25 2C-8-10 14-9 25 3M-22 13C-8 1 12 2 21 14M-8-23C-16-6-14 12-4 24M8-23C2-8 4 10 12 21" stroke="#B87A12" stroke-width="2" fill="none" stroke-linecap="round"/><path d="M18 18C32 30 40 16 54 26" stroke="#E9A92F" stroke-width="3" fill="none" stroke-linecap="round"/></g>`,
+  scissors: `<g><path d="M-6 4L20-46L25-42L6 10Z" fill="#C9D0D8" stroke="${INK}" stroke-width="1.2" stroke-linejoin="round"/><path d="M6 4L-20-46L-25-42L-6 10Z" fill="#E2E7EC" stroke="${INK}" stroke-width="1.2" stroke-linejoin="round"/><ellipse cx="-13" cy="24" rx="10" ry="14" transform="rotate(22 -13 24)" fill="none" stroke="#6E7A2C" stroke-width="6.5"/><ellipse cx="13" cy="24" rx="10" ry="14" transform="rotate(-22 13 24)" fill="none" stroke="#6E7A2C" stroke-width="6.5"/><circle cy="4" r="2.6" fill="${INK}"/></g>`,
+  button: `<g><circle r="12" fill="#C6533A"/><circle r="8.4" fill="none" stroke="#97341F" stroke-width="1.6"/>${[[-3, -3], [3, -3], [-3, 3], [3, 3]].map(([x, y]) => `<circle cx="${x}" cy="${y}" r="1.5" fill="#FBE3D5"/>`).join("")}</g>`,
+  marigold: `<g>${ring(12, (a) => `<ellipse cy="-14" rx="6" ry="8" fill="#EE8A1D" transform="rotate(${a})"/>`)}${ring(8, (a) => `<ellipse cy="-7" rx="4.6" ry="6" fill="#F7B733" transform="rotate(${a})"/>`)}<circle r="4" fill="#D46A10"/></g>`,
+  mirror: `<g><circle r="11" fill="#EDF2F6"/><path d="M-6 2L2-6M-2 6L6-2" stroke="#fff" stroke-width="2.4" stroke-linecap="round"/>${ring(16, (a) => `<path d="M0-10V-16" stroke="#B23A6B" stroke-width="2.6" stroke-linecap="round" transform="rotate(${a})"/>`)}</g>`,
+  bangles: `<g fill="none"><circle cx="-7" r="17" stroke="#B23A6B" stroke-width="5"/><circle cx="7" cy="3" r="17" stroke="#E9A92F" stroke-width="5"/><circle cx="7" cy="3" r="17" stroke="#fff" stroke-width="1.6" stroke-dasharray="1 7" stroke-linecap="round"/></g>`,
+  brush: `<g><path d="M-3.4-6H3.4L2 48Q0 53-2 48Z" fill="#C6533A"/><rect x="-4" y="-15" width="8" height="10" fill="#C9D0D8"/><path d="M-4-15C-7-24-3-29 0-37C3-29 7-24 4-15Z" fill="#3E57B8"/></g>`,
+  beads: `<g><path d="M-44 8C-26-16-8 20 10 2S34-14 46 6" stroke="${INK}" stroke-width="1.4" fill="none"/>${[[-44, 8, "#B23A6B"], [-31, -1, "#E9A92F"], [-17, 4, "#3E57B8"], [-3, 7, "#6E7A2C"], [10, 2, "#C6533A"], [22, -6, "#E9A92F"], [35, -4, "#B23A6B"], [46, 6, "#3E57B8"]].map(([x, y, c]) => `<circle cx="${x}" cy="${y}" r="6.4" fill="${c}"/>`).join("")}</g>`,
+  pot: `<g><path d="M-15-9H15L12 15H-12Z" fill="#FFF8F1"/><path d="M-14 0H14" stroke="#3E57B8" stroke-width="3"/><ellipse cy="-9" rx="15" ry="5.4" fill="#FFF8F1"/><ellipse cy="-9" rx="11.4" ry="3.6" fill="#3E57B8"/></g>`,
+};

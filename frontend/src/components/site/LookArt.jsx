@@ -1,5 +1,5 @@
 import { FAR, FAR_SIZE, NEAR, NEAR_SIZE, asBackground as flowerBg, tile } from "@/components/site/blossoms";
-import { asBackground, blockPrint, crackle, mirrorwork, snow, sprinkles } from "@/components/site/looks";
+import { asBackground, blockPrint, crackle, handTable, mirrorwork, snow, sprinkles } from "@/components/site/looks";
 import { diwaliSrc } from "@/components/site/diwali";
 import { toySrc } from "@/components/site/toys";
 
@@ -15,6 +15,7 @@ const BG = {
   sprinklesFar: asBackground(sprinkles(340, 9, 34)),
   mirrorwork: asBackground(mirrorwork()),
   blockPrint: asBackground(blockPrint()),
+  handTable: asBackground(handTable()),
 };
 const DIWALI = diwaliSrc();
 
@@ -118,4 +119,9 @@ export function BlockPrint() {
   return <Tile bg={BG.blockPrint} style={{ opacity: 0.2 }} testId="art-blockprint" />;
 }
 
-export const ART = { default: Porcelain, christmas: Christmas, festive: Festive, fun: Fun, handicrafts: Handicrafts, blockprint: BlockPrint };
+// Hand Work: the tools of the trade lying about the table, faint so the pieces stand out
+export function HandWork() {
+  return <Tile bg={BG.handTable} style={{ opacity: 0.16 }} testId="art-handtable" />;
+}
+
+export const ART = { default: Porcelain, christmas: Christmas, festive: Festive, fun: Fun, handicrafts: Handicrafts, blockprint: BlockPrint, handwork: HandWork };

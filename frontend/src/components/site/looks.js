@@ -1,3 +1,5 @@
+import { TOOLS } from "@/components/site/handTools";
+
 // Repeating tiles for each look's backdrop, drawn as SVG and used as CSS backgrounds. Positions
 // come from a fixed seed, so a look is the same on every visit and every device.
 
@@ -123,6 +125,22 @@ export function blockPrint(size = 240) {
   }
   const kantha = [step * 0.75, step * 2.75].map((y) => `<path d="M0 ${y}q${size / 8} -10 ${size / 4} 0t${size / 4} 0t${size / 4} 0t${size / 4} 0" stroke="#1F3F7A" stroke-width="1.6" stroke-dasharray="6 5" fill="none"/>`).join("");
   return svg(size, size, kantha + out.join(""));
+}
+
+// Hand Work: an artisan's tools left about the table, one to a cell, turned every which way
+export const TABLE_CELLS = 4;
+export function handTable(size = 560, seed = 23) {
+  const rnd = seeded(seed);
+  const names = Object.keys(TOOLS);
+  const cell = size / TABLE_CELLS;
+  let out = "";
+  for (let i = 0; i < TABLE_CELLS ** 2; i++) {
+    const x = n((i % TABLE_CELLS) * cell + cell / 2 + (rnd() - 0.5) * cell * 0.4);
+    const y = n(Math.floor(i / TABLE_CELLS) * cell + cell / 2 + (rnd() - 0.5) * cell * 0.4);
+    // stepping by 3 through the 10 tools brings every one out before any repeats
+    out += `<g transform="translate(${x} ${y}) rotate(${Math.round(rnd() * 360)}) scale(${n(0.7 + rnd() * 0.3)})">${TOOLS[names[(i * 3) % names.length]]}</g>`;
+  }
+  return svg(size, size, out);
 }
 
 export const asBackground = (s) => `url("data:image/svg+xml,${encodeURIComponent(s)}")`;

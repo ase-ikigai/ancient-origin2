@@ -5,7 +5,8 @@ import { MODES, ModeProvider, readMode, useMode } from "@/context/ModeContext";
 import { LookDock, ModePicker, Swatch } from "@/components/site/ModePicker";
 import { Backdrop } from "@/components/site/Backdrop";
 import { ART, TOYS_AT, TREES } from "@/components/site/LookArt";
-import { blockPrint, CRAFT_COLOURS, crackle, MIRROR_CELLS, mirrorwork, seeded, snow, sprinkles, SPRINKLES } from "@/components/site/looks";
+import { blockPrint, CRAFT_COLOURS, crackle, handTable, MIRROR_CELLS, mirrorwork, seeded, snow, sprinkles, SPRINKLES, TABLE_CELLS } from "@/components/site/looks";
+import { TOOLS } from "@/components/site/handTools";
 import { BURSTS, diwaliScene, diwaliSrc } from "@/components/site/diwali";
 import { TOYS, toySrc } from "@/components/site/toys";
 import { SANTA_SRC, SANTA_SVG } from "@/components/site/santa";
@@ -39,8 +40,8 @@ describe("choosing a look", () => {
     expect(readMode()).toBe("christmas");
   });
 
-  test("the six looks are default, Christmas, festive, fun, handicrafts and block print, and none loads a typeface of its own", () => {
-    expect(MODES.map((m) => m.k)).toEqual(["default", "christmas", "festive", "fun", "handicrafts", "blockprint"]);
+  test("the seven looks are default, Christmas, festive, fun, handicrafts, block print and hand work, and none loads a typeface of its own", () => {
+    expect(MODES.map((m) => m.k)).toEqual(["default", "christmas", "festive", "fun", "handicrafts", "blockprint", "handwork"]);
     render(<ModeProvider><Show /></ModeProvider>);
     expect(document.head.querySelectorAll("link[id^=ao-font-]")).toHaveLength(0);
   });
@@ -69,7 +70,7 @@ describe("choosing a look", () => {
     expect(options.map((o) => o.textContent)).toEqual(MODES.map((m) => m.l));
     expect(within(dock).getByTestId("look-default")).toHaveAttribute("aria-checked", "true");
     expect(document.documentElement.dataset.dock).toBe("open");
-    for (const k of ["christmas", "handicrafts", "blockprint", "fun"]) {
+    for (const k of ["christmas", "handicrafts", "blockprint", "handwork", "fun"]) {
       await user.click(within(dock).getByTestId(`look-${k}`));
       expect(screen.getByTestId("mode")).toHaveTextContent(k);
       expect(within(dock).getByTestId(`look-${k}`)).toHaveAttribute("aria-checked", "true");
@@ -158,6 +159,11 @@ describe("each look's backdrop", () => {
     expect(screen.getByTestId("art-blockprint")).toHaveClass("ao-tile");
   });
 
+  test("Hand Work: the tools of the trade about the table", () => {
+    show("handwork");
+    expect(screen.getByTestId("art-handtable")).toHaveClass("ao-tile");
+  });
+
   test("Handicrafts: a light scatter of mirrors, flowers and patches", () => {
     show("handicrafts");
     expect(screen.getByTestId("art-mirrorwork")).toHaveClass("ao-tile");
@@ -182,6 +188,13 @@ describe("drawing the art", () => {
     expect(tileSvg.match(/stroke-dasharray="6 5"/g)).toHaveLength(2);
     expect(tileSvg.match(/<path d="M0 -9/g)).toHaveLength(8);
     expect(tileSvg.match(/<g transform/g)).toHaveLength(8);
+  });
+
+  test("the hand work table has one tool to a cell, and every tool is on it", () => {
+    const tileSvg = handTable();
+    expect(handTable()).toBe(tileSvg);
+    expect(tileSvg.match(/<g transform="translate[^>]*rotate[^>]*scale/g)).toHaveLength(TABLE_CELLS ** 2);
+    for (const tool of Object.values(TOOLS)) expect(tileSvg).toContain(tool);
   });
 
   test("mirror work scatters every kind of motif in the craft colours, and leaves room", () => {
@@ -261,6 +274,14 @@ describe("the shop's hero follows the look", () => {
     shop("christmas");
     expect(await screen.findByTestId("christmas-hero")).toBeInTheDocument();
     expect(screen.getByTestId("santa")).toHaveAttribute("alt", "Santa Claus waving and holding a wrapped gift");
+    sameWords();
+    fireEvent.click(screen.getByTestId("explore-store-button"));
+  });
+
+  test("hand work puts the same words in the middle of the artisans' table", async () => {
+    shop("handwork");
+    expect(await screen.findByTestId("handwork-hero")).toContainElement(screen.getByTestId("handwork-art"));
+    expect(screen.queryByTestId("store-hero")).toBeNull();
     sameWords();
     fireEvent.click(screen.getByTestId("explore-store-button"));
   });
