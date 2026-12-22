@@ -23,8 +23,7 @@ export function Header() {
   return (
     <header className="fixed top-0 inset-x-0 z-50 border-b border-ao-line ao-sheen backdrop-blur-xl" data-testid="site-header">
       <nav className="mx-auto max-w-[1400px] h-20 sm:h-24 px-4 sm:px-8 flex items-center justify-between gap-4">
-        <span className="hidden sm:block"><Logo /></span>
-        <span className="sm:hidden"><Logo compact /></span>
+        <Logo />
 
         <div className="hidden md:flex items-center gap-10 lg:gap-12">
           <Link to="/store" className={navLink} data-testid="nav-store">Sarees</Link>

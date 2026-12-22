@@ -1,10 +1,12 @@
 import { useEffect, useRef, useState } from "react";
-import { useLocation, useSearchParams } from "react-router-dom";
+import { Link, useLocation, useSearchParams } from "react-router-dom";
 import { motion, useReducedMotion } from "framer-motion";
 import { Check, X } from "lucide-react";
 import { BoutiqueHeader } from "@/components/site/BoutiqueHeader";
 import { BoutiqueFooter } from "@/components/site/BoutiqueFooter";
 import { ProductCard } from "@/components/site/ProductCard";
+import { ArchFrame, ArchShape } from "@/components/site/ArchFrame";
+import { SlideRow } from "@/components/site/SlideRow";
 import { HeroScene } from "@/components/site/HeroScene";
 import { SujaniScene } from "@/components/site/SujaniScene";
 import { WorkshopScene } from "@/components/site/WorkshopScene";
@@ -55,17 +57,17 @@ function HeroWords({ onShop, center = false, glow = false }) {
 // Handicrafts, the block-printing workshop (WorkshopScene.jsx) in Block Print, and the open
 // jewellery drawer (HeroScene.jsx) otherwise.
 const SCENES = {
-  pottery: () => <PotteryScene className="w-full max-w-[820px] mx-auto" />,
-  sujani: () => <SujaniScene className="w-full max-w-[720px] h-auto mx-auto" />,
-  workshop: () => <WorkshopScene className="w-full max-w-[720px] h-auto mx-auto" />,
-  drawer: () => <HeroScene className="w-full max-w-[680px] h-auto mx-auto" />,
+  pottery: () => <PotteryScene className="w-full max-w-[640px] mx-auto" />,
+  sujani: () => <SujaniScene className="w-full max-w-[660px] h-auto mx-auto" />,
+  workshop: () => <WorkshopScene className="w-full max-w-[660px] h-auto mx-auto" />,
+  drawer: () => <HeroScene className="w-full max-w-[640px] h-auto mx-auto" />,
 };
 
 function SceneHero({ onShop, scene }) {
   const Picture = SCENES[scene];
   return (
-    <section className="relative overflow-hidden" data-testid="store-hero">
-      <div className="mx-auto max-w-[1520px] px-5 sm:px-8 xl:px-12 pt-10 pb-6 md:py-12 lg:py-14 grid md:grid-cols-[minmax(0,5fr)_minmax(0,7fr)] items-center gap-8 lg:gap-14">
+    <section className="relative overflow-hidden border-b border-ao-line bg-ao-sunk/60" data-testid="store-hero">
+      <div className="mx-auto max-w-[1520px] px-5 sm:px-8 xl:px-12 pt-10 pb-6 md:py-8 grid md:grid-cols-2 items-center gap-8 lg:gap-14">
         <div className="relative z-10 flex flex-col items-center text-center md:items-start md:text-left">
           <HeroWords onShop={onShop} />
         </div>
@@ -113,28 +115,82 @@ function Categories({ active, onPick, covers }) {
   const top = active ? path(active)[0]?.id : null;
   const cover = (id) => subtree(id).map((x) => covers[x]).find(Boolean);
   return (
-    <section className="mx-auto max-w-[1520px] px-4 sm:px-8 xl:px-12 pt-14 sm:pt-20" data-testid="category-strip">
-      <h2 className="diamond-rule font-display text-[28px] sm:text-[34px] text-ao-ink">Shop by category</h2>
-      <div className={`mt-9 grid grid-cols-3 gap-3 sm:gap-6 ${shown.length > 3 ? "md:grid-cols-6" : ""}`}>
+    <section className="mx-auto max-w-[1520px] px-4 sm:px-8 xl:px-12 pt-12 sm:pt-16" data-testid="category-strip">
+      <ArchShape />
+      <h2 className="font-display text-[32px] sm:text-[40px] leading-[1.1] text-center text-ao-ink">Shop by category</h2>
+      <div className={`mt-8 grid grid-cols-3 gap-x-4 gap-y-7 sm:gap-x-8 ${shown.length > 3 ? "md:grid-cols-6" : "max-w-[720px] mx-auto"}`}>
         {shown.map((c) => {
           const on = top === c.id;
           const src = cover(c.id);
           return (
-            <button key={c.id} onClick={() => onPick(on ? "" : c.id)} aria-pressed={on} className="group text-center" data-testid={`category-${c.id}`}>
-              <span className={`relative block rounded-t-full p-1 border transition-colors duration-300 ${on ? "border-ao-accent" : "border-ao-line-strong group-hover:border-ao-accent/70"}`}>
-                <span className="block overflow-hidden rounded-t-full bg-ao-well aspect-[5/6]">
-                  {src ? <img src={src} alt="" loading="lazy" className="h-full w-full object-cover transition-transform duration-700 ease-out group-hover:scale-[1.06]" /> : <span className="h-full w-full grid place-items-center font-display text-4xl text-ao-accent/70">{c.name[0]}</span>}
-                </span>
-                {on && (
-                  <motion.span initial={{ scale: 0 }} animate={{ scale: 1 }} className="absolute top-2 right-2 h-6 w-6 rounded-full bg-ao-btn text-ao-btn-ink grid place-items-center">
-                    <Check className="h-3.5 w-3.5" strokeWidth={2.4} />
-                  </motion.span>
-                )}
+            <button key={c.id} onClick={() => onPick(on ? "" : c.id)} aria-pressed={on} className="group text-center self-start" data-testid={`category-${c.id}`}>
+              <ArchFrame on={on}>
+                {src ? <img src={src} alt="" loading="lazy" className="h-full w-full object-cover transition-transform duration-700 ease-out group-hover:scale-[1.06]" /> : <span className="h-full w-full grid place-items-center font-display text-4xl text-ao-accent/70">{c.name[0]}</span>}
+              </ArchFrame>
+              <span className={`mt-3 flex items-center justify-center gap-1.5 text-[14px] sm:text-[18px] leading-tight font-bold transition-colors ${on ? "text-ao-accent" : "text-ao-ink group-hover:text-ao-accent"}`}>
+                {on && <Check aria-hidden className="h-4 w-4 shrink-0" strokeWidth={2.6} />}
+                {c.name}
               </span>
-              <span className={`block mt-2.5 font-display text-[24px] leading-tight transition-colors ${on ? "text-ao-accent" : "text-ao-ink"}`}>{c.name}</span>
             </button>
           );
         })}
+      </div>
+    </section>
+  );
+}
+
+// A row or two of tiles looks unfinished, so each of these waits until there is enough to fill it
+const ENOUGH = 3;
+
+// The newest pieces in a row, with the words beside them
+function Fresh({ pieces }) {
+  const fresh = pieces.filter((p) => p.is_new && p.in_stock).slice(0, 8);
+  if (fresh.length < ENOUGH) return null;
+  return (
+    <SlideRow side title="New arrivals" note="The latest pieces to reach us from the makers." action={<Link to="/store?section=fresh#collection" className="bq-btn" data-testid="fresh-all">View all</Link>} testId="fresh">
+      {fresh.map((p) => <div key={p.id} className="snap-start shrink-0 w-[62vw] sm:w-[236px]"><ProductCard p={p} /></div>)}
+    </SlideRow>
+  );
+}
+
+// The towns the pieces come from, each wearing a photograph of something made there
+function Towns({ pieces }) {
+  const towns = {};
+  pieces.forEach((p) => {
+    if (p.origin && p.image_url) (towns[p.origin] = towns[p.origin] || []).push(p);
+  });
+  const names = Object.keys(towns).sort((a, b) => towns[b].length - towns[a].length);
+  if (names.length < ENOUGH) return null;
+  return (
+    <SlideRow title="Shop by town" note="Every craft has a home. Start from the place it was made." testId="towns">
+      {names.map((t) => (
+        <Link key={t} to={`/store?origin=${encodeURIComponent(t)}#collection`} className="group relative snap-start shrink-0 lg:shrink w-[58vw] sm:w-[250px] lg:flex-1 lg:min-w-[220px] overflow-hidden rounded-md bg-ao-well" data-testid={`town-${t.toLowerCase()}`}>
+          {/* the last piece, so a town doesn't repeat the photograph its category wears */}
+          <img src={img(towns[t][towns[t].length - 1].image_url)} alt="" loading="lazy" className="aspect-[3/4] w-full object-cover transition-transform duration-700 ease-out group-hover:scale-[1.04]" />
+          <span className="absolute inset-x-0 bottom-0 pt-24 pb-5 px-5 bg-gradient-to-t from-black/75 to-transparent text-white">
+            <span className="block font-display text-[28px] leading-tight">{t}</span>
+            <span className="block text-[15px]">{towns[t].length} {towns[t].length === 1 ? "piece" : "pieces"}</span>
+          </span>
+        </Link>
+      ))}
+    </SlideRow>
+  );
+}
+
+// Who we are, for a shopper who has reached the end of the collection
+function StoryBand() {
+  return (
+    <section className="mx-auto max-w-[1520px] px-4 sm:px-8 xl:px-12 pt-20 sm:pt-28" data-testid="story-band">
+      <div className="grid md:grid-cols-2 overflow-hidden rounded-md bg-ao-sunk border border-ao-line">
+        <img src="/story/temple.jpg" alt="A carved sandstone temple gateway at sunrise" loading="lazy" className="h-[280px] md:h-[440px] w-full object-cover object-[50%_12%]" />
+        <div className="px-6 py-10 sm:px-12 lg:px-16 self-center">
+          <h2 className="font-display text-[32px] sm:text-[44px] leading-[1.1] text-ao-ink">Every thread carries a village.</h2>
+          <p className="mt-5 max-w-[46ch] text-[17px] leading-[1.75] text-ao-ink-2">We bring handmade work from India's craft towns into one place, sourced directly from the people who made them famous.</p>
+          <div className="mt-8 flex flex-wrap gap-3">
+            <Link to="/home" className="bq-btn">Read our story</Link>
+            <Link to="/intro" className="bq-ghost">Watch it</Link>
+          </div>
+        </div>
       </div>
     </section>
   );
@@ -198,11 +254,15 @@ export default function Store() {
   const toCollection = () => collection.current?.scrollIntoView({ behavior: "smooth", block: "start" });
 
   const [covers, setCovers] = useState({});
+  const [pieces, setPieces] = useState([]);
+  // Someone who has narrowed the collection wants the results, not the rows that lead into it
+  const browsing = !category && !origin && !state && section === "all";
 
   useEffect(() => {
     api.get("/origins").then((r) => setOrigins(r.data)).catch(() => {});
-    // One photograph per category, for the arches
+    // Everything, for the rows above the collection, and one photograph per category for the arches
     api.get("/products").then((r) => {
+      setPieces(r.data);
       const c = {};
       r.data.forEach((p) => {
         if (p.category_id && !c[p.category_id] && p.image_url) c[p.category_id] = img(p.image_url);
@@ -236,11 +296,13 @@ export default function Store() {
       <BoutiqueHeader />
       {mode === "christmas" ? <ChristmasHero onShop={toCollection} /> : mode === "festive" ? <FestiveHero onShop={toCollection} /> : <SceneHero onShop={toCollection} scene={mode === "default" ? "pottery" : mode === "handicrafts" ? "sujani" : mode === "blockprint" ? "workshop" : "drawer"} />}
       <Categories active={category} onPick={pickCategory} covers={covers} />
+      {browsing && <Fresh pieces={pieces} />}
+      {browsing && <Towns pieces={pieces} />}
 
-      <section id="collection" ref={collection} className="mx-auto max-w-[1520px] px-4 sm:px-8 xl:px-12 pt-16 scroll-mt-40">
-        <div className="border-t border-ao-line pt-10 flex flex-col sm:flex-row sm:items-end justify-between gap-5">
+      <section id="collection" ref={collection} className="mx-auto max-w-[1520px] px-4 sm:px-8 xl:px-12 pt-14 sm:pt-20 scroll-mt-24">
+        <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-5">
           <div>
-            <h2 className="font-display text-[34px] sm:text-[40px] leading-none text-ao-ink">The collection</h2>
+            <h2 className="font-display text-[32px] sm:text-[40px] leading-[1.1] text-ao-ink">The collection</h2>
             {category && <Shelf id={category} set={set} />}
             {state && (
               <p className="mt-3 flex flex-wrap items-center gap-2 text-[15px] text-ao-muted" data-testid="state-shelf">
@@ -293,7 +355,7 @@ export default function Store() {
             {items === null && !failed &&
               Array.from({ length: 8 }, (_, i) => (
                 <div key={i} className={i >= 4 ? "hidden sm:block" : ""}>
-                  <div className="aspect-square rounded-md bg-ao-well animate-pulse" />
+                  <div className="aspect-[4/5] rounded-md bg-ao-well animate-pulse" />
                   <div className="mt-3 h-3 w-16 rounded bg-ao-well" />
                   <div className="mt-2 h-4 w-32 rounded bg-ao-well" />
                 </div>
@@ -305,12 +367,16 @@ export default function Store() {
             ))}
           </motion.div>
           {hidden > 0 && !expanded && (
-            <button onClick={() => setExpanded(true)} className="bq-ghost w-full mt-8 sm:hidden" data-testid="show-more">
-              Show {hidden} more {hidden === 1 ? "piece" : "pieces"}
-            </button>
+            // hidden by its wrapper: .bq-ghost sets its own display, which would win over sm:hidden
+            <div className="sm:hidden mt-8">
+              <button onClick={() => setExpanded(true)} className="bq-ghost w-full" data-testid="show-more">
+                Show {hidden} more {hidden === 1 ? "piece" : "pieces"}
+              </button>
+            </div>
           )}
         </div>
       </section>
+      {browsing && <StoryBand />}
       <BoutiqueFooter />
     </div>
   );

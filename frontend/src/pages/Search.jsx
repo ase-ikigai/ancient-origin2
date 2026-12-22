@@ -19,10 +19,12 @@ const matches = (p, words, label) => {
 export default function Search() {
   const [sp, setSp] = useSearchParams();
   const [q, setQ] = useState(sp.get("q") || "");
+  // The header can send a search into one category
+  const [cat, setCat] = useState(sp.get("category") || "");
   const [all, setAll] = useState(null);
   const [failed, setFailed] = useState(false);
   const input = useRef(null);
-  const { label } = useCategories();
+  const { label, byId, subtree } = useCategories();
 
   useEffect(() => {
     input.current?.focus();
@@ -33,12 +35,17 @@ export default function Search() {
 
   // Keep the query in the address so a search can be shared or reopened with the back button
   useEffect(() => {
-    const t = setTimeout(() => setSp(q.trim() ? { q: q.trim() } : {}, { replace: true }), 250);
+    const t = setTimeout(() => setSp({ ...(q.trim() ? { q: q.trim() } : {}), ...(cat ? { category: cat } : {}) }, { replace: true }), 250);
     return () => clearTimeout(t);
-  }, [q, setSp]);
+  }, [q, cat, setSp]);
 
   const words = norm(q).split(/\s+/).filter(Boolean);
-  const results = useMemo(() => (all ? (words.length ? all.filter((p) => matches(p, words, label)) : all) : null), [all, q, label]); // eslint-disable-line react-hooks/exhaustive-deps
+  const within = byId[cat];
+  const results = useMemo(() => {
+    if (!all) return null;
+    const ids = within && subtree(cat);
+    return all.filter((p) => (!ids || ids.includes(p.category_id)) && matches(p, words, label));
+  }, [all, q, cat, label]); // eslint-disable-line react-hooks/exhaustive-deps
 
   return (
     <div className="boutique min-h-screen" data-testid="search-page">
@@ -63,10 +70,16 @@ export default function Search() {
           )}
         </form>
 
+        {within && (
+          <button onClick={() => setCat("")} className="mt-4 inline-flex items-center gap-2 rounded-full border border-ao-accent/60 pl-4 pr-3 py-1.5 text-[16px] text-ao-accent hover:bg-ao-btn/10" data-testid="search-category">
+            In {within.name} <X className="h-4 w-4" aria-hidden /><span className="sr-only">, search every category instead</span>
+          </button>
+        )}
+
         <p className="text-[16px] text-ao-muted mt-5 h-5" aria-live="polite" data-testid="search-count">
           {failed ? "The collection couldn't be loaded. Refresh the page to try again." :
             results === null ? "Loading the collection…" :
-            !words.length ? `All ${results.length} pieces` :
+            !words.length ? (results.length === 1 ? "1 piece" : `All ${results.length} pieces`) :
             results.length ? `${results.length} ${results.length === 1 ? "piece matches" : "pieces match"} “${q.trim()}”` : ""}
         </p>
 

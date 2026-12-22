@@ -20,13 +20,14 @@ const DIWALI = diwaliSrc();
 
 const Tile = ({ bg, className = "", style, testId }) => <div className={`ao-tile ${className}`} style={{ "--tile": bg, ...style }} data-testid={testId} />;
 
-// Default: crazing in the glaze, and cobalt flowers painted faintly over it
+// Default: crazing in the glaze, and cobalt flowers painted over it, faint enough that the page
+// reads as clean ivory and the pieces stand out
 export function Porcelain() {
   return (
     <>
-      <Tile bg={BG.crackle} style={{ opacity: 0.22 }} testId="art-crackle" />
-      <Tile bg={BG.far} style={{ opacity: 0.09, backgroundPosition: "130px 70px" }} />
-      <Tile bg={BG.near} style={{ opacity: 0.13 }} testId="art-flowers" />
+      <Tile bg={BG.crackle} style={{ opacity: 0.09 }} testId="art-crackle" />
+      <Tile bg={BG.far} style={{ opacity: 0.04, backgroundPosition: "130px 70px" }} />
+      <Tile bg={BG.near} style={{ opacity: 0.05 }} testId="art-flowers" />
     </>
   );
 }

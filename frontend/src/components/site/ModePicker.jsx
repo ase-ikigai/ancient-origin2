@@ -46,7 +46,7 @@ export function LookDock() {
     );
   }
   return (
-    <nav aria-label="Themes" className="no-print fixed bottom-3 inset-x-3 sm:inset-x-auto sm:left-1/2 sm:-translate-x-1/2 z-40" data-testid="look-dock">
+    <nav aria-label="Themes" className="no-print fixed bottom-3 inset-x-3 sm:inset-x-auto sm:left-1/2 sm:-translate-x-1/2 sm:w-max sm:max-w-[calc(100vw-1.5rem)] z-40" data-testid="look-dock">
       <div className="flex items-center gap-1 sm:gap-2 p-1.5 sm:p-2 rounded-2xl sm:rounded-full bg-ao-raised/95 border border-ao-line-strong shadow-[0_12px_36px_-10px_rgba(0,0,0,0.45)] backdrop-blur-md">
         <span className="hidden lg:block pl-3 pr-1 text-[16px] font-bold text-ao-ink whitespace-nowrap">Try a theme</span>
         <div role="radiogroup" aria-label="Theme" className="flex flex-1 min-w-0 gap-1 overflow-x-auto scrollbar-thin">

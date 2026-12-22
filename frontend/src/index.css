@@ -10,15 +10,17 @@
    one (see ModeContext.jsx), and any element can set data-mode="default" to keep the default look
    (the owner and maker workspaces do). Header bars use the chrome-* roles: .ao-sheen swaps them in. */
 
-/* Default: blue-and-white porcelain. A cool glaze white painted in cobalt and indigo, turquoise for links, the coral-red of the flower hearts for warnings, and header bars in the dark umber the vase stands against. */
+/* Default: blue-and-white porcelain. A warm ivory page and white header bars, painted in cobalt and
+   indigo, with turquoise for links, the coral-red of the flower hearts for warnings, and a thin gilt
+   line (--ao-gilt, shared by the looks it reads on) round the arches. */
 :root,
 [data-mode="default"] {
-    --ao-page: 242 241 236;
-    --ao-raised: 251 251 248;
-    --ao-well: 230 230 224;
-    --ao-sunk: 255 255 255;
-    --ao-line: 214 214 205;
-    --ao-line-strong: 168 176 196;
+    --ao-page: 251 250 246;
+    --ao-raised: 255 255 255;
+    --ao-well: 240 238 231;
+    --ao-sunk: 245 243 236;
+    --ao-line: 226 222 211;
+    --ao-line-strong: 184 178 162;
     --ao-ink: 20 33 94;
     --ao-ink-2: 40 52 108;
     --ao-muted: 66 74 108;
@@ -33,13 +35,14 @@
     --ao-pop-ink: 255 255 255;
     --ao-alert: 176 60 42;
     --ao-hilite: 226 231 244;
-    --ao-chrome: 44 31 23;
-    --ao-chrome-ink: 244 238 225;
-    --ao-chrome-ink-2: 226 216 198;
-    --ao-chrome-muted: 196 182 160;
-    --ao-chrome-line: 82 64 50;
-    --ao-chrome-accent: 156 180 245;
-    --background: 50 13% 94%;
+    --ao-gilt: 190 150 74;
+    --ao-chrome: 255 255 255;
+    --ao-chrome-ink: 20 33 94;
+    --ao-chrome-ink-2: 40 52 108;
+    --ao-chrome-muted: 82 90 120;
+    --ao-chrome-line: 230 226 216;
+    --ao-chrome-accent: 31 63 166;
+    --background: 48 38% 97%;
     --foreground: 230 65% 22%;
     --card: 60 20% 98%;
     --card-foreground: 230 65% 22%;
@@ -252,6 +255,7 @@
    prints; text and buttons are syahi, the iron-black printing ink; accents are begar, the madder
    red; links are indigo, the dabu dye; cards are unbleached cotton. */
 [data-mode="blockprint"] {
+    --ao-gilt: 142 42 30;
     --ao-page: 233 190 92;
     --ao-raised: 246 236 216;
     --ao-well: 221 174 78;

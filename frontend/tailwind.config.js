@@ -43,6 +43,7 @@ module.exports = {
           'alert': 'rgb(var(--ao-alert) / <alpha-value>)',
           'hilite': 'rgb(var(--ao-hilite) / <alpha-value>)',
           'chrome': 'rgb(var(--ao-chrome) / <alpha-value>)',
+          'gilt': 'rgb(var(--ao-gilt) / <alpha-value>)',
         },
         background: 'hsl(var(--background))',
         foreground: 'hsl(var(--foreground))',

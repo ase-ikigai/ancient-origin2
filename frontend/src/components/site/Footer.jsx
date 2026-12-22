@@ -28,7 +28,6 @@ export function Footer() {
         <div className="mx-auto max-w-[1400px] px-4 sm:px-8 py-16 grid gap-12 md:grid-cols-[1.4fr_1fr_1fr_1fr]">
           <div>
             <Logo />
-            <p className="font-display text-2xl text-ao-ink mt-8 max-w-xs leading-snug">Wear a story. Carry a legacy.</p>
           </div>
           <div className={col}>
             <p className="eyebrow mb-5">Shop</p>

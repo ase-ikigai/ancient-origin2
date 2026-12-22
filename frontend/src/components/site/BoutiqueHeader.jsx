@@ -1,20 +1,19 @@
 import { useState } from "react";
 import { Link, NavLink, useLocation } from "react-router-dom";
 import { motion, useReducedMotion } from "framer-motion";
-import { Heart, Menu, Search, ShoppingBag, UserRound } from "lucide-react";
+import { Heart, Menu, ShoppingBag, UserRound } from "lucide-react";
 import { SideMenu } from "@/components/site/SideMenu";
 import { useCart } from "@/context/CartContext";
 import { useWishlist } from "@/context/WishlistContext";
 import { useAuth } from "@/context/AuthContext";
 import { Logo } from "@/components/site/Logo";
 import { CategoryBar } from "@/components/site/CategoryBar";
+import { HeaderSearch } from "@/components/site/HeaderSearch";
 import { ModePicker } from "@/components/site/ModePicker";
 
 const LINKS = [
-  { to: "/store", label: "Home", match: (l) => l.pathname === "/store" && !l.search.includes("section=fresh") },
-  { to: "/store#collection", label: "Shop", match: (l) => l.pathname.startsWith("/saree") },
+  { to: "/store", label: "Home", match: (l) => l.pathname === "/store" && !l.search },
   { to: "/store?section=fresh#collection", label: "New arrivals", match: (l) => l.search.includes("section=fresh") },
-  { to: "/home", label: "Our story", match: (l) => l.pathname === "/home" },
 ];
 
 function Count({ n, bump = 0 }) {
@@ -33,8 +32,29 @@ function Count({ n, bump = 0 }) {
   );
 }
 
-const icon = "relative grid place-items-center h-9 w-9 sm:h-11 sm:w-11 rounded-full text-ao-ink hover:bg-ao-ink/5 transition-colors";
+const icon = "relative grid place-items-center h-10 w-9 sm:h-11 sm:w-11 rounded-full text-ao-ink hover:bg-ao-ink/5 transition-colors";
 
+// The strip above the header. It scrolls away; the header under it stays.
+function TopBar({ user }) {
+  const staff = user && user.role !== "customer";
+  return (
+    <div className="bg-ao-btn text-ao-btn-ink" data-testid="top-bar">
+      <div className="mx-auto max-w-[1520px] px-4 sm:px-8 xl:px-12 h-9 flex items-center justify-center lg:justify-between gap-6 text-[14px]">
+        <p className="truncate">Handmade across India, delivered worldwide</p>
+        <nav aria-label="About and help" className="hidden lg:flex items-center gap-7">
+          {staff && user.role === "admin" && <Link to="/admin" className="hover:underline underline-offset-4" data-testid="nav-admin-button">Admin</Link>}
+          {staff && <Link to="/manufacturer" className="hover:underline underline-offset-4" data-testid="nav-manufacturer-button">Manufacturer</Link>}
+          <Link to="/home" className="hover:underline underline-offset-4">Our story</Link>
+          <Link to="/help" className="hover:underline underline-offset-4">Need help?</Link>
+        </nav>
+      </div>
+    </div>
+  );
+}
+
+// The logo at the left, the search in the middle, the shopper's own things at the right; under
+// them a row of links and categories. On phones and tablets the search takes the second row and
+// the links and categories live in the menu.
 export function BoutiqueHeader() {
   const loc = useLocation();
   const { count, bump, setOpen } = useCart();
@@ -42,63 +62,56 @@ export function BoutiqueHeader() {
   const { user } = useAuth();
   const [menu, setMenu] = useState(false);
   const [tab, setTab] = useState("categories");
-  const staff = user && user.role !== "customer";
   const openMenu = (t) => {
     setTab(t);
     setMenu(true);
   };
+  // The search page has its own, larger search box
+  const searching = loc.pathname === "/search";
+
+  const lead = LINKS.map((l) => {
+    const on = l.match(loc);
+    return (
+      <Link key={l.label} to={l.to} aria-current={on ? "page" : undefined} className={`relative shrink-0 text-[16px] whitespace-nowrap transition-colors ${on ? "text-ao-accent" : "text-ao-ink-2 hover:text-ao-ink"}`} data-testid={l.label === "Home" ? "nav-store" : "nav-fresh"}>
+        {l.label}
+        {on && <motion.span layoutId="nav-underline" className="absolute inset-x-0 -bottom-1.5 h-0.5 bg-ao-accent" />}
+      </Link>
+    );
+  });
 
   return (
-    <header className="sticky top-0 z-50 border-b border-ao-line ao-sheen backdrop-blur-xl" data-testid="site-header">
-      {/* Three columns with the logo in the middle one, so the name sits at the centre of the bar.
-          The page links fit beside the menu only on very wide screens; the menu holds them too. */}
-      <nav className="mx-auto max-w-[1520px] h-[72px] md:h-[96px] px-3 sm:px-8 xl:px-12 flex md:grid md:grid-cols-[1fr_auto_1fr] items-center gap-1.5 sm:gap-3">
-        <div className="flex items-center gap-8 min-w-0">
-          <button onClick={() => openMenu("categories")} className="-ml-2 h-11 px-2 lg:pr-3 inline-flex items-center gap-2 rounded-full text-ao-ink hover:bg-ao-ink/5" aria-label="Open menu: categories, account and orders" aria-expanded={menu} data-testid="nav-menu">
-            <Menu className="h-6 w-6" strokeWidth={1.6} /><span className="hidden lg:inline text-[17px]">Menu</span>
+    <>
+      <TopBar user={user} />
+      <header className="sticky top-0 z-50 border-b border-ao-line ao-sheen backdrop-blur-xl" data-testid="site-header">
+        <div className="mx-auto max-w-[1520px] px-3 sm:px-8 xl:px-12 py-2.5 lg:py-3.5 flex flex-wrap lg:flex-nowrap items-center gap-x-1 sm:gap-x-3 lg:gap-x-8 gap-y-2.5">
+          <button onClick={() => openMenu("categories")} className={`${icon} lg:hidden shrink-0`} aria-label="Open menu: categories, account and orders" aria-expanded={menu} data-testid="nav-menu">
+            <Menu className="h-6 w-6" strokeWidth={1.6} />
           </button>
-          <div className="hidden 2xl:flex items-center gap-7">
-            {LINKS.map((l) => {
-            const on = l.match(loc);
-            return (
-              <Link key={l.label} to={l.to} className={`relative py-2 text-[17px] whitespace-nowrap transition-colors ${on ? "text-ao-accent" : "text-ao-ink-2 hover:text-ao-ink"}`} data-testid={l.label === "Home" ? "nav-store" : undefined}>
-                {l.label}
-                {on && <motion.span layoutId="nav-underline" className="absolute left-0 right-0 -bottom-0.5 h-px bg-ao-btn" />}
-              </Link>
-            );
-            })}
+          <Logo />
+
+          {!searching && <HeaderSearch className="order-last lg:order-none w-full lg:w-auto lg:flex-1 lg:max-w-[640px] lg:mx-auto" />}
+
+          <div className="ml-auto flex items-center justify-end sm:gap-1 shrink-0">
+            {/* phones switch themes from the bar along the bottom, which leaves room for the name */}
+            <ModePicker className={`${icon} max-sm:hidden`} />
+            <NavLink to="/wishlist" className={`${icon} max-[359px]:hidden`} aria-label={`Wishlist, ${saved} saved`} data-testid="nav-wishlist">
+              <Heart className="h-[22px] w-[22px]" strokeWidth={1.6} />
+              <Count n={saved} bump={saved} />
+            </NavLink>
+            <button onClick={() => openMenu("account")} className={`${icon} xl:flex xl:items-center xl:gap-2 xl:w-auto xl:px-3`} data-testid={user ? "nav-account" : "nav-signin"}>
+              <UserRound className="h-[22px] w-[22px] shrink-0" strokeWidth={1.6} />
+              <span className="sr-only xl:not-sr-only xl:max-w-[150px] xl:truncate xl:text-[16px]">{user ? user.name.split(" ")[0] : "Sign in / Register"}</span>
+            </button>
+            <button onClick={() => setOpen(true)} className={icon} aria-label={`Open bag, ${count} items`} data-testid="cart-drawer-toggle">
+              <ShoppingBag className="h-[22px] w-[22px]" strokeWidth={1.6} />
+              <Count n={count} bump={bump} />
+            </button>
           </div>
         </div>
+        <div className="hidden lg:block"><CategoryBar lead={lead} onAll={() => openMenu("categories")} /></div>
 
-        <span className="hidden md:block"><Logo /></span>
-        <span className="md:hidden min-w-0"><Logo compact /></span>
-
-        <div className="ml-auto md:ml-0 flex items-center justify-end gap-0.5 sm:gap-1.5">
-          {staff && (
-            <span className="hidden 2xl:flex items-center gap-4 mr-3 text-[15px] text-ao-muted">
-              {user.role === "admin" && <Link to="/admin" className="hover:text-ao-accent" data-testid="nav-admin-button">Admin</Link>}
-              <Link to="/manufacturer" className="hover:text-ao-accent" data-testid="nav-manufacturer-button">Manufacturer</Link>
-            </span>
-          )}
-          {/* phones switch themes from the bar along the bottom, which leaves room for the name */}
-          <ModePicker className={`${icon} max-sm:hidden`} />
-          <NavLink to="/search" className={icon} aria-label="Search the collection" data-testid="nav-search"><Search className="h-[22px] w-[22px]" strokeWidth={1.6} /></NavLink>
-          <NavLink to="/wishlist" className={`${icon} hidden sm:grid`} aria-label={`Wishlist, ${saved} saved`} data-testid="nav-wishlist">
-            <Heart className="h-[22px] w-[22px]" strokeWidth={1.6} />
-            <Count n={saved} bump={saved} />
-          </NavLink>
-          <button onClick={() => openMenu("account")} className={icon} aria-label={user ? "Your account" : "Log in or create an account"} data-testid={user ? "nav-account" : "nav-signin"}>
-            <UserRound className="h-[22px] w-[22px]" strokeWidth={1.6} />
-          </button>
-          <button onClick={() => setOpen(true)} className={icon} aria-label={`Open bag, ${count} items`} data-testid="cart-drawer-toggle">
-            <ShoppingBag className="h-[22px] w-[22px]" strokeWidth={1.6} />
-            <Count n={count} bump={bump} />
-          </button>
-        </div>
-      </nav>
-      <CategoryBar />
-
-      <SideMenu open={menu} setOpen={setMenu} tab={tab} setTab={setTab} />
-    </header>
+        <SideMenu open={menu} setOpen={setMenu} tab={tab} setTab={setTab} />
+      </header>
+    </>
   );
 }

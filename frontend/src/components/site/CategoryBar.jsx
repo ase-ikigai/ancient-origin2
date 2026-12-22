@@ -1,14 +1,21 @@
 import { useEffect, useRef, useState } from "react";
 import { Link, useLocation } from "react-router-dom";
 import { AnimatePresence, motion } from "framer-motion";
+import { ChevronDown } from "lucide-react";
 import { useCategories } from "@/context/CategoriesContext";
 
 const shelf = (id) => `/store?category=${id}#collection`;
 
-// The top-level categories in a row under the header. Pointing at one (or tapping it) opens a
+// How many fit beside the page links before the row would run off the bar: fewer on a laptop
+const SHOWN = 6;
+const FITS = ["", "", "", "", "hidden xl:block", "hidden min-[1400px]:block"];
+
+// The top-level categories in a row under the header, those with pieces in them first. The rest are
+// one press away, in the menu that `onAll` opens. `lead` is the page links that start the row.
+// Pointing at one (or tapping it) opens a
 // panel of everything inside it, in columns; a subcategory with types of its own heads a group of
 // them, so Sarees reads as one block of Kanjeevaram, Banaras and the rest.
-export function CategoryBar() {
+export function CategoryBar({ lead = null, onAll }) {
   const { roots, byId, path } = useCategories();
   const loc = useLocation();
   const [open, setOpen] = useState(null);
@@ -45,6 +52,7 @@ export function CategoryBar() {
     buttons.current[id]?.focus();
   };
 
+  const shown = [...roots.filter((r) => r.total > 0), ...roots.filter((r) => !r.total)].slice(0, SHOWN);
   const node = open && byId[open];
   return (
     <div
@@ -53,29 +61,34 @@ export function CategoryBar() {
       onKeyDown={(e) => e.key === "Escape" && open && close()}
       data-testid="category-bar"
     >
-      <nav aria-label="Categories" className="mx-auto max-w-[1520px] px-3 sm:px-8 xl:px-12">
-        <ul className="flex justify-[safe_center] gap-1 overflow-x-auto scrollbar-thin py-1.5 [mask-image:linear-gradient(to_right,transparent,#000_16px,#000_calc(100%-24px),transparent)]">
-          {roots.map((r) => {
-            const on = open === r.id;
-            return (
-              <li key={r.id} className="shrink-0">
-                <button
-                  ref={(el) => (buttons.current[r.id] = el)}
-                  onMouseEnter={() => hover(r.id)}
-                  onClick={() => click(r.id)}
-                  aria-expanded={on}
-                  aria-controls="category-panel"
-                  aria-current={here === r.id ? "true" : undefined}
-                  className={`h-9 px-4 rounded-full text-[16px] whitespace-nowrap transition-colors ${on ? "bg-ao-pop-fill text-ao-pop-ink" : here === r.id ? "text-ao-accent" : "text-ao-ink-2 hover:text-ao-ink"}`}
-                  data-testid={`bar-cat-${r.id}`}
-                >
-                  {r.name}
-                </button>
-              </li>
-            );
-          })}
-        </ul>
-      </nav>
+      <div className="mx-auto max-w-[1520px] px-3 sm:px-8 xl:px-12 h-12 flex items-center gap-7">
+        {lead}
+        <nav aria-label="Categories" className="min-w-0">
+          <ul className="flex items-center gap-7">
+            {shown.map((r, i) => {
+              const on = open === r.id;
+              return (
+                <li key={r.id} className={`shrink-0 ${FITS[i]}`}>
+                  <button
+                    ref={(el) => (buttons.current[r.id] = el)}
+                    onMouseEnter={() => hover(r.id)}
+                    onClick={() => click(r.id)}
+                    aria-expanded={on}
+                    aria-controls="category-panel"
+                    aria-current={here === r.id ? "true" : undefined}
+                    className={`h-12 inline-flex items-center gap-1.5 text-[16px] whitespace-nowrap transition-colors ${on || here === r.id ? "text-ao-accent" : "text-ao-ink-2 hover:text-ao-ink"}`}
+                    data-testid={`bar-cat-${r.id}`}
+                  >
+                    {r.name}
+                    <ChevronDown aria-hidden className={`h-4 w-4 transition-transform duration-200 ${on ? "rotate-180" : ""}`} strokeWidth={1.8} />
+                  </button>
+                </li>
+              );
+            })}
+          </ul>
+        </nav>
+        {onAll && <button onClick={onAll} className="ml-auto h-12 shrink-0 text-[16px] font-bold whitespace-nowrap text-ao-ink hover:text-ao-accent" data-testid="nav-all">All categories</button>}
+      </div>
 
       <AnimatePresence>
         {node && (
@@ -87,7 +100,7 @@ export function CategoryBar() {
             exit={{ opacity: 0 }}
             transition={{ duration: 0.18 }}
             onMouseEnter={() => clearTimeout(timer.current)}
-            className="absolute inset-x-0 top-full border-y border-ao-line ao-surface shadow-[0_24px_48px_-24px_rgba(3,8,30,0.9)]"
+            className="absolute inset-x-0 top-full border-y border-ao-line ao-surface shadow-[0_24px_40px_-24px_rgba(3,8,30,0.4)]"
             data-testid="category-panel"
           >
             <div className="mx-auto max-w-[1520px] px-5 sm:px-8 xl:px-12 py-7 max-h-[min(62vh,560px)] overflow-y-auto scrollbar-thin">
