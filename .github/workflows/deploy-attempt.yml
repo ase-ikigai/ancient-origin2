@@ -1,0 +1,56 @@
+# One attempt at deploying, from one GitHub machine. deploy.yml calls it again on a different
+# machine when `reached` comes back as "no". See scripts/deploy-vps.sh.
+name: Deploy attempt
+
+on:
+  workflow_call:
+    inputs:
+      machine:
+        type: string
+        required: true
+      last:
+        description: Nothing comes after this one, so not reaching the server is a failure
+        type: boolean
+        default: false
+    outputs:
+      reached:
+        value: ${{ jobs.deploy.outputs.reached }}
+
+jobs:
+  deploy:
+    runs-on: ${{ inputs.machine }}
+    timeout-minutes: 40
+    outputs:
+      reached: ${{ steps.deploy.outputs.reached }}
+    env:
+      HAS_SECRETS: ${{ secrets.VPS_HOST != '' && secrets.VPS_SSH_KEY != '' }}
+    steps:
+      - name: Skip without secrets
+        if: env.HAS_SECRETS != 'true'
+        run: echo "::notice::VPS_HOST / VPS_USER / VPS_SSH_KEY are not set, so nothing was deployed. See DEPLOY.md."
+
+      - uses: actions/checkout@v7
+        if: env.HAS_SECRETS == 'true'
+
+      - name: Pull and rebuild on the VPS
+        id: deploy
+        if: env.HAS_SECRETS == 'true'
+        timeout-minutes: 35
+        env:
+          VPS_HOST: ${{ secrets.VPS_HOST }}
+          VPS_USER: ${{ secrets.VPS_USER }}
+          VPS_PORT: ${{ secrets.VPS_PORT || 22 }}
+          VPS_SSH_KEY: ${{ secrets.VPS_SSH_KEY }}
+          LAST_MACHINE: ${{ inputs.last }}
+        run: |
+          install -m 700 -d ~/.ssh
+          printf '%s\n' "$VPS_SSH_KEY" > ~/.ssh/deploy_key
+          chmod 600 ~/.ssh/deploy_key
+          VPS_KEY_FILE=~/.ssh/deploy_key bash scripts/deploy-vps.sh
+
+      # The containers can take a minute or two to answer after they are replaced
+      - name: Check the site is up
+        if: steps.deploy.outputs.reached == 'yes'
+        run: |
+          curl -fsS --max-time 10 --retry 30 --retry-delay 5 --retry-all-errors https://theancientorigins.com/healthz
+          curl -fsS --max-time 10 --retry 30 --retry-delay 5 --retry-all-errors https://theancientorigins.com/api/health

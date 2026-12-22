@@ -1,26 +1,51 @@
 #!/usr/bin/env bash
-# Pulls and rebuilds the site on the VPS over SSH. Run by .github/workflows/deploy.yml.
+# Pulls and rebuilds the site on the VPS over SSH. Run by .github/workflows/deploy-attempt.yml.
 #
-# GitHub runs every deploy from a different machine, and now and then the server can't be
-# reached from one of them: ssh waits, then times out ("dial tcp ...:22: i/o timeout"). One try
-# made that fail the whole deploy, so a connection failure is tried again a few times. ssh exits
-# 255 when it cannot connect, so only that is retried; any other exit is the deploy itself
-# failing on the server (git pull, docker build), and stops at once with its output above.
+# GitHub runs every job on a different machine, and the server can't be reached at all from some
+# of them: ssh waits, then times out. Trying again from the same machine doesn't help (it never
+# once did), so after two tries this hands over: it reports reached=no and the workflow starts
+# again on another machine. Only on the last machine is that a failure.
+#
+# ssh exits 255 when it cannot connect or is cut off, so only that is tried again; any other exit
+# is the deploy itself failing on the server, and stops at once with its output above. A deploy
+# that was cut off is safe to repeat: the second waits for the first, then finds nothing to do.
 #
 # Needs VPS_HOST, VPS_USER and VPS_KEY_FILE (the private key on disk); VPS_PORT defaults to 22.
+# LAST_MACHINE=true makes not connecting a failure, as does running it outside GitHub.
 # DEPLOY_TRIES and DEPLOY_RETRY_DELAY (seconds) are there for the tests.
 set -uo pipefail
 : "${VPS_HOST:?}" "${VPS_USER:?}" "${VPS_KEY_FILE:?}"
 PORT="${VPS_PORT:-22}"
-TRIES="${DEPLOY_TRIES:-5}"
-DELAY="${DEPLOY_RETRY_DELAY:-20}"
+TRIES="${DEPLOY_TRIES:-2}"
+DELAY="${DEPLOY_RETRY_DELAY:-10}"
+
+report() { [ -z "${GITHUB_OUTPUT:-}" ] || echo "reached=$1" >>"$GITHUB_OUTPUT"; }
 
 # What runs on the server. --ff-only refuses rather than merges if someone edited files there.
+# Fetching from GitHub, Docker Hub, npm or PyPI can fail for a moment, so those are tried three
+# times. Old images and build leftovers go first, so that a day of deploys can't fill the disk.
+# The site keeps running on the old version until everything has been built. The script arrives on
+# standard input, so the commands are kept from reading it.
 REMOTE='set -euo pipefail
 cd /opt/ancient-origin
-git pull --ff-only origin main
-docker compose up -d --build
-docker image prune -f'
+exec 9>.git/deploy.lock
+flock -w 900 9
+again() {
+  local n
+  for n in 1 2 3; do
+    "$@" </dev/null && return 0
+    echo "Failed (try $n of 3): $*"
+    [ "$n" -eq 3 ] || sleep "${AGAIN_DELAY:-15}"
+  done
+  return 1
+}
+docker image prune -f || true
+docker builder prune -f --filter until=48h || true
+again git pull --ff-only origin main
+again docker compose build
+docker compose up -d </dev/null
+docker image prune -f || true
+echo "The server is now on $(git rev-parse --short HEAD)"'
 
 for ((i = 1; i <= TRIES; i++)); do
   ssh -i "$VPS_KEY_FILE" -p "$PORT" \
@@ -28,15 +53,21 @@ for ((i = 1; i <= TRIES; i++)); do
     -o ConnectTimeout=20 -o ServerAliveInterval=30 -o ServerAliveCountMax=4 \
     "$VPS_USER@$VPS_HOST" bash -s <<<"$REMOTE"
   status=$?
-  [ "$status" -eq 0 ] && exit 0
+  if [ "$status" -eq 0 ]; then
+    report yes
+    exit 0
+  fi
   if [ "$status" -ne 255 ]; then
     echo "::error::The deploy failed on the server (exit $status); its output is above."
     exit "$status"
   fi
-  if [ "$i" -lt "$TRIES" ]; then
-    echo "::warning::Could not connect to the server over SSH (try $i of $TRIES); trying again in ${DELAY}s."
-    sleep "$DELAY"
-  fi
+  [ "$i" -eq "$TRIES" ] || sleep "$DELAY"
 done
-echo "::error::Could not connect to the server over SSH after $TRIES tries. Check that the Hostinger firewall accepts TCP port 22 from anywhere."
+
+if [ -n "${GITHUB_OUTPUT:-}" ] && [ "${LAST_MACHINE:-true}" != "true" ]; then
+  echo "::notice::The server can't be reached from this GitHub machine, so the deploy moves to another one."
+  report no
+  exit 0
+fi
+echo "::error::Could not connect to the server over SSH. If the site is up, its firewall may be refusing GitHub's machines; if it isn't, check the VPS in the Hostinger panel. The site stays on its previous version."
 exit 1

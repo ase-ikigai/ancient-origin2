@@ -14,12 +14,12 @@ ENV REACT_APP_BACKEND_URL=$REACT_APP_BACKEND_URL \
     CI=false \
     NODE_OPTIONS=--max-old-space-size=2048
 
-COPY package.json yarn.lock* package-lock.json* ./
-RUN if [ -f yarn.lock ]; then yarn install --frozen-lockfile --network-timeout 600000; \
-    else npm install --legacy-peer-deps; fi
+# Exactly the versions in the lockfile, which are the ones the tests ran with
+COPY package.json package-lock.json ./
+RUN npm ci --legacy-peer-deps --no-audit --no-fund --fetch-retries 5
 
 COPY . .
-RUN if [ -f yarn.lock ]; then yarn build; else npm run build; fi
+RUN npm run build
 
 # ---- serve it ----
 FROM nginx:1.27-alpine

@@ -42,6 +42,12 @@ docker image prune -f        # old images are kept otherwise and fill the disk
 | `VPS_SSH_KEY` | the private half of a key made just for deploys (below)      |
 | `VPS_PORT`    | optional; only if SSH isn't on 22                            |
 
+If a run says it could not connect over SSH: some of GitHub's machines can't reach the server
+while others can at the same moment, so the deploy moves to another machine, up to four, before
+it fails. The site stays on its previous version until a deploy finishes. If all four fail and
+the site is up, port 22 is being refused: check Hostinger's firewall, and `fail2ban-client status
+sshd` on the server.
+
 Make the deploy key on your own machine, not the VPS:
 
 ```bash

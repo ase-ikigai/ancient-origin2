@@ -1,6 +1,6 @@
 # Tests, then redeploys the VPS on every push to main: runs both unit suites (deploy is blocked
 # unless every test passes with at least 95% coverage), then SSHes in, pulls, rebuilds the
-# containers, and checks the live site answers. Pull requests run the tests only. Needs three repository secrets (Settings > Secrets and
+# containers, and checks the live site answers (deploy-attempt.yml). Pull requests run the tests only. Needs three repository secrets (Settings > Secrets and
 # variables > Actions): VPS_HOST, VPS_USER and VPS_SSH_KEY. Until they exist this job only
 # prints a notice, so pushes never fail for want of them. See DEPLOY.md.
 name: Deploy
@@ -49,6 +49,15 @@ jobs:
           npm ci --legacy-peer-deps
           CI=true npx craco test --watchAll=false --coverage --silent
 
+      # As frontend/Dockerfile builds it, so a build that can't work never gets to the server
+      - name: Frontend build
+        working-directory: frontend
+        env:
+          CI: "false"
+          DISABLE_EMERGENT_OVERLAY: "true"
+          GENERATE_SOURCEMAP: "false"
+        run: npm run build
+
       # The coverage report, shown on the run's summary page
       - name: Coverage report
         if: always()
@@ -81,39 +90,41 @@ jobs:
             frontend/coverage/
           if-no-files-found: ignore
 
+  # The server can't be reached from some of GitHub's machines, whose addresses are refused
+  # somewhere on the way. Each attempt runs on a new machine, from different ranges of addresses,
+  # and the next one only starts if the one before couldn't connect.
   deploy:
     needs: test
     if: github.event_name != 'pull_request'
-    runs-on: ubuntu-latest
-    timeout-minutes: 30
-    env:
-      HAS_SECRETS: ${{ secrets.VPS_HOST != '' && secrets.VPS_SSH_KEY != '' }}
-    steps:
-      - name: Skip without secrets
-        if: env.HAS_SECRETS != 'true'
-        run: echo "::notice::VPS_HOST / VPS_USER / VPS_SSH_KEY are not set, so nothing was deployed. See DEPLOY.md."
+    uses: ./.github/workflows/deploy-attempt.yml
+    with:
+      machine: ubuntu-latest
+    secrets: inherit
 
-      - uses: actions/checkout@v7
-        if: env.HAS_SECRETS == 'true'
+  deploy-2:
+    name: deploy from a second machine
+    needs: deploy
+    if: needs.deploy.outputs.reached == 'no'
+    uses: ./.github/workflows/deploy-attempt.yml
+    with:
+      machine: macos-latest
+    secrets: inherit
 
-      # The server is sometimes unreachable from one of GitHub's machines for a moment, so the
-      # script tries the connection again before giving up (see scripts/deploy-vps.sh)
-      - name: Pull and rebuild on the VPS
-        if: env.HAS_SECRETS == 'true'
-        timeout-minutes: 25
-        env:
-          VPS_HOST: ${{ secrets.VPS_HOST }}
-          VPS_USER: ${{ secrets.VPS_USER }}
-          VPS_PORT: ${{ secrets.VPS_PORT || 22 }}
-          VPS_SSH_KEY: ${{ secrets.VPS_SSH_KEY }}
-        run: |
-          install -m 700 -d ~/.ssh
-          printf '%s\n' "$VPS_SSH_KEY" > ~/.ssh/deploy_key
-          chmod 600 ~/.ssh/deploy_key
-          VPS_KEY_FILE=~/.ssh/deploy_key bash scripts/deploy-vps.sh
+  deploy-3:
+    name: deploy from a third machine
+    needs: deploy-2
+    if: needs.deploy-2.outputs.reached == 'no'
+    uses: ./.github/workflows/deploy-attempt.yml
+    with:
+      machine: ubuntu-24.04-arm
+    secrets: inherit
 
-      - name: Check the site is up
-        if: env.HAS_SECRETS == 'true'
-        run: |
-          curl -fsS --retry 12 --retry-delay 5 --retry-all-errors https://theancientorigins.com/healthz
-          curl -fsS --retry 12 --retry-delay 5 --retry-all-errors https://theancientorigins.com/api/health
+  deploy-4:
+    name: deploy from a fourth machine
+    needs: deploy-3
+    if: needs.deploy-3.outputs.reached == 'no'
+    uses: ./.github/workflows/deploy-attempt.yml
+    with:
+      machine: ubuntu-latest
+      last: true
+    secrets: inherit
