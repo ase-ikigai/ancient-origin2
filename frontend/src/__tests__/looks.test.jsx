@@ -251,9 +251,9 @@ describe("the shop's hero follows the look", () => {
     fireEvent.click(screen.getByTestId("explore-store-button"));
   });
 
-  test("handicrafts shows the block-printing workshop, with the same words", async () => {
+  test("handicrafts shows the crafters making sujani jackets, with the same words", async () => {
     shop("handicrafts");
-    expect(await screen.findByTestId("workshop-scene")).toBeInTheDocument();
+    expect(await screen.findByTestId("sujani-scene")).toBeInTheDocument();
     expect(screen.queryByTestId("hero-scene")).toBeNull();
     sameWords();
   });

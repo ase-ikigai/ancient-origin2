@@ -6,7 +6,7 @@ import { BoutiqueHeader } from "@/components/site/BoutiqueHeader";
 import { BoutiqueFooter } from "@/components/site/BoutiqueFooter";
 import { ProductCard } from "@/components/site/ProductCard";
 import { HeroScene } from "@/components/site/HeroScene";
-import { WorkshopScene } from "@/components/site/WorkshopScene";
+import { SujaniScene } from "@/components/site/SujaniScene";
 import { PotteryScene } from "@/components/site/PotteryScene";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { useCategories } from "@/context/CategoriesContext";
@@ -50,11 +50,11 @@ function HeroWords({ onShop, center = false, glow = false }) {
 
 // The words on one side and a picture on the other, as two columns of one centred row so neither
 // drifts to the edge on a wide screen. The picture is the craftsman painting a blue pottery vase
-// (PotteryScene.jsx) in the default theme, the block-printing workshop (WorkshopScene.jsx) in
+// (PotteryScene.jsx) in the default theme, crafters making sujani jackets (SujaniScene.jsx) in
 // Handicrafts, and the open jewellery drawer (HeroScene.jsx) otherwise.
 const SCENES = {
   pottery: () => <PotteryScene className="w-full max-w-[820px] mx-auto" />,
-  workshop: () => <WorkshopScene className="w-full max-w-[720px] h-auto mx-auto" />,
+  sujani: () => <SujaniScene className="w-full max-w-[720px] h-auto mx-auto" />,
   drawer: () => <HeroScene className="w-full max-w-[680px] h-auto mx-auto" />,
 };
 
@@ -231,7 +231,7 @@ export default function Store() {
   return (
     <div className="boutique min-h-screen" data-testid="store-page">
       <BoutiqueHeader />
-      {mode === "christmas" ? <ChristmasHero onShop={toCollection} /> : mode === "festive" ? <FestiveHero onShop={toCollection} /> : <SceneHero onShop={toCollection} scene={mode === "default" ? "pottery" : mode === "handicrafts" ? "workshop" : "drawer"} />}
+      {mode === "christmas" ? <ChristmasHero onShop={toCollection} /> : mode === "festive" ? <FestiveHero onShop={toCollection} /> : <SceneHero onShop={toCollection} scene={mode === "default" ? "pottery" : mode === "handicrafts" ? "sujani" : "drawer"} />}
       <Categories active={category} onPick={pickCategory} covers={covers} />
 
       <section id="collection" ref={collection} className="mx-auto max-w-[1520px] px-4 sm:px-8 xl:px-12 pt-16 scroll-mt-40">
