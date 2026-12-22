@@ -1221,21 +1221,18 @@ Phone = Annotated[str, Field(max_length=30), AfterValidator(clean_phone)]
 
 class RequestIn(BaseModel):
     message: str = Field(max_length=2000)
-    email: str = Field("", max_length=200, pattern=r"^$|^[^@\s]+@[^@\s]+\.[^@\s]+$")
-    phone: Phone = ""
     category: str = Field("", max_length=60)
     state: str = Field("", max_length=80)
 
 
 @api.post("/requests")
 async def place_request(body: RequestIn, request: Request, user=Depends(optional_user)):
-    """Keeps what a shopper is looking for, and who they are, for the workspace, and emails it to the
-    support team."""
-    wants, reply = body.message.strip(), body.email
+    """Keeps what a shopper is looking for, for the workspace, and emails it to the support team. Nobody
+    is asked how to reach them: the reply goes to their notifications. Someone signed in is known by
+    their account; a guest stays unnamed."""
+    wants, name, email = body.message.strip(), (user or {}).get("name", ""), (user or {}).get("email", "")
     if not wants:
         raise HTTPException(422, "Tell us what you're looking for.")
-    if not reply or not (user or body.phone):
-        raise HTTPException(422, "Enter your email address, so we can reply to you." if user else "Enter your email address and phone number, so we can reply to you.")
     await count_message(client_ip(request), REQUEST_LIMITS, "request:")
     b = await get_brand()
     shelf = next((path for path, cid in (await category_paths()).items() if cid == body.category), "")
@@ -1244,15 +1241,15 @@ async def place_request(body: RequestIn, request: Request, user=Depends(optional
     text = "\n\n".join(filter(None, [
         f"A shopper on {b['name']} is looking for something that isn't available.", f"What they need\n{wants}",
         "\n".join(filter(None, [shelf and f"Category: {shelf}", state and f"State: {state}"])),
-        "From\n" + "\n".join(filter(None, [(user or {}).get("name"), f"Email: {reply}", body.phone and f"Phone: {body.phone}"])),
+        "From\n" + ("\n".join(filter(None, [name, email and f"Email: {email}"])) or "A guest, who can only be answered in your workspace, not by replying to this email."),
         "Answer them in your workspace, under Customer chat > Item requests. Your reply appears in their notifications on the shop." + (f"\n{base}/admin?view=support&tab=requests" if base else "")])) + "\n"
-    doc = {"id": str(uuid.uuid4()), "at": now_iso(), "message": wants, "name": (user or {}).get("name", ""), "email": reply, "phone": body.phone,
+    doc = {"id": str(uuid.uuid4()), "at": now_iso(), "message": wants, "name": name, "email": email, "phone": "",
            "user_id": (user or {}).get("id"), "category": shelf, "state": state, "done": False, "emailed": False, "replies": []}
     await db.requests.insert_one(dict(doc))
     try:
         if not mail_ready():
             raise RuntimeError("SMTP_HOST is not set")
-        await asyncio.to_thread(send_mail, support_desk(), "Request: " + (shelf.split(" > ")[-1] or state or "from the shop"), text, reply, formataddr((b["name"], support_desk())))
+        await asyncio.to_thread(send_mail, support_desk(), "Request: " + (shelf.split(" > ")[-1] or state or "from the shop"), text, email, formataddr((b["name"], support_desk())))
         await db.requests.update_one({"id": doc["id"]}, {"$set": {"emailed": True}})
     except Exception:  # the team still finds it in the workspace, marked as not emailed
         logger.exception("could not email a shopper's request")

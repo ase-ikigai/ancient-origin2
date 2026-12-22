@@ -229,43 +229,37 @@ def test_a_request_is_emailed_to_the_support_team(client, db, shopper, mails, mo
     make_category(db, "tex", "Handloom/Textiles")
     make_category(db, "saree", "Sarees", parent="tex")
     run(db.states.insert_one({"id": "goa", "name": "Goa"}))
-    r = client.post("/api/requests", json={"message": " A red Paithani, under 9000 ", "email": "ravi@example.com", "phone": " 98450  00000", "category": "saree"})
+    r = client.post("/api/requests", json={"message": " A red Paithani, under 9000 ", "category": "saree"})
     assert r.status_code == 200 and r.json()["message"] == "We have sent your request/clarification to the support team. They will get back to you."
     m = mails[0]
-    assert (m["to"], m["reply_to"], m["subject"]) == (SUPPORT, "ravi@example.com", "Request: Sarees") and SUPPORT in m["sender"]
-    assert "What they need\nA red Paithani, under 9000\n" in m["text"] and "Category: Handloom/Textiles > Sarees" in m["text"] and "Email: ravi@example.com\nPhone: 98450 00000" in m["text"]
-    # Someone signed in is answered at the address they gave, not their account's
+    assert (m["to"], m["reply_to"], m["subject"]) == (SUPPORT, "", "Request: Sarees") and SUPPORT in m["sender"]
+    assert "What they need\nA red Paithani, under 9000\n" in m["text"] and "Category: Handloom/Textiles > Sarees" in m["text"] and "From\nA guest, who can only be answered in your workspace" in m["text"]
+    # Someone signed in is known by their account
     monkeypatch.setenv("SUPPORT_EMAIL", "desk@example.com")
-    assert client.post("/api/requests", headers=shopper, json={"message": "Azulejo tiles", "email": "buyer@example.com", "state": "goa"}).status_code == 200
+    assert client.post("/api/requests", headers=shopper, json={"message": "Azulejo tiles", "state": "goa"}).status_code == 200
     m = mails[1]
-    assert (m["to"], m["reply_to"], m["subject"]) == ("desk@example.com", "buyer@example.com", "Request: Goa") and "From\nAsha\nEmail: buyer@example.com" in m["text"]
+    assert (m["to"], m["reply_to"], m["subject"]) == ("desk@example.com", "asha@example.com", "Request: Goa") and "From\nAsha\nEmail: asha@example.com" in m["text"]
     # A shelf that has gone since the page was opened doesn't lose the request
-    assert client.post("/api/requests", headers=shopper, json={"message": "Anything", "email": "buyer@example.com", "category": "gone", "state": "gone"}).status_code == 200
+    assert client.post("/api/requests", headers=shopper, json={"message": "Anything", "category": "gone", "state": "gone"}).status_code == 200
     assert mails[2]["subject"] == "Request: from the shop"
 
 
-def test_a_request_needs_words_and_somewhere_to_reply(client, shopper, mails):
-    r = client.post("/api/requests", headers=shopper, json={"message": "A vase"})
-    assert r.status_code == 422 and r.json()["detail"] == "Enter your email address, so we can reply to you."
-    assert client.post("/api/requests", json={"message": "  ", "email": "a@b.co"}).status_code == 422
-    for half in ({}, {"email": "a@b.co"}, {"phone": "9845000000"}):
-        r = client.post("/api/requests", json={"message": "A vase", **half})
-        assert r.status_code == 422 and "email address and phone number" in r.json()["detail"]
-    for bad in ({"email": "nobody"}, {"email": "a@b.co\nBcc: c@d.co"}, {"phone": "12345"}, {"phone": "call me maybe"}):
-        assert client.post("/api/requests", json={"message": "A vase", "email": "a@b.co", "phone": "9845000000", **bad}).status_code == 422
-    assert mails == []
+def test_a_request_needs_only_words(client, mails):
+    r = client.post("/api/requests", json={"message": "  "})
+    assert r.status_code == 422 and r.json()["detail"] == "Tell us what you're looking for."
+    assert mails == [] and client.post("/api/requests", json={"message": "A vase"}).status_code == 200
 
 
 def test_the_workspace_shows_who_asked_for_what(client, db, admin, shopper, mails, monkeypatch):
     make_category(db, "wood", "Wooden handicrafts")
-    client.post("/api/requests", json={"message": "An elephant", "email": "ravi@example.com", "phone": "9845000000", "category": "wood"})
+    client.post("/api/requests", json={"message": "An elephant", "category": "wood"})
     # One that can't be emailed is still kept, and says so
     monkeypatch.delenv("SMTP_HOST")
-    assert client.post("/api/requests", headers=shopper, json={"message": "A vase", "email": "buyer@example.com"}).status_code == 200
+    assert client.post("/api/requests", headers=shopper, json={"message": "A vase"}).status_code == 200
     url = "/api/admin/support/requests"
     vase, elephant = client.get(url, headers=admin).json()
-    assert (elephant["name"], elephant["email"], elephant["phone"], elephant["user_id"], elephant["category"], elephant["emailed"]) == ("", "ravi@example.com", "9845000000", None, "Wooden handicrafts", True)
-    assert (vase["name"], vase["email"], vase["user_id"], vase["message"], vase["emailed"]) == ("Asha", "buyer@example.com", "asha", "A vase", False)
+    assert (elephant["name"], elephant["email"], elephant["phone"], elephant["user_id"], elephant["category"], elephant["emailed"]) == ("", "", "", None, "Wooden handicrafts", True)
+    assert (vase["name"], vase["email"], vase["user_id"], vase["message"], vase["emailed"]) == ("Asha", "asha@example.com", "asha", "A vase", False)
     # Answered ones go below those still waiting
     assert client.patch(f"{url}/{vase['id']}", headers=admin, json={"done": True}).json()["done"] is True
     assert [r["message"] for r in client.get(url, headers=admin).json()] == ["An elephant", "A vase"]
@@ -277,7 +271,7 @@ def test_the_workspace_shows_who_asked_for_what(client, db, admin, shopper, mail
 
 def test_replies_reach_whoever_asked_in_their_notifications(client, db, admin, shopper, mails, monkeypatch):
     monkeypatch.setenv("FRONTEND_URL", "https://shop.example/")
-    ask = {"message": "An elephant", "email": "ravi@example.com", "phone": "9845000000"}
+    ask = {"message": "An elephant"}
     guest, mine = (client.post("/api/requests", json=ask, headers=h).json()["id"] for h in ({}, shopper))
     assert "https://shop.example/admin?view=support&tab=requests" in mails[0]["text"] and "notifications" in mails[0]["text"]
     look = lambda headers={}, **ids: client.post("/api/notifications", headers=headers, json=ids).json()
@@ -312,7 +306,7 @@ def test_replies_in_the_chat_are_notified_too(client, db, admin, shopper):
 
 
 def test_requests_cannot_flood_the_support_team(client, mails):
-    ask = {"message": "A vase", "email": "a@b.co", "phone": "9845000000"}
+    ask = {"message": "A vase"}
     codes = [client.post("/api/requests", json=ask).status_code for _ in range(server.REQUEST_LIMITS[0] + 1)]
     assert codes == [200] * server.REQUEST_LIMITS[0] + [429] and len(mails) == server.REQUEST_LIMITS[0]
 

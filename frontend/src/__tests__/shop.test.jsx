@@ -394,7 +394,7 @@ describe("a shelf with nothing to buy", () => {
   const SENT = "We have sent your request/clarification to the support team. They will get back to you soon.";
   const WORDS = "This product is either not available or sold out. Want to place a request?";
 
-  test("takes a request from a guest, who leaves an address for the reply", async () => {
+  test("takes a request from a guest without asking how to reach them", async () => {
     stock();
     server.routes["POST /requests"] = fail("Your request couldn't be sent just now.", 503);
     const user = userEvent.setup();
@@ -404,8 +404,7 @@ describe("a shelf with nothing to buy", () => {
     await user.click(screen.getByTestId("request-open"));
     expect(screen.getByTestId("request-send")).toBeDisabled();
     await user.type(screen.getByLabelText("What do you need?"), "A carved elephant");
-    await user.type(screen.getByTestId("request-email"), "ravi@example.com");
-    await user.type(screen.getByTestId("request-phone"), "98450 00000");
+    expect(screen.getAllByRole("textbox")).toHaveLength(1);
     await user.click(screen.getByTestId("request-send"));
     // What they wrote is kept when it can't be sent
     expect(await screen.findByTestId("request-problem")).toHaveTextContent("couldn't be sent");
@@ -413,27 +412,25 @@ describe("a shelf with nothing to buy", () => {
     server.routes["POST /requests"] = { ok: true, id: "r1", message: SENT };
     await user.click(screen.getByTestId("request-send"));
     expect(await screen.findByTestId("request-sent")).toHaveTextContent(SENT);
+    expect(screen.getByTestId("request-sent")).toHaveTextContent("on this device");
     expect(JSON.parse(localStorage.getItem("ao_requests"))).toEqual(["r1"]);
-    expect(server.calls.filter((c) => c.url === "/requests").pop().body).toEqual({ message: "A carved elephant", email: "ravi@example.com", phone: "98450 00000", category: "wood", state: "" });
+    expect(server.calls.filter((c) => c.url === "/requests").pop().body).toEqual({ message: "A carved elephant", category: "wood", state: "" });
   });
 
-  test("asks someone signed in which address to reply to, instead of using their account's", async () => {
+  test("asks someone signed in only what they need", async () => {
     signIn("customer");
     stock([]);
     server.routes["POST /requests"] = { ok: true, id: "r1", message: SENT };
     const user = userEvent.setup();
     renderAt(<Shop />, { route: "/shop?state=Goa" });
     await user.click(await screen.findByTestId("request-open"));
-    expect(await screen.findByLabelText("Contact number (optional)")).not.toBeRequired();
-    expect(screen.getByTestId("request-piece")).not.toHaveTextContent("asha@example.com");
-    expect(screen.getByLabelText("Your email address")).toHaveValue("");
-    expect(screen.getByLabelText("Your email address")).toBeRequired();
-    await user.type(screen.getByTestId("request-email"), "buyer@example.com");
+    expect(screen.getAllByRole("textbox")).toHaveLength(1);
+    expect(await screen.findByText(/in your notifications/)).toBeInTheDocument();
     await user.type(screen.getByTestId("request-message"), "Tiles");
     await user.click(screen.getByTestId("request-send"));
     await screen.findByTestId("request-sent");
     expect(localStorage.getItem("ao_requests")).toBeNull();
-    expect(server.calls.filter((c) => c.url === "/requests").pop().body).toEqual({ message: "Tiles", email: "buyer@example.com", phone: "", category: "", state: "Goa" });
+    expect(server.calls.filter((c) => c.url === "/requests").pop().body).toEqual({ message: "Tiles", category: "", state: "Goa" });
   });
 
   test("offers it above pieces that are all sold out, but not beside one that can be bought", async () => {
