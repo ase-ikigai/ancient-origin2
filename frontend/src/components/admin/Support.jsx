@@ -84,7 +84,7 @@ function Answer({ r, reload }) {
 
 // What shoppers asked for from a category or state with nothing in it, and who each of them is
 function Requests({ requests, reload }) {
-  if (!requests.length) return <p className="text-ao-muted">No requests yet. When a shopper asks for something that isn't available, it appears here, with their name and email address if they're signed in.</p>;
+  if (!requests.length) return <p className="text-ao-muted">No requests yet. When a shopper asks for something that isn't available, it appears here with their mobile number and email address.</p>;
   const url = (r) => `/admin/support/requests/${r.id}`;
   const mark = async (r) => {
     if (await act(() => api.patch(url(r), { done: !r.done }), r.done ? "Marked as waiting" : "Marked as answered")) reload();

@@ -60,11 +60,12 @@ function Sent({ message, user, again }) {
 
 // Both request forms. `custom` is for something made to the shopper's own design: it asks for the
 // design, pictures and a budget, and that they're ready for a minimum quantity and an advance.
-// The reply comes to their notifications, so nobody is asked for an email address or a phone number.
+// Everyone leaves a mobile number and an email address, so the team can reach them; the reply itself
+// comes to their notifications.
 export function RequestForm({ custom = false, category = "", state = "", onSent = () => {} }) {
   const { user } = useAuth();
   const { byId } = useCategories();
-  const blank = { product: "", quantity: "1", category, custom: "", needed_by: "", budget: "", photos: [], advance: false, discuss: false };
+  const blank = { product: "", quantity: "1", category, custom: "", needed_by: "", budget: "", photos: [], advance: false, discuss: false, email: null, phone: "" };
   const [f, setF] = useState(blank);
   const [sent, setSent] = useState("");
   const [busy, setBusy] = useState(false);
@@ -73,6 +74,7 @@ export function RequestForm({ custom = false, category = "", state = "", onSent 
   const set = (v) => setF((was) => ({ ...was, ...v }));
   const ch = (k) => (e) => set({ [k]: e.target.type === "checkbox" ? e.target.checked : e.target.value });
   // A kind chosen from the list says what it is; anything rarer has to be named
+  const email = f.email ?? (user?.role === "customer" ? user.email : ""); // theirs, until they type another
   const listed = byId[f.category]?.parent_id ? byId[f.category].name : "";
 
   const send = async (e) => {
@@ -83,7 +85,7 @@ export function RequestForm({ custom = false, category = "", state = "", onSent 
       const { data } = await api.post("/requests", {
         kind: custom ? "custom" : "item", product: f.product.trim() || listed, quantity: Number(f.quantity), category: f.category === OTHER ? "" : f.category, state,
         custom: f.custom, needed_by: f.needed_by || null, budget: f.budget ? Number(f.budget) : null, photos: f.photos,
-        advance: f.advance, discuss: f.discuss,
+        advance: f.advance, discuss: f.discuss, email, phone: f.phone,
       });
       if (!user) rememberRequest(data.id);
       setSent(data.message);
@@ -95,7 +97,7 @@ export function RequestForm({ custom = false, category = "", state = "", onSent 
     }
   };
 
-  if (sent) return <Sent message={sent} user={user} again={() => { setF(blank); setSent(""); }} />;
+  if (sent) return <Sent message={sent} user={user} again={() => { setF({ ...blank, email: f.email, phone: f.phone }); setSent(""); }} />;
   const hint = "mt-2 text-[16px] text-ao-muted";
   const tick = "flex cursor-pointer items-start gap-3 text-[17px] leading-relaxed text-ao-ink";
   const box = "mt-1 h-5 w-5 shrink-0 accent-[rgb(var(--ao-accent))]";
@@ -144,6 +146,16 @@ export function RequestForm({ custom = false, category = "", state = "", onSent 
           <label className={tick}><input type="checkbox" checked={f.discuss} onChange={ch("discuss")} className={box} data-testid="request-discuss" /><span>I'd like to discuss the design with the designer or owner first.</span></label>
         </div>
       )}
+      <div className="grid gap-7 sm:grid-cols-2">
+        <div>
+          <label htmlFor="request-phone" className="field-label">Mobile number</label>
+          <input id="request-phone" type="tel" required pattern="\+?[\d \(\)\-]{7,25}" title="A mobile number, with the country code if it's outside India" autoComplete="tel" placeholder="+91 98765 43210" value={f.phone} onChange={ch("phone")} className="field" data-testid="request-phone" />
+        </div>
+        <div>
+          <label htmlFor="request-email" className="field-label">Email address</label>
+          <input id="request-email" type="email" required maxLength={200} autoComplete="email" placeholder="you@example.com" value={email} onChange={ch("email")} className="field" data-testid="request-email" />
+        </div>
+      </div>
       <p className="text-[16px] text-ao-muted">
         {user ? "You'll find our reply in your notifications: the bell at the top of the page." : <>You'll find our reply under the bell at the top of the page, on this device. To see it anywhere, <Link to="/account?mode=login&next=/special-requests" className="link-gold">log in</Link> before you send this.</>}
       </p>

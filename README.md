@@ -28,7 +28,7 @@ Forgot-password emails (any SMTP provider; for Gmail use an App Password):
 
 Order emails: whenever an order reaches a new step, the customer (at the address they registered with, and the one typed at the checkout if it's different) and `ORDERS_EMAIL` (`orders@theancientorigins.com` unless set) are each emailed, using the same SMTP settings. They come from `ORDERS_EMAIL`, so the SMTP service must be allowed to send as that address. The order's history in the workspace shows who was emailed, or why nobody was.
 
-Requests: a category or state with nothing in stock offers to take a request. It is emailed to `SUPPORT_EMAIL` (`support@theancientorigins.com` unless set), and replying to that email answers the shopper. Every request, with who asked, is also listed under Customer chat > Item requests, which says if the email couldn't be sent.
+Requests: a category or state with nothing in stock offers to take a request, and the Special requests page takes those and custom orders. Both forms need a mobile number and an email address. Each is emailed to `SUPPORT_EMAIL` (`support@theancientorigins.com` unless set), and replying to that email answers the shopper. Every request, with who asked, is also listed under Customer chat > Special requests, which says if the email couldn't be sent.
 
 Customer chat (Customer chat in the admin workspace):
 

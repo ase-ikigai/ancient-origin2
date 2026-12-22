@@ -156,11 +156,11 @@ def test_the_workspace_has_the_phone_number_from_someones_latest_order(client, d
     chat = {"user_id": "asha", "name": "Asha", "messages": [line], "waiting": True, "unread": True, "updated_at": "2026-12-22T10:00"}
     run(db.chats.insert_many([{**chat, "id": "c1", "contact": {}}, {**chat, "id": "c2", "contact": {"phone": "98111 11111"}}, {**chat, "id": "c3", "user_id": None, "contact": {}}]))
     run(db.orders.insert_many([{"id": n, "order_number": n, "user_id": "asha", "created_at": n, "customer": {"phone": p}} for n, p in (("2", "90000 22222"), ("1", "90000 11111"))]))
-    assert client.post("/api/requests", headers=shopper, json={"message": "A vase"}).status_code == 200
+    assert client.post("/api/requests", headers=shopper, json={"message": "A vase", "email": "asha.work@example.com", "phone": "98222 33333"}).status_code == 200
     got = {c["id"]: c["contact"] for c in client.get("/api/admin/support/chats", headers=admin).json()}
     assert got == {"c1": {"email": "asha@example.com", "phone": "90000 22222"}, "c2": {"email": "asha@example.com", "phone": "98111 11111"}, "c3": {}}
     [r] = client.get("/api/admin/support/requests", headers=admin).json()
-    assert (r["email"], r["phone"]) == ("asha@example.com", "90000 22222")
+    assert (r["email"], r["phone"]) == ("asha.work@example.com", "98222 33333")  # what they gave comes first
     # Whoever on the team answers is named to the team, not to the customer
     c = client.post("/api/admin/support/chats/c1/reply", headers=admin, json={"text": "Hello"}).json()
     assert c["messages"][-1]["by"] == "Owner" and c["contact"]["phone"] == "90000 22222"

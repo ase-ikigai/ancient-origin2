@@ -1241,6 +1241,8 @@ Photos = Annotated[List[Annotated[str, Field(max_length=100)]], Field(max_length
 
 
 class RequestIn(BaseModel):
+    email: str = Field("", max_length=200, pattern=r"^$|^[^@\s]+@[^@\s]+\.[^@\s]+$")
+    phone: Phone = ""
     product: str = Field("", max_length=200)
     quantity: int = Field(1, ge=1, le=100000)
     custom: str = Field("", max_length=2000)  # anything to be made differently
@@ -1296,11 +1298,11 @@ async def keep_photos(urls: List[str], rid: str):
 
 @api.post("/requests")
 async def place_request(body: RequestIn, request: Request, user=Depends(optional_user)):
-    """Keeps what a shopper is looking for, for the workspace, and emails it to the support team. Nobody
-    is asked how to reach them: the reply goes to their notifications. Someone signed in is known by
-    their account; a guest stays unnamed."""
+    """Keeps what a shopper is looking for, for the workspace, and emails it to the support team.
+    Everyone leaves an email address and a mobile number, signed in or not. The reply goes to their
+    notifications."""
     product, custom, bulk = " ".join(body.product.split()), body.custom.strip(), body.quantity > BULK_OVER
-    name, email = (user or {}).get("name", ""), (user or {}).get("email", "")
+    name, email = (user or {}).get("name", ""), body.email
     # In words, for the email, the workspace and the shopper's notifications
     made = body.kind == "custom"
     wants = "\n".join(filter(None, [
@@ -1313,6 +1315,8 @@ async def place_request(body: RequestIn, request: Request, user=Depends(optional
         raise HTTPException(422, "Tell us what you're looking for.")
     if made and not custom:
         raise HTTPException(422, "Describe the design you have in mind.")
+    if not email or not body.phone:
+        raise HTTPException(422, "Enter your mobile number and email address, so we can reach you.")
     if made and not body.advance:
         raise HTTPException(422, "Custom work needs a minimum quantity and an advance payment. Please confirm you're ready for that.")
     # It may already be tomorrow where the shopper is, or still yesterday
@@ -1329,9 +1333,9 @@ async def place_request(body: RequestIn, request: Request, user=Depends(optional
         f"A shopper on {b['name']} would like something made to their own design." if made else f"A shopper on {b['name']} is looking for something that isn't available.", f"What they need\n{wants}",
         body.photos and "Photos\n" + "\n".join(base + u for u in body.photos),
         "\n".join(filter(None, [shelf and f"Category: {shelf}", state and f"State: {state}"])),
-        "From\n" + ("\n".join(filter(None, [name, email and f"Email: {email}"])) or "A guest, who can only be answered in your workspace, not by replying to this email."),
+        "From\n" + "\n".join(filter(None, [name, f"Email: {email}", f"Mobile: {body.phone}"])),
         "Answer them in your workspace, under Customer chat > Special requests. Your reply appears in their notifications on the shop." + (f"\n{base}/admin?view=support&tab=requests" if base else "")])) + "\n"
-    doc = {"id": rid, "kind": body.kind, "at": now_iso(), "message": wants, "photos": body.photos, "product": product, "needed_by": body.needed_by.isoformat() if body.needed_by else "", "budget": body.budget, "quantity": body.quantity, "bulk": bulk, "custom": custom, "name": name, "email": email, "phone": "",
+    doc = {"id": rid, "kind": body.kind, "at": now_iso(), "message": wants, "photos": body.photos, "product": product, "needed_by": body.needed_by.isoformat() if body.needed_by else "", "budget": body.budget, "quantity": body.quantity, "bulk": bulk, "custom": custom, "name": name, "email": email, "phone": body.phone,
            "user_id": (user or {}).get("id"), "category": shelf, "state": state, "done": False, "emailed": False, "replies": []}
     await db.requests.insert_one(dict(doc))
     try:

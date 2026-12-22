@@ -1,6 +1,6 @@
 import { act, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { renderAt, product, signIn, CATS } from "@/test-utils/render";
+import { renderAt, product, signIn, CATS, USERS } from "@/test-utils/render";
 import Store from "@/pages/Store";
 import Shop from "@/pages/Shop";
 import { BrandProvider } from "@/context/BrandContext";
@@ -394,7 +394,7 @@ describe("a shelf with nothing to buy", () => {
   const SENT = "We have sent your request/clarification to the support team. They will get back to you soon.";
   const WORDS = "This product is either not available or sold out. Want to place a request?";
 
-  test("takes a request from a guest without asking how to reach them", async () => {
+  test("takes a request from a guest, with how to reach them", async () => {
     stock();
     server.routes["POST /requests"] = fail("Your request couldn't be sent just now.", 503);
     const user = userEvent.setup();
@@ -412,7 +412,15 @@ describe("a shelf with nothing to buy", () => {
       expect(screen.getByTestId("request-bulk")).toHaveTextContent(says);
     }
     await user.type(screen.getByLabelText("Anything else (optional)"), "Trunk raised");
-    expect(screen.queryByLabelText(/email|phone/i)).toBeNull();
+    // Neither can be left out
+    expect(screen.getByLabelText("Mobile number")).toBeInvalid();
+    expect(screen.getByLabelText("Email address")).toBeInvalid();
+    await user.type(screen.getByLabelText("Mobile number"), "call me");
+    expect(screen.getByLabelText("Mobile number")).toBeInvalid();
+    await user.clear(screen.getByLabelText("Mobile number"));
+    await user.type(screen.getByLabelText("Mobile number"), "98765 43210");
+    await user.type(screen.getByLabelText("Email address"), "ravi@example.com");
+    expect(screen.getByLabelText("Mobile number")).toBeValid();
     await user.click(screen.getByTestId("request-send"));
     // What they wrote is kept when it can't be sent
     expect(await screen.findByTestId("request-problem")).toHaveTextContent("couldn't be sent");
@@ -422,10 +430,10 @@ describe("a shelf with nothing to buy", () => {
     expect(await screen.findByTestId("request-sent")).toHaveTextContent(SENT);
     expect(screen.getByTestId("request-sent")).toHaveTextContent("on this device");
     expect(JSON.parse(localStorage.getItem("ao_requests"))).toEqual(["r1"]);
-    expect(server.calls.filter((c) => c.url === "/requests").pop().body).toMatchObject({ kind: "item", needed_by: null, budget: null, photos: [], product: "A carved elephant", quantity: 11, category: "wood", custom: "Trunk raised", state: "" });
+    expect(server.calls.filter((c) => c.url === "/requests").pop().body).toMatchObject({ kind: "item", needed_by: null, budget: null, photos: [], product: "A carved elephant", quantity: 11, category: "wood", custom: "Trunk raised", state: "", email: "ravi@example.com", phone: "98765 43210" });
   });
 
-  test("asks someone signed in only what they need", async () => {
+  test("fills in the email address of someone signed in", async () => {
     signIn("customer");
     stock([]);
     server.routes["POST /requests"] = { ok: true, id: "r1", message: SENT };
@@ -434,13 +442,15 @@ describe("a shelf with nothing to buy", () => {
     await user.click(await screen.findByTestId("request-open"));
     expect(await screen.findByText(/in your notifications/)).toBeInTheDocument();
     await user.type(screen.getByTestId("request-product"), "Tiles");
+    expect(screen.getByLabelText("Email address")).toHaveValue(USERS.customer.email);
+    await user.type(screen.getByLabelText("Mobile number"), "98765 43210");
     // Nothing is chosen for them, so it has to be before it can go
     expect(screen.getByLabelText("Something else")).toBeInvalid();
     await user.click(screen.getByLabelText("Something else"));
     await user.click(screen.getByTestId("request-send"));
     await screen.findByTestId("request-sent");
     expect(localStorage.getItem("ao_requests")).toBeNull();
-    expect(server.calls.filter((c) => c.url === "/requests").pop().body).toMatchObject({ product: "Tiles", quantity: 1, category: "", custom: "", state: "Goa" });
+    expect(server.calls.filter((c) => c.url === "/requests").pop().body).toMatchObject({ product: "Tiles", quantity: 1, category: "", custom: "", state: "Goa", email: USERS.customer.email, phone: "98765 43210" });
   });
 
   test("a shelf inside a category can be asked for by name", async () => {
@@ -449,11 +459,16 @@ describe("a shelf with nothing to buy", () => {
     renderAt(<Shop />, { route: "/shop?category=banaras" });
     await user.click(await screen.findByTestId("request-open"));
     expect(screen.getByLabelText("Which kind of Handloom/Textiles?")).toHaveDisplayValue("Sarees › Banaras");
-    // The list has said what it is, so nothing has to be typed
+    // The list has said what it is, so it needn't be named
+    await user.type(screen.getByLabelText("Mobile number"), "98765 43210");
+    await user.type(screen.getByLabelText("Email address"), "ravi@example.com");
     server.routes["POST /requests"] = { ok: true, id: "r1", message: SENT };
     await user.click(screen.getByTestId("request-send"));
     await user.click(await screen.findByTestId("request-again"));
     expect(server.calls.filter((c) => c.url === "/requests").pop().body).toMatchObject({ product: "Banaras", category: "banaras" });
+    // How to reach them needn't be typed twice
+    expect(screen.getByLabelText("Mobile number")).toHaveValue("98765 43210");
+    expect(screen.getByLabelText("Email address")).toHaveValue("ravi@example.com");
     // Something rarer than the list has to be named
     await user.selectOptions(screen.getByTestId("request-item"), "Not sure, or not in this list");
     expect(screen.getByLabelText("Name the item")).toBeRequired();

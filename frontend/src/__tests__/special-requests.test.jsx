@@ -44,12 +44,14 @@ test("a custom order is described, pictured and sent, once ready for an advance"
   await u.upload(screen.getByTestId("request-photos"), [pic("1.jpg"), pic("2.jpg")]);
   await u.click(await screen.findByRole("button", { name: "Remove photo 1" }));
   await u.click(screen.getByTestId("request-discuss"));
+  await u.type(screen.getByLabelText("Mobile number"), "98765 43210");
+  await u.type(screen.getByLabelText("Email address"), "ravi@example.com");
   // The browser holds it back until they've agreed (the test one doesn't; the server checks as well)
   expect(screen.getByTestId("request-advance")).toBeInvalid();
   await u.click(screen.getByTestId("request-advance"));
   await u.click(screen.getByTestId("request-send"));
   expect(await screen.findByTestId("request-sent")).toHaveTextContent("Sent to our team.");
-  expect(called("POST", "/requests")[0].body).toEqual({ kind: "custom", product: "Carved door", quantity: 1, category: "wood", state: "", custom: "Peacocks", needed_by: "2099-01-31", budget: 25000, photos: ["/api/uploads/p2.jpg"], advance: true, discuss: true });
+  expect(called("POST", "/requests")[0].body).toEqual({ kind: "custom", product: "Carved door", quantity: 1, category: "wood", state: "", custom: "Peacocks", needed_by: "2099-01-31", budget: 25000, photos: ["/api/uploads/p2.jpg"], advance: true, discuss: true, email: "ravi@example.com", phone: "98765 43210" });
   // and it joins the list below, ready to be discussed
   expect(await screen.findByTestId("my-request-r1")).toHaveTextContent("Custom made");
 });
