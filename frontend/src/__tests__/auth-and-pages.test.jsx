@@ -7,7 +7,6 @@ import { strong } from "@/lib/password";
 import Login from "@/pages/Login";
 import PreLanding from "@/pages/PreLanding";
 import Landing from "@/pages/Landing";
-import WhoWeAre from "@/pages/WhoWeAre";
 import Checkout from "@/pages/Checkout";
 import Legal from "@/pages/Legal";
 import Special from "@/pages/Special";
@@ -297,25 +296,26 @@ describe("App routing", () => {
     await waitFor(() => expect(window.location.pathname).toBe("/store"));
   });
 
-  test.each([["/welcome", "/account"], ["/terms", "/terms"], ["/privacy", "/privacy"], ["/help", "/help"], ["/who-we-are", "/who-we-are"]])("%s renders", async (path, to) => {
+  test.each([["/welcome", "/account"], ["/terms", "/terms"], ["/privacy", "/privacy"], ["/help", "/help"], ["/who-we-are", "/home"]])("%s renders", async (path, to) => {
     visit(path);
     await waitFor(() => expect(window.location.pathname).toBe(to));
   });
 });
 
 describe("the story", () => {
-  test("Who we are carries the founders' words exactly as written", () => {
-    renderAt(<WhoWeAre />, { route: "/who-we-are" });
-    expect(screen.getByRole("heading", { level: 1 }).textContent).toBe("he ancient origins - Just another company?!");
+  test("Our story carries the founders' words, with their typos corrected", () => {
+    renderAt(<Landing />, { route: "/home" });
+    expect(screen.getByText("The Ancient Origins - Just another company?!").tagName).toBe("H2");
     const paras = [...screen.getByTestId("who-we-are-text").children].map((p) => p.textContent);
     expect(paras).toEqual([
-      "About 3 months ago, in my Dad’s mind sparked an idea that gave birth to this app - “What if, and only if, we could sell Indian traditions to people all over the world, and not only limit it to the common people ?” It looked like just another random thought that most people get at 4pm everyday. But not this time. We immediatly got to work. And after 4 months of Hard work came to life an app that was not only a website - a tradition, a lifestyle, an emotion.",
-      "The sound of handicrafters somewhere in India, The Ancient origins brings sarees, blue pottery,earrings, woodwork, leather, handmade textiles and even a Chess Board right to your doorstep! So, why are you waiting any further? Get ready to immerse yourself into a world that you’ve never seen before, including you, everyday shoppers!",
+      "About 3 months ago, in my dad’s mind sparked an idea that gave birth to this app - “What if, and only if, we could sell Indian traditions to people all over the world, and not only limit it to the common people?” It looked like just another random thought that most people get at 4pm every day. But not this time. We immediately got to work. And after 4 months of hard work came to life an app that was not only a website - a tradition, a lifestyle, an emotion.",
+      "The sound of handicrafters somewhere in India, The Ancient Origins brings sarees, blue pottery, earrings, woodwork, leather, handmade textiles and even a chess board right to your doorstep! So, why are you waiting any further? Get ready to immerse yourself into a world that you’ve never seen before, including you, everyday shoppers!",
       "- Chiku, editor.",
     ]);
     expect(screen.getByText("an emotion").tagName).toBe("STRONG");
-    expect(screen.getByTestId("nav-who-we-are")).toHaveAttribute("href", "/who-we-are");
-    expect(screen.getByTestId("footer-who-we-are")).toHaveAttribute("href", "/who-we-are");
+    expect(screen.getByTestId("landing-page")).not.toHaveTextContent("[placeholder");
+    // Nothing points at the page it came from
+    expect(document.querySelector('a[href="/who-we-are"]')).toBeNull();
   });
 
   test("the pre-landing story marks itself seen and can be skipped", async () => {
@@ -332,7 +332,6 @@ describe("the story", () => {
     expect(screen.getByTestId("story-intro")).toBeInTheDocument();
     act(() => jest.advanceTimersByTime(3100));
     expect(screen.getByTestId("info-section")).toBeInTheDocument();
-    expect(screen.getByTestId("info-who-we-are")).toHaveAttribute("href", "/who-we-are");
     expect(screen.getByTestId("origin-mysore")).toHaveAttribute("href", "/store?origin=Mysore");
     jest.useRealTimers();
   });
@@ -533,7 +532,7 @@ describe("other pages", () => {
     expect(window.print).toHaveBeenCalled();
   });
 
-  test.each([["/home", <Landing key="l" />], ["/help", <Legal key="h" page="help" />], ["/checkout", <Checkout key="c" />], ["/account", <AuthPage key="a" />], ["/special", <Special key="s" />], ["/who-we-are", <WhoWeAre key="w" />]])("%s has the same header and footer as the shop", (route, page) => {
+  test.each([["/home", <Landing key="l" />], ["/help", <Legal key="h" page="help" />], ["/checkout", <Checkout key="c" />], ["/account", <AuthPage key="a" />], ["/special", <Special key="s" />]])("%s has the same header and footer as the shop", (route, page) => {
     renderAt(page, { route });
     for (const id of ["top-bar", "site-header", "site-footer"]) expect(screen.getAllByTestId(id)).toHaveLength(1);
     expect(within(screen.getByTestId("site-header")).getByTestId("nav-logo")).toBeInTheDocument();

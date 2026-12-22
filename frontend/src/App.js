@@ -18,7 +18,6 @@ import Checkout from "@/pages/Checkout";
 import Login from "@/pages/Login";
 import AuthPage from "@/pages/AuthPage";
 import Legal from "@/pages/Legal";
-import WhoWeAre from "@/pages/WhoWeAre";
 import Special from "@/pages/Special";
 import QrSticker from "@/pages/QrSticker";
 import AdminPortal from "@/pages/AdminPortal";
@@ -83,7 +82,7 @@ function App() {
               <Route path="/account" element={<SignIn><AuthPage /></SignIn>} />
               <Route path="/reset-password" element={<AuthPage initialMode="reset" />} />
               <Route path="/welcome" element={<Navigate to="/account" replace />} />
-              <Route path="/who-we-are" element={<WhoWeAre />} />
+              <Route path="/who-we-are" element={<Navigate to="/home" replace />} />
               <Route path="/special" element={<Special />} />
               <Route path="/qr" element={<QrSticker />} />
               <Route path="/terms" element={<Legal page="terms" />} />

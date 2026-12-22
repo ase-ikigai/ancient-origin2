@@ -19,10 +19,23 @@ const ORIGINS = [
 
 const INFO = [
   { k: "01", t: "What we do", d: "We bring handwoven silk sarees from India's great weaving towns into one place - Mysore crepe, Banarasi brocade, Kanjeevaram temple borders, Paithani peacocks and more - sourced directly from the looms that made them famous." },
-  { k: "02", t: "About us", d: <Link to="/who-we-are" className="link-gold" data-testid="info-who-we-are">Read who we are</Link> },
-  { k: "03", t: "Who it's for", d: "For brides and their mothers, for collectors of craft, for the diaspora longing for home, and for anyone who believes a saree should carry a story - not just a pattern." },
-  { k: "04", t: "Our history", d: "[placeholder: how The Ancient Origins started - the first loom visited, the first saree sold, and the idea of connecting every corner of India through cloth.]" },
+  { k: "02", t: "Who it's for", d: "For brides and their mothers, for collectors of craft, for the diaspora longing for home, and for anyone who believes a saree should carry a story - not just a pattern." },
 ];
+
+// The founders' own words. Only spelling, spacing and capitals have been corrected: please don't reword.
+function Founders() {
+  return (
+    <section id="who-we-are" className="scroll-mt-36 mx-auto max-w-[760px] px-6 py-28" data-testid="who-we-are">
+      <p className="eyebrow">Who we are</p>
+      <h2 className="font-display text-4xl sm:text-5xl mt-4 leading-tight text-ao-ink">The Ancient Origins - Just another company?!</h2>
+      <div className="mt-10 space-y-7 text-[18px] leading-[1.8] text-ao-ink-2" data-testid="who-we-are-text">
+        <p>About 3 months ago, in my dad’s mind sparked an idea that gave birth to this app - “What if, and only if, we could sell Indian traditions to people all over the world, and not only limit it to the common people?” It looked like just another random thought that most people get at 4pm every day. But not this time. We immediately got to work. And after 4 months of hard work came to life an app that was not only a website - a tradition, a lifestyle, <strong className="font-bold text-ao-ink">an emotion</strong>.</p>
+        <p>The sound of handicrafters somewhere in India, The Ancient Origins brings sarees, blue pottery, earrings, woodwork, leather, handmade textiles and even a chess board right to your doorstep! So, why are you waiting any further? Get ready to immerse yourself into a world that you’ve never seen before, including you, everyday shoppers!</p>
+        <p className="text-right text-ao-ink">- Chiku, editor.</p>
+      </div>
+    </section>
+  );
+}
 
 function Info() {
   return (
@@ -116,6 +129,8 @@ export default function Landing() {
       <AnimatePresence>{showIntro && <StoryIntro onDone={() => setShowIntro(false)} />}</AnimatePresence>
       <BoutiqueHeader />
       <ScrollStory />
+      <div className="zari-divider mx-auto max-w-4xl" />
+      <Founders />
       <div className="zari-divider mx-auto max-w-4xl" />
       <Info />
       <div className="zari-divider mx-auto max-w-4xl" />

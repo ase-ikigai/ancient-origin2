@@ -225,7 +225,6 @@ export function SideMenu({ open, setOpen, tab, setTab }) {
           {tab === "orders" && <Orders close={close} />}
         </div>
         <nav className="px-6 py-4 border-t border-ao-line flex flex-wrap gap-x-5 gap-y-2 text-[16px] text-ao-muted">
-          <Link to="/who-we-are" onClick={close} className="hover:text-ao-ink">Who we are</Link>
           <Link to="/home" onClick={close} className="hover:text-ao-ink">Our story</Link>
           <Link to="/wishlist" onClick={close} className="hover:text-ao-ink">Wishlist</Link>
           <Link to="/help" onClick={close} className="hover:text-ao-ink">Need help?</Link>
