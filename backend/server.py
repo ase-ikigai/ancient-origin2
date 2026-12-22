@@ -1417,8 +1417,8 @@ async def verify_payment(body: VerifyIn, tasks: BackgroundTasks):
 
 
 @api.post("/orders/{oid}/paid")
-async def mark_paid(oid: str, user=Depends(admin_only)):
-    """The admin being paid confirms the money has reached them."""
+async def mark_paid(oid: str, tasks: BackgroundTasks, user=Depends(admin_only)):
+    """The admin being paid confirms the money has reached them. The customer is emailed."""
     o = await get_order(oid)
     people = await admins_by_id()
     if payee_of(o, people) != user["id"]:
@@ -1427,6 +1427,7 @@ async def mark_paid(oid: str, user=Depends(admin_only)):
         raise HTTPException(400, "This order isn't waiting for a payment")
     entry = tl("admin", user["name"], "Payment received")
     await db.orders.update_one({"id": oid}, {"$set": {"payment_status": "paid"}, "$push": {"timeline": entry}})
+    tasks.add_task(email_step, oid, entry)
     return await db.orders.find_one({"id": oid}, NO_ID)
 
 

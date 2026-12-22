@@ -193,6 +193,32 @@ def test_every_step_is_emailed_to_the_customer_and_the_orders_desk(client, db, a
     assert set(client.get(f"/api/track/{number}").json()["steps"][0]) == {"status", "at"}
 
 
+def test_the_whole_progress_is_inside_each_email(client, db, admin, product, mails):
+    place(client)
+    oid = run(db.orders.find_one({}))["id"]
+    run(db.orders.update_one({}, {"$set": {"timeline.0.at": "2026-12-04T20:00:00+00:00"}}))  # past midnight in India
+    mails.clear()
+    client.post(f"/api/orders/{oid}/updates", headers=admin, json={"status": server.ORDER_STEPS[2]})
+    text = mails[0]["text"]
+    assert "Your order's progress\n✓ Order placed, 5 Dec 2026\n✓ Order approved by manufacturing\n✓ Order ready for dispatch, " in text
+    assert "(now)\n○ Order sent for packing\n○ Out for delivery\n○ Delivered\n" in text
+    client.post(f"/api/orders/{oid}/updates", headers=admin, json={"status": "Delivered"})
+    assert "✓ Delivered, " in mails[2]["text"] and "○" not in mails[2]["text"] and "(now)" not in mails[2]["text"]
+    client.post(f"/api/orders/{oid}/updates", headers=admin, json={"status": "Cancelled"})
+    assert "progress" not in mails[4]["text"]
+    assert server.order_mail.STEPS == server.ORDER_STEPS
+
+
+def test_a_confirmed_payment_is_emailed(client, db, admin, product, mails):
+    place(client)
+    o = run(db.orders.find_one({}))
+    run(db.orders.update_one({}, {"$set": {"payment_status": "awaiting_transfer"}}))
+    mails.clear()
+    assert client.post(f"/api/orders/{o['id']}/paid", headers=admin).status_code == 200
+    assert [m["to"] for m in mails] == ["asha@example.com", DESK] and mails[0]["subject"].endswith("Payment received")
+    assert "We have received your payment" in mails[0]["text"] and "✓ Order placed" in mails[0]["text"] and "Payment: Paid" in mails[1]["text"]
+
+
 def test_a_guest_can_order_but_has_to_leave_an_email_address(client, db, shopper, product):
     r = place(client, email="")
     assert r.status_code == 422 and "email address" in r.json()["detail"] and run(db.orders.count_documents({})) == 0
@@ -357,7 +383,7 @@ def test_the_first_email_says_how_to_pay_when_payment_is_due():
     assert "haven't paid" not in server.order_mail.for_customer(o, "Delivered", shop, "")
     desk = server.order_mail.for_desk(o, server.tl("customer", "Asha", "Order placed"), "")
     assert "By the customer" in desk and "Waiting for the customer's payment, to Meera" in desk
-    assert set(server.order_mail.SAYS) == set(server.ORDER_STATUSES)
+    assert set(server.order_mail.SAYS) == {*server.ORDER_STATUSES, "Payment received"}
 
 
 def test_older_orders_move_to_the_step_that_matches(client, db, order):
