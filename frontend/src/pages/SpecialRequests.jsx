@@ -22,8 +22,8 @@ export default function SpecialRequests() {
       <main className="mx-auto w-full max-w-[1080px] flex-1 px-4 sm:px-8 pt-8 sm:pt-12">
         <h1 className="font-display text-[42px] sm:text-[60px] leading-[1.05] text-ao-ink">Special requests</h1>
         <p className="mt-3 max-w-[60ch] text-[18px] leading-relaxed text-ao-ink-2">Can't find it, or have your own design in mind? Our makers across India can help.</p>
-        <MakersScene className="mt-8 block w-full h-auto" />
-        <nav aria-label="Kind of request" className="mt-8 grid gap-4 sm:grid-cols-2">
+        <MakersScene className="mt-8" />
+        <nav aria-label="Kind of request" className="mt-4 grid gap-4 sm:grid-cols-2">
           {FORMS.map(({ k, l, why }) => (
             <Link key={k} to={`/special-requests?form=${k}`} replace aria-current={on === k ? "page" : undefined} className={`rounded-md border-2 p-5 ${on === k ? "border-ao-accent bg-ao-raised" : "border-ao-line bg-ao-sunk hover:border-ao-line-strong"}`} data-testid={`form-${k}`}>
               <span className={`block text-[20px] font-bold ${on === k ? "text-ao-accent" : "text-ao-ink"}`}>{l}</span>
