@@ -28,13 +28,18 @@ def courier(o: dict, status: str) -> list:
     return [f"Courier tracking number: {o['tracking_number']}"] if status == "Out for delivery" and o.get("tracking_number") else []
 
 
-def for_customer(o: dict, status: str, brand: dict, site: str) -> str:
-    unpaid = status == "Order placed" and o["payment_status"] == "awaiting_transfer"
+def how_to_pay(o: dict, pay: dict) -> str:
+    rows = [("UPI ID", "upi_id"), ("Name", "account_name"), ("Account number", "account_number"), ("IFSC", "ifsc"), ("Bank", "bank_name")]
+    return "\n".join([f"If you haven't paid yet, send {money(o['total'])} to:", *(f"{label}: {pay[k]}" for label, k in rows if pay.get(k)), f"Reference: {o['order_number']}"])
+
+
+def for_customer(o: dict, status: str, brand: dict, site: str, pay: dict = None) -> str:
+    """`pay` is where the money goes, while it's still owed."""
     return "\n\n".join([
         f"Namaste {o['customer']['name']},", SAYS[status], *courier(o, status),
-        *(["If you haven't paid yet, the payment details are with your order on our site."] if unpaid else []),
+        *([how_to_pay(o, pay)] if pay else []),
         f"Order {o['order_number']}\n{lines(o)}",
-        *([f"To follow your order, sign in and open Orders in the menu:\n{site}/store"] if site else []),
+        *([f"To follow your order, sign in and open Orders in the menu:\n{site}/store"] if site and o.get("user_id") else []),
         "\n".join(filter(None, [brand["name"], brand["phone"]])),
     ]) + "\n"
 

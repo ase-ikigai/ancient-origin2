@@ -70,7 +70,7 @@ export default function Bag() {
               </div>
               <p className="text-[17px] text-ao-muted leading-[1.7] mt-4">Delivery is worked out on the next step, once we know where it's going.</p>
               <button onClick={() => nav("/checkout")} className="bq-btn w-full mt-5" data-testid="bag-checkout-button">Continue to delivery</button>
-              {!user && <p className="text-[16px] text-ao-muted text-center" data-testid="checkout-login-note">You'll log in or create an account next. Your bag is kept.</p>}
+              {!user && <p className="text-[16px] text-ao-muted text-center mt-3" data-testid="checkout-guest-note">You don't need an account to order.</p>}
               <Link to="/shop" className="bq-ghost w-full mt-3">Continue shopping</Link>
             </aside>
           </div>

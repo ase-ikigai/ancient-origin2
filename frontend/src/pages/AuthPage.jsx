@@ -62,7 +62,7 @@ function OrDivider() {
 // Staff who log in through the shop's form go straight to their portal
 const homeFor = (u) => (u?.role === "admin" ? "/admin" : "/store");
 
-// ?next= is where to go once signed in; the bag sends shoppers here with next=/checkout
+// ?next= is where to go once signed in; the checkout offers it with next=/checkout
 export default function AuthPage({ initialMode }) {
   const [sp, setSp] = useSearchParams();
   const resetToken = sp.get("token");
@@ -143,13 +143,13 @@ export default function AuthPage({ initialMode }) {
               {mode === "signup" && (
                 <>
                   <h1 className="font-display text-[clamp(2.3rem,3.4vw,3.1rem)] leading-[1.1] tracking-[-0.015em] text-ao-ink">Begin your story.</h1>
-                  <p className="max-w-[44ch] text-[18px] text-ao-ink-2 leading-[1.8] mt-6">{next ? "Create an account to place your order. Your bag is saved." : "Create an account to save the sarees you love, track your orders and discover new heirlooms."}</p>
+                  <p className="max-w-[44ch] text-[18px] text-ao-ink-2 leading-[1.8] mt-6">{next ? "Create an account to keep your orders in one place. Your bag is saved." : "Create an account to save the sarees you love, track your orders and discover new heirlooms."}</p>
                 </>
               )}
               {mode === "login" && (
                 <>
                   <h1 className="font-display text-[clamp(2.3rem,3.4vw,3.1rem)] leading-[1.1] tracking-[-0.015em] text-ao-ink">Welcome back.</h1>
-                  <p className="max-w-[44ch] text-[18px] text-ao-ink-2 leading-[1.8] mt-6" data-testid="auth-lede">{next ? "Log in to place your order. Your bag is saved." : "Prepare yourself for the journey ahead!"}</p>
+                  <p className="max-w-[44ch] text-[18px] text-ao-ink-2 leading-[1.8] mt-6" data-testid="auth-lede">{next ? "Log in to finish your order. Your bag is saved." : "Prepare yourself for the journey ahead!"}</p>
                 </>
               )}
               {mode === "forgot" && (

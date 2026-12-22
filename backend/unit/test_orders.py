@@ -176,7 +176,7 @@ def test_every_step_is_emailed_to_the_customer_and_the_orders_desk(client, db, a
     o = run(db.orders.find_one({}))
     assert [(m["to"], m["reply_to"]) for m in mails] == [("asha@example.com", DESK), (DESK, "asha@example.com")]
     assert mails[0]["subject"] == f"Order {number}: Order placed" and mails[1]["subject"].endswith("(Asha)")
-    assert "Namaste Asha" in mails[0]["text"] and "- Neel Vase x 2: ₹2,000" in mails[0]["text"] and "https://shop.example/store" in mails[0]["text"]
+    assert "Namaste Asha" in mails[0]["text"] and "- Neel Vase x 2: ₹2,000" in mails[0]["text"] and "/store" not in mails[0]["text"]  # a guest has no Orders to sign in to
     assert "Sample Road" in mails[1]["text"] and f"https://shop.example/admin?view=orders&order={o['id']}" in mails[1]["text"]
     assert o["timeline"][0]["emailed"] == ["asha@example.com", DESK] and o["timeline"][0]["email_problem"] == ""
     for status in server.ORDER_STATUSES[1:]:
@@ -192,6 +192,15 @@ def test_every_step_is_emailed_to_the_customer_and_the_orders_desk(client, db, a
     assert set(client.get(f"/api/track/{number}").json()["steps"][0]) == {"status", "at"}
 
 
+def test_a_guest_can_order_but_has_to_leave_an_email_address(client, db, shopper, product):
+    r = place(client, email="")
+    assert r.status_code == 422 and "email address" in r.json()["detail"] and run(db.orders.count_documents({})) == 0
+    ok = place(client)
+    assert ok.status_code == 200 and ok.json()["emails"] is False and run(db.orders.find_one({}))["user_id"] is None
+    # With an account there's already an address to write to
+    assert client.post("/api/orders", headers=shopper, json={**ORDER, "email": "", "items": [{"product_id": "p1", "qty": 1}]}).status_code == 200
+
+
 def test_an_online_order_is_emailed_once_it_is_paid(client, db, product, mails, monkeypatch):
     online(monkeypatch)
     r = place(client).json()
@@ -205,10 +214,14 @@ def test_an_online_order_is_emailed_once_it_is_paid(client, db, product, mails, 
 def test_order_emails_that_cannot_go_are_noted(client, db, admin, shopper, product, mails, monkeypatch):
     last = lambda: run(db.orders.find({}, {"_id": 0}).sort("created_at", -1).to_list(1))[0]["timeline"][-1]
     # Without an address on the order, the one on the account is used; without either, only the desk is told
+    monkeypatch.setenv("FRONTEND_URL", "https://shop.example")
     client.post("/api/orders", headers=shopper, json={**ORDER, "email": "", "items": [{"product_id": "p1", "qty": 1}]})
+    assert "https://shop.example/store" in mails[0]["text"]
     assert last()["emailed"] == ["asha@example.com", DESK]
     monkeypatch.setenv("ORDERS_EMAIL", "desk@example.com")
-    place(client, email="")
+    run(db.orders.update_one({}, {"$set": {"user_id": None}}))  # as orders from before addresses were asked for
+    oid = run(db.orders.find_one({}))["id"]
+    client.post(f"/api/orders/{oid}/updates", headers=admin, json={"status": "Delivered"})
     assert last()["emailed"] == ["desk@example.com"] and "no email address" in last()["email_problem"]
     # One address failing doesn't stop the other
     def half(to, *_):
@@ -228,9 +241,10 @@ def test_order_emails_that_cannot_go_are_noted(client, db, admin, shopper, produ
 
 def test_the_first_email_says_how_to_pay_when_payment_is_due():
     o = {"id": "o1", "order_number": "AO-1", "customer": {"name": "Asha", "phone": "1", "address": "Road"}, "items": [{"name": "Vase", "qty": 1, "price": 99.5}], "total": 99.5, "payment_status": "awaiting_transfer", "payee_name": "Meera"}
-    text = server.order_mail.for_customer(o, "Order placed", {"name": "Shop", "phone": ""}, "")
-    assert "payment details are with your order" in text and "₹99.50" in text and "http" not in text
-    assert "payment details" not in server.order_mail.for_customer(o, "Delivered", {"name": "Shop", "phone": ""}, "")
+    shop = {"name": "Shop", "phone": ""}
+    text = server.order_mail.for_customer(o, "Order placed", shop, "", {"method": "upi", "upi_id": "meera@bank", "account_name": "Meera"})
+    assert "send ₹99.50 to:\nUPI ID: meera@bank\nName: Meera\nReference: AO-1" in text and "http" not in text
+    assert "haven't paid" not in server.order_mail.for_customer(o, "Delivered", shop, "")
     desk = server.order_mail.for_desk(o, server.tl("customer", "Asha", "Order placed"), "")
     assert "By the customer" in desk and "Waiting for the customer's payment, to Meera" in desk
     assert set(server.order_mail.SAYS) == set(server.ORDER_STATUSES)
@@ -241,7 +255,7 @@ def test_older_orders_move_to_the_step_that_matches(client, db, order):
     run(db.orders.update_one({}, {"$set": {"status": "Weaving", "public_status": "Weaving"}, "$push": {"timeline": {"$each": made}}}))
     run(db.orders.insert_one({"id": "new", "status": "Awaiting payment", "public_status": "Awaiting payment", "timeline": []}))
     run(db.orders.insert_one({"id": "sent", "status": "Dispatched", "public_status": "Dispatched", "timeline": []}))
-    run(db.knowledge.insert_many([{"id": "k1", "answer": server.assistant.OLD_PROGRESS}, {"id": "k2", "answer": "Mine"}]))
+    run(db.knowledge.insert_many([{"id": "k1", "answer": list(server.assistant.REWORDED)[2]}, {"id": "k2", "answer": "Mine"}, {"id": "k3", "answer": list(server.assistant.REWORDED)[0]}]))
     for _ in range(2):  # every start runs it, and only the first changes anything
         run(server.rename_order_steps())
         o = run(db.orders.find_one({"id": order["id"]}))
@@ -249,7 +263,7 @@ def test_older_orders_move_to_the_step_that_matches(client, db, order):
         assert [e["status"] for e in o["timeline"]] == ["Order placed", "Order approved by manufacturing", "Weaving", "Order ready for dispatch", "Payment received"]
         assert run(db.orders.find_one({"id": "new"}))["status"] == "Awaiting payment"
         assert run(db.orders.find_one({"id": "sent"}))["public_status"] == "Out for delivery"
-        assert [k["answer"] for k in run(db.knowledge.find({}).to_list(9))] == [server.assistant.PROGRESS, "Mine"]
+        assert [k["answer"] for k in run(db.knowledge.find({}).to_list(9))] == [server.assistant.PROGRESS, "Mine", server.assistant.ORDERING]
 
 
 def test_the_site_and_the_server_agree_on_the_steps():

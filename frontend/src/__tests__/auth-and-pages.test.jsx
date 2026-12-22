@@ -26,7 +26,7 @@ describe("sign-up and log-in page", () => {
     server.routes["POST /auth/register"] = session("customer");
     const u = user();
     renderAt(<AuthPage />, { route: "/account?mode=signup&next=/checkout" });
-    expect(screen.getByText(/Create an account to place your order/)).toBeInTheDocument();
+    expect(screen.getByText(/Create an account to keep your orders in one place/)).toBeInTheDocument();
     await u.type(screen.getByTestId("auth-name"), "Asha");
     await u.type(screen.getByTestId("auth-email"), "asha@example.com");
     await u.type(screen.getByTestId("auth-password"), "short");
@@ -85,7 +85,7 @@ describe("sign-up and log-in page", () => {
     await u.click(await screen.findByTestId("auth-error-login"));
     expect(await screen.findByText("Welcome back.")).toBeInTheDocument();
     expect(loc()).toBe("/account?next=%2Fcheckout");
-    expect(screen.getByTestId("auth-lede")).toHaveTextContent("Log in to place your order");
+    expect(screen.getByTestId("auth-lede")).toHaveTextContent("Log in to finish your order");
   });
 
   test.each([
@@ -267,14 +267,21 @@ describe("App routing", () => {
     await waitFor(() => expect(window.location.pathname).toBe("/wishlist"));
   });
 
-  test("checkout asks guests to log in first, and lets customers through", async () => {
+  test("checkout opens on the delivery details for guests, and filled in for customers", async () => {
+    localStorage.setItem("ao_cart", JSON.stringify([{ id: "p1", name: "Vase", price: 1000, qty: 1, image_url: "", origin: "" }]));
     const first = visit("/checkout");
-    await waitFor(() => expect(window.location.search).toBe("?mode=login&next=/checkout"));
-    expect(await screen.findByText(/Log in to place your order/)).toBeInTheDocument();
+    expect(await screen.findByTestId("checkout-form")).toBeInTheDocument();
+    expect(window.location.pathname).toBe("/checkout");
+    expect(screen.getByTestId("checkout-login")).toHaveAttribute("href", "/account?mode=login&next=/checkout");
+    for (const k of ["name", "phone", "email", "address"]) {
+      expect(screen.getByTestId(`checkout-${k}`)).toBeRequired();
+      expect(screen.getByTestId(`checkout-${k}`)).toHaveValue("");
+    }
     first.unmount();
     signIn("customer");
     visit("/checkout");
-    expect(await screen.findByTestId("checkout-page")).toBeInTheDocument();
+    expect((await screen.findByTestId("checkout-email")).value).toMatch(/@/);
+    expect(screen.queryByTestId("guest-note")).toBeNull();
   });
 
   test("portals check the role", async () => {
@@ -351,9 +358,10 @@ describe("the story", () => {
 
 describe("checkout", () => {
   const fill = async (u) => {
-    await u.click(screen.getByTestId("bag-continue-button"));
-    await u.type(screen.getByTestId("checkout-phone"), "9845000000");
-    await u.type(screen.getByTestId("checkout-address"), "Sample Road, Bengaluru");
+    for (const [k, v] of [["name", "Asha Rao"], ["phone", "9845000000"], ["email", "asha@example.com"], ["address", "Sample Road, Bengaluru"]]) {
+      await u.clear(screen.getByTestId(`checkout-${k}`));
+      await u.type(screen.getByTestId(`checkout-${k}`), v);
+    }
     await u.click(screen.getByTestId("delivery-continue-button"));
   };
   const cart = () => localStorage.setItem("ao_cart", JSON.stringify([{ id: "p1", name: "Vase", price: 1000, qty: 1, image_url: "", origin: "Jaipur" }]));
@@ -373,12 +381,12 @@ describe("checkout", () => {
     });
     const u = userEvent.setup();
     renderAt(<Checkout />, { route: "/checkout" });
+    // The bag can still be changed on the way
+    await u.click(screen.getByTestId("delivery-back-button"));
     await u.click(screen.getByTestId("bag-inc-p1"));
     await u.click(screen.getByTestId("bag-dec-p1"));
     await u.click(screen.getByTestId("bag-inc-p1"));
     await u.click(screen.getByTestId("bag-continue-button"));
-    await u.type(await screen.findByTestId("checkout-name"), "Asha");
-    await u.click(screen.getByTestId("delivery-back-button"));
     await fill(u);
     expect(await screen.findByTestId("payment-later")).toBeInTheDocument();
     await u.click(screen.getByTestId("payment-back-button"));
@@ -386,6 +394,7 @@ describe("checkout", () => {
     await u.click(await screen.findByTestId("pay-button"));
     expect(await screen.findByTestId("order-number")).toHaveTextContent("AO-7");
     expect(await screen.findByTestId("live-tracker")).toBeInTheDocument();
+    expect(screen.getByTestId("order-news")).toHaveTextContent("Follow your order in the menu, under Orders.");
     expect(screen.getByTestId("order-step-3")).toHaveTextContent("Order ready for dispatch");
     expect(screen.getByTestId("order-step-3")).toHaveAttribute("aria-current", "step");
     expect(localStorage.getItem("ao_cart")).toBe("[]");
@@ -395,7 +404,7 @@ describe("checkout", () => {
     cart();
     Object.assign(server.routes, {
       "POST /payments/preview": [{ method: "later", total: 1000, items: ["Vase"] }],
-      "POST /orders": { orders: [{ payment: "pay_later", order_number: "AO-8", total: 1000, product_ids: ["p1"] }] },
+      "POST /orders": { emails: true, orders: [{ payment: "pay_later", order_number: "AO-8", total: 1000, product_ids: ["p1"] }] },
       "GET /track/AO-8": { public_status: "Cancelled", steps: [] },
     });
     const u = userEvent.setup();
@@ -403,6 +412,8 @@ describe("checkout", () => {
     await fill(u);
     await u.click(await screen.findByTestId("pay-button"));
     expect(await screen.findByText("This order was cancelled.")).toBeInTheDocument();
+    expect(called("POST", "/orders")[0].body).toMatchObject({ name: "Asha Rao", phone: "9845000000", email: "asha@example.com", address: "Sample Road, Bengaluru" });
+    expect(screen.getByTestId("order-news")).toHaveTextContent("We'll email asha@example.com each time your order moves on.");
   });
 
   test("Razorpay: paid, dismissed, unverified and unavailable", async () => {
@@ -474,7 +485,10 @@ describe("checkout", () => {
     await act(async () => opened[1].modal.ondismiss());
     expect(await screen.findByTestId("order-left")).toBeInTheDocument();
     expect(scroll).toHaveBeenLastCalledWith(0, 0);
-    expect(scroll).toHaveBeenCalledTimes(4);
+    expect(scroll).toHaveBeenCalledTimes(3);
+    // Without an account there is no Orders page to come back to
+    expect(screen.getByTestId("order-news")).toHaveTextContent("Please keep your order number");
+    expect(screen.getAllByText("Keep these details until you've paid.")).toHaveLength(2);
     expect(screen.getAllByTestId("order-number").map((e) => e.textContent)).toEqual(["AO-2", "AO-3", "AO-1"]);
     expect(screen.getByTestId("pay-to-AO-2")).toHaveTextContent("000011112222");
     expect(screen.getByTestId("pay-to-AO-2")).not.toHaveTextContent("Bank");

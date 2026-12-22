@@ -111,7 +111,7 @@ function SignInPrompt({ why, close }) {
 function Account({ close, show }) {
   const { user, logout } = useAuth();
   const nav = useNavigate();
-  if (!user) return <SignInPrompt why="Log in to see your orders and check out faster. You can browse and fill your bag without an account." close={close} />;
+  if (!user) return <SignInPrompt why="Log in to see your orders and check out faster. You can order without an account too." close={close} />;
   const signOut = () => {
     logout();
     close();
@@ -174,7 +174,7 @@ function Orders({ close }) {
   useEffect(() => {
     if (user) api.get("/my/orders").then((r) => setOrders(r.data)).catch(() => setFailed(true));
   }, [user]);
-  if (!user) return <SignInPrompt why="Log in to see your orders and where each one has got to." close={close} />;
+  if (!user) return <SignInPrompt why="Log in to see your orders and where each one has got to. If you ordered without an account, look for our emails about it." close={close} />;
   if (failed) return <p className="text-[17px] text-ao-alert">Your orders couldn't be loaded. Close the menu and open it again to retry.</p>;
   if (!orders) return <p className="text-[17px] text-ao-muted">Loading your orders…</p>;
   if (!orders.length)

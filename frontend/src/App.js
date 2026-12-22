@@ -50,11 +50,11 @@ function SignIn({ children }) {
   return skip.current ? <Navigate to={sp.get("next") || "/store"} replace /> : children;
 }
 
-// Browsing and filling a bag need no account; placing the order does.
-function NeedsAccount({ children }) {
+// Nobody needs an account to order. This only waits to know whether they have one, so that the
+// checkout can start with their name and email address filled in.
+function OnceKnown({ children }) {
   const { user } = useAuth();
-  if (user === null) return <div className="min-h-screen ao-surface" />;
-  return user ? children : <Navigate to="/account?mode=login&next=/checkout" replace />;
+  return user === null ? <div className="min-h-screen ao-surface" /> : children;
 }
 
 // Short messages at the top of the screen, in the theme's own colours
@@ -84,7 +84,7 @@ function App() {
               <Route path="/bag" element={<Bag />} />
               <Route path="/search" element={<Search />} />
               <Route path="/wishlist" element={<Wishlist />} />
-              <Route path="/checkout" element={<NeedsAccount><Checkout /></NeedsAccount>} />
+              <Route path="/checkout" element={<OnceKnown><Checkout /></OnceKnown>} />
               <Route path="/login" element={<Login />} />
               <Route path="/account" element={<SignIn><AuthPage /></SignIn>} />
               <Route path="/reset-password" element={<AuthPage initialMode="reset" />} />

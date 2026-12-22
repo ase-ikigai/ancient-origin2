@@ -55,7 +55,7 @@ export function CartDrawer() {
               <span className="text-[20px] font-semibold text-ao-accent tabular-nums" data-testid="cart-subtotal">{inr(total)}</span>
             </div>
             <button onClick={() => go("/checkout")} className="bq-btn w-full" data-testid="cart-checkout-button">Continue to delivery</button>
-              {!user && <p className="text-[16px] text-ao-muted text-center" data-testid="checkout-login-note">You'll log in or create an account next. Your bag is kept.</p>}
+            {!user && <p className="text-[16px] text-ao-muted text-center" data-testid="checkout-guest-note">You don't need an account to order.</p>}
             <button onClick={() => go("/bag")} className="bq-ghost w-full" data-testid="cart-view-bag">Review your bag</button>
           </div>
         )}

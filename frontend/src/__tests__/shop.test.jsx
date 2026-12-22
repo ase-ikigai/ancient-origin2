@@ -343,7 +343,7 @@ describe("Bag page", () => {
     expect(screen.getByTestId("bag-subtotal")).toHaveTextContent("₹2,500");
     await user.click(screen.getByTestId("bag-remove-p2"));
     await waitFor(() => expect(screen.getByTestId("bag-subtotal")).toHaveTextContent("₹2,000"));
-    expect(screen.getByTestId("checkout-login-note")).toBeInTheDocument();
+    expect(screen.getByTestId("checkout-guest-note")).toHaveTextContent("You don't need an account to order.");
     await user.click(screen.getByTestId("bag-checkout-button"));
     expect(loc()).toBe("/checkout");
   });

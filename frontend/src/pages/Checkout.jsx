@@ -62,13 +62,15 @@ function BagStep({ next }) {
 }
 
 function DeliveryStep({ f, setF, next, back }) {
+  const { user } = useAuth();
   const ch = (k) => (e) => setF({ ...f, [k]: e.target.value });
   const submit = (e) => { e.preventDefault(); next(); };
   return (
     <form onSubmit={submit} className="space-y-6" data-testid="checkout-form">
+      {!user && <p className="text-[17px] text-ao-ink-2" data-testid="guest-note">You don't need an account to order. If you have one, <Link to="/account?mode=login&next=/checkout" className="link-gold" data-testid="checkout-login">log in</Link> to keep this order with your others.</p>}
       <div><label htmlFor="c-name" className="field-label">Full name</label><input id="c-name" required minLength={2} placeholder="Enter your full name" autoComplete="name" value={f.name} onChange={ch("name")} className="field" data-testid="checkout-name" /></div>
       <div><label htmlFor="c-phone" className="field-label">Phone number</label><input id="c-phone" required minLength={6} placeholder="+91 98765 43210" autoComplete="tel" value={f.phone} onChange={ch("phone")} className="field" data-testid="checkout-phone" /></div>
-      <div><label htmlFor="c-email" className="field-label">Email address <span className="text-ao-muted font-normal">(optional)</span></label><input id="c-email" type="email" placeholder="you@example.com" autoComplete="email" value={f.email} onChange={ch("email")} className="field" data-testid="checkout-email" /></div>
+      <div><label htmlFor="c-email" className="field-label">Email address</label><input id="c-email" required type="email" placeholder="you@example.com" autoComplete="email" value={f.email} onChange={ch("email")} className="field" aria-describedby="c-email-why" data-testid="checkout-email" /><p id="c-email-why" className="mt-1.5 text-[15px] text-ao-muted">For news of your order.</p></div>
       <div><label htmlFor="c-addr" className="field-label">Delivery address</label><textarea id="c-addr" required minLength={5} placeholder="House, street, city, PIN code" autoComplete="street-address" value={f.address} onChange={ch("address")} className="field" data-testid="checkout-address" /></div>
       <button className={gold} data-testid="delivery-continue-button">Continue to payment <Arrow /></button>
       <button type="button" onClick={back} className={subtle} data-testid="delivery-back-button">Back to bag</button>
@@ -118,7 +120,7 @@ function PaymentStep({ f, done, back }) {
     setBusy(true);
     try {
       if (parts.some((p) => p.method === "razorpay") && !(await loadRzp())) throw new Error("Could not load Razorpay");
-      const { orders } = (await api.post("/orders", { ...f, items: bag })).data;
+      const { orders, emails } = (await api.post("/orders", { ...f, items: bag })).data;
       // Those paid by transfer or on confirmation are placed already; then each online payment in turn
       const placed = orders.filter((o) => o.payment !== "razorpay");
       const online = orders.filter((o) => o.payment === "razorpay");
@@ -129,7 +131,7 @@ function PaymentStep({ f, done, back }) {
       if (!placed.length) return setBusy(false);
       // Whatever wasn't paid for stays in the bag
       remove(placed.flatMap((o) => o.product_ids));
-      done({ orders: placed, left: orders.length - placed.length });
+      done({ orders: placed, left: orders.length - placed.length, emailTo: emails ? f.email : "" });
     } catch (e) {
       toast.error(errMsg(e));
       setBusy(false);
@@ -160,19 +162,21 @@ function PaymentStep({ f, done, back }) {
   );
 }
 
-function Placed({ orders, left }) {
+function Placed({ orders, left, emailTo }) {
+  const { user } = useAuth();
   return (
     <div className="text-center fade-up" data-testid="order-success">
       <p className="eyebrow">{orders.length > 1 ? "Orders placed" : "Order placed"}</p>
       <h1 className="font-display text-5xl sm:text-7xl mt-4">Your story begins.</h1>
       {left > 0 && <p className="mt-5 text-[17px] text-ao-alert" role="status" data-testid="order-left">Payment wasn't completed for some items, so they are still in your bag.</p>}
+      <p className="mt-5 text-[17px] text-ao-ink-2 break-words" data-testid="order-news">{emailTo ? `We'll email ${emailTo} each time your order moves on.` : user ? "Follow your order in the menu, under Orders." : "Please keep your order number, and quote it if you contact us."}</p>
       {orders.map((o) => (
         <section key={o.order_number} className="mt-8" data-testid={`placed-${o.order_number}`}>
           <p className="font-display text-2xl text-ao-muted">Order number <span className="text-ao-accent-soft" data-testid="order-number">{o.order_number}</span> · {inr(o.total)}</p>
           {o.pay_to && (
             <div className="mx-auto max-w-lg mt-5">
               <PayTo to={o.pay_to} total={o.total} orderNumber={o.order_number} />
-              <p className="mt-2 text-[16px] text-ao-muted">You'll find this again in the menu, under Orders.</p>
+              <p className="mt-2 text-[16px] text-ao-muted">{user ? "You'll find this again in the menu, under Orders." : "Keep these details until you've paid."}</p>
             </div>
           )}
           <LiveTracker orderNumber={o.order_number} />
@@ -200,7 +204,9 @@ function Summary() {
 }
 
 export default function Checkout() {
-  const [step, setStep] = useState(0);
+  const { items } = useCart();
+  // The bag has just been seen, so this opens on where the order is going
+  const [step, setStep] = useState(items.length ? 1 : 0);
   const { user } = useAuth();
   const [f, setF] = useState({ name: user?.role === "customer" ? user.name : "", phone: "", email: user?.role === "customer" ? user.email : "", address: "" });
   const [done, setDone] = useState(null);

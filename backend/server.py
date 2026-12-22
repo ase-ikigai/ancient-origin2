@@ -1166,6 +1166,7 @@ async def email_step(oid: str, entry: dict):
     o, b, site = await get_order(oid), await get_brand(), os.environ.get("FRONTEND_URL", "").strip().rstrip("/")
     to = o["customer"].get("email") or ((await db.users.find_one({"id": o["user_id"]}, NO_ID) or {}).get("email", "") if o.get("user_id") else "")
     subject, desk = order_mail.subject(o, entry["status"]), orders_desk()
+    pay = await pay_to(o) if entry["status"] == NEW_ORDER else None
     told, problems = [], []
     # Anyone can type anyone's address at the checkout, so it can't be used to flood somebody
     if to and entry["status"] == NEW_ORDER and await db.orders.count_documents({"customer.email": to, "created_at": {"$gt": ago(timedelta(hours=1))}}) > NEW_ORDER_EMAILS:
@@ -1174,7 +1175,7 @@ async def email_step(oid: str, entry: dict):
     elif not to:
         problems.append("The customer left no email address")
     if mail_ready():
-        for addr, subj, text, reply in ((to, subject, order_mail.for_customer(o, entry["status"], b, site), desk),
+        for addr, subj, text, reply in ((to, subject, order_mail.for_customer(o, entry["status"], b, site, pay), desk),
                                         (desk, f"{subject} ({o['customer']['name']})", order_mail.for_desk(o, entry, site), to)):
             if not addr:
                 continue
@@ -1193,6 +1194,9 @@ async def email_step(oid: str, entry: dict):
 @api.post("/orders")
 async def place_order(body: OrderIn, tasks: BackgroundTasks, user=Depends(optional_user)):
     """One order per admin whose items are in the bag, each paid straight to that admin."""
+    # Nobody needs an account to order, but without one, emails are how they hear about it
+    if not user and not body.email:
+        raise HTTPException(422, "Enter your email address, so we can keep you posted about your order")
     docs, out = [], []
     groups = await split_cart(body.items)
     for g in groups:
@@ -1234,7 +1238,7 @@ async def place_order(body: OrderIn, tasks: BackgroundTasks, user=Depends(option
         for entry in o["timeline"]:  # one waiting for an online payment has none, and is written about once it's paid
             tasks.add_task(email_step, o["id"], entry)
     # The first order's own fields sit at the top as well, for pages opened before orders could be split
-    return {**out[0], "orders": out}
+    return {**out[0], "orders": out, "emails": mail_ready()}
 
 
 class VerifyIn(BaseModel):
@@ -1441,7 +1445,7 @@ async def work_out_answer(chat: dict, user: Optional[dict]) -> tuple:
             orders = await db.orders.find({"user_id": user["id"], **PAID_FILTER}, NO_ID).sort("created_at", -1).to_list(5)
             about += [f"Order {o['order_number']}: {o.get('public_status', NEW_ORDER)}, Rs {o['total']:g}, {', '.join(i['name'] for i in o['items'])}" for o in orders] or ["No orders yet"]
         else:
-            about.append("Not signed in, so their orders can't be looked up here; they can sign in and open Orders in the menu")
+            about.append("Not signed in, so their orders can't be looked up here. If they ordered with an account, they can sign in and open Orders in the menu. If they ordered without one, each step is emailed to the address they gave")
         history = [{"role": "user", "content": m["text"]} if m["role"] == "customer" else
                    {"role": "assistant", "content": ("[The owner wrote] " if m["role"] == "owner" else "") + m["text"]} for m in chat["messages"][-40:]]
         while history[0]["role"] != "user":
@@ -1963,8 +1967,9 @@ async def rename_order_steps():
         new = {k: OLD_STATUSES[o[k]] for k in ("status", "public_status") if o.get(k) in OLD_STATUSES}
         new.update({f"timeline.{n}.status": history[e["status"]] for n, e in enumerate(o.get("timeline", [])) if e["status"] in history})
         await db.orders.update_one({"id": o["id"]}, {"$set": new})
-    # The chat's own answer about it, unless the owner has put it in their words
-    await db.knowledge.update_many({"answer": assistant.OLD_PROGRESS}, {"$set": {"answer": assistant.PROGRESS}})
+    # The chat's own answers that no longer hold, unless the owner has put them in their words
+    for was, now in assistant.REWORDED.items():
+        await db.knowledge.update_many({"answer": was}, {"$set": {"answer": now}})
 
 
 async def seed():
