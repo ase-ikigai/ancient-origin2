@@ -8,12 +8,20 @@ Follow-up: Add ChatGPT AI integration -> user chose BOTH (shopper stylist chat +
 
 ## Architecture
 - FastAPI (single server.py) + MongoDB (uuid `id` fields, `_id` excluded) + React (CRA, Tailwind, shadcn, framer-motion)
-- Auth: JWT bearer (localStorage), bcrypt, roles admin/manufacturer, lockout after 5 fails (X-Forwarded-For key)
+- Auth: JWT bearer (localStorage), bcrypt, roles admin/customer, lockout after 5 fails (X-Forwarded-For key)
 - Images: uploaded to `db.uploads` in Mongo, served via /api/uploads/{name} (jpg/png/webp/gif, 5 MB cap); a pasted URL is used as-is
 - AI: emergentintegrations LlmChat openai gpt-5.4-mini, SSE streaming (/api/ai/stylist, /api/ai/describe); stylist history in ai_chats, 30 msgs/day/IP
 
 ## Personas
-Shoppers (guest), Admin (store owner, claims the store on first run), Manufacturers/weavers
+Shoppers, Admins (the first one claims the store and is the main admin; only they add others)
+
+## Implemented (2026-12-22)
+- Manufacturer accounts, their portal and approvals are gone; admins do everything
+- One item, chosen by tick box for any category or state; every ready-made category offered in the item form
+- Up to 5 photos an item, shown whole with no zoom; descriptions with headings, subheadings, bold and bullets
+- Every item names the admin it pays; checked again at checkout before that admin's Razorpay order is made
+- Home page is only the theme, best-sellers and special deals (ticked per item); everything else is on /shop
+- One font, Inter, served by the site
 
 ## Implemented (2026-10-21, iteration 4)
 - Sign-in pages share one `AuthShell`: the Nataraja/dancer photo is masked into the page background

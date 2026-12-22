@@ -7,37 +7,39 @@ import { nextStep } from "@/components/admin/Orders";
 jest.mock("@/lib/api", () => require("@/test-utils/mockApi").apiModule());
 const { server, fail, called } = require("@/test-utils/mockApi");
 
-const tl = (status, by_role = "admin", extra = {}) => ({ id: `${status}-${by_role}`, status, by_role, by_name: by_role === "manufacturer" ? "Sample Studio" : "Owner", at: "2026-12-19T05:30:00Z", note: "", confirmed: true, ...extra });
+const tl = (status, by_role = "admin", extra = {}) => ({ id: `${status}-${by_role}`, status, by_role, by_name: "Owner", at: "2026-12-19T05:30:00Z", note: "", confirmed: true, ...extra });
 const customer = { name: "Asha Rao", phone: "98450", email: "asha@example.com", address: "Sample Road" };
 const items = [{ product_id: "p1", name: "Neel Floral Vase", price: 1850, qty: 2, image_url: "" }, { product_id: "p2", name: "Cuff", price: 1590, qty: 1, image_url: "" }];
 const ORDERS = [
   { id: "o1", order_number: "AO-1", status: "Placed", public_status: "Placed", unread_admin: true, created_at: "2026-12-19T05:30:00Z", payment_status: "paid", customer, items, total: 5290, timeline: [tl("Placed", "customer")] },
-  { id: "o2", order_number: "AO-2", status: "Ready", public_status: "Weaving", manufacturer_name: "Sample Studio", created_at: "2026-12-18T05:30:00Z", payment_status: "pay_later", customer: { ...customer, email: "" }, items, total: 5290,
-    timeline: [tl("Placed", "customer"), tl("Weaving", "manufacturer"), tl("Ready", "manufacturer", { confirmed: false, note: "Packed" })] },
+  { id: "o2", order_number: "AO-2", status: "Weaving", public_status: "Weaving", payee_name: "Second", created_at: "2026-12-18T05:30:00Z", payment_status: "pay_later", customer: { ...customer, email: "" }, items, total: 5290,
+    timeline: [tl("Placed", "customer"), tl("Weaving", "admin", { note: "On the loom" })] },
   { id: "o3", order_number: "AO-3", status: "Weaving", public_status: "Weaving", created_at: "2026-12-17T05:30:00Z", payment_status: "paid", customer, items, total: 1, timeline: [tl("Weaving")] },
   { id: "o4", order_number: "AO-4", status: "Delivered", public_status: "Delivered", created_at: "2026-12-01T05:30:00Z", payment_status: "paid", customer, items, total: 1, timeline: [tl("Delivered")] },
   { id: "o5", order_number: "AO-5", status: "Cancelled", public_status: "Cancelled", created_at: "2026-12-01T05:30:00Z", customer, items, total: 1, timeline: [tl("Cancelled")] },
-  { id: "o6", order_number: "AO-6", status: "Declined", public_status: "Placed", created_at: "2026-12-01T05:30:00Z", customer, items, total: 1, timeline: [tl("Declined", "manufacturer")] },
 ];
 const PRODUCTS = [
-  product({ id: "p1", sku: "AO-1003", cost_price: 1110, created_by_name: "Demo catalogue", demo: true }),
+  product({ id: "p1", sku: "AO-1003", cost_price: 1110, payee_id: "owner", payee_name: "Owner", demo: true }),
   product({ id: "p2", name: "Peacock Cuff", category_id: "earrings", sale_price: 1200, price: 1590, cost_price: 1100, in_stock: false }),
   product({ id: "p3", name: "Tee", category_id: null, origin: "", sku: "" }),
-  product({ id: "pend", name: "Ruby Jamdani", status: "pending", created_by_name: "Sample Studio", description: "Ruby cotton" }),
-  product({ id: "rej", name: "Old Shawl", status: "rejected", created_by_name: "Sample Studio" }),
+  product({ id: "pend", name: "Ruby Jamdani", status: "pending", payee_name: "Second", description: "Ruby cotton" }),
+  product({ id: "rej", name: "Old Shawl", status: "rejected", payee_name: "Second" }),
 ];
-const MAKERS = [{ id: "studio", name: "Sample Studio", region: "Jaipur", email: "s@x.in" }, { id: "amber", name: "Amber Looms", region: "", email: "a@x.in" }];
+const ADMINS = [
+  { id: "owner", name: "Owner", email: "owner@example.com", main: true, me: true, method: "razorpay" },
+  { id: "second", name: "Second", email: "second@example.com", main: false, me: false, method: "later" },
+];
 const REPORT = {
   total: { orders: 3, units: 5, sales: 12890, profit: 5156, uncosted: 1 },
-  by_manufacturer: [{ key: "Sample Studio", name: "Sample Studio", orders: 2, units: 4, sales: 5940, profit: 2376, uncosted: 1 }],
+  by_admin: [{ key: "Second", name: "Second", orders: 2, units: 4, sales: 5940, profit: 2376, uncosted: 1 }],
   by_customer: [{ key: "asha@example.com", name: "Asha Rao", orders: 2, units: 4, sales: 11300, profit: 4520, uncosted: 0 }],
 };
 
 function backend(over = {}) {
   signIn("admin");
   Object.assign(server.routes, {
-    "GET /orders": ORDERS, "GET /orders/unread": { count: 1 }, "GET /activity": [], "POST /orders/*/read": { ok: true },
-    "GET /portal/products": PRODUCTS, "GET /admin/manufacturers": MAKERS, "GET /portal/origins": ["Jaipur", "Mysore"],
+    "GET /orders": ORDERS, "GET /activity": [], "POST /orders/*/read": { ok: true },
+    "GET /portal/products": PRODUCTS, "GET /admin/admins": ADMINS.slice(0, 1), "GET /portal/origins": ["Jaipur", "Mysore"],
     "GET /admin/reports": REPORT, "GET /categories": CATS,
     "GET /states": [{ name: "Rajasthan", count: 0 }, { name: "Uttar Pradesh", count: 2 }], ...over,
   });
@@ -46,9 +48,7 @@ const loc = () => screen.getByTestId("location").textContent;
 const open = (route = "/admin") => renderAt(<AdminPortal />, { route });
 
 test("nextStep names what each order needs", () => {
-  expect(nextStep(ORDERS[0]).label).toBe("Assign maker");
-  expect(nextStep(ORDERS[5]).label).toBe("Reassign maker");
-  expect(nextStep(ORDERS[1]).label).toBe("Review update");
+  expect(nextStep(ORDERS[0])).toEqual({ label: "Accept order", urgent: true });
   expect(nextStep(ORDERS[2])).toEqual({ label: "Send update", urgent: false });
   expect(nextStep(ORDERS[3]).label).toBe("View order");
 });
@@ -58,9 +58,9 @@ describe("order queue", () => {
     backend();
     const user = userEvent.setup();
     open();
-    expect(await screen.findByText("6 orders, 3 need your attention")).toBeInTheDocument();
+    expect(await screen.findByText("5 orders, 1 needs your attention")).toBeInTheDocument();
     const table = screen.getAllByRole("table")[0];
-    expect(within(table).getAllByRole("row")).toHaveLength(4);
+    expect(within(table).getAllByRole("row")).toHaveLength(2);
     await user.click(screen.getByTestId("orders-filter-progress"));
     expect(within(screen.getAllByRole("table")[0]).getByText("AO-3")).toBeInTheDocument();
     await user.click(screen.getByTestId("orders-filter-done"));
@@ -87,8 +87,8 @@ describe("order queue", () => {
   test("row action buttons open the order", async () => {
     backend();
     open();
-    await screen.findByText("6 orders, 3 need your attention");
-    fireEvent.click(within(screen.getAllByRole("table")[0]).getAllByRole("button", { name: "Assign maker" })[0]);
+    await screen.findByText("5 orders, 1 needs your attention");
+    fireEvent.click(within(screen.getAllByRole("table")[0]).getAllByRole("button", { name: "Accept order" })[0]);
     expect(loc()).toContain("order=o1");
   });
 
@@ -100,47 +100,34 @@ describe("order queue", () => {
 });
 
 describe("order page", () => {
-  test("assigns a maker", async () => {
-    backend({ "POST /orders/o1/assign": { ...ORDERS[0], status: "Assigned", manufacturer_name: "Sample Studio", timeline: [...ORDERS[0].timeline, tl("Assigned")] } });
+  test("accepts a new order, sends updates and cancels", async () => {
+    backend({ "POST /orders/o1/updates": (req) => ({ ...ORDERS[0], status: req.body.status, public_status: req.body.status, timeline: [...ORDERS[0].timeline, tl(req.body.status)] }) });
     const user = userEvent.setup();
     open("/admin?view=orders&order=o1");
     expect(await screen.findByTestId("order-detail-number")).toHaveTextContent("Order AO-1");
     expect(screen.getByTestId("order-payment")).toHaveTextContent("Paid");
-    expect(screen.getByTestId("assign-order-button")).toBeDisabled();
-    await user.selectOptions(screen.getByTestId("assign-manufacturer-select"), "studio");
-    await user.type(screen.getByPlaceholderText("Note for the maker (optional)"), "Rush");
-    await user.click(screen.getByTestId("assign-order-button"));
-    await waitFor(() => expect(called("POST", "/orders/o1/assign")[0].body).toEqual({ manufacturer_id: "studio", note: "Rush" }));
-    expect(await screen.findByTestId("order-detail-status")).toHaveTextContent("Assigned, with Sample Studio");
-    await user.click(screen.getByText("Orders", { selector: "button" }));
-    expect(loc()).toBe("/admin?view=orders");
-  });
-
-  test("publishes a maker's update, sends updates and cancels", async () => {
-    const published = { ...ORDERS[1], public_status: "Ready", timeline: ORDERS[1].timeline.map((e) => ({ ...e, confirmed: true })) };
-    backend({ "POST /orders/o2/confirm/*": published, "POST /orders/o2/updates": (req) => ({ ...published, status: req.body.status, public_status: req.body.status, timeline: [...published.timeline, tl(req.body.status)] }) });
-    const user = userEvent.setup();
-    open("/admin?view=orders&order=o2");
-    expect(await screen.findByText(/Payment on confirmation/)).toBeInTheDocument();
-    expect(screen.getByText(/Not yet shown to the customer/)).toBeInTheDocument();
-    expect(screen.getByTestId("update-status-select")).toHaveValue("Ready");
-    await user.click(screen.getByTestId("confirm-update-Ready-manufacturer"));
-    await waitFor(() => expect(screen.getByTestId("order-public-status")).toHaveTextContent("Ready"));
-    expect(screen.getByTestId("update-status-select")).toHaveValue("Dispatched");
-    await user.type(screen.getByTestId("update-note-input"), "Courier booked");
+    // A new order starts on accepting it, and each update moves to the step after
+    expect(screen.getByTestId("update-status-select")).toHaveValue("Accepted");
+    await user.type(screen.getByTestId("update-note-input"), "Thank you");
     await user.click(screen.getByTestId("post-update-button"));
-    await waitFor(() => expect(screen.getByTestId("order-public-status")).toHaveTextContent("Dispatched"));
+    await waitFor(() => expect(screen.getByTestId("order-public-status")).toHaveTextContent("Accepted"));
+    expect(called("POST", "/orders/o1/updates")[0].body).toEqual({ status: "Accepted", note: "Thank you" });
+    expect(screen.getByTestId("order-detail-status")).toHaveTextContent("Accepted");
+    expect(screen.getByTestId("update-status-select")).toHaveValue("Weaving");
     await user.selectOptions(screen.getByTestId("update-status-select"), "Cancelled");
     expect(screen.getByTestId("post-update-button")).toHaveTextContent("Cancel this order");
     await user.click(screen.getByTestId("post-update-button"));
     await waitFor(() => expect(screen.getByTestId("order-public-status")).toHaveTextContent("Cancelled"));
+    await user.click(screen.getByText("Orders", { selector: "button" }));
+    expect(loc()).toBe("/admin?view=orders");
   });
 
-  test("a declined order asks for another maker, and failures are reported", async () => {
-    backend({ "GET /admin/manufacturers": [], "POST /orders/o6/assign": fail("Maker missing") });
-    open("/admin?view=orders&order=o6");
-    expect(await screen.findByText("The maker declined. Choose another")).toBeInTheDocument();
-    expect(screen.getByText(/No makers yet/)).toBeInTheDocument();
+  test("shows who did what, and how it's paid", async () => {
+    backend();
+    open("/admin?view=orders&order=o2");
+    expect(await screen.findByText(/Payment on confirmation/)).toBeInTheDocument();
+    expect(screen.getByTestId("order-timeline")).toHaveTextContent("On the loom");
+    expect(screen.getByTestId("order-timeline")).toHaveTextContent(/Customer, /);
   });
 
   test("a failed update leaves the order as it was", async () => {
@@ -162,7 +149,8 @@ describe("inventory", () => {
     const table = screen.getAllByRole("table")[0];
     expect(within(table).getAllByText("40%")).toHaveLength(1);
     expect(within(table).getByText("8%")).toBeInTheDocument();
-    expect(await within(table).findByText("Blue Art Pottery")).toBeInTheDocument();
+    // …as do the hidden ones, marked as such
+    expect(await within(table).findAllByText("Blue Art Pottery")).toHaveLength(3);
     expect(within(table).getByTitle("Jewellery › Earrings")).toHaveTextContent("Earrings");
     await user.type(screen.getByTestId("inventory-search"), "AO-1003");
     expect(within(screen.getAllByRole("table")[0]).getAllByRole("row")).toHaveLength(2);
@@ -243,14 +231,14 @@ describe("inventory", () => {
     await user.type(screen.getByTestId("product-form-cost"), "400");
     expect(screen.getByText(/₹600 \(60%\)/)).toBeInTheDocument();
     await user.type(screen.getByTestId("product-form-description"), "Hand-cast");
-    await user.upload(screen.getByTestId("product-form-upload-btn").previousSibling, new File(["x"], "diya.jpg", { type: "image/jpeg" }));
-    expect(await screen.findByTestId("product-form-preview")).toBeInTheDocument();
-    await user.click(screen.getByText("Replace photo"));
+    await user.upload(screen.getByTestId("photo-input"), new File(["x"], "diya.jpg", { type: "image/jpeg" }));
+    expect(await screen.findByTestId("photo-0")).toBeInTheDocument();
+    await user.click(screen.getByTestId("product-form-is_best"));
     await user.click(screen.getByTestId("product-form-is-new"));
     expect(screen.getByTestId("product-form-is-new")).toHaveAttribute("aria-checked", "false");
     await user.click(screen.getByRole("switch", { name: "In stock" }));
     await user.click(screen.getByTestId("product-form-submit"));
-    await waitFor(() => expect(called("POST", "/portal/products")[0].body).toMatchObject({ sku: "00123", name: "Brass Diya", category_id: "earrings", origin: "Moradabad", state: "Uttar Pradesh", price: 1000, cost_price: 400, sale_price: null, image_url: "/api/uploads/new.jpg", is_new: false, in_stock: false }));
+    await waitFor(() => expect(called("POST", "/portal/products")[0].body).toMatchObject({ sku: "00123", name: "Brass Diya", category_id: "earrings", origin: "Moradabad", state: "Uttar Pradesh", price: 1000, cost_price: 400, sale_price: null, images: ["/api/uploads/new.jpg"], is_new: false, is_best: true, is_deal: false, in_stock: false, payee_id: "owner" }));
     await waitFor(() => expect(loc()).toBe("/admin?view=inventory"));
   });
 
@@ -268,7 +256,9 @@ describe("inventory", () => {
     await user.selectOptions(screen.getByTestId("product-form-category"), "");
     await user.click(screen.getByTestId("product-form-submit"));
     await waitFor(() => expect(called("PATCH", "/portal/products/p2")[0].body).toMatchObject({ clear_sale: true, clear_cost: true, clear_category: true, category_id: null }));
-    expect(called("PATCH", "/portal/products/p2")[0].body.id).toBeUndefined();
+    // Only what the form edits goes back
+    for (const k of ["id", "status", "image_url", "payee_name"]) expect(called("PATCH", "/portal/products/p2")[0].body).not.toHaveProperty(k);
+    expect(called("PATCH", "/portal/products/p2")[0].body).toMatchObject({ images: ["/demo/neel-floral-vase.jpg"], in_store: true });
   });
 
   test("failed saves and uploads keep you on the form; cancel goes back", async () => {
@@ -276,8 +266,9 @@ describe("inventory", () => {
     const user = userEvent.setup();
     open("/admin?view=inventory&item=p1");
     await screen.findByText("Edit Neel Floral Vase");
-    await user.upload(screen.getByTestId("product-form-upload-btn").previousSibling, new File(["x"], "a.jpg", { type: "image/jpeg" }));
-    fireEvent.change(screen.getByTestId("product-form-upload-btn").previousSibling, { target: { files: [] } });
+    await user.upload(screen.getByTestId("photo-input"), new File(["x"], "a.jpg", { type: "image/jpeg" }));
+    fireEvent.change(screen.getByTestId("photo-input"), { target: { files: [] } });
+    await waitFor(() => expect(screen.getByTestId("photo-add")).toBeEnabled());
     await user.click(screen.getByTestId("product-form-submit"));
     await waitFor(() => expect(called("PATCH", "/portal/products/p1")).toHaveLength(1));
     expect(loc()).toContain("item=p1");
@@ -292,25 +283,119 @@ describe("inventory", () => {
   });
 });
 
-describe("approvals", () => {
-  test("approves, rejects and republishes", async () => {
-    backend({ "POST /admin/products/*/approve": { ok: true } });
+describe("the item form's newer parts", () => {
+  const usual = { categories: [["Jewellery", "Bangles"], ["Bidriware"]], states: ["Goa", "Rajasthan"] };
+
+  test("offers every ready-made category and state, and adds the chosen ones only on saving", async () => {
+    backend({ "GET /admin/suggestions": usual, "POST /admin/categories/suggested": { id: "bangles", name: "Bangles" }, "POST /admin/states": { id: "goa", name: "Goa" }, "POST /portal/products": {} });
     const user = userEvent.setup();
-    open("/admin?view=approvals");
-    expect(await screen.findByTestId("approval-card-pend")).toHaveTextContent("Submitted by Sample Studio");
-    await user.click(screen.getByTestId("approve-pend"));
-    await user.click(screen.getByTestId("reject-pend"));
-    await user.click(screen.getByTestId("publish-rej"));
-    await waitFor(() => expect(called("POST", "/admin/products/pend/approve").map((c) => c.body.approve)).toEqual([true, false]));
-    expect(called("POST", "/admin/products/rej/approve")).toHaveLength(1);
+    open("/admin?view=inventory&item=new");
+    const cat = await screen.findByTestId("product-form-category");
+    await within(cat).findByRole("option", { name: /Bidriware/ });
+    expect(within(cat).getByRole("option", { name: /Earrings/ })).toBeInTheDocument();
+    await user.selectOptions(cat, "new:Jewellery › Bangles");
+    await user.selectOptions(screen.getByTestId("product-form-state"), "Goa");
+    await user.type(screen.getByTestId("product-form-name"), "Lac bangles");
+    await user.type(screen.getByTestId("product-form-price"), "300");
+    expect(called("POST", "/admin/categories/suggested")).toHaveLength(0);
+    await user.click(screen.getByTestId("product-form-submit"));
+    await waitFor(() => expect(called("POST", "/portal/products")[0].body).toMatchObject({ category_id: "bangles", state: "Goa" }));
+    expect(called("POST", "/admin/categories/suggested")[0].body).toEqual({ path: ["Jewellery", "Bangles"] });
+    expect(called("POST", "/admin/states")[0].body).toEqual({ name: "Goa" });
   });
 
-  test("nothing waiting, and a failure is reported", async () => {
-    backend({ "GET /portal/products": [PRODUCTS[4]], "POST /admin/products/*/approve": fail("no") });
-    open("/admin?view=approvals");
-    fireEvent.click(await screen.findByTestId("publish-rej"));
-    expect(screen.getByTestId("approvals-empty")).toBeInTheDocument();
-    await waitFor(() => expect(called("POST", "/admin/products/rej/approve")).toHaveLength(1));
+  test("with several admins one has to be chosen, and the form says how they're paid", async () => {
+    backend({ "GET /admin/admins": ADMINS, "POST /portal/products": {} });
+    const user = userEvent.setup();
+    open("/admin?view=inventory&item=new");
+    const who = await screen.findByTestId("product-form-payee");
+    expect(who).toHaveValue("");
+    expect(who).toBeRequired();
+    expect(screen.queryByTestId("payee-method")).toBeNull();
+    await user.selectOptions(who, "second");
+    expect(screen.getByTestId("payee-method")).toHaveTextContent("hasn't set up online payment");
+    await user.selectOptions(who, "owner");
+    expect(screen.getByTestId("payee-method")).toHaveTextContent("own Razorpay account");
+    await user.type(screen.getByTestId("product-form-name"), "Mug");
+    await user.type(screen.getByTestId("product-form-price"), "300");
+    await user.click(screen.getByTestId("product-form-submit"));
+    await waitFor(() => expect(called("POST", "/portal/products")[0].body.payee_id).toBe("owner"));
+  });
+
+  test("only the item's own admin or the main one can hand it on", async () => {
+    backend({ "GET /admin/admins": [{ ...ADMINS[0], me: false }, { ...ADMINS[1], me: true }] });
+    open("/admin?view=inventory&item=p1");
+    expect(await screen.findByTestId("product-form-payee")).toBeDisabled();
+    expect(screen.getByText("Only this admin or the main admin can change it.")).toBeInTheDocument();
+  });
+
+  test("an item can be hidden from its form, and hidden ones put back from the list", async () => {
+    backend({ "PATCH /portal/products/*": {} });
+    const user = userEvent.setup();
+    open("/admin?view=inventory");
+    expect(await screen.findByTestId("hidden-rej")).toHaveTextContent("Hidden from shoppers");
+    await user.click(screen.getByTestId("put-in-store-rej"));
+    await waitFor(() => expect(called("PATCH", "/portal/products/rej")[0].body).toEqual({ in_store: true }));
+    await user.click(screen.getByTestId("is_deal-p1"));
+    await waitFor(() => expect(called("PATCH", "/portal/products/p1")[0].body).toEqual({ is_deal: true }));
+    await user.click(screen.getByTestId("edit-product-p1"));
+    await user.click(await screen.findByTestId("product-form-in-store"));
+    await user.click(screen.getByTestId("product-form-submit"));
+    await waitFor(() => expect(called("PATCH", "/portal/products/p1")[1].body.in_store).toBe(false));
+  });
+
+  test("filtering by a category nothing is filed in says so", async () => {
+    backend({ "GET /admin/suggestions": usual });
+    const user = userEvent.setup();
+    open("/admin?view=inventory");
+    const pick = await screen.findByLabelText("Category");
+    await within(pick).findByRole("option", { name: /Bidriware/ });
+    await user.selectOptions(pick, "new:Bidriware");
+    expect(screen.getByText(/No items are filed in this category yet/)).toBeInTheDocument();
+  });
+
+  test("up to five photos, which can be reordered and removed", async () => {
+    let n = 0;
+    backend({ "POST /upload": () => ({ url: `/api/uploads/${n++}.jpg` }), "POST /portal/products": {} });
+    const user = userEvent.setup();
+    open("/admin?view=inventory&item=new");
+    const file = (x) => new File(["x"], `${x}.jpg`, { type: "image/jpeg" });
+    await user.click(await screen.findByTestId("photo-add"));
+    await user.upload(screen.getByTestId("photo-input"), ["a", "b", "c", "d", "e", "f"].map(file));
+    expect(await screen.findByTestId("photo-4")).toBeInTheDocument();
+    expect(called("POST", "/upload")).toHaveLength(5);
+    expect(screen.queryByTestId("photo-add")).toBeNull();
+    expect(screen.getByLabelText("Move photo 1 earlier")).toBeDisabled();
+    await user.click(screen.getByLabelText("Move photo 1 later"));
+    await user.click(screen.getByLabelText("Move photo 3 earlier"));
+    await user.click(screen.getByLabelText("Remove photo 5"));
+    await user.type(screen.getByTestId("product-form-name"), "Mug");
+    await user.type(screen.getByTestId("product-form-price"), "300");
+    await user.click(screen.getByTestId("product-form-submit"));
+    await waitFor(() => expect(called("POST", "/portal/products")[0].body.images).toEqual([1, 2, 0, 3].map((i) => `/api/uploads/${i}.jpg`)));
+  });
+
+  test("the description's buttons make headings, subheadings, bold and bullets, shown as shoppers see them", async () => {
+    backend();
+    const user = userEvent.setup();
+    open("/admin?view=inventory&item=new");
+    const box = await screen.findByTestId("product-form-description");
+    await user.type(box, "Jaipur vase{Enter}Care{Enter}Wipe dry");
+    const on = (a, b) => box.setSelectionRange(a, b);
+    on(2, 2);
+    await user.click(screen.getByTestId("desc-heading"));
+    on(box.value.indexOf("Care"), box.value.indexOf("Care"));
+    await user.click(screen.getByTestId("desc-subheading"));
+    on(box.value.indexOf("Wipe"), box.value.indexOf("Wipe") + 4);
+    await user.click(screen.getByTestId("desc-bold"));
+    on(box.value.length, box.value.length);
+    await user.click(screen.getByTestId("desc-bullets"));
+    expect(box).toHaveValue("# Jaipur vase\n## Care\n- **Wipe** dry");
+    const seen = within(screen.getByTestId("desc-preview"));
+    expect(seen.getByRole("heading", { name: "Jaipur vase" })).toBeInTheDocument();
+    expect(seen.getByRole("heading", { name: "Care" })).toBeInTheDocument();
+    expect(seen.getByRole("listitem")).toHaveTextContent("Wipe dry");
+    expect(seen.getByText("Wipe").tagName).toBe("STRONG");
   });
 });
 
@@ -338,7 +423,7 @@ describe("reports", () => {
   });
 
   test("empty periods and plural uncosted units", async () => {
-    backend({ "GET /admin/reports": { total: { ...REPORT.total, uncosted: 3 }, by_manufacturer: [], by_customer: [] } });
+    backend({ "GET /admin/reports": { total: { ...REPORT.total, uncosted: 3 }, by_admin: [], by_customer: [] } });
     open("/admin?view=reports");
     expect(await screen.findByText(/3 units have no cost recorded/)).toBeInTheDocument();
     expect(screen.getAllByText("No orders in this period.")).toHaveLength(2);
@@ -351,36 +436,14 @@ describe("reports", () => {
   });
 });
 
-describe("user access", () => {
-  test("creates and removes maker accounts", async () => {
-    backend({ "POST /admin/manufacturers": {}, "DELETE /admin/manufacturers/studio": { ok: true }, "DELETE /admin/manufacturers/amber": fail("x") });
-    const user = userEvent.setup();
+describe("admins", () => {
+  test("each one's way of being paid is shown, and an admin who isn't the main one can't add any", async () => {
+    backend({ "GET /admin/admins": [{ ...ADMINS[0], me: false }, { ...ADMINS[1], me: true }] });
     open("/admin?view=users");
-    await user.type(await screen.findByTestId("mfr-name"), "Ruby Looms");
-    await user.type(screen.getByTestId("mfr-region"), "Mysore");
-    await user.type(screen.getByTestId("mfr-email"), "ruby@x.in");
-    await user.type(screen.getByTestId("mfr-password"), "secret1");
-    await user.click(screen.getByTestId("mfr-submit"));
-    await waitFor(() => expect(called("POST", "/admin/manufacturers")[0].body).toEqual({ name: "Ruby Looms", region: "Mysore", email: "ruby@x.in", password: "secret1" }));
-    await waitFor(() => expect(screen.getByTestId("mfr-name")).toHaveValue(""));
-    window.confirm.mockReturnValueOnce(false);
-    await user.click(screen.getByTestId("mfr-delete-studio"));
-    await user.click(screen.getByTestId("mfr-delete-studio"));
-    await user.click(screen.getByTestId("mfr-delete-amber"));
-    await waitFor(() => expect(called("DELETE", "/admin/manufacturers/amber")).toHaveLength(1));
-    expect(called("DELETE", "/admin/manufacturers/studio")).toHaveLength(1);
-  });
-
-  test("an empty list and a failed create", async () => {
-    backend({ "GET /admin/manufacturers": [], "POST /admin/manufacturers": fail("Email already exists") });
-    const user = userEvent.setup();
-    open("/admin?view=users");
-    expect(await screen.findByText("No maker accounts yet.")).toBeInTheDocument();
-    await user.type(screen.getByTestId("mfr-name"), "X");
-    await user.type(screen.getByTestId("mfr-email"), "x@x.in");
-    await user.type(screen.getByTestId("mfr-password"), "secret1");
-    await user.click(screen.getByTestId("mfr-submit"));
-    await waitFor(() => expect(screen.getByTestId("mfr-name")).toHaveValue("X"));
+    expect(await screen.findByTestId("admin-method-owner")).toHaveTextContent("Paid through their Razorpay account");
+    expect(screen.getByTestId("admin-method-second")).toHaveTextContent("Payments not set up yet");
+    expect(screen.getByTestId("admin-accounts")).toHaveTextContent("Only the main admin can add or remove admins.");
+    expect(screen.queryByTestId("admin-form")).toBeNull();
   });
 });
 
@@ -416,7 +479,7 @@ test("activity toasts new events as they arrive", async () => {
   backend({ "GET /activity": () => feed });
   open();
   fireEvent.click(await screen.findByTestId("notification-bell"));
-  feed = [{ order_id: "o9", order_number: "AO-9", entry: tl("Ready", "manufacturer", { id: "e9" }) }];
+  feed = [{ order_id: "o9", order_number: "AO-9", entry: tl("Ready", "admin", { id: "e9" }) }];
   await act(async () => { jest.advanceTimersByTime(5100); });
   await act(async () => { await Promise.resolve(); });
   expect(await screen.findAllByText(/AO-9/)).not.toHaveLength(0);
@@ -538,33 +601,45 @@ describe("categories", () => {
     expect(await screen.findByText("Loading categories…")).toBeInTheDocument();
   });
 
-  test("lists a category's own items and moves an existing one in", async () => {
-    editor({ "PATCH /portal/products/p2": {} });
+  test("ticks the one item into a category and unticks it, without making a copy", async () => {
+    let products = PRODUCTS;
+    editor({
+      "GET /portal/products": () => products,
+      "PATCH /portal/products/p2": (req) => { products = products.map((p) => (p.id === "p2" ? { ...p, category_id: req.body.category_id || null } : p)); return {}; },
+    });
     const user = userEvent.setup();
     await user.click(await screen.findByTestId("cat-pottery"));
-    const items = await screen.findByTestId("cat-items");
-    expect(items).toHaveTextContent("Items in Blue Art Pottery");
-    // Live items only: the pending and rejected ones filed here aren't in the shop
-    expect(within(screen.getByTestId("cat-item-list")).getAllByRole("listitem")).toHaveLength(1);
-    expect(within(items).getByText("Neel Floral Vase")).toBeInTheDocument();
-    expect(within(items).getByRole("option", { name: "Peacock Cuff (now in Earrings)" })).toBeInTheDocument();
-    expect(within(items).getByRole("option", { name: "Tee" })).toBeInTheDocument();
-    expect(screen.getByTestId("cat-move-item-submit")).toBeDisabled();
-    await user.selectOptions(screen.getByTestId("cat-move-item"), "p2");
-    await user.click(screen.getByTestId("cat-move-item-submit"));
-    await waitFor(() => expect(called("PATCH", "/portal/products/p2")[0].body).toEqual({ category_id: "pottery" }));
-    await waitFor(() => expect(screen.getByTestId("cat-move-item")).toHaveValue(""));
+    const items = within(await screen.findByTestId("cat-items"));
+    // Every item shoppers can see is listed, those filed here first; hidden ones aren't
+    await waitFor(() => expect(items.getAllByRole("checkbox")).toHaveLength(3));
+    expect(items.getByTestId("cat-tick-p1")).toBeChecked();
+    expect(items.getByText("Now in Earrings")).toBeInTheDocument();
+    await user.click(items.getByTestId("cat-tick-p2"));
+    await waitFor(() => expect(screen.getByTestId("cat-tick-p2")).toBeChecked());
+    expect(called("PATCH", "/portal/products/p2")[0].body).toEqual({ category_id: "pottery" });
+    await user.click(screen.getByTestId("cat-tick-p2"));
+    await waitFor(() => expect(called("PATCH", "/portal/products/p2")[1].body).toEqual({ clear_category: true }));
+    expect(called("POST", "/portal/products")).toHaveLength(0);
+    await user.type(screen.getByTestId("cat-find"), "tee");
+    expect(items.getAllByRole("checkbox")).toHaveLength(1);
+    await user.type(screen.getByTestId("cat-find"), "zzz");
+    expect(items.getByText("No item has that name.")).toBeInTheDocument();
   });
 
-  test("a failed move is reported and the choice kept", async () => {
+  test("a failed tick is reported and stays unticked, and an empty store says so", async () => {
     editor({ "PATCH /portal/products/p3": fail("nope") });
     const user = userEvent.setup();
     await user.click(await screen.findByTestId("cat-wood"));
-    expect(screen.getByText("Nothing filed here yet.")).toBeInTheDocument();
-    await user.selectOptions(screen.getByTestId("cat-move-item"), "p3");
-    await user.click(screen.getByTestId("cat-move-item-submit"));
+    await user.click(await screen.findByTestId("cat-tick-p3"));
     await waitFor(() => expect(called("PATCH", "/portal/products/p3")).toHaveLength(1));
-    expect(screen.getByTestId("cat-move-item")).toHaveValue("p3");
+    await waitFor(() => expect(screen.getByTestId("cat-tick-p3")).toBeEnabled());
+    expect(screen.getByTestId("cat-tick-p3")).not.toBeChecked();
+  });
+
+  test("a store with no items yet says so", async () => {
+    editor({ "GET /portal/products": [] });
+    await userEvent.click(await screen.findByTestId("cat-wood"));
+    expect(await screen.findByText("There are no items in the store yet.")).toBeInTheDocument();
   });
 
   test("adds a new item straight into a category and comes back to it", async () => {
@@ -638,14 +713,13 @@ describe("states", () => {
     await waitFor(() => expect(called("POST", "/admin/states")[0].body).toEqual({ name: " Kutch " }));
     const detail = await screen.findByTestId("state-detail");
     expect(detail).toHaveTextContent("Kutch");
-    expect(detail).toHaveTextContent("Nothing filed here yet.");
-    // The rejected piece can't be filed; the others can, and say where they are now
-    const choices = within(screen.getByTestId("state-move-item")).getAllByRole("option").map((o) => o.textContent);
-    expect(choices).toContain("Neel Floral Vase (now Rajasthan)");
-    expect(choices).not.toContain("Old Shawl");
-    await user.selectOptions(screen.getByTestId("state-move-item"), "p2");
-    await user.click(screen.getByTestId("state-move-item-submit"));
+    expect(detail).toHaveTextContent("No pieces yet");
+    // Hidden pieces aren't offered; the others are, and say where they are now
+    expect(detail).toHaveTextContent("Now in Rajasthan");
+    expect(detail).not.toHaveTextContent("Old Shawl");
+    await user.click(screen.getByTestId("state-tick-p2"));
     await waitFor(() => expect(called("PATCH", "/portal/products/p2")[0].body).toEqual({ state: "Kutch" }));
+    await waitFor(() => expect(screen.getByTestId("state-tick-p2")).toBeEnabled());
 
     await user.clear(screen.getByTestId("state-name"));
     await user.type(screen.getByTestId("state-name"), "Kachchh");
@@ -665,8 +739,9 @@ describe("states", () => {
     statesBackend();
     const user = userEvent.setup();
     open("/admin?view=states&state=raj");
-    const list = await screen.findByTestId("state-item-list");
-    expect(list).toHaveTextContent("Neel Floral Vase");
+    await waitFor(() => expect(screen.getByTestId("state-tick-p1")).toBeChecked());
+    await user.click(screen.getByTestId("state-tick-p1"));
+    await waitFor(() => expect(called("PATCH", "/portal/products/p1")[0].body).toEqual({ state: "" }));
     window.confirm.mockReturnValueOnce(false);
     await user.click(screen.getByTestId("state-delete"));
     expect(window.confirm).toHaveBeenLastCalledWith("Remove Rajasthan? Its 1 piece stays in the store without a state.");

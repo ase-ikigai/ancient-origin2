@@ -117,7 +117,7 @@ describe("the owner's side", () => {
   function open(query, over = {}) {
     signIn("admin");
     Object.assign(server.routes, {
-      "GET /admin/admins": [{ id: "owner", name: "Owner", main: true, me: true }], "GET /orders": [], "GET /orders/unread": { count: 0 }, "GET /activity": [], "GET /portal/products": [], "GET /admin/manufacturers": [], "GET /categories": CATS,
+      "GET /admin/admins": [{ id: "owner", name: "Owner", main: true, me: true }], "GET /orders": [], "GET /orders/unread": { count: 0 }, "GET /activity": [], "GET /portal/products": [], "GET /categories": CATS,
       "GET /admin/support/chats": [chat(), chat({ id: "c2", name: "", contact: {}, waiting: false, unread: false, summary: "" })], ...over,
     });
     return renderAt(<AdminPortal />, { route: `/admin?view=support${query}` });

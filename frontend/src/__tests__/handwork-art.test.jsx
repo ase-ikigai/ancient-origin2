@@ -24,6 +24,15 @@ describe("the artisans' table", () => {
     expect(screen.getByTestId("hand-thread")).toBeInTheDocument();
   });
 
+  test("the painter holds the plate with four fingers and the brush with finger and thumb, one nail to each", () => {
+    render(<HandworkArt />);
+    for (const [hand, n] of [["hand-holding", 4], ["hand-painting", 2]]) {
+      const fingers = within(screen.getByTestId(hand)).getAllByTestId("painter-finger");
+      expect(fingers).toHaveLength(n);
+      for (const f of fingers) expect(within(f).getAllByTestId("painter-nail")).toHaveLength(1);
+    }
+  });
+
   test("with reduced motion the work is simply done", () => {
     useReducedMotion.mockReturnValue(true);
     render(<HandworkArt />);

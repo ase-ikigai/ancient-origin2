@@ -15,7 +15,7 @@ function open(view, over = {}) {
   signIn("admin");
   Object.assign(server.routes, {
     "GET /admin/admins": [OWNER, MEERA], "GET /orders": [], "GET /orders/unread": { count: 0 }, "GET /activity": [], "GET /portal/products": [],
-    "GET /admin/manufacturers": [], "GET /categories": CATS, "GET /states": [], "GET /portal/origins": [], "POST /orders/*/read": {}, ...over,
+    "GET /categories": CATS, "GET /states": [], "GET /portal/origins": [], "POST /orders/*/read": {}, ...over,
   });
   return renderAt(<AdminPortal />, { route: `/admin?view=${view}` });
 }

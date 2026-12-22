@@ -3,8 +3,8 @@ import { toast } from "sonner";
 import { ShieldCheck } from "lucide-react";
 import { api, errMsg } from "@/lib/api";
 
-const field = "h-10 w-full rounded-md border border-ao-line bg-ao-sunk px-3 text-[14px] text-ao-ink placeholder:text-ao-faint outline-none focus:border-ao-accent/70";
-const label = "block text-[12px] text-ao-muted mb-1.5";
+const field = "h-10 w-full rounded-md border border-ao-line bg-ao-sunk px-3 text-[16px] text-ao-ink placeholder:text-ao-faint outline-none focus:border-ao-accent/70";
+const label = "block text-[14px] text-ao-muted mb-1.5";
 
 const METHODS = [
   { k: "bank", l: "Bank transfer", d: "Customers see your account details once they've ordered, and transfer the money." },
@@ -18,7 +18,7 @@ function Field({ id, l, hint, ...rest }) {
     <div>
       <label className={label} htmlFor={id}>{l}</label>
       <input id={id} className={field} autoComplete="off" data-testid={id} {...rest} />
-      {hint && <p className="text-[12px] text-ao-faint mt-1.5">{hint}</p>}
+      {hint && <p className="text-[14px] text-ao-faint mt-1.5">{hint}</p>}
     </div>
   );
 }
@@ -57,7 +57,7 @@ export function PaymentsEditor() {
   return (
     <div className="max-w-[640px]" data-testid="payments-editor">
       <h1 className="font-display text-[40px] leading-none">Payments</h1>
-      <p className="text-[14px] text-ao-muted mt-3 max-w-[64ch]">How you are paid for your own items. Each admin sets their own details here, and money goes straight to them.</p>
+      <p className="text-[16px] text-ao-muted mt-3 max-w-[64ch]">How you are paid for your own items. Each admin sets their own details here, and money goes straight to them.</p>
       {failed && <p className="mt-8 text-ao-alert">Your payment details couldn't be loaded. Refresh the page to try again.</p>}
       {!failed && !f && <p className="mt-8 text-ao-muted">Loading your payment details…</p>}
       {f && (
@@ -65,8 +65,8 @@ export function PaymentsEditor() {
           <div role="radiogroup" aria-label="How you are paid" className="grid sm:grid-cols-2 gap-2">
             {METHODS.map((m) => (
               <button key={m.k} type="button" role="radio" aria-checked={f.method === m.k} onClick={() => setF({ ...f, method: m.k })} className={`rounded-md border p-3.5 text-left ${f.method === m.k ? "border-ao-accent bg-ao-hilite" : "border-ao-line hover:border-ao-accent/60"}`} data-testid={`pay-${m.k}`}>
-                <span className="block text-[14px] font-bold">{m.l}{saved.method === m.k && <span className="font-normal text-ao-accent"> (in use)</span>}</span>
-                <span className="block text-[12px] text-ao-muted mt-0.5">{m.d}</span>
+                <span className="block text-[16px] font-bold">{m.l}{saved.method === m.k && <span className="font-normal text-ao-accent"> (in use)</span>}</span>
+                <span className="block text-[14px] text-ao-muted mt-0.5">{m.d}</span>
               </button>
             ))}
           </div>
@@ -89,7 +89,16 @@ export function PaymentsEditor() {
             {f.method === "razorpay" && (
               <>
                 <Field id="pay-rzp-id" l="Key ID" required value={f.razorpay_key_id} onChange={ch("razorpay_key_id")} placeholder="rzp_live_…" />
-                <Field id="pay-rzp-secret" l="Key secret" type="password" autoComplete="new-password" required={!saved.razorpay_secret_saved} value={f.razorpay_secret} onChange={ch("razorpay_secret")} placeholder={saved.razorpay_secret_saved ? "Saved" : ""} hint={saved.razorpay_secret_saved ? "Leave empty to keep the saved one." : "From your Razorpay dashboard, under API keys."} />
+                <Field id="pay-rzp-secret" l="Key secret" type="password" autoComplete="new-password" required={!saved.razorpay_secret_saved} value={f.razorpay_secret} onChange={ch("razorpay_secret")} placeholder={saved.razorpay_secret_saved ? "Saved" : ""} hint={saved.razorpay_secret_saved ? "Leave empty to keep the saved one." : undefined} />
+                <div className="sm:col-span-2 rounded-md border border-ao-line p-4 text-[16px] text-ao-ink-2" data-testid="razorpay-steps">
+                  <p className="font-semibold text-ao-ink">Where to find these</p>
+                  <ol className="mt-2 list-decimal space-y-1 pl-5">
+                    <li>Open your own account at razorpay.com with your own bank account, and finish its KYC. Each admin needs their own.</li>
+                    <li>In the Razorpay dashboard, switch to Live Mode.</li>
+                    <li>Go to Account &amp; Settings, then API Keys, and press Generate Key.</li>
+                    <li>Copy the Key ID and Key Secret into the boxes above. Razorpay shows the secret only once.</li>
+                  </ol>
+                </div>
               </>
             )}
           </div>
@@ -98,7 +107,7 @@ export function PaymentsEditor() {
             <Field id="pay-password" l="Your password, to confirm it's you" type="password" autoComplete="current-password" required value={f.password} onChange={ch("password")} />
           </div>
           <button disabled={busy} className="bq-btn mt-5 min-w-[160px]" data-testid="pay-save">{busy ? "Saving…" : "Save payment details"}</button>
-          <p className="mt-5 flex gap-2 text-[13px] text-ao-muted"><ShieldCheck className="h-4 w-4 shrink-0 mt-0.5" /> Account numbers and secrets are stored encrypted. Only a customer who has ordered from you sees where to pay.</p>
+          <p className="mt-5 flex gap-2 text-[15px] text-ao-muted"><ShieldCheck className="h-4 w-4 shrink-0 mt-0.5" /> Account numbers and secrets are stored encrypted. Only a customer who has ordered from you sees where to pay.</p>
         </form>
       )}
     </div>

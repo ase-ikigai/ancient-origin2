@@ -79,7 +79,6 @@ export function AuthProvider({ children }) {
 
   const logout = () => {
     setToken(null);
-    localStorage.removeItem("ao_act_as");
     setUser(false);
   };
 

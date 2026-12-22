@@ -11,8 +11,8 @@ import { CategoryBar } from "@/components/site/CategoryBar";
 import { HeaderSearch } from "@/components/site/HeaderSearch";
 
 const LINKS = [
-  { to: "/store", label: "Home", match: (l) => l.pathname === "/store" && !l.search },
-  { to: "/store?section=fresh#collection", label: "New arrivals", match: (l) => l.search.includes("section=fresh") },
+  { to: "/store", label: "Home", match: (l) => l.pathname === "/store" },
+  { to: "/shop?section=fresh", label: "New arrivals", match: (l) => l.search.includes("section=fresh") },
 ];
 
 function Count({ n, bump = 0 }) {
@@ -24,7 +24,7 @@ function Count({ n, bump = 0 }) {
       initial={still ? false : { scale: 1.6 }}
       animate={{ scale: 1 }}
       transition={{ type: "spring", stiffness: 500, damping: 14 }}
-      className="absolute -top-1.5 -right-2 h-4 min-w-4 px-1 rounded-full bg-ao-btn text-[12px] font-semibold text-ao-btn-ink grid place-items-center"
+      className="absolute -top-1.5 -right-2 h-4 min-w-4 px-1 rounded-full bg-ao-btn text-[12px] font-bold text-ao-btn-ink grid place-items-center"
     >
       {n}
     </motion.span>
@@ -35,14 +35,12 @@ const icon = "relative grid place-items-center h-10 w-9 sm:h-11 sm:w-11 rounded-
 
 // The strip above the header. It scrolls away; the header under it stays.
 function TopBar({ user }) {
-  const staff = user && user.role !== "customer";
   return (
     <div className="bg-ao-btn text-ao-btn-ink" data-testid="top-bar">
-      <div className="mx-auto max-w-[1520px] px-4 sm:px-8 xl:px-12 h-9 flex items-center justify-center lg:justify-between gap-6 text-[14px]">
+      <div className="mx-auto max-w-[1520px] px-4 sm:px-8 xl:px-12 h-9 flex items-center justify-center lg:justify-between gap-6 text-[16px]">
         <p className="truncate">Handmade across India, delivered worldwide</p>
         <nav aria-label="About and help" className="hidden lg:flex items-center gap-7">
-          {staff && user.role === "admin" && <Link to="/admin" className="hover:underline underline-offset-4" data-testid="nav-admin-button">Admin</Link>}
-          {staff && <Link to="/manufacturer" className="hover:underline underline-offset-4" data-testid="nav-manufacturer-button">Manufacturer</Link>}
+          {user && user.role === "admin" && <Link to="/admin" className="hover:underline underline-offset-4" data-testid="nav-admin-button">Admin</Link>}
           <Link to="/home" className="hover:underline underline-offset-4">Our story</Link>
           <Link to="/help" className="hover:underline underline-offset-4">Need help?</Link>
         </nav>
@@ -71,7 +69,7 @@ export function BoutiqueHeader() {
   const lead = LINKS.map((l) => {
     const on = l.match(loc);
     return (
-      <Link key={l.label} to={l.to} aria-current={on ? "page" : undefined} className={`relative shrink-0 text-[16px] whitespace-nowrap transition-colors ${on ? "text-ao-accent" : "text-ao-ink-2 hover:text-ao-ink"}`} data-testid={l.label === "Home" ? "nav-store" : "nav-fresh"}>
+      <Link key={l.label} to={l.to} aria-current={on ? "page" : undefined} className={`relative shrink-0 text-[17px] whitespace-nowrap transition-colors ${on ? "text-ao-accent" : "text-ao-ink-2 hover:text-ao-ink"}`} data-testid={l.label === "Home" ? "nav-store" : "nav-fresh"}>
         {l.label}
         {on && <motion.span layoutId="nav-underline" className="absolute inset-x-0 -bottom-1.5 h-0.5 bg-ao-accent" />}
       </Link>
@@ -97,7 +95,7 @@ export function BoutiqueHeader() {
             </NavLink>
             <button onClick={() => openMenu("account")} className={`${icon} xl:flex xl:items-center xl:gap-2 xl:w-auto xl:px-3`} data-testid={user ? "nav-account" : "nav-signin"}>
               <UserRound className="h-[22px] w-[22px] shrink-0" strokeWidth={1.6} />
-              <span className="sr-only xl:not-sr-only xl:max-w-[150px] xl:truncate xl:text-[16px]">{user ? user.name.split(" ")[0] : "Sign in / Register"}</span>
+              <span className="sr-only xl:not-sr-only xl:max-w-[150px] xl:truncate xl:text-[17px]">{user ? user.name.split(" ")[0] : "Sign in / Register"}</span>
             </button>
             <button onClick={() => setOpen(true)} className={icon} aria-label={`Open bag, ${count} items`} data-testid="cart-drawer-toggle">
               <ShoppingBag className="h-[22px] w-[22px]" strokeWidth={1.6} />

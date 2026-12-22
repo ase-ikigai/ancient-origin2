@@ -10,9 +10,16 @@ module.exports = {
   theme: {
     extend: {
       fontFamily: {
-        sans: ['Lato', 'Helvetica Neue', 'Arial', 'sans-serif'],
-        serif: ['Lato', 'Helvetica Neue', 'Arial', 'sans-serif'],
-        mono: ['Lato', 'Helvetica Neue', 'Arial', 'sans-serif'],
+        sans: ['Inter Variable', 'Inter', 'Helvetica Neue', 'Arial', 'sans-serif'],
+        serif: ['Inter Variable', 'Inter', 'Helvetica Neue', 'Arial', 'sans-serif'],
+        mono: ['Inter Variable', 'Inter', 'Helvetica Neue', 'Arial', 'sans-serif'],
+      },
+      // One step larger than Tailwind's own, so small print is easy to read
+      fontSize: {
+        xs: ['14px', '20px'],
+        sm: ['16px', '24px'],
+        base: ['17px', '26px'],
+        lg: ['19px', '28px'],
       },
       borderRadius: {
         lg: 'var(--radius)',

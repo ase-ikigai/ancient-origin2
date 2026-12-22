@@ -4,8 +4,8 @@ import { Pencil, Trash2 } from "lucide-react";
 import { api, errMsg } from "@/lib/api";
 import { useAdmins } from "@/components/admin/AdminAccounts";
 
-const field = "w-full rounded-md border border-ao-line bg-ao-sunk px-3 text-[14px] text-ao-ink placeholder:text-ao-faint outline-none focus:border-ao-accent/70";
-const label = "block text-[12px] text-ao-muted mb-1.5";
+const field = "w-full rounded-md border border-ao-line bg-ao-sunk px-3 text-[16px] text-ao-ink placeholder:text-ao-faint outline-none focus:border-ao-accent/70";
+const label = "block text-[14px] text-ao-muted mb-1.5";
 const when = (at) => new Date(at).toLocaleString("en-IN", { day: "numeric", month: "short", hour: "numeric", minute: "2-digit" });
 const NAMES = { customer: "Customer", owner: "You", assistant: "Assistant" };
 
@@ -68,17 +68,17 @@ function Chat({ chat, replace, reload, back }) {
   };
   return (
     <div data-testid="support-chat">
-      <button onClick={back} className="text-[13px] text-ao-muted hover:text-ao-ink">Back to all chats</button>
+      <button onClick={back} className="text-[15px] text-ao-muted hover:text-ao-ink">Back to all chats</button>
       <h2 className="font-display text-[26px] mt-3">{chat.name || "A customer"}</h2>
-      <p className="mt-1 text-[14px] flex flex-wrap gap-x-4">
+      <p className="mt-1 text-[16px] flex flex-wrap gap-x-4">
         {chat.contact.email && <a href={`mailto:${chat.contact.email}`} className="text-ao-accent underline underline-offset-4">{chat.contact.email}</a>}
         {chat.contact.phone && <a href={`tel:${chat.contact.phone.replace(/[^\d+]/g, "")}`} className="text-ao-accent underline underline-offset-4">{chat.contact.phone}</a>}
         {!chat.contact.email && !chat.contact.phone && <span className="text-ao-muted">No contact details yet. You can only reach them in this chat.</span>}
       </p>
-      {chat.summary && <div className="mt-5 rounded-md bg-ao-hilite px-4 py-3 text-[14px] whitespace-pre-line" data-testid="support-summary"><p className="font-bold">Summary</p>{chat.summary}</div>}
+      {chat.summary && <div className="mt-5 rounded-md bg-ao-hilite px-4 py-3 text-[16px] whitespace-pre-line" data-testid="support-summary"><p className="font-bold">Summary</p>{chat.summary}</div>}
       <ol className="mt-5 space-y-4">
         {chat.messages.map((m) => (
-          <li key={m.id} className="text-[14px]"><p className="text-[12px] text-ao-muted">{NAMES[m.role]}, {when(m.at)}</p><p className="whitespace-pre-line break-words">{m.text}</p></li>
+          <li key={m.id} className="text-[16px]"><p className="text-[14px] text-ao-muted">{NAMES[m.role]}, {when(m.at)}</p><p className="whitespace-pre-line break-words">{m.text}</p></li>
         ))}
       </ol>
       <form onSubmit={reply} className="mt-6">
@@ -87,7 +87,7 @@ function Chat({ chat, replace, reload, back }) {
         <div className="mt-3 flex flex-wrap gap-3">
           <button disabled={busy || !text.trim()} className="bq-btn" data-testid="support-send">Send reply</button>
           {chat.waiting && <button type="button" onClick={done} className="bq-ghost" data-testid="support-done">Mark as answered</button>}
-          <button type="button" onClick={remove} className="px-3 text-[13px] text-ao-muted hover:text-ao-alert" data-testid="support-delete">Delete chat</button>
+          <button type="button" onClick={remove} className="px-3 text-[15px] text-ao-muted hover:text-ao-alert" data-testid="support-delete">Delete chat</button>
         </div>
       </form>
     </div>
@@ -103,8 +103,8 @@ function Chats({ chats, replace, reload, selected, go }) {
       {chats.map((c) => (
         <li key={c.id} className="border-b border-ao-line">
           <button onClick={() => go("support", { chat: c.id })} className="w-full text-left py-3.5 hover:bg-ao-ink/[0.03]" data-testid={`support-row-${c.id}`}>
-            <span className="flex gap-3 text-[14px]"><span className={`flex-1 truncate ${c.unread ? "font-bold" : ""}`}>{c.name || "A customer"}</span>{c.waiting && <span className="text-ao-alert">Waiting for you</span>}<span className="text-ao-muted">{when(c.updated_at)}</span></span>
-            <span className="block mt-0.5 text-[13px] text-ao-muted truncate">{(c.waiting && c.summary) || c.messages[c.messages.length - 1].text}</span>
+            <span className="flex gap-3 text-[16px]"><span className={`flex-1 truncate ${c.unread ? "font-bold" : ""}`}>{c.name || "A customer"}</span>{c.waiting && <span className="text-ao-alert">Waiting for you</span>}<span className="text-ao-muted">{when(c.updated_at)}</span></span>
+            <span className="block mt-0.5 text-[15px] text-ao-muted truncate">{(c.waiting && c.summary) || c.messages[c.messages.length - 1].text}</span>
           </button>
         </li>
       ))}
@@ -156,11 +156,11 @@ function Knowledge() {
       {asked.length > 0 && (
         <section className="mb-12">
           <h2 className="font-display text-[26px]">Questions it couldn't answer</h2>
-          <p className="text-[14px] text-ao-muted mt-1">Answer one and the assistant knows it from then on.</p>
+          <p className="text-[16px] text-ao-muted mt-1">Answer one and the assistant knows it from then on.</p>
           <ul className="mt-3">
             {asked.map((q) => (
               <li key={q.id} className="border-b border-ao-line py-3" data-testid={`asked-${q.id}`}>
-                <div className="flex items-center gap-4 text-[14px]">
+                <div className="flex items-center gap-4 text-[16px]">
                   <span className="flex-1">{q.question}{q.count > 1 && <span className="text-ao-muted">, asked {q.count} times</span>}</span>
                   <button onClick={() => setEditing(q.id)} className="text-ao-accent underline underline-offset-4" data-testid={`answer-${q.id}`}>Answer</button>
                   <button onClick={() => run(() => api.delete(`/admin/support/questions/${q.id}`), "Dismissed")} className="text-ao-muted hover:text-ao-ink" data-testid={`dismiss-${q.id}`}>Dismiss</button>
@@ -172,14 +172,14 @@ function Knowledge() {
         </section>
       )}
       <h2 className="font-display text-[26px]">What it knows</h2>
-      <p className="text-[14px] text-ao-muted mt-1 max-w-[64ch]">It also sees every piece on sale, with its price and stock. Add your delivery times and return policy here: it won't guess them.</p>
+      <p className="text-[16px] text-ao-muted mt-1 max-w-[64ch]">It also sees every piece on sale, with its price and stock. Add your delivery times and return policy here: it won't guess them.</p>
       <Entry id="knowledge-form" value={BLANK} save={(f) => run(() => api.post("/admin/knowledge", f), "Saved. The assistant knows this now.")} />
       {list === null && <p className="text-ao-muted">Loading…</p>}
       <ul className="mt-4 border-t border-ao-line">
         {list?.map((k) => (
           <li key={k.id} className="border-b border-ao-line py-3.5" data-testid={`knowledge-${k.id}`}>
             {editing === k.id ? <Entry id="edit-form" value={{ question: k.question, answer: k.answer }} cancel={() => setEditing("")} save={(f) => run(() => api.patch(`/admin/knowledge/${k.id}`, f), "Saved")} /> : (
-              <div className="flex gap-3 text-[14px]">
+              <div className="flex gap-3 text-[16px]">
                 <div className="flex-1 min-w-0"><p className="font-bold">{k.question}</p><p className="mt-1 text-ao-ink-2 whitespace-pre-line max-w-[72ch]">{k.answer}</p></div>
                 <button onClick={() => setEditing(k.id)} className="self-start p-2 text-ao-muted hover:text-ao-accent" aria-label={`Edit ${k.question}`} data-testid={`edit-${k.id}`}><Pencil className="h-4 w-4" /></button>
                 <button onClick={() => window.confirm(`Delete "${k.question}"?`) && run(() => api.delete(`/admin/knowledge/${k.id}`), "Deleted")} className="self-start p-2 text-ao-muted hover:text-ao-alert" aria-label={`Delete ${k.question}`} data-testid={`delete-${k.id}`}><Trash2 className="h-4 w-4" /></button>
@@ -214,21 +214,21 @@ function Settings() {
   const locked = Boolean(me) && !main;
   return (
     <form onSubmit={(e) => { e.preventDefault(); save(f, "Saved"); }} className="max-w-[560px]" data-testid="support-settings">
-      {locked && <p className="mb-5 text-[14px] text-ao-muted">Only the main admin can change these.</p>}
+      {locked && <p className="mb-5 text-[16px] text-ao-muted">Only the main admin can change these.</p>}
       <fieldset disabled={locked || busy} className="space-y-6">
-        <label className="flex items-center gap-3 text-[14px]"><input type="checkbox" checked={f.enabled} onChange={(e) => setF({ ...f, enabled: e.target.checked })} className="h-4 w-4" data-testid="support-enabled" /> Show the chat on the shop</label>
+        <label className="flex items-center gap-3 text-[16px]"><input type="checkbox" checked={f.enabled} onChange={(e) => setF({ ...f, enabled: e.target.checked })} className="h-4 w-4" data-testid="support-enabled" /> Show the chat on the shop</label>
         <div>
           <label className={label} htmlFor="s-key">Claude API key</label>
           <input id="s-key" type="password" autoComplete="off" disabled={s.key_from_server} value={f.api_key} onChange={(e) => setF({ ...f, api_key: e.target.value })} placeholder={s.ai ? `Saved, ends ${s.key_last4}` : "Paste your key"} className={`${field} h-10`} data-testid="support-key" />
-          <p className="text-[13px] text-ao-muted mt-1.5" data-testid="support-ai">
+          <p className="text-[15px] text-ao-muted mt-1.5" data-testid="support-ai">
             {s.key_from_server ? "AI is on, with the key set on the server." : s.ai ? "AI is on." : "AI is off. Until you add a key, the assistant only matches words against its saved answers and your items. Create a key at platform.claude.com, under API keys; Anthropic charges you for what it uses."}
           </p>
-          {s.ai && !s.key_from_server && <button type="button" onClick={() => save({ ...f, api_key: "", remove_key: true }, "Key removed. AI is off.")} className="mt-1 text-[13px] text-ao-alert underline underline-offset-4" data-testid="support-remove-key">Remove the key</button>}
+          {s.ai && !s.key_from_server && <button type="button" onClick={() => save({ ...f, api_key: "", remove_key: true }, "Key removed. AI is off.")} className="mt-1 text-[15px] text-ao-alert underline underline-offset-4" data-testid="support-remove-key">Remove the key</button>}
         </div>
         <div>
           <label className={label} htmlFor="s-mail">Email requests to</label>
           <input id="s-mail" type="email" value={f.notify_email} onChange={(e) => setF({ ...f, notify_email: e.target.value })} placeholder={s.default_email} className={`${field} h-10`} data-testid="support-email" />
-          <p className={`text-[13px] mt-1.5 ${s.email_ready ? "text-ao-muted" : "text-ao-alert"}`} data-testid="support-email-state">
+          <p className={`text-[15px] mt-1.5 ${s.email_ready ? "text-ao-muted" : "text-ao-alert"}`} data-testid="support-email-state">
             {s.email_ready ? "If your workspace isn't open, a waiting customer is emailed to you straight away. If it is, you have 5 minutes to reply first." : "Email isn't set up on the server yet, so requests only appear here. Add the SMTP settings listed in the README."}
           </p>
         </div>
@@ -246,7 +246,7 @@ export function Support({ chats, replace, reload, tab, selected, go }) {
     <div data-testid="support">
       <h1 className="font-display text-[40px] leading-none">Customer chat</h1>
       <nav className="mt-6 mb-8 flex gap-6 border-b border-ao-line" aria-label="Customer chat">
-        {TABS.map(([k, l]) => <button key={k} onClick={() => go("support", k === "chats" ? {} : { tab: k })} aria-current={on === k ? "page" : undefined} className={`-mb-px pb-2.5 text-[14px] border-b-2 ${on === k ? "border-ao-accent text-ao-accent" : "border-transparent text-ao-muted hover:text-ao-ink"}`} data-testid={`support-tab-${k}`}>{l}</button>)}
+        {TABS.map(([k, l]) => <button key={k} onClick={() => go("support", k === "chats" ? {} : { tab: k })} aria-current={on === k ? "page" : undefined} className={`-mb-px pb-2.5 text-[16px] border-b-2 ${on === k ? "border-ao-accent text-ao-accent" : "border-transparent text-ao-muted hover:text-ao-ink"}`} data-testid={`support-tab-${k}`}>{l}</button>)}
       </nav>
       {on === "chats" && <Chats chats={chats} replace={replace} reload={reload} selected={selected} go={go} />}
       {on === "knowledge" && <Knowledge />}

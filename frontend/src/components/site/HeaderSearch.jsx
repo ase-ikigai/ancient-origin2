@@ -14,7 +14,7 @@ export function HeaderSearch({ className = "" }) {
 
   const submit = (e) => {
     e.preventDefault();
-    if (!words && cat) return nav(`/store?category=${cat}#collection`);
+    if (!words && cat) return nav(`/shop?category=${cat}`);
     const sp = new URLSearchParams({ ...(words ? { q: words } : {}), ...(cat ? { category: cat } : {}) }).toString();
     return nav(sp ? `/search?${sp}` : "/search");
   };
@@ -25,7 +25,7 @@ export function HeaderSearch({ className = "" }) {
         <label className="relative hidden xl:flex items-center shrink-0 border-r border-ao-ink/15">
           <span className="sr-only">Category to search in</span>
           {/* the name shows through from here, so the box is only as wide as the category chosen */}
-          <span aria-hidden className="pl-5 pr-10 max-w-[210px] truncate text-[16px] font-bold text-ao-ink">{byId[cat]?.name || "All categories"}</span>
+          <span aria-hidden className="pl-5 pr-10 max-w-[210px] truncate text-[17px] font-bold text-ao-ink">{byId[cat]?.name || "All categories"}</span>
           <ChevronDown aria-hidden className="absolute right-4 h-4 w-4 text-ao-ink" strokeWidth={2} />
           <select value={cat} onChange={(e) => setCat(e.target.value)} className="absolute inset-0 w-full opacity-0 cursor-pointer" data-testid="header-search-category">
             <option value="">All categories</option>
@@ -40,7 +40,7 @@ export function HeaderSearch({ className = "" }) {
         enterKeyHint="search"
         placeholder="What are you looking for?"
         aria-label="Search the collection"
-        className="flex-1 min-w-0 bg-transparent px-4 lg:px-5 text-[16px] text-ao-ink placeholder:text-ao-muted outline-none [&::-webkit-search-cancel-button]:hidden"
+        className="flex-1 min-w-0 bg-transparent px-4 lg:px-5 text-[17px] text-ao-ink placeholder:text-ao-muted outline-none [&::-webkit-search-cancel-button]:hidden"
         data-testid="header-search-input"
       />
       <button className="w-12 shrink-0 grid place-items-center text-ao-ink hover:text-ao-accent" aria-label="Search" data-testid="nav-search">

@@ -53,12 +53,6 @@ def admin(db):
 
 
 @pytest.fixture
-def maker(db):
-    add_user(db, "studio", "manufacturer", "Sample Studio", region="Jaipur")
-    return auth("studio", "manufacturer")
-
-
-@pytest.fixture
 def shopper(db):
     add_user(db, "asha", "customer", "Asha")
     return auth("asha", "customer")

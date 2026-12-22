@@ -3,7 +3,7 @@ import { toast } from "sonner";
 import { Plus } from "lucide-react";
 import { api, errMsg } from "@/lib/api";
 
-const field = "h-10 w-full rounded-md border border-ao-line bg-ao-sunk px-3 text-[14px] text-ao-ink placeholder:text-ao-faint outline-none focus:border-ao-accent/70";
+const field = "h-10 w-full rounded-md border border-ao-line bg-ao-sunk px-3 text-[16px] text-ao-ink placeholder:text-ao-faint outline-none focus:border-ao-accent/70";
 
 // The usual categories and states the owner can pick from. If they don't load, the pickers simply
 // don't show: typing a name still works.
@@ -69,7 +69,7 @@ export function AddInline({ id, what, placeholder, onAdd, children }) {
   };
   if (!open) {
     return (
-      <button type="button" onClick={() => setOpen(true)} className="mt-2 inline-flex items-center gap-1 text-[13px] text-ao-accent underline underline-offset-4" data-testid={`${id}-open`}>
+      <button type="button" onClick={() => setOpen(true)} className="mt-2 inline-flex items-center gap-1 text-[15px] text-ao-accent underline underline-offset-4" data-testid={`${id}-open`}>
         <Plus className="h-3.5 w-3.5" /> Add a new {what}
       </button>
     );
@@ -92,8 +92,8 @@ export function AddInline({ id, what, placeholder, onAdd, children }) {
       />
       {children}
       <div className="flex gap-2">
-        <button type="button" disabled={busy || !name.trim()} onClick={submit} className="bq-btn !h-9 !px-3.5 !text-[13px]" data-testid={`${id}-add`}>Add</button>
-        <button type="button" onClick={close} className="bq-ghost !h-9 !px-3.5 !text-[13px]" data-testid={`${id}-cancel`}>Cancel</button>
+        <button type="button" disabled={busy || !name.trim()} onClick={submit} className="bq-btn !h-9 !px-3.5 !text-[15px]" data-testid={`${id}-add`}>Add</button>
+        <button type="button" onClick={close} className="bq-ghost !h-9 !px-3.5 !text-[15px]" data-testid={`${id}-cancel`}>Cancel</button>
       </div>
     </div>
   );

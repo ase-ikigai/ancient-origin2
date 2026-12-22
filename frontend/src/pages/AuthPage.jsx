@@ -35,7 +35,7 @@ function Field({ label, id, type = "text", hint, children, ...rest }) {
         <input id={id} type={type} className={`field ${children ? "pr-14" : ""}`} {...rest} />
         {children}
       </div>
-      {hint && <p className="text-[13px] text-ao-muted leading-relaxed mt-3">{hint}</p>}
+      {hint && <p className="text-[15px] text-ao-muted leading-relaxed mt-3">{hint}</p>}
     </div>
   );
 }
@@ -60,7 +60,7 @@ function OrDivider() {
 }
 
 // Staff who log in through the shop's form go straight to their portal
-const homeFor = (u) => (u?.role === "admin" ? "/admin" : u?.role === "manufacturer" ? "/manufacturer" : "/store");
+const homeFor = (u) => (u?.role === "admin" ? "/admin" : "/store");
 
 // ?next= is where to go once signed in; the bag sends shoppers here with next=/checkout
 export default function AuthPage({ initialMode }) {
@@ -143,20 +143,20 @@ export default function AuthPage({ initialMode }) {
               {mode === "signup" && (
                 <>
                   <h1 className="font-display text-[clamp(2.3rem,3.4vw,3.1rem)] leading-[1.1] tracking-[-0.015em] text-ao-ink">Begin your story.</h1>
-                  <p className="max-w-[44ch] text-[17px] text-ao-ink-2 leading-[1.8] mt-6">{next ? "Create an account to place your order. Your bag is saved." : "Create an account to save the sarees you love, track your orders and discover new heirlooms."}</p>
+                  <p className="max-w-[44ch] text-[18px] text-ao-ink-2 leading-[1.8] mt-6">{next ? "Create an account to place your order. Your bag is saved." : "Create an account to save the sarees you love, track your orders and discover new heirlooms."}</p>
                 </>
               )}
               {mode === "login" && (
                 <>
                   <h1 className="font-display text-[clamp(2.3rem,3.4vw,3.1rem)] leading-[1.1] tracking-[-0.015em] text-ao-ink">Welcome back.</h1>
-                  <p className="max-w-[44ch] text-[17px] text-ao-ink-2 leading-[1.8] mt-6" data-testid="auth-lede">{next ? "Log in to place your order. Your bag is saved." : "Prepare yourself for the journey ahead!"}</p>
+                  <p className="max-w-[44ch] text-[18px] text-ao-ink-2 leading-[1.8] mt-6" data-testid="auth-lede">{next ? "Log in to place your order. Your bag is saved." : "Prepare yourself for the journey ahead!"}</p>
                 </>
               )}
               {mode === "forgot" && (
                 <>
                   <button type="button" onClick={() => setMode("login")} className="inline-flex items-center gap-2 text-sm text-ao-muted hover:text-ao-ink mb-10"><ArrowLeft className="h-4 w-4" /> Back to log in</button>
                   <h1 className="font-display text-[clamp(2.2rem,3.2vw,2.9rem)] leading-[1.1] tracking-[-0.015em] text-ao-ink">{sent ? "Check your inbox." : "Forgot your password?"}</h1>
-                  <p className="max-w-[44ch] text-[17px] text-ao-ink-2 leading-[1.8] mt-6">
+                  <p className="max-w-[44ch] text-[18px] text-ao-ink-2 leading-[1.8] mt-6">
                     {sent ? `If an account exists for ${f.email}, a link to choose a new password is on its way. It expires in 30 minutes.` : "Enter the email you signed up with and we'll send you a link to choose a new one."}
                   </p>
                 </>
@@ -164,7 +164,7 @@ export default function AuthPage({ initialMode }) {
               {mode === "reset" && (
                 <>
                   <h1 className="font-display text-[clamp(2.2rem,3.2vw,2.9rem)] leading-[1.1] tracking-[-0.015em] text-ao-ink">Choose a new password.</h1>
-                  <p className="max-w-[44ch] text-[17px] text-ao-ink-2 leading-[1.8] mt-6">{resetToken ? "You'll be signed in as soon as it's saved." : "This link is missing its reset code. Please request a new one."}</p>
+                  <p className="max-w-[44ch] text-[18px] text-ao-ink-2 leading-[1.8] mt-6">{resetToken ? "You'll be signed in as soon as it's saved." : "This link is missing its reset code. Please request a new one."}</p>
                 </>
               )}
 
@@ -194,13 +194,13 @@ export default function AuthPage({ initialMode }) {
                     <PasswordField id="confirm" label="Confirm password" placeholder="Re-enter your password" autoComplete="new-password" required value={f.confirm} onChange={ch("confirm")} data-testid="auth-confirm" />
                   )}
                   {mode === "signup" && (
-                    <label className="flex items-center gap-3.5 text-[15px] text-ao-ink-2 cursor-pointer">
+                    <label className="flex items-center gap-3.5 text-[17px] text-ao-ink-2 cursor-pointer">
                       <input type="checkbox" checked={f.agree} onChange={ch("agree")} className="h-5 w-5 rounded-sm accent-ao-accent" data-testid="auth-agree" />
                       <span>I agree to the <Link to="/terms" target="_blank" className="link-gold">Terms of service</Link> and <Link to="/privacy" target="_blank" className="link-gold">Privacy policy</Link>.</span>
                     </label>
                   )}
                   {mode === "login" && (
-                    <div className="flex items-center justify-between gap-4 text-[15px]">
+                    <div className="flex items-center justify-between gap-4 text-[17px]">
                       <label className="flex items-center gap-3 text-ao-ink-2 cursor-pointer">
                         <input type="checkbox" checked={f.remember} onChange={ch("remember")} className="h-5 w-5 rounded-sm accent-ao-accent" data-testid="auth-remember" />
                         Remember me
@@ -228,7 +228,7 @@ export default function AuthPage({ initialMode }) {
                 <>
                   <div className="mt-11"><OrDivider /></div>
                   <div className="mt-7"><GoogleButton onToken={google} disabled={busy} /></div>
-                  <p className="text-center text-[16px] text-ao-ink-2 mt-10">
+                  <p className="text-center text-[17px] text-ao-ink-2 mt-10">
                     {mode === "signup" ? "Already part of our story?" : `New to ${brand.name}?`}{" "}
                     <button type="button" onClick={() => setMode(mode === "signup" ? "login" : "signup")} className="link-gold ml-1" data-testid="auth-switch">
                       {mode === "signup" ? "Log in" : "Create an account"}
@@ -237,7 +237,7 @@ export default function AuthPage({ initialMode }) {
                 </>
               )}
               {mode === "login" && (
-                <p className="flex items-center justify-center gap-2 text-[13px] text-ao-muted mt-7"><Lock className="h-3.5 w-3.5" strokeWidth={1.6} /> Your details, always held with care.</p>
+                <p className="flex items-center justify-center gap-2 text-[15px] text-ao-muted mt-7"><Lock className="h-3.5 w-3.5" strokeWidth={1.6} /> Your details, always held with care.</p>
               )}
             </motion.form>
           </AnimatePresence>

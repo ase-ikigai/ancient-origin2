@@ -14,7 +14,6 @@ function Where() {
 
 export const USERS = {
   admin: { id: "owner", role: "admin", name: "Owner", email: "owner@example.com" },
-  maker: { id: "studio", role: "manufacturer", name: "Sample Studio", email: "studio@example.com" },
   customer: { id: "asha", role: "customer", name: "Asha", email: "asha@example.com" },
 };
 

@@ -1,13 +1,11 @@
-import { act, fireEvent, screen, waitFor, within } from "@testing-library/react";
+import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { renderAt, product, CATS } from "@/test-utils/render";
 import { BoutiqueHeader } from "@/components/site/BoutiqueHeader";
 import { BoutiqueFooter } from "@/components/site/BoutiqueFooter";
 import { CategoryBar } from "@/components/site/CategoryBar";
 import { Logo } from "@/components/site/Logo";
-import { SlideRow } from "@/components/site/SlideRow";
 import Search from "@/pages/Search";
-import Store from "@/pages/Store";
 
 jest.mock("@/lib/api", () => require("@/test-utils/mockApi").apiModule());
 const { server } = require("@/test-utils/mockApi");
@@ -49,7 +47,7 @@ describe("the header", () => {
     for (const [words, cat, to] of [
       [" red silk ", "", "/search?q=red+silk"],
       ["red", "tex", "/search?q=red&category=tex"],
-      ["", "tex", "/store?category=tex#collection"],
+      ["", "tex", "/shop?category=tex"],
       ["", "", "/search"],
     ]) {
       const { unmount } = renderAt(<BoutiqueHeader />, { route: "/bag" });
@@ -73,59 +71,6 @@ describe("the header", () => {
   });
 });
 
-describe("the store's rows", () => {
-  const stock = (list) => Object.assign(server.routes, { "GET /origins": [], "GET /categories": CATS, "GET /products": list });
-
-  test("new arrivals and towns lead into the collection, with the story after it", async () => {
-    stock(TOWNS);
-    renderAt(<Store />, { route: "/store" });
-    const fresh = await screen.findByTestId("fresh");
-    expect(within(fresh).getAllByTestId("saree-card")).toHaveLength(3);
-    expect(screen.getAllByTestId("fresh-all")[0]).toHaveAttribute("href", "/store?section=fresh#collection");
-    const towns = within(screen.getByTestId("towns")).getAllByRole("link");
-    expect(towns.map((t) => t.textContent)).toEqual(["Jaipur2 pieces", "Banaras1 piece", "Moradabad1 piece"]);
-    expect(screen.getByTestId("town-jaipur").querySelector("img")).toHaveAttribute("src", "/demo/neel-mug-set.jpg");
-    expect(screen.getByTestId("story-band")).toBeInTheDocument();
-    // Narrowing the collection leaves just the results
-    await userEvent.click(screen.getByTestId("town-jaipur"));
-    expect(loc()).toBe("/store?origin=Jaipur#collection");
-    for (const id of ["fresh", "towns", "story-band"]) expect(screen.queryByTestId(id)).toBeNull();
-  });
-
-  test("rows with too little to fill them stay away", async () => {
-    stock(TOWNS.slice(0, 2));
-    renderAt(<Store />, { route: "/store" });
-    expect(await screen.findByText("Mug")).toBeInTheDocument();
-    expect(screen.queryByTestId("fresh")).toBeNull();
-    expect(screen.queryByTestId("towns")).toBeNull();
-  });
-
-  test("the arrows show only when a row has more than fits, and stop at each end", () => {
-    const size = (k, v) => jest.spyOn(HTMLElement.prototype, k, "get").mockReturnValue(v);
-    const spies = [size("clientWidth", 400), jest.spyOn(Element.prototype, "scrollWidth", "get").mockReturnValue(1000)];
-    try {
-      renderAt(<SlideRow title="Things" note="Some" testId="things"><i /></SlideRow>);
-      const row = screen.getByTestId("things-row");
-      row.scrollBy = jest.fn();
-      const [back, more] = [screen.getByLabelText("Back through Things"), screen.getByLabelText("More of Things")];
-      expect(back).toBeDisabled();
-      fireEvent.click(more);
-      expect(row.scrollBy).toHaveBeenLastCalledWith({ left: 320, behavior: "smooth" });
-      row.scrollLeft = 600;
-      fireEvent.scroll(row);
-      expect(more).toBeDisabled();
-      fireEvent.click(back);
-      expect(row.scrollBy).toHaveBeenLastCalledWith({ left: -320, behavior: "smooth" });
-      spies[1].mockReturnValue(400);
-      row.scrollLeft = 0;
-      act(() => { window.dispatchEvent(new Event("resize")); });
-      expect(screen.queryByLabelText("More of Things")).toBeNull();
-    } finally {
-      spies.forEach((s) => s.mockRestore());
-    }
-  });
-});
-
 test("the search page looks inside the category it was sent, until told to look everywhere", async () => {
   Object.assign(server.routes, { "GET /categories": CATS, "GET /products": TOWNS });
   renderAt(<Search />, { route: "/search?category=tex" });
@@ -141,6 +86,6 @@ test("the search page looks inside the category it was sent, until told to look 
 test("the footer lists the categories that have pieces", async () => {
   server.routes["GET /categories"] = CATS;
   renderAt(<BoutiqueFooter />);
-  expect(await screen.findByTestId("footer-cat-tex")).toHaveAttribute("href", "/store?category=tex#collection");
+  expect(await screen.findByTestId("footer-cat-tex")).toHaveAttribute("href", "/shop?category=tex");
   expect(screen.queryByTestId("footer-cat-wood")).toBeNull();
 });

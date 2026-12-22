@@ -28,9 +28,9 @@ test("a click opens the panel, grouping types under their subcategory, and a pic
   const panel = screen.getByTestId("category-panel");
   expect(within(panel).getByTestId("panel-all")).toHaveTextContent("Everything in Handloom/Textiles");
   expect(within(panel).getByTestId("panel-cat-sarees")).toHaveTextContent("Sarees");
-  expect(within(panel).getByTestId("panel-cat-jamdani")).toHaveAttribute("href", "/store?category=jamdani#collection");
+  expect(within(panel).getByTestId("panel-cat-jamdani")).toHaveAttribute("href", "/shop?category=jamdani");
   await u.click(within(panel).getByTestId("panel-cat-banaras"));
-  expect(loc()).toBe("/store?category=banaras#collection");
+  expect(loc()).toBe("/shop?category=banaras");
   await waitFor(() => expect(screen.queryByTestId("category-panel")).toBeNull());
   // The shelf you're on marks its top-level category
   expect(screen.getByTestId("bar-cat-tex")).toHaveAttribute("aria-current", "true");
@@ -40,12 +40,12 @@ test("plain subcategories are simple links, and a childless category offers just
   const u = userEvent.setup();
   bar();
   await u.click(await screen.findByTestId("bar-cat-jewel"));
-  expect(screen.getByTestId("panel-cat-earrings")).toHaveAttribute("href", "/store?category=earrings#collection");
+  expect(screen.getByTestId("panel-cat-earrings")).toHaveAttribute("href", "/shop?category=earrings");
   await u.click(screen.getByTestId("bar-cat-wood"));
   expect(screen.getByTestId("panel-all")).toHaveTextContent("Everything in Wooden handicrafts");
   expect(screen.queryByTestId("panel-cat-earrings")).toBeNull();
   await u.click(screen.getByTestId("panel-all"));
-  expect(loc()).toBe("/store?category=wood#collection");
+  expect(loc()).toBe("/shop?category=wood");
 });
 
 test("a second click closes it, and Escape closes it and returns focus", async () => {

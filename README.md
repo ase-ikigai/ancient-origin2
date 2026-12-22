@@ -3,12 +3,14 @@
 ## Getting into the admin portal
 
 The store ships empty and with no accounts. The first time you open **Portal** in the site header
-(or "Admin & weaver portal" in the footer), `/login` offers **Claim this store**: pick your own
+(or "Staff portal" in the footer), `/login` offers **Claim this store**: pick your own
 email and password there and you become the admin. That form disappears as soon as an admin
 exists, so claim the store before you share the address with anyone.
 
-From the admin portal you then create your weavers' accounts under **Manufacturers**; they sign in
-at the same `/login` page on the Manufacturer tab.
+The account that claims the store is the **main admin**: only it can add or remove other admins,
+under **Admins**. They sign in at the same `/login` page. Every item is given to one admin, and
+its buyers pay that admin, using the details they saved under **Payments** (for Razorpay, the key
+ID and secret from their own Razorpay account).
 
 `ADMIN_EMAIL`/`ADMIN_PASSWORD` are no longer used to create an account — only the backend test
 suites read them, to log in as the admin you claimed the store with.

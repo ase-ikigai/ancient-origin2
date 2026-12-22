@@ -55,7 +55,7 @@ function Scene({ o, s, origin = "50% 50%", name, alt, testid }) {
 function Chapter({ o, num, color = "rgb(var(--ao-accent))", children }) {
   return (
     <motion.div style={{ opacity: o }} className="absolute inset-x-0 bottom-0 h-52 px-6 pt-5 text-center">
-      <p className="text-[11px] uppercase tracking-[0.5em]" style={{ color }}>Chapter {num}</p>
+      <p className="text-[13px] uppercase tracking-[0.5em]" style={{ color }}>Chapter {num}</p>
       <p className="font-display italic text-2xl sm:text-4xl text-ao-ink mt-2 leading-tight">{children}</p>
     </motion.div>
   );
@@ -94,12 +94,12 @@ export function ScrollStory() {
         <Chapter o={c1} num="I">In the beginning, there was the dance.</Chapter>
         <Chapter o={c2} num="II" color="rgb(var(--ao-pop))">
           Then there was the creation.
-          <span className="block font-sans text-[15px] sm:text-lg text-ao-ink/80 mt-2 max-w-2xl mx-auto">Sage Bharata wrote the Natya Shastra, and India carved its first dance into stone.</span>
+          <span className="block font-sans text-[17px] sm:text-lg text-ao-ink/80 mt-2 max-w-2xl mx-auto">Sage Bharata wrote the Natya Shastra, and India carved its first dance into stone.</span>
         </Chapter>
         <Chapter o={c3} num="III">Now, the whole of India dances to this creation.</Chapter>
 
         <motion.div style={{ opacity: titleO, y: titleY }} className="absolute inset-0 flex flex-col items-center justify-center text-center px-6">
-          <p className="text-[11px] uppercase tracking-[0.6em] text-ao-accent mb-6">{brand.name}</p>
+          <p className="text-[13px] uppercase tracking-[0.6em] text-ao-accent mb-6">{brand.name}</p>
           <h1 className="font-display font-medium text-5xl sm:text-6xl lg:text-8xl leading-[0.95] tracking-tight max-w-6xl" data-testid="hero-title">
             Tales of Indian <span className="italic font-medium gold-text">heritage,</span><br /> redefined.
           </h1>
@@ -109,7 +109,7 @@ export function ScrollStory() {
           </Link>
         </motion.div>
 
-        <motion.div style={{ opacity: hintO }} className="absolute bottom-6 inset-x-0 text-center text-[10px] uppercase tracking-[0.4em] text-ao-muted">
+        <motion.div style={{ opacity: hintO }} className="absolute bottom-6 inset-x-0 text-center text-[13px] uppercase tracking-[0.4em] text-ao-muted">
           Scroll to awaken
         </motion.div>
       </div>

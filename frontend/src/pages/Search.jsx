@@ -61,7 +61,7 @@ export default function Search() {
             onChange={(e) => setQ(e.target.value)}
             placeholder="Try Banarasi, Mysore silk or red"
             aria-label="Search by name, town, craft or material"
-            className="w-full h-[52px] rounded-md bg-ao-sunk border border-ao-line pl-12 pr-12 text-[16px] text-ao-ink placeholder:text-ao-faint outline-none focus:border-ao-accent/70 transition-colors"
+            className="w-full h-[52px] rounded-md bg-ao-sunk border border-ao-line pl-12 pr-12 text-[17px] text-ao-ink placeholder:text-ao-faint outline-none focus:border-ao-accent/70 transition-colors"
             data-testid="search-input"
           />
           {q && (
@@ -72,12 +72,12 @@ export default function Search() {
         </form>
 
         {within && (
-          <button onClick={() => setCat("")} className="mt-4 inline-flex items-center gap-2 rounded-full border border-ao-accent/60 pl-4 pr-3 py-1.5 text-[16px] text-ao-accent hover:bg-ao-btn/10" data-testid="search-category">
+          <button onClick={() => setCat("")} className="mt-4 inline-flex items-center gap-2 rounded-full border border-ao-accent/60 pl-4 pr-3 py-1.5 text-[17px] text-ao-accent hover:bg-ao-btn/10" data-testid="search-category">
             In {within.name} <X className="h-4 w-4" aria-hidden /><span className="sr-only">, search every category instead</span>
           </button>
         )}
 
-        <p className="text-[16px] text-ao-muted mt-5 h-5" aria-live="polite" data-testid="search-count">
+        <p className="text-[17px] text-ao-muted mt-5 h-5" aria-live="polite" data-testid="search-count">
           {failed ? "The collection couldn't be loaded. Refresh the page to try again." :
             results === null ? "Loading the collection…" :
             !words.length ? (results.length === 1 ? "1 piece" : `All ${results.length} pieces`) :

@@ -1,11 +1,13 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useState } from "react";
 import { Link, useParams } from "react-router-dom";
-import { motion, AnimatePresence, useReducedMotion } from "framer-motion";
+import { motion, AnimatePresence } from "framer-motion";
 import { Check } from "lucide-react";
 import { BoutiqueHeader } from "@/components/site/BoutiqueHeader";
 import { BoutiqueFooter } from "@/components/site/BoutiqueFooter";
 import { HeartButton } from "@/components/site/HeartButton";
 import { QtyStepper as Stepper } from "@/components/site/QtyStepper";
+import { Gallery } from "@/components/site/Gallery";
+import { RichText } from "@/components/site/RichText";
 import { ProductCard } from "@/components/site/ProductCard";
 import { useCart } from "@/context/CartContext";
 import { api, img, inr, place } from "@/lib/api";
@@ -24,29 +26,6 @@ const CARE = [
   [/textile|linen|cotton|d[eé]cor|razai|dupatta|salwar|blouse|dhoti|pavadai|lehenga|jacket/i, "Handmade", "Wash cold and separately, by hand. Dry in shade."],
 ];
 const careFor = (text) => CARE.find(([re]) => re.test(text)) || [null, "Handmade", "Handle with care and keep away from damp."];
-
-
-// The photograph follows the pointer like a loupe, so the weave can be read up close
-function Loupe({ p }) {
-  const [at, setAt] = useState(null);
-  const still = useReducedMotion();
-  const box = useRef(null);
-  const move = (e) => {
-    if (still || e.pointerType === "touch") return;
-    const r = box.current.getBoundingClientRect();
-    setAt({ x: ((e.clientX - r.left) / r.width) * 100, y: ((e.clientY - r.top) / r.height) * 100 });
-  };
-  return (
-    <div ref={box} onPointerMove={move} onPointerLeave={() => setAt(null)} className="relative overflow-hidden rounded-md bg-ao-well aspect-square cursor-zoom-in">
-      <img
-        src={img(p.image_url)}
-        alt={p.name}
-        className={`h-full w-full object-cover transition-transform duration-300 ease-out ${p.in_stock ? "" : "grayscale"}`}
-        style={at ? { transform: "scale(1.9)", transformOrigin: `${at.x}% ${at.y}%` } : undefined}
-      />
-    </div>
-  );
-}
 
 export default function ProductDetail() {
   const { id } = useParams();
@@ -94,47 +73,47 @@ export default function ProductDetail() {
     <div className="boutique min-h-screen" data-testid="product-detail-page">
       <BoutiqueHeader />
       <div className="mx-auto max-w-[1520px] px-4 sm:px-8 xl:px-12 pt-7">
-        <nav className="text-[15px] text-ao-muted flex flex-wrap gap-1.5" aria-label="Breadcrumb">
+        <nav className="text-[17px] text-ao-muted flex flex-wrap gap-1.5" aria-label="Breadcrumb">
           <Link to="/store" className="hover:text-ao-ink" data-testid="back-to-store">Home</Link>/
-          <Link to="/store#collection" className="hover:text-ao-ink">Shop</Link>
-          {trail.map((n) => <span key={n.id} className="contents">/<Link to={`/store?category=${n.id}#collection`} className="hover:text-ao-ink">{n.name}</Link></span>)}
+          <Link to="/shop" className="hover:text-ao-ink">Shop</Link>
+          {trail.map((n) => <span key={n.id} className="contents">/<Link to={`/shop?category=${n.id}`} className="hover:text-ao-ink">{n.name}</Link></span>)}
           {p && <>/<span className="text-ao-ink">{p.name}</span></>}
         </nav>
 
         {missing && (
           <div className="py-20">
             <p className="font-display text-4xl text-ao-ink">This piece isn't in the collection any more.</p>
-            <Link to="/store#collection" className="bq-btn mt-8">Browse the collection</Link>
+            <Link to="/shop" className="bq-btn mt-8">Browse the collection</Link>
           </div>
         )}
 
         {!p && !missing && (
-          <div className="grid md:grid-cols-2 gap-10 lg:gap-16 mt-7">
-            <div className="aspect-square rounded-md bg-ao-well animate-pulse" />
+          <div className="grid md:grid-cols-[1.25fr_1fr] gap-10 lg:gap-14 mt-7">
+            <div className="aspect-[4/5] bg-ao-well animate-pulse" />
             <div className="space-y-4 pt-4"><div className="h-4 w-28 rounded bg-ao-well" /><div className="h-10 w-72 rounded bg-ao-well" /><div className="h-6 w-24 rounded bg-ao-well" /></div>
           </div>
         )}
 
         {p && (
-          <div className="grid md:grid-cols-2 gap-8 lg:gap-16 mt-7">
+          <div className="grid md:grid-cols-[1.25fr_1fr] gap-8 lg:gap-14 mt-7">
             <motion.div initial={{ opacity: 0, scale: 0.985 }} animate={{ opacity: 1, scale: 1 }} transition={{ duration: 0.6, ease: [0.22, 1, 0.36, 1] }}>
-              <Loupe p={p} />
+              <Gallery key={p.id} p={p} />
             </motion.div>
             <div className="md:pt-4 max-w-[480px]">
-              <p className="text-[15px] text-ao-accent">{[place(p), trail.length ? trail[trail.length - 1].name : null].filter(Boolean).join(", ") || "Handmade in India"}</p>
+              <p className="text-[17px] text-ao-accent">{[place(p), trail.length ? trail[trail.length - 1].name : null].filter(Boolean).join(", ") || "Handmade in India"}</p>
               <h1 className="font-display text-[40px] sm:text-[48px] leading-[1.05] text-ao-ink mt-2" data-testid="product-name">{p.name}</h1>
               <div className="flex items-baseline gap-3 mt-3">
                 <span className="text-[22px] text-ao-accent" data-testid="product-price">{inr(p.sale_price || p.price)}</span>
                 {p.sale_price && <span className="text-ao-faint line-through">{inr(p.price)}</span>}
-                {p.sale_price && <span className="text-[13px] font-medium bg-ao-pop-fill text-ao-pop-ink px-2 py-0.5 rounded-sm">Clearance</span>}
+                {p.sale_price && <span className="text-[15px] font-medium bg-ao-pop-fill text-ao-pop-ink px-2 py-0.5 rounded-sm">Clearance</span>}
               </div>
-              <p className="text-[17px] text-ao-ink-2 leading-[1.8] mt-5 whitespace-pre-line" data-testid="product-description">{p.description}</p>
+              <RichText text={p.description} className="text-[18px] text-ao-ink-2 leading-[1.8] mt-5" testid="product-description" />
 
               <div className="border-t border-ao-line mt-7 pt-5">
                 {p.in_stock ? (
                   <>
                     <div className="flex items-center justify-between">
-                      <span className="text-[16px] text-ao-ink">Quantity</span>
+                      <span className="text-[17px] text-ao-ink">Quantity</span>
                       <Stepper qty={qty} setQty={setQty} />
                     </div>
                     <div className="flex gap-3 mt-5">
@@ -157,8 +136,8 @@ export default function ProductDetail() {
               </div>
 
               <div className="border-b border-ao-line pb-5 mt-7">
-                <p className="text-[16px] font-semibold text-ao-ink">Material &amp; care</p>
-                <p className="text-[15px] text-ao-muted leading-[1.8] mt-2">
+                <p className="text-[17px] font-semibold text-ao-ink">Material &amp; care</p>
+                <p className="text-[17px] text-ao-muted leading-[1.8] mt-2">
                   {care[1]}{p.origin ? ` in ${p.origin}` : ""}. Small irregularities are the mark of the hand that made it.<br />
                   {care[2]}
                 </p>

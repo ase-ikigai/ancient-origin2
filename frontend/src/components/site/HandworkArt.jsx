@@ -144,6 +144,77 @@ function Embroider({ still }) {
 }
 
 // ---------- blue pottery ----------
+// The painter's hands: broader than the others, drawn from life. The left one holds the plate, its
+// four fingers over the rim and its thumb underneath; the right one holds the brush as a pen is held.
+const { skin: SKIN, line: EDGE, nail: NAIL } = SKINS.clove;
+const ROUND = { fill: "none", strokeLinecap: "round", strokeLinejoin: "round" };
+
+function Limb({ d, w, tip }) {
+  return (
+    <g data-testid={tip ? "painter-finger" : undefined}>
+      <path d={d} {...ROUND} stroke={EDGE} strokeWidth={w + 3} />
+      <path d={d} {...ROUND} stroke={SKIN} strokeWidth={w} />
+      {tip && <rect x={tip[0] - 6} y={tip[1] - 5.5} width="12" height="11" rx="4.5" fill={NAIL} stroke={EDGE} transform={`rotate(${tip[2]} ${tip[0]} ${tip[1]})`} data-testid="painter-nail" />}
+    </g>
+  );
+}
+const Back = ({ d }) => <path d={d} fill={SKIN} stroke={EDGE} strokeWidth="3" strokeLinejoin="round" />;
+const Knuckles = ({ d }) => <path d={d} {...ROUND} stroke={EDGE} strokeWidth="2" />;
+const Cuff = ({ x, y, a }) => (
+  <g transform={`translate(${x} ${y}) rotate(${a})`}>
+    <path d="M-150-46H0Q8 0 0 46H-150Z" fill="#F3E4CF" stroke="#CDB08E" strokeWidth="3" />
+    <path d="M-14-44Q-6 0-14 44" fill="none" stroke={MADDER} strokeWidth="4" />
+  </g>
+);
+
+const LEFT_ARM = "M-60 350L36 284";
+const LEFT_FINGERS = [
+  { d: "M92 208Q112 190 134 184", w: 20, tip: [137, 183, -14] },
+  { d: "M108 222Q134 200 160 194", w: 23, tip: [163, 193, -14] },
+  { d: "M124 240Q152 220 180 214", w: 24, tip: [183, 213, -12] },
+  { d: "M138 260Q164 244 190 238", w: 23, tip: [193, 237, -12] },
+];
+const LeftHand = () => (
+  <g data-testid="hand-holding">
+    <Limb d={LEFT_ARM} w={66} />
+    <Back d="M1 268C28 246 58 208 86 197C102 190 118 196 124 208C138 214 146 226 148 238C160 246 164 262 156 272C140 292 116 304 90 309C68 314 54 310 38 322Z" />
+    <path d={LEFT_ARM} {...ROUND} stroke={SKIN} strokeWidth="66" />
+    {LEFT_FINGERS.map((x) => <Limb key={x.d} {...x} />)}
+    {/* the back of the hand runs into the fingers, so no edge shows where they start */}
+    <path d="M40 262C60 236 76 216 92 206C100 210 104 218 108 222C116 226 120 234 124 240C132 246 136 254 138 260C124 280 100 294 70 300Z" fill={SKIN} />
+    <Knuckles d="M84 214Q90 206 99 208M100 230Q104 220 115 221M116 248Q120 238 131 239M130 268Q134 258 145 258" />
+    <Cuff x={14} y={298} a={-34.5} />
+  </g>
+);
+
+// Drawn with the brush's tip at 0,0
+const RIGHT_ARM = "M262 236L176 118";
+const HANDLE = "M80 59.4L152 113";
+const RightHand = () => (
+  <g data-testid="hand-painting">
+    <Limb d={RIGHT_ARM} w={66} />
+    <Limb d="M186 66Q160 26 122 36" w={20} />
+    <Limb d="M168 58Q138 14 100 28" w={23} />
+    <Limb d="M150 56Q114 4 74 24" w={24} />
+    <Back d="M215 115C206 100 212 76 196 60C176 40 146 40 124 58C112 68 104 84 103 100C104 128 140 130 161 153Z" />
+    <path d={RIGHT_ARM} {...ROUND} stroke={SKIN} strokeWidth="66" />
+    <path d="M20 15L90 67" stroke={EDGE} strokeWidth="10" />
+    <path d="M20 15L90 67" stroke={MADDER} strokeWidth="7.5" />
+    <path d="M20 15L34 25" stroke="#C9D0D8" strokeWidth="8.5" />
+    <path d="M0 0Q6 14 17 20L24 11Q14 2 0 0Z" fill={COBALT} />
+    <Limb d="M130 66Q92 14 46 28" w={24} tip={[42, 30, 155]} />
+    <Limb d="M118 116Q82 104 60 56" w={26} tip={[57, 51, 68]} />
+    <path d="M124 62C138 42 168 36 191 58C200 80 186 120 150 134Q134 134 124 128L106 108L106 97Q105 85 119 72Z" fill={SKIN} />
+    <path d="M118 73Q104 85 105.5 97" {...ROUND} stroke={EDGE} strokeWidth="2.5" />
+    {/* the handle rests between the thumb and the first finger */}
+    <path d={HANDLE} stroke={EDGE} strokeWidth="10" />
+    <path d={HANDLE} stroke={MADDER} strokeWidth="7.5" />
+    <path d="M149.6 116.2A4 4 0 0 0 154.4 109.8" fill={MADDER} stroke={EDGE} strokeWidth="1.5" />
+    <Knuckles d="M140 48Q150 44 156 52M164 46Q173 45 177 54M184 55Q192 57 193 66" />
+    <Cuff x={196} y={146} a={-126} />
+  </g>
+);
+
 const PLATE = [226, 156];
 const PETALS = [0, 45, 90, 135, 180, 225, 270, 315];
 export const PAINTED = 3; // how many petals go on while we watch
@@ -159,7 +230,7 @@ function Paint({ still }) {
   const y = spots.flatMap(([, sy]) => [sy, sy + 5]);
   return (
     <g>
-      <Hand tone="clove" arm="M-50 350L78 252" palm={[98, 236, 31]} fingers={["M112 220Q132 196 150 190", "M118 232Q140 214 158 210", "M120 246Q142 236 160 234"]} />
+      <Limb d="M96 272Q142 292 184 254" w={26} />
       <circle cx={px} cy={py + 5} r="100" fill="#D9A98C" opacity=".6" />
       <circle cx={px} cy={py} r="100" fill={COTTON} />
       <circle cx={px} cy={py} r="92" fill="none" stroke={COBALT} strokeWidth="10" />
@@ -178,15 +249,9 @@ function Paint({ still }) {
         />
       ))}
       <circle cx={px} cy={py} r="11" fill="#E9A92F" stroke={COBALT} strokeWidth="3" />
-      <Hand joined tone="clove" arm="M100 234L104 230" width={30} palm={[106, 226, 16]} fingers={["M110 218Q124 188 146 172"]} tips={[[147, 171, -40]]} size={19} />
+      <LeftHand />
       <motion.g initial={still ? { x: home[0], y: home[1] } : { x: x[0], y: y[0] }} animate={still ? { x: home[0], y: home[1] } : { x, y }} transition={{ duration: PAINTED * PETAL, ease }} data-testid="hands-paint">
-        {/* drawn with the brush's tip at the plate's middle */}
-        <g transform={`translate(${px} ${py})`}>
-          <path d="M22 13L128-34" stroke={MADDER} strokeWidth="7" strokeLinecap="round" />
-          <path d="M22 13L36 7" stroke="#C9D0D8" strokeWidth="8" />
-          <path d="M0 0Q10 12 22 17L26 7Q14 2 0 0Z" fill={COBALT} />
-          <Hand tone="clove" arm="M236 250L148 92" palm={[134, 68, 30]} fingers={["M150 40Q134 14 106 18", "M136 88Q108 78 88 42", "M124 82Q92 72 74 26", "M124 48Q96 10 62-2"]} tips={[[62, -2, 28], [74, 26, 70], [88, 42, 62]]} />
-        </g>
+        <g transform={`translate(${px} ${py})`}><RightHand /></g>
       </motion.g>
       <Tool k="pot" x={418} y={70} s={1.5} />
       <Tool k="pot" x={372} y={40} s={1.2} />
@@ -235,7 +300,7 @@ export function HandworkArt() {
   return (
     <div role="img" aria-label="An artisans' table seen from above: hands block printing cotton, embroidering a lotus in a hoop, painting a blue pottery plate and shaping a clay pot" data-testid="handwork-art">
       {CORNERS.map(({ k, at, Art }) => (
-        <svg key={k} viewBox="0 0 480 320" aria-hidden className={`absolute ${at} w-1/2 md:w-[30%] lg:w-[35%] max-w-[600px] h-auto`} data-testid={`corner-${k}`}>
+        <svg key={k} viewBox="0 0 480 320" aria-hidden className={`absolute ${at} w-1/2 md:w-[30%] lg:w-[35%] max-w-[600px] h-auto overflow-visible`} data-testid={`corner-${k}`}>
           <Art still={still} />
         </svg>
       ))}

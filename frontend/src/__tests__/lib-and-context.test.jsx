@@ -39,15 +39,11 @@ describe("lib/api", () => {
     expect(errMsg(null)).toBe("Something went wrong");
   });
 
-  test("adds the session and act-as headers to requests", async () => {
+  test("adds the session header to requests", async () => {
     setToken("tok");
-    localStorage.setItem("ao_act_as", "studio");
-    window.history.pushState({}, "", "/manufacturer");
     const handler = jest.requireActual("@/lib/api").api.interceptors.request.handlers[0].fulfilled;
     const c = handler({ headers: {} });
     expect(c.headers.Authorization).toBe("Bearer tok");
-    expect(c.headers["X-Act-As-Manufacturer"]).toBe("studio");
-    window.history.pushState({}, "", "/store");
     setToken(null);
     expect(handler({ headers: {} }).headers).toEqual({});
   });
@@ -157,10 +153,8 @@ describe("AuthContext", () => {
     await act(async () => { await result.current.requestReset("a@b.co"); });
     await act(async () => { await result.current.resetPassword("tok", "pw"); });
     expect(result.current.user).toEqual(user);
-    localStorage.setItem("ao_act_as", "x");
     act(() => result.current.logout());
     expect(result.current.user).toBe(false);
-    expect(localStorage.getItem("ao_act_as")).toBeNull();
   });
 
   test("the story flag", () => {

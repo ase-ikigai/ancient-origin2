@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { Navigate, useNavigate, useSearchParams } from "react-router-dom";
+import { Navigate, useNavigate } from "react-router-dom";
 import { ArrowRight } from "lucide-react";
 import { AuthShell } from "@/pages/AuthPage";
 import { PASSWORD_RULE, strong } from "@/lib/password";
@@ -36,8 +36,8 @@ function ClaimStore({ onDone }) {
   return (
     <form onSubmit={submit} className="w-full fade-up" data-testid="setup-form">
       <h1 className="font-display text-[clamp(2.3rem,3.4vw,3.1rem)] leading-[1.1] tracking-[-0.015em] text-ao-ink">Claim this store.</h1>
-      <p className="max-w-[44ch] text-[17px] text-ao-ink-2 leading-[1.8] mt-6">
-        Nobody owns {brand.name} yet. Choose the email and password you'll use as the store owner — you'll add your weavers from the portal afterwards.
+      <p className="max-w-[44ch] text-[18px] text-ao-ink-2 leading-[1.8] mt-6">
+        Nobody owns {brand.name} yet. Choose the email and password you'll use as the store owner. You can add other admins afterwards.
       </p>
       <div className="auth-zone space-y-7 mt-11">
         <div>
@@ -66,14 +66,12 @@ function ClaimStore({ onDone }) {
   );
 }
 
-const portalFor = (u) => (u?.role === "admin" ? "/admin" : u?.role === "manufacturer" ? "/manufacturer" : null);
-
-// Staff who are already signed in on this device go straight to their portal; the form is only
+// An admin who is already signed in on this device goes straight to the workspace; the form is only
 // for the first time, or after signing out.
 export default function Login() {
   const { user } = useAuth();
   if (user === null) return <AuthShell><p className="text-ao-muted" data-testid="login-loading">One moment…</p></AuthShell>;
-  if (portalFor(user)) return <Navigate to={portalFor(user)} replace />;
+  if (user.role === "admin") return <Navigate to="/admin" replace />;
   return <LoginForm />;
 }
 
@@ -81,8 +79,6 @@ function LoginForm() {
   const { login } = useAuth();
   const { brand } = useBrand();
   const nav = useNavigate();
-  const [sp] = useSearchParams();
-  const [role, setRole] = useState(sp.get("role") === "manufacturer" ? "manufacturer" : "admin");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [err, setErr] = useState("");
@@ -99,8 +95,8 @@ function LoginForm() {
     setErr("");
     setBusy(true);
     try {
-      const u = await login(email, password, role);
-      nav(u.role === "admin" ? "/admin" : "/manufacturer");
+      await login(email, password, "admin");
+      nav("/admin");
     } catch (ex) {
       setErr(errMsg(ex));
     } finally {
@@ -120,14 +116,7 @@ function LoginForm() {
     <AuthShell>
       <form onSubmit={submit} className="w-full fade-up" data-testid="login-form">
         <h1 className="font-display text-[clamp(2.3rem,3.4vw,3.1rem)] leading-[1.1] tracking-[-0.015em] text-ao-ink">Enter the sanctum.</h1>
-        <p className="max-w-[44ch] text-[17px] text-ao-ink-2 leading-[1.8] mt-6">For the {brand.name.replace(/^the /i, "")} team and our weaving partners.</p>
-        <div className="grid grid-cols-2 mt-11 border-b border-ao-line">
-          {["admin", "manufacturer"].map((r) => (
-            <button type="button" key={r} onClick={() => setRole(r)} className={`pb-3.5 text-[15px] -mb-px border-b-2 transition-colors ${role === r ? "border-ao-accent text-ao-ink" : "border-transparent text-ao-muted hover:text-ao-ink"}`} data-testid={`login-role-${r}`}>
-              {r === "admin" ? "Admin" : "Manufacturer"}
-            </button>
-          ))}
-        </div>
+        <p className="max-w-[44ch] text-[18px] text-ao-ink-2 leading-[1.8] mt-6">For the {brand.name.replace(/^the /i, "")} team.</p>
         <div className="space-y-7 mt-9">
           <div>
             <label htmlFor="pemail" className="field-label">Email address</label>
@@ -142,7 +131,7 @@ function LoginForm() {
             {busy ? "Signing in…" : "Sign in"} <ArrowRight className="h-5 w-5" strokeWidth={1.6} />
           </button>
         </div>
-        <p className="text-sm text-ao-muted text-center mt-9">Manufacturer accounts are created by the admin.</p>
+        <p className="text-sm text-ao-muted text-center mt-9">New admins are added by the main admin.</p>
       </form>
     </AuthShell>
   );

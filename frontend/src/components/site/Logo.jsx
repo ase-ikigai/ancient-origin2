@@ -29,16 +29,16 @@ export function Logo({ to = "/store", compact = false, stack = false }) {
   const words = brand.name.toUpperCase().split(" ");
   const last = words.pop();
   const long = brand.name.length > 22;
-  const size = compact ? "text-[16px] min-[480px]:text-[17px] tracking-[0.02em]" : long ? "text-[15px] sm:text-[18px] xl:text-[21px] tracking-[0.02em]" : "text-[16px] sm:text-[22px] xl:text-[27px] tracking-[0.03em]";
+  const size = compact ? "text-[17px] min-[480px]:text-[18px] tracking-[0.02em]" : long ? "text-[17px] sm:text-[18px] xl:text-[21px] tracking-[0.02em]" : "text-[17px] sm:text-[22px] xl:text-[27px] tracking-[0.03em]";
   const wrap = long ? "max-w-[150px] min-[480px]:max-w-[240px] xl:max-w-[320px] [overflow-wrap:anywhere] leading-[1.1]" : "whitespace-nowrap max-[479px]:leading-[1.1]";
   return (
-    <Link to={to} className={`flex items-center text-ao-accent min-w-0 lg:shrink-0 ${compact ? "gap-2.5" : "gap-2.5 sm:gap-3.5"}`} data-testid="nav-logo">
+    <Link to={to} className={`flex items-center text-ao-accent min-w-0 lg:shrink-0 ${compact ? "" : "max-lg:flex-1"} ${compact ? "gap-2.5" : "gap-2.5 sm:gap-3.5"}`} data-testid="nav-logo">
       <Medallion src={brand.logo_url} className={compact ? "h-11 w-11" : "h-11 w-11 max-[359px]:h-9 max-[359px]:w-9 sm:h-14 sm:w-14 xl:h-16 xl:w-16"} />
       <span className="leading-none min-w-0">
         <span className={`block font-serif font-bold text-ao-ink ${size} ${wrap} ${stack ? "leading-[1.1]" : ""}`}>
           {words.join(" ")} <span className={long ? "" : stack ? "block" : "max-[479px]:block"}>{last}</span>
         </span>
-        {!compact && brand.tagline && <span className="block sm:whitespace-nowrap max-w-[190px] sm:max-w-[320px] truncate mt-1 sm:mt-1.5 font-serif-it text-[12px] max-[359px]:text-[11px] sm:text-[15px] xl:text-[17px] text-ao-accent" data-testid="tagline">{brand.tagline}</span>}
+        {!compact && brand.tagline && <span className="block sm:whitespace-nowrap sm:max-w-[320px] sm:truncate leading-snug mt-0.5 sm:mt-1 font-serif-it text-[12px] min-[400px]:text-[13px] sm:text-[17px] xl:text-[18px] text-ao-accent" data-testid="tagline">{brand.tagline}</span>}
       </span>
     </Link>
   );

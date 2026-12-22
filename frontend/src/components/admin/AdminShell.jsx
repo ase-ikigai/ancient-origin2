@@ -1,12 +1,12 @@
 import { useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { motion } from "framer-motion";
-import { BarChart3, Bell, Building2, ClipboardCheck, FolderTree, MapPin, Menu, MessageCircle, Package, ShoppingBag, Users, Wallet, X } from "lucide-react";
+import { BarChart3, Bell, Building2, FolderTree, MapPin, Menu, MessageCircle, Package, ShoppingBag, Users, Wallet, X } from "lucide-react";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { useAuth } from "@/context/AuthContext";
 import { Logo } from "@/components/site/Logo";
 import { useBrand } from "@/context/BrandContext";
-import { LiveActivity } from "@/components/portal/LiveActivity";
+import { LiveActivity } from "@/components/admin/LiveActivity";
 
 export const VIEWS = [
   { k: "orders", l: "Orders", icon: ShoppingBag },
@@ -14,9 +14,8 @@ export const VIEWS = [
   { k: "inventory", l: "Inventory", icon: Package },
   { k: "categories", l: "Categories", icon: FolderTree },
   { k: "states", l: "States", icon: MapPin },
-  { k: "approvals", l: "Approvals", icon: ClipboardCheck },
   { k: "reports", l: "Reports", icon: BarChart3 },
-  { k: "users", l: "User access", icon: Users },
+  { k: "users", l: "Admins", icon: Users },
   { k: "payments", l: "Payments", icon: Wallet },
   { k: "company", l: "Company", icon: Building2 },
 ];
@@ -27,7 +26,7 @@ function Nav({ view, go, counts, onPick }) {
   return (
     <div className="flex h-full flex-col">
       <div className="px-5 h-[72px] flex items-center border-b border-ao-line"><Logo to="/store" compact stack /></div>
-      <p className="px-5 pt-7 pb-3 text-[12px] text-ao-muted">Owner workspace</p>
+      <p className="px-5 pt-7 pb-3 text-[14px] text-ao-muted">Owner workspace</p>
       <nav className="px-3 space-y-1">
         {VIEWS.map((v) => {
           const on = view === v.k;
@@ -37,19 +36,18 @@ function Nav({ view, go, counts, onPick }) {
               key={v.k}
               onClick={() => { go(v.k); onPick?.(); }}
               aria-current={on ? "page" : undefined}
-              className={`relative w-full flex items-center gap-3 rounded-md px-3 h-10 text-[14px] transition-colors ${on ? "text-ao-accent" : "text-ao-ink-2 hover:bg-ao-ink/[0.04]"}`}
+              className={`relative w-full flex items-center gap-3 rounded-md px-3 h-10 text-[16px] transition-colors ${on ? "text-ao-accent" : "text-ao-ink-2 hover:bg-ao-ink/[0.04]"}`}
               data-testid={`portal-tab-${v.k}`}
             >
               {on && <motion.span layoutId="admin-nav" className="absolute inset-0 rounded-md bg-ao-hilite border-l-2 border-ao-accent" transition={{ type: "spring", stiffness: 500, damping: 40 }} />}
               <Icon className="relative h-4 w-4" strokeWidth={1.6} />
               <span className="relative flex-1 text-left">{v.l}</span>
-              {counts[v.k] > 0 && <span className="relative min-w-5 h-5 px-1.5 rounded-full bg-ao-btn text-ao-btn-ink text-[11px] font-semibold grid place-items-center">{counts[v.k]}</span>}
+              {counts[v.k] > 0 && <span className="relative min-w-5 h-5 px-1.5 rounded-full bg-ao-btn text-ao-btn-ink text-[13px] font-semibold grid place-items-center">{counts[v.k]}</span>}
             </button>
           );
         })}
       </nav>
-      <div className="mt-auto px-5 pb-6 pt-5 mx-3 border-t border-ao-line space-y-3 text-[13px]">
-        <Link to="/manufacturer" className="block text-ao-muted hover:text-ao-ink" data-testid="portal-switch-button">Manufacturer view</Link>
+      <div className="mt-auto px-5 pb-6 pt-5 mx-3 border-t border-ao-line space-y-3 text-[15px]">
         <Link to="/store" className="block text-ao-muted hover:text-ao-ink">Back to shop</Link>
         <button onClick={() => { logout(); nav("/login"); }} className="block text-ao-muted hover:text-ao-ink" data-testid="logout-button">Sign out</button>
       </div>
@@ -81,7 +79,7 @@ export function AdminShell({ view, go, counts, crumb, children }) {
       <div className="min-w-0">
         <header className="no-print sticky top-0 z-40 h-[72px] border-b border-ao-line ao-sheen backdrop-blur-xl px-4 sm:px-8 flex items-center gap-3">
           <button onClick={() => setOpen(true)} className="lg:hidden -ml-1 h-9 w-9 grid place-items-center text-ao-ink" aria-label="Open menu"><Menu className="h-5 w-5" /></button>
-          <nav className="flex-1 min-w-0 text-[13px] text-ao-muted truncate" aria-label="Breadcrumb">
+          <nav className="flex-1 min-w-0 text-[15px] text-ao-muted truncate" aria-label="Breadcrumb">
             <span className="hidden sm:inline">{brand.name} / </span>
             {crumb ? <><button onClick={() => go(view)} className="hover:text-ao-ink">{label}</button> / <span className="text-ao-ink">{crumb}</span></> : <span className="text-ao-ink">{label}</span>}
           </nav>
@@ -94,9 +92,9 @@ export function AdminShell({ view, go, counts, crumb, children }) {
               <LiveActivity onOpenOrders={() => go("orders")} />
             </PopoverContent>
           </Popover>
-          <span className="hidden sm:inline text-[13px] text-ao-ink-2">{user?.name}</span>
+          <span className="hidden sm:inline text-[15px] text-ao-ink-2">{user?.name}</span>
         </header>
-        <main className="px-4 sm:px-8 py-8 max-w-[1120px]">{children}</main>
+        <main className="px-4 sm:px-8 py-8 max-w-[1320px]">{children}</main>
       </div>
     </div>
   );

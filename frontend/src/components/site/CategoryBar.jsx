@@ -4,11 +4,11 @@ import { AnimatePresence, motion } from "framer-motion";
 import { ChevronDown } from "lucide-react";
 import { useCategories } from "@/context/CategoriesContext";
 
-const shelf = (id) => `/store?category=${id}#collection`;
+const shelf = (id) => `/shop?category=${id}`;
 
 // How many fit beside the page links before the row would run off the bar: fewer on a laptop
 const SHOWN = 6;
-const FITS = ["", "", "", "", "hidden xl:block", "hidden min-[1400px]:block"];
+const FITS = ["", "", "", "hidden min-[1180px]:block", "hidden min-[1280px]:block", "hidden min-[1400px]:block"];
 
 // The top-level categories in a row under the header, those with pieces in them first. The rest are
 // one press away, in the menu that `onAll` opens. `lead` is the page links that start the row.
@@ -64,7 +64,8 @@ export function CategoryBar({ lead = null, onAll }) {
       <div className="mx-auto max-w-[1520px] px-3 sm:px-8 xl:px-12 h-12 flex items-center gap-7">
         {lead}
         <nav aria-label="Categories" className="min-w-0">
-          <ul className="flex items-center gap-7">
+          {/* a long name that still doesn't fit drops out of sight whole, rather than running into the next */}
+          <ul className="flex h-12 flex-wrap items-center gap-x-7 overflow-hidden">
             {shown.map((r, i) => {
               const on = open === r.id;
               return (
@@ -76,7 +77,7 @@ export function CategoryBar({ lead = null, onAll }) {
                     aria-expanded={on}
                     aria-controls="category-panel"
                     aria-current={here === r.id ? "true" : undefined}
-                    className={`h-12 inline-flex items-center gap-1.5 text-[16px] whitespace-nowrap transition-colors ${on || here === r.id ? "text-ao-accent" : "text-ao-ink-2 hover:text-ao-ink"}`}
+                    className={`h-12 inline-flex items-center gap-1.5 text-[17px] whitespace-nowrap transition-colors ${on || here === r.id ? "text-ao-accent" : "text-ao-ink-2 hover:text-ao-ink"}`}
                     data-testid={`bar-cat-${r.id}`}
                   >
                     {r.name}
@@ -87,7 +88,7 @@ export function CategoryBar({ lead = null, onAll }) {
             })}
           </ul>
         </nav>
-        {onAll && <button onClick={onAll} className="ml-auto h-12 shrink-0 text-[16px] font-bold whitespace-nowrap text-ao-ink hover:text-ao-accent" data-testid="nav-all">All categories</button>}
+        {onAll && <button onClick={onAll} className="ml-auto h-12 shrink-0 text-[17px] font-bold whitespace-nowrap text-ao-ink hover:text-ao-accent" data-testid="nav-all">All categories</button>}
       </div>
 
       <AnimatePresence>
@@ -112,16 +113,16 @@ export function CategoryBar({ lead = null, onAll }) {
                   {node.children.map((k) =>
                     k.children.length ? (
                       <li key={k.id} className="mb-4">
-                        <Link to={shelf(k.id)} className="block py-1 text-[16px] font-bold text-ao-ink hover:text-ao-accent break-after-avoid" data-testid={`panel-cat-${k.id}`}>{k.name}</Link>
+                        <Link to={shelf(k.id)} className="block py-1 text-[17px] font-bold text-ao-ink hover:text-ao-accent break-after-avoid" data-testid={`panel-cat-${k.id}`}>{k.name}</Link>
                         <ul>
                           {k.children.map((g) => (
-                            <li key={g.id}><Link to={shelf(g.id)} className="block py-1 text-[16px] text-ao-muted hover:text-ao-accent" data-testid={`panel-cat-${g.id}`}>{g.name}</Link></li>
+                            <li key={g.id}><Link to={shelf(g.id)} className="block py-1 text-[17px] text-ao-muted hover:text-ao-accent" data-testid={`panel-cat-${g.id}`}>{g.name}</Link></li>
                           ))}
                         </ul>
                       </li>
                     ) : (
                       <li key={k.id} className="break-inside-avoid">
-                        <Link to={shelf(k.id)} className="block py-1.5 text-[16px] text-ao-ink-2 hover:text-ao-accent" data-testid={`panel-cat-${k.id}`}>{k.name}</Link>
+                        <Link to={shelf(k.id)} className="block py-1.5 text-[17px] text-ao-ink-2 hover:text-ao-accent" data-testid={`panel-cat-${k.id}`}>{k.name}</Link>
                       </li>
                     ),
                   )}

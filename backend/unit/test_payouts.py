@@ -28,7 +28,7 @@ def save(client, who, **kw):
 
 
 # ---------- admin accounts ----------
-def test_only_the_main_admin_adds_and_removes_admins(client, db, two, maker):
+def test_only_the_main_admin_adds_and_removes_admins(client, db, two, shopper):
     owner, meera = two
     assert [(a["name"], a["main"], a["me"]) for a in client.get("/api/admin/admins", headers=meera).json()] == [("Owner", True, False), ("Meera", False, True)]
     new = {"name": "Ravi", "email": " Ravi@Example.com ", "password": "secret123"}
@@ -43,7 +43,7 @@ def test_only_the_main_admin_adds_and_removes_admins(client, db, two, maker):
     assert client.delete(f"/api/admin/admins/{r.json()['id']}", headers=owner).json() == {"ok": True}
     assert client.delete("/api/admin/admins/owner", headers=owner).status_code == 400
     assert client.patch("/api/admin/brand", headers=meera, json={"name": "Mine"}).status_code == 403
-    assert client.get("/api/admin/payout", headers=maker).status_code == 403
+    assert client.get("/api/admin/payout", headers=shopper).status_code == 403
 
 
 def test_an_admin_with_money_on_its_way_cannot_be_removed(client, db, two):
@@ -146,12 +146,13 @@ def test_details_that_can_no_longer_be_read_fall_back_to_pay_later(client, db, t
     assert run(server.pay_route("meera")) == {"method": "later"}
 
 
-def test_items_belong_to_an_admin_and_only_they_can_give_them_away(client, db, two, maker):
+def test_items_belong_to_an_admin_and_only_they_can_give_them_away(client, db, two):
     owner, meera = two
     new = {"name": "Bowl", "price": 100}
     mine = client.post("/api/portal/products", headers=meera, json=new).json()
     assert mine["payee_id"] == "meera"
     assert client.post("/api/portal/products", headers=meera, json={**new, "payee_id": "owner"}).json()["payee_id"] == "owner"
+    assert client.post("/api/portal/products", headers=meera, json={**new, "payee_id": "stranger"}).status_code == 422
     # Meera can't take the owner's item; the owner can hand it over, and she can hand hers back
     vase = "/api/portal/products/vase"
     assert client.patch(vase, headers=meera, json={"payee_id": "meera"}).status_code == 403
@@ -159,8 +160,37 @@ def test_items_belong_to_an_admin_and_only_they_can_give_them_away(client, db, t
     assert client.patch(vase, headers=owner, json={"payee_id": "stranger"}).status_code == 422
     assert client.patch(vase, headers=owner, json={"payee_id": "meera"}).json()["payee_id"] == "meera"
     assert client.patch(vase, headers=meera, json={"payee_id": "owner"}).status_code == 200
-    # A maker's item pays the admin who approves it
-    theirs = client.post("/api/portal/products", headers=maker, json=new).json()
-    assert "payee_id" not in theirs
-    client.post(f"/api/admin/products/{theirs['id']}/approve", headers=meera, json={"approve": True})
-    assert {p["id"]: p["payee_id"] for p in client.get("/api/portal/products", headers=owner).json()}[theirs["id"]] == "meera"
+    assert {p["id"]: p["payee_name"] for p in client.get("/api/portal/products", headers=owner).json()}["shawl"] == "Meera"
+
+
+def test_admins_see_how_each_is_paid_but_not_their_details(client, db, two):
+    owner, meera = two
+    save(client, meera)
+    assert [(a["name"], a["method"]) for a in client.get("/api/admin/admins", headers=owner).json()] == [("Owner", "later"), ("Meera", "bank")]
+    assert "9012" not in client.get("/api/admin/admins", headers=owner).text
+
+
+# ---------- the second look before anyone is charged ----------
+@pytest.mark.parametrize("change,says", [
+    (lambda db: db.products.update_one({"id": "shawl"}, {"$set": {"payee_id": "owner"}}), "Shawl has just been changed"),
+    (lambda db: db.products.update_one({"id": "shawl"}, {"$set": {"price": 900}}), "Shawl has just been changed"),
+    (lambda db: db.products.delete_one({"id": "shawl"}), "Shawl has just been changed"),
+    (lambda db: db.payouts.update_one({"admin_id": "meera"}, {"$set": {"razorpay_key_id": "rzp_other"}}), "way to pay"),
+    (lambda db: db.payouts.update_one({"admin_id": "meera"}, {"$set": {"method": "later"}}), "way to pay"),
+])
+def test_nobody_is_charged_if_the_admin_changes_mid_checkout(client, db, two, monkeypatch, change, says):
+    """The change lands while Razorpay is opening the payment, after the bag was first read."""
+    opened = []
+
+    class Slow(FakeRazorpay):
+        def create(self, data):
+            opened.append(data)
+            run(change(db))
+            return super().create(data)
+    monkeypatch.setattr(server.razorpay, "Client", Slow)
+    save(client, two[1], method="razorpay", razorpay_key_id="rzp_meera", razorpay_secret="shh")
+    r = buy(client, "shawl")
+    assert r.status_code == 409 and says in r.json()["detail"]
+    assert run(db.orders.count_documents({})) == 0
+    # Razorpay's own dashboard also shows whose order it was
+    assert opened[0]["notes"]["paid to"] == "Meera"

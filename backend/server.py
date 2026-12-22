@@ -17,7 +17,7 @@ import secrets
 import smtplib
 from email.message import EmailMessage
 from datetime import datetime, timezone, timedelta
-from typing import List, Optional
+from typing import Annotated, List, Optional
 
 import assistant
 import bcrypt
@@ -67,8 +67,7 @@ MAX_SIZE = 5 * 1024 * 1024
 
 
 PAID_FILTER = {"payment_status": {"$ne": "pending"}}
-MFR_STATUSES = ["Accepted", "Declined", "Weaving", "Ready", "Dispatched"]
-ORDER_STATUSES = ["Placed", "Assigned", "Accepted", "Declined", "Weaving", "Ready", "Dispatched", "Delivered", "Cancelled"]
+ORDER_STATUSES = ["Placed", "Accepted", "Weaving", "Ready", "Dispatched", "Delivered", "Cancelled"]
 
 
 def now_iso():
@@ -98,8 +97,7 @@ def make_token(user: dict) -> str:
     return jwt.encode(payload, os.environ["JWT_SECRET"], algorithm=JWT_ALG)
 
 
-async def token_user(request: Request) -> dict:
-    """Whoever the bearer token belongs to, ignoring any act-as header."""
+async def current_user(request: Request) -> dict:
     auth = request.headers.get("Authorization", "")
     if not auth.startswith("Bearer "):
         raise HTTPException(401, "Not authenticated")
@@ -115,18 +113,6 @@ async def token_user(request: Request) -> dict:
     return user
 
 
-async def current_user(request: Request) -> dict:
-    user = await token_user(request)
-    act_as = request.headers.get("X-Act-As-Manufacturer")
-    if act_as and user["role"] == "admin":
-        m = await db.users.find_one({"id": act_as, "role": "manufacturer"}, {"_id": 0, "password_hash": 0})
-        if not m:
-            raise HTTPException(404, "Manufacturer not found")
-        await db.audit.insert_one({"at": now_iso(), "admin_id": user["id"], "act_as": act_as, "path": request.url.path, "method": request.method})
-        return {**m, "acting_admin": user["name"]}
-    return user
-
-
 async def optional_user(request: Request) -> Optional[dict]:
     """The signed-in user if the request carries a valid session, else None (guests may still browse)."""
     try:
@@ -138,12 +124,6 @@ async def optional_user(request: Request) -> Optional[dict]:
 async def admin_only(user=Depends(current_user)):
     if user["role"] != "admin":
         raise HTTPException(403, "Admin only")
-    return user
-
-
-async def staff_only(user=Depends(current_user)):
-    if user["role"] not in ("admin", "manufacturer"):
-        raise HTTPException(403, "Portal access only")
     return user
 
 
@@ -334,8 +314,8 @@ async def me(user=Depends(current_user)):
 
 
 @api.post("/auth/refresh")
-async def refresh(user=Depends(token_user)):
-    """A fresh six-month token for the signed-in account itself, never for a maker being acted as."""
+async def refresh(user=Depends(current_user)):
+    """A fresh six-month token for the signed-in account."""
     return {"token": make_token(user)}
 
 
@@ -381,7 +361,7 @@ CONTENT_TYPES = {".jpg": "image/jpeg", ".jpeg": "image/jpeg", ".png": "image/png
 
 
 @api.post("/upload")
-async def upload_image(file: UploadFile = File(...), _=Depends(staff_only)):
+async def upload_image(file: UploadFile = File(...), _=Depends(admin_only)):
     ext = Path(file.filename or "").suffix.lower()
     if ext not in ALLOWED_EXT:
         raise HTTPException(400, f"File type {ext} not allowed. Use jpg, png, webp or gif.")
@@ -453,8 +433,14 @@ async def update_brand(body: BrandPatch, _=Depends(main_admin_only)):
 
 
 # ---------- products ----------
-# Owner-only fields: what an item cost to source, and which admin is paid for it. Never sent to shoppers or makers.
+# Owner-only fields: what an item cost to source, and which admin is paid for it. Never sent to shoppers.
 PRIVATE = {"_id": 0, "cost_price": 0, "payee_id": 0}
+
+
+# The first photograph is the one cards, bags and orders show; image_url always repeats it
+MAX_IMAGES = 5
+Photo = Annotated[str, Field(min_length=1, max_length=500)]
+Photos = Annotated[List[Photo], Field(max_length=MAX_IMAGES)]
 
 
 class ProductIn(BaseModel):
@@ -468,7 +454,11 @@ class ProductIn(BaseModel):
     cost_price: Optional[float] = Field(None, ge=0)
     sku: str = Field("", max_length=40)
     image_url: str = ""
+    images: Photos = []
     is_new: bool = False
+    # Ticked by the owner to put it on the home page
+    is_best: bool = False
+    is_deal: bool = False
     in_stock: bool = True
     payee_id: Optional[str] = None
 
@@ -487,7 +477,11 @@ class ProductPatch(BaseModel):
     clear_cost: Optional[bool] = None
     sku: Optional[str] = None
     image_url: Optional[str] = None
+    images: Optional[Photos] = None
     is_new: Optional[bool] = None
+    is_best: Optional[bool] = None
+    is_deal: Optional[bool] = None
+    in_store: Optional[bool] = None  # False hides it from shoppers without deleting it
     in_stock: Optional[bool] = None
     payee_id: Optional[str] = None
 
@@ -496,7 +490,7 @@ def fresh_cutoff():
     return (datetime.now(timezone.utc) - timedelta(days=30)).isoformat()
 
 
-# Anything the admin hasn't held back (pending) or turned down (rejected) is live; older items may lack a status
+# Anything not held back (pending or rejected) is live; older items may lack a status
 LIVE = {"status": {"$nin": ["pending", "rejected"]}}
 
 
@@ -582,6 +576,8 @@ async def list_products(section: str = "all", origin: str = "", sort: str = "new
     if section == "fresh":
         q["in_stock"] = True
         q["$or"] = [{"is_new": True}, {"created_at": {"$gte": fresh_cutoff()}}]
+    elif section in ("best", "deals"):
+        q["is_best" if section == "best" else "is_deal"] = True
     elif section == "clearance":
         q["sale_price"] = {"$ne": None}
         q["in_stock"] = True
@@ -667,7 +663,7 @@ async def remove_state(sid: str, _=Depends(admin_only)):
 
 
 @api.get("/portal/origins")
-async def portal_origins(_=Depends(staff_only)):
+async def portal_origins(_=Depends(admin_only)):
     # Every region in use plus the usual weaving towns, for the product form's region picker
     found = await db.products.distinct("origin", {})
     return sorted({clean_origin(o) for o in [*found, *DEFAULT_ORIGINS] if clean_origin(o)})
@@ -681,61 +677,62 @@ async def get_product(pid: str):
     return p
 
 
+def with_photos(data: dict) -> dict:
+    """Keeps the list of photographs and the main one in step, whichever of them was sent."""
+    if data.get("images") or ("images" in data and "image_url" not in data):
+        data["image_url"] = data["images"][0] if data["images"] else ""
+    elif "image_url" in data:
+        data["images"] = [data["image_url"]] if data["image_url"] else []
+    return data
+
+
+async def check_payee(uid: str, people: dict):
+    if uid not in people:
+        raise HTTPException(422, "Choose which of the store's admins this item belongs to.")
+
+
 @api.get("/portal/products")
-async def portal_products(user=Depends(staff_only)):
-    q = {} if user["role"] == "admin" else {"created_by": user["id"]}
-    found = await db.products.find(q, NO_ID if user["role"] == "admin" else PRIVATE).sort("created_at", -1).to_list(1000)
-    if user["role"] == "admin":
-        people = await admins_by_id()
-        found = [{**p, "payee_id": payee_of(p, people)} for p in found]
-    return found
+async def portal_products(_=Depends(admin_only)):
+    people = await admins_by_id()
+    found = await db.products.find({}, NO_ID).sort("created_at", -1).to_list(1000)
+    return [{**p, "payee_id": (uid := payee_of(p, people)), "payee_name": people[uid]["name"]} for p in found]
 
 
 @api.post("/portal/products")
-async def create_product(body: ProductIn, user=Depends(staff_only)):
-    doc = body.model_dump()
-    if user["role"] != "admin":
-        doc["cost_price"] = doc["payee_id"] = None
-    elif doc["payee_id"] not in await admins_by_id():
-        doc["payee_id"] = user["id"]
+async def create_product(body: ProductIn, user=Depends(admin_only)):
+    doc = with_photos(body.model_dump())
+    doc["payee_id"] = doc["payee_id"] or user["id"]
+    await check_payee(doc["payee_id"], await admins_by_id())
     doc["sku"] = doc["sku"].strip()
     doc["origin"] = clean_origin(doc["origin"])
     doc["state"] = await clean_state(doc["state"])
     await check_category(doc["category_id"])
-    doc.update({
-        "id": str(uuid.uuid4()), "created_at": now_iso(), "created_by": user["id"], "created_by_name": user["name"],
-        "status": "approved" if user["role"] == "admin" else "pending",
-    })
+    doc.update({"id": str(uuid.uuid4()), "created_at": now_iso(), "created_by": user["id"], "created_by_name": user["name"], "status": "approved"})
     await db.products.insert_one(doc)
     doc.pop("_id", None)
-    if user["role"] != "admin":
-        doc.pop("cost_price", None)
-        doc.pop("payee_id", None)
     return doc
 
 
 @api.patch("/portal/products/{pid}")
-async def update_product(pid: str, body: ProductPatch, user=Depends(staff_only)):
+async def update_product(pid: str, body: ProductPatch, user=Depends(admin_only)):
     p = await db.products.find_one({"id": pid}, NO_ID)
     if not p:
         raise HTTPException(404, "Not found")
-    data = body.model_dump(exclude_none=True)
+    data = with_photos(body.model_dump(exclude_none=True))
     if data.get("price") is not None and data["price"] <= 0:
         raise HTTPException(400, "Price must be positive")
-    if user["role"] != "admin":
-        if p["created_by"] != user["id"]:
-            raise HTTPException(403, "Not your item")
-        data = {k: v for k, v in data.items() if k == "in_stock"}
     if "payee_id" in data:
         people = await admins_by_id()
         now = payee_of(p, people)
         if data["payee_id"] == now:
             data.pop("payee_id")
-        elif data["payee_id"] not in people:
-            raise HTTPException(422, "Choose one of the store's admins to be paid.")
-        # Nobody can point another admin's money at themselves
-        elif user["id"] not in (now, next(iter(people))):
-            raise HTTPException(403, "Only the admin who is paid for this item, or the main admin, can change that")
+        else:
+            await check_payee(data["payee_id"], people)
+            # Nobody can point another admin's money at themselves
+            if user["id"] not in (now, next(iter(people))):
+                raise HTTPException(403, "Only the admin who is paid for this item, or the main admin, can change that")
+    if "in_store" in data:
+        data["status"] = "approved" if data.pop("in_store") else "rejected"
     if data.pop("clear_sale", None):
         data["sale_price"] = None
     if data.pop("clear_cost", None):
@@ -754,7 +751,7 @@ async def update_product(pid: str, body: ProductPatch, user=Depends(staff_only))
         data["state"] = await clean_state(data["state"])
     if data:
         await db.products.update_one({"id": pid}, {"$set": data})
-    return await db.products.find_one({"id": pid}, NO_ID if user["role"] == "admin" else PRIVATE)
+    return await db.products.find_one({"id": pid}, NO_ID)
 
 
 # ---------- categories ----------
@@ -882,63 +879,10 @@ async def delete_category(cid: str, _=Depends(admin_only)):
 
 
 @api.delete("/portal/products/{pid}")
-async def delete_product(pid: str, user=Depends(staff_only)):
-    p = await db.products.find_one({"id": pid}, NO_ID)
-    if not p:
+async def delete_product(pid: str, _=Depends(admin_only)):
+    if not (await db.products.delete_one({"id": pid})).deleted_count:
         raise HTTPException(404, "Not found")
-    if user["role"] == "admin":
-        await db.products.delete_one({"id": pid})
-        return {"deleted": True}
-    if p["created_by"] != user["id"]:
-        raise HTTPException(403, "Not your item")
-    await db.products.update_one({"id": pid}, {"$set": {"in_stock": False}})
-    return {"deleted": False, "in_stock": False}
-
-
-class ApproveIn(BaseModel):
-    approve: bool
-
-
-@api.post("/admin/products/{pid}/approve")
-async def approve_product(pid: str, body: ApproveIn, user=Depends(admin_only)):
-    if body.approve:  # a maker's item pays the admin who first lets it into the store
-        await db.products.update_one({"id": pid, "payee_id": None}, {"$set": {"payee_id": user["id"]}})
-    r = await db.products.update_one({"id": pid}, {"$set": {"status": "approved" if body.approve else "rejected", "created_at": now_iso()}})
-    if not r.matched_count:
-        raise HTTPException(404, "Not found")
-    return {"ok": True}
-
-
-# ---------- manufacturers ----------
-class ManufacturerIn(BaseModel):
-    name: str
-    email: str
-    password: str = Field(min_length=6)
-    region: str = ""
-
-
-@api.get("/admin/manufacturers")
-async def list_manufacturers(_=Depends(admin_only)):
-    return await db.users.find({"role": "manufacturer"}, {"_id": 0, "password_hash": 0}).to_list(500)
-
-
-@api.post("/admin/manufacturers")
-async def create_manufacturer(body: ManufacturerIn, _=Depends(admin_only)):
-    email = body.email.strip().lower()
-    if await db.users.find_one({"email": email}):
-        raise HTTPException(400, "Email already exists")
-    doc = {"id": str(uuid.uuid4()), "email": email, "name": body.name, "region": body.region, "role": "manufacturer", "password_hash": hash_password(body.password), "created_at": now_iso()}
-    await db.users.insert_one(doc)
-    return {k: v for k, v in doc.items() if k not in ("_id", "password_hash")}
-
-
-@api.delete("/admin/manufacturers/{uid}")
-async def delete_manufacturer(uid: str, user=Depends(admin_only)):
-    await db.users.delete_one({"id": uid, "role": "manufacturer"})
-    entry = tl("admin", user["name"], "Unassigned", "Manufacturer removed - order needs reassignment", True)
-    await db.orders.update_many({"manufacturer_id": uid, "status": {"$nin": ["Delivered", "Cancelled"]}},
-                                {"$set": {"manufacturer_id": None, "manufacturer_name": None, "status": "Placed", "unread_admin": True}, "$push": {"timeline": entry}})
-    return {"ok": True}
+    return {"deleted": True}
 
 
 # ---------- admins, and where each one's money goes ----------
@@ -964,7 +908,8 @@ class AdminIn(BaseModel):
 
 @api.get("/admin/admins")
 async def list_admins(user=Depends(admin_only)):
-    return [{"id": u["id"], "name": u["name"], "email": u["email"], "main": n == 0, "me": u["id"] == user["id"]}
+    # How each is paid, so an item isn't given to someone who can't take money yet; never their details
+    return [{"id": u["id"], "name": u["name"], "email": u["email"], "main": n == 0, "me": u["id"] == user["id"], "method": (await pay_route(u["id"]))["method"]}
             for n, u in enumerate((await admins_by_id()).values())]
 
 
@@ -978,7 +923,7 @@ async def create_admin(body: AdminIn, _=Depends(main_admin_only)):
         raise HTTPException(409, "This email already has an account.")
     doc = {"id": str(uuid.uuid4()), "email": email, "name": body.name.strip(), "role": "admin", "password_hash": hash_password(body.password), "created_at": now_iso()}
     await db.users.insert_one(doc)
-    return {"id": doc["id"], "name": doc["name"], "email": email, "main": False, "me": False}
+    return {"id": doc["id"], "name": doc["name"], "email": email, "main": False, "me": False, "method": "later"}
 
 
 @api.delete("/admin/admins/{uid}")
@@ -1120,8 +1065,8 @@ class OrderIn(BaseModel):
     items: List[CartItem]
 
 
-def tl(user_role, name, status, note="", confirmed=False):
-    return {"id": str(uuid.uuid4()), "at": now_iso(), "by_role": user_role, "by_name": name, "status": status, "note": note, "confirmed": confirmed}
+def tl(user_role, name, status, note=""):
+    return {"id": str(uuid.uuid4()), "at": now_iso(), "by_role": user_role, "by_name": name, "status": status, "note": note, "confirmed": True}
 
 
 async def split_cart(cart: List[CartItem]) -> List[dict]:
@@ -1143,6 +1088,20 @@ async def split_cart(cart: List[CartItem]) -> List[dict]:
     return list(groups.values())
 
 
+async def double_check(g: dict):
+    """Asks a second time, once everything is ready and before the customer can pay, that every item in
+    this order still belongs to the admin it is about to pay, at the same price, and that the payment
+    was opened in that admin's own account. If anything moved in between, nobody is charged."""
+    people = await admins_by_id()
+    for i in g["items"]:
+        p = await db.products.find_one({"id": i["product_id"], **LIVE}, NO_ID)
+        if not p or payee_of(p, people) != g["payee_id"] or (p.get("sale_price") or p["price"]) != i["price"]:
+            raise HTTPException(409, f"{i['name']} has just been changed by the store, so nothing was charged. Please check your bag and try again.")
+    now = await pay_route(g["payee_id"])
+    if (now["method"], now.get("key_id")) != (g["route"]["method"], g["route"].get("key_id")):
+        raise HTTPException(409, "The way to pay for this order has just changed, so nothing was charged. Please try again.")
+
+
 class PreviewIn(BaseModel):
     items: List[CartItem]
 
@@ -1157,7 +1116,8 @@ async def preview_payment(body: PreviewIn):
 async def place_order(body: OrderIn, user=Depends(optional_user)):
     """One order per admin whose items are in the bag, each paid straight to that admin."""
     docs, out = [], []
-    for g in await split_cart(body.items):
+    groups = await split_cart(body.items)
+    for g in groups:
         method, online = g["route"]["method"], g["route"]["method"] == "razorpay"
         note = {"later": "Order placed - payment on confirmation", "bank": "Order placed - waiting for a bank transfer", "upi": "Order placed - waiting for a UPI payment"}.get(method)
         order = {
@@ -1168,15 +1128,15 @@ async def place_order(body: OrderIn, user=Depends(optional_user)):
             "public_status": "Awaiting payment" if online else "Placed",
             "payee_id": g["payee_id"], "payee_name": g["payee_name"], "payment_method": method,
             "payment_status": {"razorpay": "pending", "later": "pay_later"}.get(method, "awaiting_transfer"),
-            "manufacturer_id": None, "manufacturer_name": None,
-            "timeline": [] if online else [tl("customer", body.name, "Placed", note, True)],
-            "unread_admin": not online, "unread_manufacturer": False,
+            "timeline": [] if online else [tl("customer", body.name, "Placed", note)],
+            "unread_admin": not online,
         }
         res = {"order_id": order["id"], "order_number": order["order_number"], "total": g["total"], "product_ids": [i["product_id"] for i in g["items"]],
                "payment": "pay_later" if method == "later" else method, "pay_to": await pay_to(order)}
         if online:
             try:
-                ro = await asyncio.to_thread(g["route"]["rzp"].order.create, {"amount": int(round(g["total"] * 100)), "currency": "INR", "receipt": order["order_number"], "payment_capture": 1})
+                ro = await asyncio.to_thread(g["route"]["rzp"].order.create, {"amount": int(round(g["total"] * 100)), "currency": "INR", "receipt": order["order_number"], "payment_capture": 1,
+                                                                              "notes": {"order": order["order_number"], "paid to": g["payee_name"] or ""}})
             except Exception as e:
                 # An uncaught error here becomes a bare 500 without CORS headers, which the browser reports as "Network Error".
                 logger.exception("Razorpay order creation failed")
@@ -1188,6 +1148,8 @@ async def place_order(body: OrderIn, user=Depends(optional_user)):
             res.update({"razorpay_order_id": ro["id"], "key_id": g["route"]["key_id"], "amount": ro["amount"]})
         docs.append(order)
         out.append(res)
+    for g in groups:
+        await double_check(g)
     # Only once every part of the bag can be paid for, so a failure never leaves half an order behind
     await db.orders.insert_many(docs)
     # The first order's own fields sit at the top as well, for pages opened before orders could be split
@@ -1218,7 +1180,7 @@ async def verify_payment(body: VerifyIn):
     except Exception:
         logger.exception("Razorpay signature check failed")
         raise HTTPException(502, "Could not verify the payment. If money was taken, contact us with your order number.")
-    entry = tl("customer", o["customer"]["name"], "Placed", f"Paid online via Razorpay ({body.razorpay_payment_id})", True)
+    entry = tl("customer", o["customer"]["name"], "Placed", f"Paid online via Razorpay ({body.razorpay_payment_id})")
     await db.orders.update_one({"id": o["id"]}, {"$set": {"payment_status": "paid", "razorpay_payment_id": body.razorpay_payment_id, "status": "Placed", "public_status": "Placed", "unread_admin": True}, "$push": {"timeline": entry}})
     return {"order_number": o["order_number"], "total": o["total"]}
 
@@ -1226,68 +1188,46 @@ async def verify_payment(body: VerifyIn):
 @api.post("/orders/{oid}/paid")
 async def mark_paid(oid: str, user=Depends(admin_only)):
     """The admin being paid confirms the money has reached them."""
-    o = await get_order_for(oid, user)
+    o = await get_order(oid)
     people = await admins_by_id()
     if payee_of(o, people) != user["id"]:
         raise HTTPException(403, f"Only {people[payee_of(o, people)]['name']}, who is paid for this order, can confirm the payment")
     if o["payment_status"] not in ("awaiting_transfer", "pay_later"):
         raise HTTPException(400, "This order isn't waiting for a payment")
-    entry = tl("admin", user["name"], "Payment received", "", True)
+    entry = tl("admin", user["name"], "Payment received")
     await db.orders.update_one({"id": oid}, {"$set": {"payment_status": "paid"}, "$push": {"timeline": entry}})
     return await db.orders.find_one({"id": oid}, NO_ID)
 
 
-async def get_order_for(oid: str, user: dict) -> dict:
+async def get_order(oid: str) -> dict:
     o = await db.orders.find_one({"id": oid}, NO_ID)
-    if not o or (user["role"] == "manufacturer" and o.get("manufacturer_id") != user["id"]):
+    if not o:
         raise HTTPException(404, "Order not found")
     return o
 
 
 @api.get("/orders")
-async def list_orders(user=Depends(staff_only)):
-    q = dict(PAID_FILTER) if user["role"] == "admin" else {"manufacturer_id": user["id"]}
-    return await db.orders.find(q, NO_ID).sort("created_at", -1).to_list(1000)
+async def list_orders(_=Depends(admin_only)):
+    return await db.orders.find(dict(PAID_FILTER), NO_ID).sort("created_at", -1).to_list(1000)
 
 
 @api.get("/activity")
-async def activity(user=Depends(staff_only)):
-    match = dict(PAID_FILTER) if user["role"] == "admin" else {"manufacturer_id": user["id"]}
-    pipe = [{"$match": match}, {"$unwind": "$timeline"}, {"$sort": {"timeline.at": -1}}, {"$limit": 15},
+async def activity(_=Depends(admin_only)):
+    pipe = [{"$match": dict(PAID_FILTER)}, {"$unwind": "$timeline"}, {"$sort": {"timeline.at": -1}}, {"$limit": 15},
             {"$project": {"_id": 0, "order_id": "$id", "order_number": 1, "entry": "$timeline"}}]
     return await db.orders.aggregate(pipe).to_list(15)
 
 
 @api.get("/orders/unread")
-async def unread(user=Depends(staff_only)):
-    if user["role"] == "admin":
-        n = await db.orders.count_documents({"unread_admin": True})
-    else:
-        n = await db.orders.count_documents({"manufacturer_id": user["id"], "unread_manufacturer": True})
-    return {"count": n}
+async def unread(_=Depends(admin_only)):
+    return {"count": await db.orders.count_documents({"unread_admin": True})}
 
 
 @api.post("/orders/{oid}/read")
-async def mark_read(oid: str, user=Depends(staff_only)):
-    await get_order_for(oid, user)
-    await db.orders.update_one({"id": oid}, {"$set": {"unread_admin" if user["role"] == "admin" else "unread_manufacturer": False}})
+async def mark_read(oid: str, _=Depends(admin_only)):
+    await get_order(oid)
+    await db.orders.update_one({"id": oid}, {"$set": {"unread_admin": False}})
     return {"ok": True}
-
-
-class AssignIn(BaseModel):
-    manufacturer_id: str
-    note: str = ""
-
-
-@api.post("/orders/{oid}/assign")
-async def assign_order(oid: str, body: AssignIn, user=Depends(admin_only)):
-    await get_order_for(oid, user)
-    m = await db.users.find_one({"id": body.manufacturer_id, "role": "manufacturer"}, NO_ID)
-    if not m:
-        raise HTTPException(404, "Manufacturer not found")
-    entry = tl("admin", user["name"], "Assigned", body.note or f"Assigned to {m['name']}", True)
-    await db.orders.update_one({"id": oid}, {"$set": {"manufacturer_id": m["id"], "manufacturer_name": m["name"], "status": "Assigned", "unread_manufacturer": True}, "$push": {"timeline": entry}})
-    return await db.orders.find_one({"id": oid}, NO_ID)
 
 
 class UpdateIn(BaseModel):
@@ -1296,45 +1236,17 @@ class UpdateIn(BaseModel):
 
 
 @api.post("/orders/{oid}/updates")
-async def post_update(oid: str, body: UpdateIn, user=Depends(staff_only)):
-    o = await get_order_for(oid, user)
-    is_admin = user["role"] == "admin"
-    allowed = ORDER_STATUSES if is_admin else MFR_STATUSES
-    if body.status not in allowed:
+async def post_update(oid: str, body: UpdateIn, user=Depends(admin_only)):
+    """Moves an order along. The customer sees the new status straight away."""
+    await get_order(oid)
+    if body.status not in ORDER_STATUSES:
         raise HTTPException(400, "Invalid status")
-    if not is_admin and (o["status"] == "Assigned") != (body.status in ("Accepted", "Declined")):
-        raise HTTPException(400, "Accept or decline the order first" if o["status"] == "Assigned" else "Order already responded")
-    entry = tl(user["role"], user["name"], body.status, body.note, confirmed=is_admin)
-    upd = {"status": body.status}
-    if is_admin:
-        upd["public_status"] = body.status
-        upd["unread_manufacturer"] = bool(o.get("manufacturer_id"))
-    else:
-        upd["unread_admin"] = True
-    if not is_admin and body.status == "Declined":
-        upd.update({"manufacturer_id": None, "manufacturer_name": None, "status": "Declined"})
-    await db.orders.update_one({"id": oid}, {"$set": upd, "$push": {"timeline": entry}})
-    return await db.orders.find_one({"id": oid}, NO_ID)
-
-
-@api.post("/orders/{oid}/confirm/{eid}")
-async def confirm_update(oid: str, eid: str, user=Depends(admin_only)):
-    o = await get_order_for(oid, user)
-    idx = next((i for i, e in enumerate(o["timeline"]) if e["id"] == eid), None)
-    if idx is None:
-        raise HTTPException(404, "Update not found")
-    tlist = o["timeline"]
-    for e in tlist[: idx + 1]:
-        e["confirmed"] = True
-    upd = {"timeline": tlist, "unread_manufacturer": bool(o.get("manufacturer_id"))}
-    if tlist[idx]["status"] != "Declined" and not any(e["confirmed"] and e["by_role"] != "customer" for e in tlist[idx + 1:]):
-        upd["public_status"] = tlist[idx]["status"]
-    await db.orders.update_one({"id": oid}, {"$set": upd})
+    await db.orders.update_one({"id": oid}, {"$set": {"status": body.status, "public_status": body.status}, "$push": {"timeline": tl("admin", user["name"], body.status, body.note)}})
     return await db.orders.find_one({"id": oid}, NO_ID)
 
 
 def public_order(o: dict) -> dict:
-    """What a customer may see of their order: no maker, notes or unpublished updates."""
+    """What a customer may see of their order: no notes, and none of the internal steps older orders carry."""
     steps = [{"status": e["status"], "at": e["at"]} for e in o["timeline"] if e["confirmed"] and e["status"] not in ("Declined", "Assigned", "Unassigned")]
     return {"order_number": o["order_number"], "public_status": o["public_status"], "payment_status": o.get("payment_status"), "total": o["total"],
             "items": o["items"], "created_at": o["created_at"], "steps": steps}
@@ -1665,8 +1577,7 @@ async def save_support_settings(body: SupportIn, _=Depends(main_admin_only)):
 @api.get("/admin/stats")
 async def stats(_=Depends(admin_only)):
     return {
-        "new_orders": await db.orders.count_documents({"status": {"$in": ["Placed", "Declined"]}}),
-        "pending_approvals": await db.products.count_documents({"status": "pending"}),
+        "new_orders": await db.orders.count_documents({"status": "Placed"}),
         "out_of_stock": await db.products.count_documents({**LIVE, "in_stock": False}),
         "live_products": await db.products.count_documents(LIVE),
         "unread": await db.orders.count_documents({"unread_admin": True}),
@@ -1757,10 +1668,11 @@ async def reports(start: str = "", end: str = "", _=Depends(admin_only)):
     def bucket():
         return {"orders": 0, "units": 0, "sales": 0.0, "profit": 0.0, "uncosted": 0}
 
-    total, by_mfr, by_cust = bucket(), {}, {}
+    total, by_admin, by_cust = bucket(), {}, {}
+    owner = (await main_admin())["name"]  # orders from before each admin was paid separately
     for o in orders:
         c = o["customer"]
-        rows = [total, by_mfr.setdefault(o.get("manufacturer_name") or "Unassigned", bucket()),
+        rows = [total, by_admin.setdefault(o.get("payee_name") or owner, bucket()),
                 by_cust.setdefault(c.get("email") or c.get("phone") or c["name"], {**bucket(), "name": c["name"]})]
         for b in rows:
             b["orders"] += 1
@@ -1778,7 +1690,7 @@ async def reports(start: str = "", end: str = "", _=Depends(admin_only)):
     def rank(d):
         return sorted(({**v, "key": k, "name": v.get("name", k)} for k, v in d.items()), key=lambda r: -r["sales"])
 
-    return {"total": total, "by_manufacturer": rank(by_mfr), "by_customer": rank(by_cust)}
+    return {"total": total, "by_admin": rank(by_admin), "by_customer": rank(by_cust)}
 
 
 # ---------- starting category tree ----------
@@ -1888,7 +1800,7 @@ async def seed_categories_once():
 # The full lists above used to fill the workspace with categories and states nothing is filed under.
 # Once, this clears the starting ones that hold no pieces; from then on the owner picks what to add
 # back from the same lists. Anything the owner added or renamed stays, and so does every category
-# or state with a piece in it, waiting for approval included.
+# or state with a piece in it, hidden ones included.
 TRIM_MARK = "trim_defaults_2026_12_22"
 
 
@@ -1923,8 +1835,15 @@ async def one_time_reset():
     if res.upserted_id is None:
         return
     await db.products.delete_many({})
-    await db.users.delete_many({"role": {"$in": ["admin", "manufacturer"]}})
+    await db.users.delete_many({"role": "admin"})
     logger.info("one-time reset: catalogue emptied and staff accounts cleared")
+
+
+async def retire_makers():
+    """The store no longer has maker accounts. Anyone who had one keeps their login as an ordinary
+    customer, and orders that were with a maker come back to the admins as newly placed."""
+    await db.users.update_many({"role": "manufacturer"}, {"$set": {"role": "customer"}})
+    await db.orders.update_many({"status": {"$in": ["Assigned", "Declined"]}}, {"$set": {"status": "Placed", "unread_admin": True}})
 
 
 async def seed():
@@ -1933,6 +1852,7 @@ async def seed():
     await db.password_resets.create_index("token_hash")
     await db.uploads.create_index("name", unique=True)
     await one_time_reset()
+    await retire_makers()
     await seed_categories_once()
     await seed_states_once()
     await seed_demo_once()

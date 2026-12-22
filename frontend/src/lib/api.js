@@ -16,8 +16,6 @@ export function setToken(token, remember = true) {
 api.interceptors.request.use((c) => {
   const t = getToken();
   if (t) c.headers.Authorization = `Bearer ${t}`;
-  const actAs = localStorage.getItem("ao_act_as");
-  if (actAs && window.location.pathname.startsWith("/manufacturer")) c.headers["X-Act-As-Manufacturer"] = actAs;
   return c;
 });
 

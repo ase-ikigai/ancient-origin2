@@ -21,9 +21,9 @@ export default function Bag() {
 
         {items.length === 0 ? (
           <div className="py-16" data-testid="bag-empty">
-            <p className="text-[17px] text-ao-ink-2">Your bag is empty. Pieces you add will wait here until you're ready.</p>
+            <p className="text-[18px] text-ao-ink-2">Your bag is empty. Pieces you add will wait here until you're ready.</p>
             <div className="flex flex-wrap gap-3 mt-7">
-              <Link to="/store#collection" className="bq-btn">Browse the collection</Link>
+              <Link to="/shop" className="bq-btn">Browse the collection</Link>
               <Link to="/wishlist" className="bq-ghost">Open your wishlist</Link>
             </div>
           </div>
@@ -40,13 +40,13 @@ export default function Bag() {
                     data-testid={`bag-item-${i.id}`}
                   >
                     <div className="flex gap-4 py-5">
-                      <Link to={`/saree/${i.id}`} className="shrink-0"><img src={img(i.image_url)} alt="" className="h-20 w-20 sm:h-24 sm:w-24 rounded-md object-cover bg-ao-well" /></Link>
+                      <Link to={`/saree/${i.id}`} className="shrink-0"><img src={img(i.image_url)} alt="" className="h-20 w-20 sm:h-24 sm:w-24 object-contain bg-ao-well" /></Link>
                       <div className="flex-1 min-w-0">
                         <div className="flex justify-between gap-3">
                           <Link to={`/saree/${i.id}`} className="font-display text-[24px] leading-tight text-ao-ink hover:text-ao-ink truncate">{i.name}</Link>
                           <button onClick={() => setQty(i.id, 0)} className="h-8 w-8 -mt-1 -mr-1 grid place-items-center rounded-full text-ao-muted hover:text-ao-ink hover:bg-ao-ink/5" aria-label={`Remove ${i.name}`} data-testid={`bag-remove-${i.id}`}><X className="h-4 w-4" /></button>
                         </div>
-                        <p className="text-[15px] text-ao-accent mt-0.5">{inr(i.price)}</p>
+                        <p className="text-[17px] text-ao-accent mt-0.5">{inr(i.price)}</p>
                         <div className="mt-3"><QtyStepper small qty={i.qty} setQty={(q) => setQty(i.id, q)} /></div>
                       </div>
                     </div>
@@ -58,20 +58,20 @@ export default function Bag() {
             <aside className="lg:sticky lg:top-36">
               <div className="rounded-md border border-ao-line bg-ao-raised p-5 sm:p-6">
                 <h2 className="font-display text-[24px] text-ao-ink">Order summary</h2>
-                <ul className="mt-4 space-y-2.5 text-[15px] text-ao-ink-2">
+                <ul className="mt-4 space-y-2.5 text-[17px] text-ao-ink-2">
                   {items.map((i) => (
                     <li key={i.id} className="flex justify-between gap-4"><span className="truncate">{i.name} × {i.qty}</span><span className="tabular-nums">{inr(i.price * i.qty)}</span></li>
                   ))}
                 </ul>
                 <div className="border-t border-ao-line mt-5 pt-5 flex justify-between items-baseline">
-                  <span className="text-[17px] text-ao-ink">Subtotal</span>
+                  <span className="text-[18px] text-ao-ink">Subtotal</span>
                   <motion.span key={total} initial={{ opacity: 0.4 }} animate={{ opacity: 1 }} className="text-[20px] font-semibold text-ao-accent tabular-nums" data-testid="bag-subtotal">{inr(total)}</motion.span>
                 </div>
               </div>
-              <p className="text-[15px] text-ao-muted leading-[1.7] mt-4">Delivery is worked out on the next step, once we know where it's going.</p>
+              <p className="text-[17px] text-ao-muted leading-[1.7] mt-4">Delivery is worked out on the next step, once we know where it's going.</p>
               <button onClick={() => nav("/checkout")} className="bq-btn w-full mt-5" data-testid="bag-checkout-button">Continue to delivery</button>
-              {!user && <p className="text-[14px] text-ao-muted text-center" data-testid="checkout-login-note">You'll log in or create an account next. Your bag is kept.</p>}
-              <Link to="/store#collection" className="bq-ghost w-full mt-3">Continue shopping</Link>
+              {!user && <p className="text-[16px] text-ao-muted text-center" data-testid="checkout-login-note">You'll log in or create an account next. Your bag is kept.</p>}
+              <Link to="/shop" className="bq-ghost w-full mt-3">Continue shopping</Link>
             </aside>
           </div>
         )}

@@ -32,7 +32,7 @@ function Stepper({ step }) {
       {STEPS.map((s, i) => (
         <li key={s} className="flex items-center gap-2 sm:gap-4">
           <span className={`h-8 w-8 rounded-full grid place-items-center text-sm border ${i <= step ? "bg-ao-btn text-ao-btn-ink border-ao-accent" : "border-ao-line text-ao-faint"}`}>{i + 1}</span>
-          <span className={`hidden sm:inline text-[15px] ${i <= step ? "text-ao-ink" : "text-ao-faint"}`}>{s}</span>
+          <span className={`hidden sm:inline text-[17px] ${i <= step ? "text-ao-ink" : "text-ao-faint"}`}>{s}</span>
           {i < STEPS.length - 1 && <span className="w-6 sm:w-12 h-px bg-ao-line" />}
         </li>
       ))}
@@ -47,7 +47,7 @@ function BagStep({ next }) {
     <div className="space-y-4" data-testid="step-bag">
       {items.map((i) => (
         <div key={i.id} className="flex items-center gap-4 border-b border-ao-hilite pb-4">
-          <img src={img(i.image_url)} alt="" className="h-20 w-16 object-cover rounded" />
+          <img src={img(i.image_url)} alt="" className="h-20 w-16 object-contain" />
           <div className="flex-1 min-w-0"><p className="font-display text-[24px] truncate">{i.name}</p><p className="text-sm text-ao-muted">{i.origin}</p></div>
           <div className="flex items-center gap-2">
             <button onClick={() => setQty(i.id, i.qty - 1)} className="p-1 border border-ao-accent/30 rounded-full" data-testid={`bag-dec-${i.id}`}><Minus className="h-3 w-3" /></button>
@@ -140,7 +140,7 @@ function PaymentStep({ f, done, back }) {
   return (
     <div className="space-y-5" data-testid="step-payment">
       {failed && <p className="text-ao-alert" role="alert" data-testid="payment-failed">{failed}</p>}
-      {parts?.length > 1 && <p className="text-[16px] text-ao-ink-2" data-testid="payment-split">Your bag has items from {parts.length} sellers, so it becomes {parts.length} orders, each paid separately.</p>}
+      {parts?.length > 1 && <p className="text-[17px] text-ao-ink-2" data-testid="payment-split">Your bag has items from {parts.length} sellers, so it becomes {parts.length} orders, each paid separately.</p>}
       {parts?.map((p, i) => (
         <div key={i} className="rounded border border-ao-line bg-ao-sunk p-5 flex gap-4" data-testid={`payment-${p.method}`}>
           <CreditCard className="h-6 w-6 text-ao-accent shrink-0" />
@@ -151,7 +151,7 @@ function PaymentStep({ f, done, back }) {
           </div>
         </div>
       ))}
-      <p className="flex items-center gap-2 text-[13px] text-ao-muted"><ShieldCheck className="h-4 w-4" /> Delivering to {f.name}, {f.phone}</p>
+      <p className="flex items-center gap-2 text-[15px] text-ao-muted"><ShieldCheck className="h-4 w-4" /> Delivering to {f.name}, {f.phone}</p>
       <button disabled={busy || !parts} onClick={pay} className={gold} data-testid="pay-button">
         {busy ? "Processing…" : allOnline ? `Pay ${inr(total)}` : `Place order · ${inr(total)}`} <Arrow />
       </button>
@@ -165,14 +165,14 @@ function Placed({ orders, left }) {
     <div className="text-center fade-up" data-testid="order-success">
       <p className="eyebrow">{orders.length > 1 ? "Orders placed" : "Order placed"}</p>
       <h1 className="font-display text-5xl sm:text-7xl mt-4">Your story begins.</h1>
-      {left > 0 && <p className="mt-5 text-[16px] text-ao-alert" role="status" data-testid="order-left">Payment wasn't completed for some items, so they are still in your bag.</p>}
+      {left > 0 && <p className="mt-5 text-[17px] text-ao-alert" role="status" data-testid="order-left">Payment wasn't completed for some items, so they are still in your bag.</p>}
       {orders.map((o) => (
         <section key={o.order_number} className="mt-8" data-testid={`placed-${o.order_number}`}>
           <p className="font-display text-2xl text-ao-muted">Order number <span className="text-ao-accent-soft" data-testid="order-number">{o.order_number}</span> · {inr(o.total)}</p>
           {o.pay_to && (
             <div className="mx-auto max-w-lg mt-5">
               <PayTo to={o.pay_to} total={o.total} orderNumber={o.order_number} />
-              <p className="mt-2 text-[14px] text-ao-muted">You'll find this again in the menu, under Orders.</p>
+              <p className="mt-2 text-[16px] text-ao-muted">You'll find this again in the menu, under Orders.</p>
             </div>
           )}
           <LiveTracker orderNumber={o.order_number} />

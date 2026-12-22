@@ -18,7 +18,7 @@ const at = (ui, route = "/") => renderAt(<BrandProvider>{ui}</BrandProvider>, { 
 
 function admin(brand = DEFAULT_BRAND) {
   signIn("admin");
-  Object.assign(server.routes, { "GET /brand": brand, "GET /orders": [], "GET /orders/unread": { count: 0 }, "GET /activity": [], "GET /portal/products": [], "GET /admin/manufacturers": [], "GET /categories": CATS });
+  Object.assign(server.routes, { "GET /brand": brand, "GET /orders": [], "GET /orders/unread": { count: 0 }, "GET /activity": [], "GET /portal/products": [], "GET /categories": CATS });
 }
 
 test("the owner changes the name, line, logo and contact details, and the shop follows at once", async () => {

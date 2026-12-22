@@ -26,7 +26,7 @@ function Founders() {
     <section id="who-we-are" className="scroll-mt-36 mx-auto max-w-[760px] px-6 pt-16 sm:pt-20 pb-28" data-testid="who-we-are">
       <p className="eyebrow">Our story</p>
       <h1 className="font-display text-4xl sm:text-5xl mt-4 leading-tight text-ao-ink">The Ancient Origins - Just another company?!</h1>
-      <Link to="/intro?from=story" className="bq-ghost mt-7 !h-10 !px-4 !text-[15px]" data-testid="discover-origins"><Play className="h-4 w-4" aria-hidden /> Discover the origins</Link>
+      <Link to="/intro?from=story" className="bq-ghost mt-7 !h-10 !px-4 !text-[17px]" data-testid="discover-origins"><Play className="h-4 w-4" aria-hidden /> Discover the origins</Link>
       <div className="mt-10 space-y-7 text-[18px] leading-[1.8] text-ao-ink-2" data-testid="who-we-are-text">
         <p>About 4 months ago, in my dad’s mind sparked an idea that gave birth to this app - “What if, and only if, we could sell Indian traditions to people all over the world, and not only limit it to the common people?” It looked like just another random thought that most people get at 4pm every day. But not this time. We immediately got to work. And after 4 months of hard work came to life an app that was not only a website - a tradition, a lifestyle, <strong className="font-bold text-ao-ink">an emotion</strong>.</p>
         <p>The sound of handicrafters somewhere in India, The Ancient Origins brings sarees, blue pottery, earrings, woodwork, leather, handmade textiles and even a chess board right to your doorstep! So, why are you waiting any further? Get ready to immerse yourself into a world that you’ve never seen before, including you, everyday shoppers!</p>
@@ -68,11 +68,11 @@ function Origins() {
           <p className="eyebrow">The craft</p>
           <h2 className="font-display text-4xl sm:text-5xl mt-4">From Mysore to <span className="font-serif-it text-ao-pop">Banaras</span></h2>
         </div>
-        <Link to="/store" className="hidden sm:inline link-gold text-[15px]">All sarees</Link>
+        <Link to="/store" className="hidden sm:inline link-gold text-[17px]">All sarees</Link>
       </div>
       <div className="mt-12 flex gap-5 overflow-x-auto scrollbar-thin px-6 pb-4 snap-x">
         {ORIGINS.map((o) => (
-          <Link key={o.name} to={`/store?origin=${o.name}`} className="group relative shrink-0 snap-start w-60 sm:w-72 overflow-hidden rounded-t-full border border-ao-accent/40 p-1.5" data-testid={`origin-${o.name.toLowerCase()}`}>
+          <Link key={o.name} to={`/shop?origin=${o.name}`} className="group relative shrink-0 snap-start w-60 sm:w-72 overflow-hidden rounded-t-full border border-ao-accent/40 p-1.5" data-testid={`origin-${o.name.toLowerCase()}`}>
             <div className="overflow-hidden rounded-t-full"><img src={IMG + o.img} alt={o.name} className="aspect-[3/4] w-full object-cover transition-transform duration-1000 group-hover:scale-110" /></div>
             <div className="absolute inset-1.5 rounded-t-full bg-gradient-to-t from-ao-sunk via-ao-sunk/10 to-transparent" />
             <div className="absolute bottom-5 left-5">

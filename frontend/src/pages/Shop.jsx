@@ -1,0 +1,168 @@
+import { useEffect, useState } from "react";
+import { Link, useSearchParams } from "react-router-dom";
+import { motion } from "framer-motion";
+import { X } from "lucide-react";
+import { BoutiqueHeader } from "@/components/site/BoutiqueHeader";
+import { BoutiqueFooter } from "@/components/site/BoutiqueFooter";
+import { ProductCard } from "@/components/site/ProductCard";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { useCategories } from "@/context/CategoriesContext";
+import { useTop } from "@/lib/useTop";
+import { api } from "@/lib/api";
+
+const SECTIONS = [
+  { k: "all", l: "Everything" },
+  { k: "fresh", l: "New arrivals" },
+  { k: "best", l: "Best-sellers" },
+  { k: "deals", l: "Special deals" },
+  { k: "clearance", l: "Clearance sale" },
+  { k: "out", l: "Out of stock" },
+];
+
+// Where you are in the tree, and the next level down to narrow it further. With
+// no category chosen, that is the top-level ones
+function Shelf({ id, set }) {
+  const { path, byId, roots } = useCategories();
+  const trail = path(id);
+  const kids = (id ? byId[id]?.children || [] : roots).filter((k) => k.total > 0);
+  if (!trail.length && !kids.length) return null;
+  return (
+    <div className="mt-3" data-testid="shelf">
+      {trail.length > 0 && <nav aria-label="Category" className="flex flex-wrap items-center gap-1.5 text-[17px] text-ao-muted">
+        {trail.map((n, i) => (
+          <span key={n.id} className="inline-flex items-center gap-1.5">
+            {i > 0 && <span aria-hidden>›</span>}
+            {i < trail.length - 1 ? <button onClick={() => set("category", n.id)} className="hover:text-ao-ink">{n.name}</button> : <span className="text-ao-accent">{n.name}</span>}
+          </span>
+        ))}
+        <button onClick={() => set("category", "")} className="ml-2 inline-flex items-center gap-1 rounded-full border border-ao-accent/60 pl-2.5 pr-1.5 py-0.5 text-[16px] text-ao-accent hover:bg-ao-btn/10" data-testid="category-clear">
+          Clear <X className="h-3 w-3" aria-hidden />
+        </button>
+      </nav>}
+      {kids.length > 0 && (
+        <div className="mt-3 flex flex-wrap gap-2">
+          {kids.map((k) => (
+            <button key={k.id} onClick={() => set("category", k.id)} className="rounded-full border border-ao-line px-3.5 py-1.5 text-[17px] text-ao-ink-2 hover:border-ao-accent/60 hover:text-ao-ink" data-testid={`subcategory-${k.id}`}>
+              {k.name} <span className="text-ao-faint tabular-nums">{k.total}</span>
+            </button>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}
+
+const trigger = "h-11 rounded-md bg-ao-raised border-ao-line text-[17px] text-ao-ink focus:ring-ao-accent/50";
+
+// One page for whatever was chosen (a category, a state, new arrivals, or everything), named for it
+export default function Shop() {
+  const [sp, setSp] = useSearchParams();
+  const { byId } = useCategories();
+  const section = sp.get("section") || "all";
+  const origin = sp.get("origin") || "";
+  const sort = sp.get("sort") || "newest";
+  const category = sp.get("category") || "";
+  const state = sp.get("state") || "";
+  const [items, setItems] = useState(null);
+  const [origins, setOrigins] = useState([]);
+  const [failed, setFailed] = useState(false);
+  const [attempt, setAttempt] = useState(0);
+  useTop([category, state, section, origin].join("|"));
+
+  const set = (k, v) => {
+    const n = new URLSearchParams(sp);
+    v ? n.set(k, v) : n.delete(k);
+    setSp(n);
+  };
+
+  useEffect(() => {
+    api.get("/origins").then((r) => setOrigins(r.data)).catch(() => {});
+  }, []);
+
+  useEffect(() => {
+    let gone = false; // a slower answer for the shelf before this one is ignored
+    setItems(null);
+    setFailed(false);
+    api.get("/products", { params: { section, origin, category, state, sort } })
+      .then((r) => !gone && setItems(r.data))
+      .catch(() => !gone && setFailed(true));
+    return () => {
+      gone = true;
+    };
+  }, [section, origin, category, state, sort, attempt]);
+
+  const place = state || origin;
+  const title = byId[category]?.name || (section !== "all" && SECTIONS.find((s) => s.k === section)?.l) || (place ? `From ${place}` : "Everything in the shop");
+
+  return (
+    <div className="boutique min-h-screen" data-testid="shop-page">
+      <BoutiqueHeader />
+      <section className="mx-auto max-w-[1520px] px-4 sm:px-8 xl:px-12 pt-10 sm:pt-14">
+        <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-5">
+          <div>
+            <h1 className="font-display text-[36px] sm:text-[48px] leading-[1.1] text-ao-ink" data-testid="shop-title">{title}</h1>
+            <Shelf id={category} set={set} />
+            {state && (
+              <p className="mt-3 flex flex-wrap items-center gap-2 text-[17px] text-ao-muted" data-testid="state-shelf">
+                From <span className="text-ao-accent">{state}</span>
+                <button onClick={() => set("state", "")} className="ml-1 inline-flex items-center gap-1 rounded-full border border-ao-accent/60 pl-2.5 pr-1.5 py-0.5 text-[16px] text-ao-accent hover:bg-ao-btn/10" data-testid="state-clear">
+                  Clear <X className="h-3 w-3" aria-hidden />
+                </button>
+              </p>
+            )}
+          </div>
+          <div className={`grid gap-3 ${origins.length ? "grid-cols-2 sm:grid-cols-3 sm:w-[600px] shrink-0" : "grid-cols-2 sm:w-[400px] shrink-0"}`}>
+            {origins.length > 0 && (
+              <Select value={origin || "__all"} onValueChange={(v) => set("origin", v === "__all" ? "" : v)}>
+                <SelectTrigger className={`${trigger} col-span-2 sm:col-span-1`} aria-label="Region" data-testid="origin-select"><SelectValue /></SelectTrigger>
+                <SelectContent className="bg-ao-raised border-ao-line text-ao-ink">
+                  <SelectItem value="__all" data-testid="origin-filter-all">All regions</SelectItem>
+                  {origins.map((o) => <SelectItem key={o} value={o} data-testid={`origin-filter-${o.toLowerCase()}`}>{o}</SelectItem>)}
+                </SelectContent>
+              </Select>
+            )}
+            <Select value={section} onValueChange={(v) => set("section", v === "all" ? "" : v)}>
+              <SelectTrigger className={trigger} aria-label="Show" data-testid="section-select"><SelectValue /></SelectTrigger>
+              <SelectContent className="bg-ao-raised border-ao-line text-ao-ink">
+                {SECTIONS.map((s) => <SelectItem key={s.k} value={s.k} data-testid={`filter-${s.k}`}>{s.l}</SelectItem>)}
+              </SelectContent>
+            </Select>
+            <Select value={sort} onValueChange={(v) => set("sort", v === "newest" ? "" : v)}>
+              <SelectTrigger className={trigger} aria-label="Sort" data-testid="sort-select"><SelectValue /></SelectTrigger>
+              <SelectContent className="bg-ao-raised border-ao-line text-ao-ink">
+                <SelectItem value="newest" data-testid="sort-newest">Newest first</SelectItem>
+                <SelectItem value="price_desc" data-testid="sort-price-desc">Price: high to low</SelectItem>
+                <SelectItem value="price_asc" data-testid="sort-price-asc">Price: low to high</SelectItem>
+              </SelectContent>
+            </Select>
+          </div>
+        </div>
+
+        <div className="mt-9">
+          {failed && (
+            <p className="text-ao-muted" data-testid="store-error">These pieces couldn't be loaded. <button onClick={() => setAttempt((n) => n + 1)} className="text-ao-accent underline underline-offset-4">Try again</button></p>
+          )}
+          {items?.length === 0 && (
+            <div className="py-16 text-center" data-testid="store-empty">
+              <p className="font-display text-3xl text-ao-ink">Nothing here yet.</p>
+              <p className="text-ao-muted mt-3">{place || category ? "Nothing matches these filters right now." : "This shelf is empty for now."}</p>
+              {(place || category || section !== "all") && <Link to="/shop" className="bq-ghost mt-6">Show everything</Link>}
+            </div>
+          )}
+          <motion.div key={sp.toString()} initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ duration: 0.4 }} className="grid grid-cols-2 lg:grid-cols-4 gap-x-3 sm:gap-x-6 gap-y-9 sm:gap-y-12" data-testid="product-grid">
+            {items === null && !failed &&
+              Array.from({ length: 8 }, (_, i) => (
+                <div key={i}>
+                  <div className="aspect-[4/5] bg-ao-well animate-pulse" />
+                  <div className="mt-3 h-3 w-16 rounded bg-ao-well" />
+                  <div className="mt-2 h-4 w-32 rounded bg-ao-well" />
+                </div>
+              ))}
+            {items?.map((p) => <ProductCard key={p.id} p={p} />)}
+          </motion.div>
+        </div>
+      </section>
+      <BoutiqueFooter />
+    </div>
+  );
+}

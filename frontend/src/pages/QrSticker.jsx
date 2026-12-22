@@ -85,7 +85,7 @@ export default function QrSticker() {
                 value={url}
                 onChange={(e) => setUrl(e.target.value)}
                 spellCheck={false}
-                className="mt-3 w-full rounded-lg border border-[#35312B] bg-[#1A1816] px-4 py-3 text-[15px] text-[#F2EDE4] outline-none focus:border-[#C4A574]"
+                className="mt-3 w-full rounded-lg border border-[#35312B] bg-[#1A1816] px-4 py-3 text-[17px] text-[#F2EDE4] outline-none focus:border-[#C4A574]"
                 data-testid="qr-url-input"
               />
             </label>
@@ -97,7 +97,7 @@ export default function QrSticker() {
                 max={60}
                 value={copies}
                 onChange={(e) => setCopies(Math.min(60, Math.max(1, Number(e.target.value) || 1)))}
-                className="mt-3 w-28 rounded-lg border border-[#35312B] bg-[#1A1816] px-4 py-3 text-[15px] text-[#F2EDE4] outline-none focus:border-[#C4A574]"
+                className="mt-3 w-28 rounded-lg border border-[#35312B] bg-[#1A1816] px-4 py-3 text-[17px] text-[#F2EDE4] outline-none focus:border-[#C4A574]"
                 data-testid="qr-copies-input"
               />
             </label>

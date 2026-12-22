@@ -19,7 +19,7 @@ export default function Legal({ page }) {
       <section className="flex-1 mx-auto w-full max-w-3xl px-4 sm:px-8 pt-14 sm:pt-20">
         <p className="eyebrow">{p.eyebrow}</p>
         <h1 className="font-display text-5xl sm:text-6xl text-ao-ink mt-4 leading-tight">{p.title}</h1>
-        {reachable ? <ContactLines className="text-[17px] text-ao-ink-2 leading-relaxed mt-8" /> : <p className="text-[17px] text-ao-ink-2 leading-relaxed mt-8">{p.body}</p>}
+        {reachable ? <ContactLines className="text-[18px] text-ao-ink-2 leading-relaxed mt-8" /> : <p className="text-[18px] text-ao-ink-2 leading-relaxed mt-8">{p.body}</p>}
       </section>
       <BoutiqueFooter />
     </div>

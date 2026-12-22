@@ -52,9 +52,9 @@ def test_unknown_or_pending_product_is_404(client, db):
     assert client.get("/api/products/nope").status_code == 404
 
 
-def test_portal_origins_include_the_defaults(client, db, maker):
+def test_portal_origins_include_the_defaults(client, db, admin):
     make_product(db, origin="Jodhpur")
-    got = client.get("/api/portal/origins", headers=maker).json()
+    got = client.get("/api/portal/origins", headers=admin).json()
     assert "Jodhpur" in got and "Kanchipuram" in got and got == sorted(got)
 
 
@@ -65,13 +65,6 @@ def test_admin_adds_a_live_item_and_sees_its_cost(client, admin):
     p = r.json()
     assert (p["status"], p["origin"], p["sku"], p["cost_price"]) == ("approved", "Moradabad", "00123", 894)
     assert client.get("/api/portal/products", headers=admin).json()[0]["cost_price"] == 894
-
-
-def test_maker_items_wait_for_approval_and_never_carry_cost(client, db, maker):
-    r = client.post("/api/portal/products", headers=maker, json={"name": "Jamdani", "origin": "Bishnupur", "price": 3950, "cost_price": 1})
-    assert r.json()["status"] == "pending" and "cost_price" not in r.json()
-    assert run(db.products.find_one({"name": "Jamdani"}))["cost_price"] is None
-    assert all("cost_price" not in p for p in client.get("/api/portal/products", headers=maker).json())
 
 
 def test_create_checks_the_category_and_allows_no_region(client, db, admin):
@@ -97,43 +90,74 @@ def test_admin_patch_covers_every_field_rule(client, db, admin):
     assert client.patch("/api/portal/products/nope", headers=admin, json={}).status_code == 404
 
 
-def test_makers_may_only_toggle_stock_on_their_own_items(client, db, maker):
-    make_product(db, id="mine", created_by="studio")
-    make_product(db, id="theirs", created_by="owner")
-    p = client.patch("/api/portal/products/mine", headers=maker, json={"in_stock": False, "price": 1, "cost_price": 1}).json()
-    assert p["in_stock"] is False and p["price"] == 1000 and "cost_price" not in p
-    assert client.patch("/api/portal/products/theirs", headers=maker, json={"in_stock": False}).status_code == 403
+def test_only_admins_reach_the_workspace(client, db, shopper):
+    make_product(db)
+    for method, url in [("get", "portal/products"), ("get", "portal/origins"), ("get", "orders"), ("get", "activity"), ("get", "orders/unread"), ("delete", "portal/products/p1")]:
+        assert getattr(client, method)(f"/api/{url}", headers=shopper).status_code == 403
+    assert client.post("/api/portal/products", headers=shopper, json={"name": "Silk", "price": 10}).status_code == 403
+    assert client.get("/api/products/p1").status_code == 200
 
 
-def test_delete_rules(client, db, admin, maker):
-    make_product(db, id="mine", created_by="studio")
-    make_product(db, id="theirs", created_by="owner")
-    assert client.delete("/api/portal/products/mine", headers=maker).json() == {"deleted": False, "in_stock": False}
-    assert client.delete("/api/portal/products/theirs", headers=maker).status_code == 403
-    assert client.delete("/api/portal/products/theirs", headers=admin).json() == {"deleted": True}
-    assert client.delete("/api/portal/products/theirs", headers=admin).status_code == 404
+def test_deleting_an_item(client, db, admin):
+    make_product(db)
+    assert client.delete("/api/portal/products/p1", headers=admin).json() == {"deleted": True}
+    assert client.delete("/api/portal/products/p1", headers=admin).status_code == 404
 
 
-def test_approve_and_reject(client, db, admin):
-    make_product(db, id="p", status="pending")
-    assert client.post("/api/admin/products/p/approve", headers=admin, json={"approve": True}).status_code == 200
-    assert client.get("/api/products/p").status_code == 200
-    client.post("/api/admin/products/p/approve", headers=admin, json={"approve": False})
-    assert client.get("/api/products/p").status_code == 404
-    assert client.post("/api/admin/products/none/approve", headers=admin, json={"approve": True}).status_code == 404
+def test_an_item_can_be_hidden_and_put_back(client, db, admin):
+    # Including one a maker had sent in before their accounts went
+    make_product(db, status="pending")
+    url = "/api/portal/products/p1"
+    assert client.get("/api/products").json() == []
+    assert client.patch(url, headers=admin, json={"in_store": True}).json()["status"] == "approved"
+    assert names(client.get("/api/products")) == ["Neel Vase"]
+    p = client.patch(url, headers=admin, json={"in_store": False}).json()
+    assert p["status"] == "rejected" and "in_store" not in p and client.get("/api/products/p1").status_code == 404
+
+
+def test_up_to_five_photographs_with_the_first_as_the_main_one(client, db, admin):
+    new = {"name": "Silk", "price": 10}
+    add = lambda **kw: client.post("/api/portal/products", headers=admin, json={**new, **kw})
+    five = [f"/api/uploads/{n}.jpg" for n in range(5)]
+    p = add(images=five).json()
+    assert p["images"] == five and p["image_url"] == five[0]
+    assert client.get(f"/api/products/{p['id']}").json()["images"] == five
+    assert add(images=[*five, "/api/uploads/6.jpg"]).status_code == 422
+    assert add(images=[""]).status_code == 422
+    one = add(image_url="/demo/a.jpg").json()
+    assert one["images"] == ["/demo/a.jpg"]
+    url = f"/api/portal/products/{p['id']}"
+    # Reordering changes the main one; other changes leave the photographs alone
+    assert client.patch(url, headers=admin, json={"images": five[::-1]}).json()["image_url"] == five[4]
+    assert client.patch(url, headers=admin, json={"price": 20}).json()["images"] == five[::-1]
+    assert client.patch(url, headers=admin, json={"image_url": "/demo/b.jpg"}).json()["images"] == ["/demo/b.jpg"]
+    gone = client.patch(url, headers=admin, json={"images": []}).json()
+    assert gone["images"] == [] and gone["image_url"] == ""
+
+
+def test_the_home_page_shows_what_the_owner_ticks(client, db, admin):
+    make_product(db, id="a", name="Vase")
+    make_product(db, id="b", name="Cuff")
+    make_product(db, id="c", name="Hidden", is_best=True, status="rejected")
+    client.patch("/api/portal/products/a", headers=admin, json={"is_best": True})
+    client.patch("/api/portal/products/b", headers=admin, json={"is_deal": True})
+    assert names(client.get("/api/products", params={"section": "best"})) == ["Vase"]
+    assert names(client.get("/api/products", params={"section": "deals"})) == ["Cuff"]
+    client.patch("/api/portal/products/a", headers=admin, json={"is_best": False})
+    assert names(client.get("/api/products", params={"section": "best"})) == []
 
 
 # ---------- uploads ----------
-def test_upload_and_serve_an_image(client, maker):
-    r = client.post("/api/upload", headers=maker, files={"file": ("vase.JPG", b"\xff\xd8jpeg", "image/jpeg")})
+def test_upload_and_serve_an_image(client, admin):
+    r = client.post("/api/upload", headers=admin, files={"file": ("vase.JPG", b"\xff\xd8jpeg", "image/jpeg")})
     url = r.json()["url"]
     got = client.get(url)
     assert got.status_code == 200 and got.content == b"\xff\xd8jpeg" and got.headers["content-type"] == "image/jpeg"
 
 
 @pytest.mark.parametrize("name,data,msg", [("x.exe", b"1", "not allowed"), ("x.png", b"", "empty"), ("x.png", b"0" * (5 * 1024 * 1024 + 1), "too large")])
-def test_upload_rejects_bad_files(client, maker, name, data, msg):
-    r = client.post("/api/upload", headers=maker, files={"file": (name, data, "application/octet-stream")})
+def test_upload_rejects_bad_files(client, admin, name, data, msg):
+    r = client.post("/api/upload", headers=admin, files={"file": (name, data, "application/octet-stream")})
     assert r.status_code == 400 and msg in r.json()["detail"]
 
 
@@ -241,7 +265,7 @@ def test_deleting_moves_pieces_up_and_protects_subcategories(client, db, admin):
     assert client.delete("/api/admin/categories/rugs", headers=admin).status_code == 404
 
 
-def test_owner_picks_from_the_suggestions(client, db, admin, maker):
+def test_owner_picks_from_the_suggestions(client, db, admin, shopper):
     got = client.get("/api/admin/suggestions", headers=admin).json()
     assert got["states"] == server.STATES
     assert ["Handloom/Textiles", "Sarees", "Banaras"] in got["categories"] and ["Bidriware"] in got["categories"]
@@ -254,12 +278,12 @@ def test_owner_picks_from_the_suggestions(client, db, admin, maker):
     assert again.json()["id"] == r.json()["id"] and run(db.categories.count_documents({})) == 3
     for bad in (["Made up"], []):
         assert client.post("/api/admin/categories/suggested", headers=admin, json={"path": bad}).status_code == 422
-    assert client.get("/api/admin/suggestions", headers=maker).status_code == 403
-    assert client.post("/api/admin/categories/suggested", headers=maker, json={"path": ["Bidriware"]}).status_code == 403
+    assert client.get("/api/admin/suggestions", headers=shopper).status_code == 403
+    assert client.post("/api/admin/categories/suggested", headers=shopper, json={"path": ["Bidriware"]}).status_code == 403
 
 
-def test_only_the_owner_edits_categories(client, maker):
-    assert client.post("/api/admin/categories", headers=maker, json={"name": "X"}).status_code == 403
+def test_only_the_owner_edits_categories(client, shopper):
+    assert client.post("/api/admin/categories", headers=shopper, json={"name": "X"}).status_code == 403
 
 
 # ---------- states ----------
@@ -300,9 +324,9 @@ def test_admin_labels_a_state_and_only_listed_states_are_accepted(client, db, ad
     assert client.patch(f"/api/portal/products/{pid}", headers=admin, json={"state": ""}).json()["state"] == ""
 
 
-def test_owner_adds_renames_and_removes_states(client, db, admin, maker, states):
+def test_owner_adds_renames_and_removes_states(client, db, admin, shopper, states):
     # Only the owner edits the list
-    assert client.post("/api/admin/states", headers=maker, json={"name": "Kutch"}).status_code == 403
+    assert client.post("/api/admin/states", headers=shopper, json={"name": "Kutch"}).status_code == 403
     r = client.post("/api/admin/states", headers=admin, json={"name": "  Kutch   Region "})
     assert r.status_code == 200 and r.json()["name"] == "Kutch Region"
     sid = r.json()["id"]
@@ -325,7 +349,7 @@ def test_owner_adds_renames_and_removes_states(client, db, admin, maker, states)
 
 
 # ---------- company details ----------
-def test_owner_sets_the_company_details(client, db, admin, maker):
+def test_owner_sets_the_company_details(client, db, admin, shopper):
     assert client.get("/api/brand").json() == server.BRAND
     logo = client.post("/api/upload", headers=admin, files={"file": ("logo.png", b"png", "image/png")}).json()["url"]
     r = client.patch("/api/admin/brand", headers=admin, json={"name": "  Rang   Crafts ", "logo_url": logo, "email": "hello@example.com", "address": " Sample Road\nJaipur "})
@@ -339,4 +363,4 @@ def test_owner_sets_the_company_details(client, db, admin, maker):
     assert client.get("/api/brand").json()["theme"] == "festive"
     for bad in ({"name": "  "}, {"name": "x" * 41}, {"email": "nope"}, {"logo_url": "https://elsewhere.example/x.png"}, {"theme": "spooky"}):
         assert client.patch("/api/admin/brand", headers=admin, json=bad).status_code == 422
-    assert client.patch("/api/admin/brand", headers=maker, json={"name": "X"}).status_code == 403
+    assert client.patch("/api/admin/brand", headers=shopper, json={"name": "X"}).status_code == 403

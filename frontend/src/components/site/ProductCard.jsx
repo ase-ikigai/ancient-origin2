@@ -4,16 +4,16 @@ import { useCart } from "@/context/CartContext";
 import { HeartButton } from "@/components/site/HeartButton";
 import { img, inr, place } from "@/lib/api";
 
-// A portrait photograph, the town it was woven in, its name and price. Adding to the bag
+// The whole photograph, never cropped or zoomed, the town it was woven in, its name and price. Adding to the bag
 // sits on the photograph: a full bar on hover or keyboard focus, a small button on touch screens.
 export function ProductCard({ p }) {
   const { add } = useCart();
   const onSale = p.sale_price && p.in_stock;
   return (
     <div className="group" data-testid="saree-card">
-      <div className="relative overflow-hidden rounded-md bg-ao-well">
+      <div className="relative overflow-hidden bg-ao-raised">
         <Link to={`/saree/${p.id}`} className="block" data-testid={`saree-card-link-${p.id}`}>
-          <img src={img(p.image_url)} alt={p.name} loading="lazy" className={`aspect-[4/5] w-full object-cover transition-transform duration-700 ease-out group-hover:scale-[1.04] ${p.in_stock ? "" : "grayscale opacity-60"}`} />
+          <img src={img(p.image_url)} alt={p.name} loading="lazy" className={`aspect-[4/5] w-full object-contain ${p.in_stock ? "" : "grayscale opacity-60"}`} />
         </Link>
         <HeartButton p={p} className="absolute top-2.5 right-2.5 h-8 w-8 bg-ao-page/70 backdrop-blur hover:bg-ao-page" />
         <div className="absolute top-2.5 left-2.5 flex gap-1.5 pointer-events-none">
@@ -39,7 +39,7 @@ export function ProductCard({ p }) {
       <Link to={`/saree/${p.id}`} className="block pt-3">
         <p className="bq-place">{place(p) || "Heritage apparel"}</p>
         <p className="font-display text-[24px] leading-[1.15] text-ao-ink mt-1 line-clamp-2">{p.name}</p>
-        <p className="text-[15px] mt-0.5 text-ao-accent" data-testid="saree-card-price">
+        <p className="text-[17px] mt-0.5 text-ao-accent" data-testid="saree-card-price">
           {inr(onSale ? p.sale_price : p.price)}
           {onSale && <span className="ml-2 text-ao-faint line-through">{inr(p.price)}</span>}
         </p>
@@ -49,5 +49,5 @@ export function ProductCard({ p }) {
 }
 
 function Tag({ cls, children }) {
-  return <span className={`text-[13px] font-medium px-2 py-0.5 rounded-sm ${cls}`}>{children}</span>;
+  return <span className={`text-[15px] font-medium px-2 py-0.5 rounded-sm ${cls}`}>{children}</span>;
 }

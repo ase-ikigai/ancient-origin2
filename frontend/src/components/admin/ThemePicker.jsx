@@ -16,8 +16,8 @@ export function ThemePicker({ value, onChange }) {
           <button key={m.k} type="button" role="radio" aria-checked={on} onClick={() => onChange(m.k)} className={`flex items-center gap-3 rounded-md border p-3 text-left ${on ? "border-ao-accent bg-ao-hilite" : "border-ao-line hover:border-ao-accent/60"}`} data-testid={`theme-${m.k}`}>
             <Swatch colors={m.swatch} />
             <span className="min-w-0">
-              <span className="block text-[14px] font-bold text-ao-ink">{m.l}</span>
-              <span className="block text-[12px] text-ao-muted">{m.d}</span>
+              <span className="block text-[16px] font-bold text-ao-ink">{m.l}</span>
+              <span className="block text-[14px] text-ao-muted">{m.d}</span>
             </span>
           </button>
         );

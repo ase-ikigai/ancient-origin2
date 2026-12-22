@@ -10,6 +10,7 @@ import { WishlistProvider } from "@/context/WishlistContext";
 import PreLanding from "@/pages/PreLanding";
 import Landing from "@/pages/Landing";
 import Store from "@/pages/Store";
+import Shop from "@/pages/Shop";
 import ProductDetail from "@/pages/ProductDetail";
 import Bag from "@/pages/Bag";
 import Search from "@/pages/Search";
@@ -21,7 +22,6 @@ import Legal from "@/pages/Legal";
 import Special from "@/pages/Special";
 import QrSticker from "@/pages/QrSticker";
 import AdminPortal from "@/pages/AdminPortal";
-import ManufacturerPortal from "@/pages/ManufacturerPortal";
 import { SupportChat } from "@/components/site/SupportChat";
 import { CartDrawer } from "@/components/site/CartDrawer";
 import { Backdrop } from "@/components/site/Backdrop";
@@ -73,6 +73,7 @@ function App() {
               <Route path="/intro" element={<PreLanding />} />
               <Route path="/home" element={<Landing />} />
               <Route path="/store" element={<Store />} />
+              <Route path="/shop" element={<Shop />} />
               <Route path="/saree/:id" element={<ProductDetail />} />
               <Route path="/bag" element={<Bag />} />
               <Route path="/search" element={<Search />} />
@@ -89,7 +90,6 @@ function App() {
               <Route path="/privacy" element={<Legal page="privacy" />} />
               <Route path="/help" element={<Legal page="help" />} />
               <Route path="/admin" element={<Protected roles={["admin"]}><AdminPortal /></Protected>} />
-              <Route path="/manufacturer" element={<Protected roles={["manufacturer", "admin"]}><ManufacturerPortal /></Protected>} />
               <Route path="*" element={<Navigate to="/" replace />} />
             </Routes>
             <CartDrawer />

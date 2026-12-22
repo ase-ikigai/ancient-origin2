@@ -1,4 +1,4 @@
-# Ancient Origin backend regression tests: catalogue, auth, manufacturers, products, approvals, orders, uploads, AI
+# Ancient Origin backend regression tests: catalogue, auth, products, orders, uploads, AI
 import os
 import io
 import json
@@ -25,21 +25,6 @@ def admin_token():
     if r.status_code != 200:
         pytest.skip(f"admin login failed {r.status_code} {r.text}")
     return r.json()["token"]
-
-
-@pytest.fixture(scope="module")
-def mfr(admin_token):
-    email = f"test_mfr_{uuid.uuid4().hex[:6]}@example.com"
-    r = requests.post(f"{API}/admin/manufacturers", headers=H(admin_token),
-                      json={"name": "TEST_Weaver", "email": email, "password": "weave123", "region": "Banaras"})
-    assert r.status_code == 200, r.text
-    m = r.json()
-    lr = requests.post(f"{API}/auth/login", json={"email": email, "password": "weave123", "role": "manufacturer"})
-    assert lr.status_code == 200, lr.text
-    m["token"] = lr.json()["token"]
-    m["email"] = email
-    yield m
-    requests.delete(f"{API}/admin/manufacturers/{m['id']}", headers=H(admin_token))
 
 
 # --- Catalogue
@@ -117,7 +102,7 @@ class TestAuth:
         assert r.status_code == 200 and r.json()["role"] == "admin" and "password_hash" not in r.json()
 
     def test_wrong_role_rejected(self):
-        r = requests.post(f"{API}/auth/login", json={**ADMIN, "role": "manufacturer"})
+        r = requests.post(f"{API}/auth/login", json={**ADMIN, "role": "customer"})
         assert r.status_code == 401
 
     def test_no_token(self):
@@ -131,7 +116,7 @@ class TestAuth:
         assert codes[:5] == [401] * 5 and codes[5] == 429, codes
 
 
-# --- Products + manufacturer + approvals
+# --- Products
 class TestProducts:
     def test_admin_crud(self, admin_token):
         r = requests.post(f"{API}/portal/products", headers=H(admin_token),
@@ -152,41 +137,18 @@ class TestProducts:
         assert requests.delete(f"{API}/portal/products/{pid}", headers=H(admin_token)).json()["deleted"] is True
         assert requests.get(f"{API}/products/{pid}").status_code == 404
 
-    def test_manufacturer_flow(self, admin_token, mfr):
-        r = requests.post(f"{API}/portal/products", headers=H(mfr["token"]),
-                          json={"name": "TEST_Mfr Saree", "origin": "Banaras", "price": 22000})
-        assert r.status_code == 200 and r.json()["status"] == "pending"
+    def test_photos_home_ticks_and_hiding(self, admin_token):
+        r = requests.post(f"{API}/portal/products", headers=H(admin_token),
+                          json={"name": "TEST_Photos", "price": 100, "images": ["/a.jpg", "/b.jpg"], "is_best": True})
+        assert r.status_code == 200, r.text
         pid = r.json()["id"]
-        assert requests.get(f"{API}/products/{pid}").status_code == 404
-        # manufacturer cannot approve
-        assert requests.post(f"{API}/admin/products/{pid}/approve", headers=H(mfr["token"]), json={"approve": True}).status_code == 403
-        st = requests.get(f"{API}/admin/stats", headers=H(admin_token)).json()
-        assert st["pending_approvals"] >= 1
-        assert requests.post(f"{API}/admin/products/{pid}/approve", headers=H(admin_token), json={"approve": True}).status_code == 200
-        assert requests.get(f"{API}/products/{pid}").status_code == 200
-        # manufacturer only sees own
-        mine = requests.get(f"{API}/portal/products", headers=H(mfr["token"])).json()
-        assert [p["id"] for p in mine] == [pid]
-        # manufacturer can't change price
-        r = requests.patch(f"{API}/portal/products/{pid}", headers=H(mfr["token"]), json={"price": 1})
-        assert r.json()["price"] == 22000
-        # manufacturer delete -> out of stock
-        r = requests.delete(f"{API}/portal/products/{pid}", headers=H(mfr["token"]))
-        assert r.json() == {"deleted": False, "in_stock": False}
-        assert requests.get(f"{API}/products/{pid}").json()["in_stock"] is False
-        STATE["mfr_pid"] = pid
-        # manufacturer cannot delete others' product
-        other = next(x["id"] for x in requests.get(f"{API}/products").json() if x["created_by"] != mfr["id"])
-        assert requests.delete(f"{API}/portal/products/{other}", headers=H(mfr["token"])).status_code == 403
-        requests.delete(f"{API}/portal/products/{pid}", headers=H(admin_token))
-
-    def test_manufacturers_admin_only(self, mfr):
-        assert requests.get(f"{API}/admin/manufacturers", headers=H(mfr["token"])).status_code == 403
-
-    def test_duplicate_manufacturer(self, admin_token, mfr):
-        r = requests.post(f"{API}/admin/manufacturers", headers=H(admin_token),
-                          json={"name": "TEST_dup", "email": mfr["email"], "password": "weave123"})
-        assert r.status_code == 400
+        try:
+            assert r.json()["image_url"] == "/a.jpg"
+            assert any(p["id"] == pid for p in requests.get(f"{API}/products", params={"section": "best"}).json())
+            requests.patch(f"{API}/portal/products/{pid}", headers=H(admin_token), json={"in_store": False})
+            assert requests.get(f"{API}/products/{pid}").status_code == 404
+        finally:
+            requests.delete(f"{API}/portal/products/{pid}", headers=H(admin_token))
 
     def test_upload(self, admin_token):
         png = bytes.fromhex("89504e470d0a1a0a0000000d49484452000000010000000108060000001f15c4890000000d49444154789c63f8cfc0f01f0005000201a5f6a1a90000000049454e44ae426082")
@@ -201,7 +163,7 @@ class TestProducts:
 
 # --- Orders
 class TestOrders:
-    def test_order_flow(self, admin_token, mfr):
+    def test_order_flow(self, admin_token):
         prods = requests.get(f"{API}/products", params={"section": "clearance"}).json()
         p = prods[0]
         r = requests.post(f"{API}/orders", json={"name": "TEST_Buyer", "phone": "9999999999", "address": "1 Test St",
@@ -214,23 +176,10 @@ class TestOrders:
         o = next(x for x in orders if x["order_number"] == on)
         oid = o["id"]
         assert o["unread_admin"] is True
-        # mfr can't see before assign
-        assert requests.post(f"{API}/orders/{oid}/read", headers=H(mfr["token"])).status_code == 404
-        r = requests.post(f"{API}/orders/{oid}/assign", headers=H(admin_token), json={"manufacturer_id": mfr["id"]})
-        assert r.status_code == 200 and r.json()["status"] == "Assigned"
-        assert requests.get(f"{API}/orders/unread", headers=H(mfr["token"])).json()["count"] >= 1
-        r = requests.post(f"{API}/orders/{oid}/updates", headers=H(mfr["token"]), json={"status": "Accepted", "note": "ok"})
-        assert r.status_code == 200
-        r = requests.post(f"{API}/orders/{oid}/updates", headers=H(mfr["token"]), json={"status": "Weaving", "note": "on loom"})
-        o = r.json()
-        assert o["public_status"] == "Placed" and o["unread_admin"] is True
-        eid = o["timeline"][-1]["id"]
-        assert o["timeline"][-1]["confirmed"] is False
-        assert requests.post(f"{API}/orders/{oid}/confirm/{eid}", headers=H(mfr["token"])).status_code == 403
-        r = requests.post(f"{API}/orders/{oid}/confirm/{eid}", headers=H(admin_token))
-        assert r.json()["public_status"] == "Weaving"
-        assert requests.get(f"{API}/track/{on}").json()["public_status"] == "Weaving"
-        bad = requests.post(f"{API}/orders/{oid}/updates", headers=H(mfr["token"]), json={"status": "Bogus"})
+        r = requests.post(f"{API}/orders/{oid}/updates", headers=H(admin_token), json={"status": "Accepted", "note": "ok"})
+        assert r.status_code == 200 and r.json()["public_status"] == "Accepted"
+        assert requests.get(f"{API}/track/{on}").json()["public_status"] == "Accepted"
+        bad = requests.post(f"{API}/orders/{oid}/updates", headers=H(admin_token), json={"status": "Bogus"})
         assert bad.status_code == 400
 
     def test_order_validation(self):

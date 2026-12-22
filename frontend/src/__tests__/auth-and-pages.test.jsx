@@ -90,7 +90,6 @@ describe("sign-up and log-in page", () => {
     ["customer", "", "/store"],
     ["customer", "&next=/checkout", "/checkout"],
     ["admin", "&next=/checkout", "/admin"],
-    ["maker", "", "/manufacturer"],
   ])("log-in sends a %s (%s) to %s", async (role, next, to) => {
     server.routes["POST /auth/login"] = session(role);
     const u = user();
@@ -168,10 +167,10 @@ test("Google sign-in is unavailable until configured", async () => {
 });
 
 describe("staff log-in", () => {
-  test.each([["admin", "/admin"], ["maker", "/manufacturer"]])("a signed-in %s goes straight to their portal", async (role, to) => {
-    signIn(role);
+  test("a signed-in admin goes straight to the workspace", async () => {
+    signIn("admin");
     renderAt(<Login />, { route: "/login" });
-    await waitFor(() => expect(loc()).toBe(to));
+    await waitFor(() => expect(loc()).toBe("/admin"));
     expect(screen.queryByTestId("login-form")).toBeNull();
   });
 
@@ -215,23 +214,22 @@ describe("staff log-in", () => {
     expect(await screen.findByText("Already claimed")).toBeInTheDocument();
   });
 
-  test.each([["admin", "/admin"], ["maker", "/manufacturer"]])("%s signs in to their portal", async (role, to) => {
-    Object.assign(server.routes, { "GET /portal/setup": fail("x"), "POST /auth/login": session(role) });
+  test("an admin signs in to the workspace", async () => {
+    Object.assign(server.routes, { "GET /portal/setup": fail("x"), "POST /auth/login": session("admin") });
     const u = userEvent.setup();
-    renderAt(<Login />, { route: "/login?role=manufacturer" });
-    await u.click(await screen.findByTestId("login-role-admin"));
-    await u.type(screen.getByTestId("login-email"), "a@b.co");
+    renderAt(<Login />, { route: "/login" });
+    await u.type(await screen.findByTestId("login-email"), "a@b.co");
     await u.type(screen.getByTestId("login-password"), "secret123");
     await u.click(screen.getByTestId("login-submit-button"));
-    await waitFor(() => expect(loc()).toBe(to));
+    await waitFor(() => expect(loc()).toBe("/admin"));
+    expect(called("POST", "/auth/login")[0].body.role).toBe("admin");
   });
 
   test("wrong details are shown", async () => {
     Object.assign(server.routes, { "GET /portal/setup": { needed: false }, "POST /auth/login": fail("Invalid email or password", 401) });
     const u = userEvent.setup();
     renderAt(<Login />, { route: "/login" });
-    await u.click(await screen.findByTestId("login-role-manufacturer"));
-    await u.type(screen.getByTestId("login-email"), "a@b.co");
+    await u.type(await screen.findByTestId("login-email"), "a@b.co");
     await u.type(screen.getByTestId("login-password"), "x");
     await u.click(screen.getByTestId("login-submit-button"));
     expect(await screen.findByTestId("login-error")).toHaveTextContent("Invalid email or password");
@@ -286,7 +284,7 @@ describe("App routing", () => {
 
   test("an admin reaches the workspace, and unknown paths go home", async () => {
     signIn("admin");
-    Object.assign(server.routes, { "GET /orders": [], "GET /orders/unread": { count: 0 }, "GET /portal/products": [], "GET /admin/manufacturers": [] });
+    Object.assign(server.routes, { "GET /orders": [], "GET /orders/unread": { count: 0 }, "GET /portal/products": [] });
     const { unmount } = visit("/admin");
     expect(screen.getByText("Loading…")).toBeInTheDocument();
     expect(await screen.findByTestId("orders-panel")).toBeInTheDocument();
@@ -341,7 +339,7 @@ describe("the story", () => {
     expect(screen.getByTestId("discover-origins")).toHaveTextContent("Discover the origins");
     expect(screen.getByTestId("discover-origins")).toHaveAttribute("href", "/intro?from=story");
     expect(screen.getByTestId("info-section")).toBeInTheDocument();
-    expect(screen.getByTestId("origin-mysore")).toHaveAttribute("href", "/store?origin=Mysore");
+    expect(screen.getByTestId("origin-mysore")).toHaveAttribute("href", "/shop?origin=Mysore");
     unmount();
     renderAt(<PreLanding />, { route: "/intro?from=story" });
     await userEvent.click(screen.getByText("Back to our story"));

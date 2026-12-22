@@ -39,7 +39,7 @@ export default function Special() {
 
           <motion.div {...rise(0.2)} className="zari-divider mt-12 mb-12" aria-hidden />
 
-          <motion.div {...rise(0.25)} className="space-y-7 text-[17px] sm:text-[19px] leading-[1.75] text-ao-ink-2" data-testid="special-story">
+          <motion.div {...rise(0.25)} className="space-y-7 text-[18px] sm:text-[19px] leading-[1.75] text-ao-ink-2" data-testid="special-story">
             <p>
               <span className="float-left font-display text-[64px] leading-[0.78] text-ao-accent mr-3 mt-1.5">A</span>
               bout four months ago, an idea sparked in my Dad's mind that gave birth to this app &mdash; <span className="font-serif-it text-ao-accent-soft">&ldquo;What if, and only if, we could sell Indian traditions to people all over the world, and not limit it only to the common people?&rdquo;</span>
