@@ -1,5 +1,5 @@
 import { FAR, FAR_SIZE, NEAR, NEAR_SIZE, asBackground as flowerBg, tile } from "@/components/site/blossoms";
-import { asBackground, crackle, mirrorwork, snow, sprinkles } from "@/components/site/looks";
+import { asBackground, blockPrint, crackle, mirrorwork, snow, sprinkles } from "@/components/site/looks";
 import { diwaliSrc } from "@/components/site/diwali";
 import { toySrc } from "@/components/site/toys";
 
@@ -14,6 +14,7 @@ const BG = {
   sprinkles: asBackground(sprinkles(420, 5, 70)),
   sprinklesFar: asBackground(sprinkles(340, 9, 34)),
   mirrorwork: asBackground(mirrorwork()),
+  blockPrint: asBackground(blockPrint()),
 };
 const DIWALI = diwaliSrc();
 
@@ -111,4 +112,9 @@ export function Handicrafts() {
   return <Tile bg={BG.mirrorwork} style={{ opacity: 0.5 }} testId="art-mirrorwork" />;
 }
 
-export const ART = { default: Porcelain, christmas: Christmas, festive: Festive, fun: Fun, handicrafts: Handicrafts };
+// Block Print: rows of hand block-printed butis crossed by kantha stitches, faint on the harda ground
+export function BlockPrint() {
+  return <Tile bg={BG.blockPrint} style={{ opacity: 0.2 }} testId="art-blockprint" />;
+}
+
+export const ART = { default: Porcelain, christmas: Christmas, festive: Festive, fun: Fun, handicrafts: Handicrafts, blockprint: BlockPrint };

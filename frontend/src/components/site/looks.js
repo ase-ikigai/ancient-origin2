@@ -104,4 +104,25 @@ export function mirrorwork(size = 460, seed = 11) {
   return svg(size, size, out.join(""));
 }
 
+// Block Print: hand block-printed butis in staggered rows, the way a printer walks the block along
+// the cloth, crossed by wavy lines of kantha running stitch. Madder flowers and syahi-black leaves.
+export function blockPrint(size = 240) {
+  const flower = (x, y) =>
+    `<g transform="translate(${x} ${y})" fill="#8E2A1E">${[0, 60, 120, 180, 240, 300]
+      .map((a) => `<circle cx="${n(Math.cos((a * Math.PI) / 180) * 6)}" cy="${n(Math.sin((a * Math.PI) / 180) * 6)}" r="3.6"/>`)
+      .join("")}<circle r="2.6" fill="#2B1A10"/></g>`;
+  const leaf = (x, y, a) => `<path d="M0 -9C5 -4 5 4 0 9C-5 4 -5 -4 0 -9Z" fill="#2B1A10" transform="translate(${x} ${y}) rotate(${a})"/>`;
+  const step = size / 4;
+  const out = [];
+  for (let r = 0; r < 4; r++) {
+    for (let c = 0; c < 4; c++) {
+      const x = c * step + (r % 2 ? step / 2 : 0) + step / 4;
+      const y = r * step + step / 4;
+      out.push((r + c) % 2 ? leaf(x, y, r % 2 ? 30 : -30) : flower(x, y));
+    }
+  }
+  const kantha = [step * 0.75, step * 2.75].map((y) => `<path d="M0 ${y}q${size / 8} -10 ${size / 4} 0t${size / 4} 0t${size / 4} 0t${size / 4} 0" stroke="#1F3F7A" stroke-width="1.6" stroke-dasharray="6 5" fill="none"/>`).join("");
+  return svg(size, size, kantha + out.join(""));
+}
+
 export const asBackground = (s) => `url("data:image/svg+xml,${encodeURIComponent(s)}")`;

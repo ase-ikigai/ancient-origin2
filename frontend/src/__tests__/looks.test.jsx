@@ -5,7 +5,7 @@ import { MODES, ModeProvider, readMode, useMode } from "@/context/ModeContext";
 import { LookDock, ModePicker, Swatch } from "@/components/site/ModePicker";
 import { Backdrop } from "@/components/site/Backdrop";
 import { ART, TOYS_AT, TREES } from "@/components/site/LookArt";
-import { CRAFT_COLOURS, crackle, MIRROR_CELLS, mirrorwork, seeded, snow, sprinkles, SPRINKLES } from "@/components/site/looks";
+import { blockPrint, CRAFT_COLOURS, crackle, MIRROR_CELLS, mirrorwork, seeded, snow, sprinkles, SPRINKLES } from "@/components/site/looks";
 import { BURSTS, diwaliScene, diwaliSrc } from "@/components/site/diwali";
 import { TOYS, toySrc } from "@/components/site/toys";
 import { SANTA_SRC, SANTA_SVG } from "@/components/site/santa";
@@ -39,8 +39,8 @@ describe("choosing a look", () => {
     expect(readMode()).toBe("christmas");
   });
 
-  test("the five looks are default, Christmas, festive, fun and handicrafts, and none loads a typeface of its own", () => {
-    expect(MODES.map((m) => m.k)).toEqual(["default", "christmas", "festive", "fun", "handicrafts"]);
+  test("the six looks are default, Christmas, festive, fun, handicrafts and block print, and none loads a typeface of its own", () => {
+    expect(MODES.map((m) => m.k)).toEqual(["default", "christmas", "festive", "fun", "handicrafts", "blockprint"]);
     render(<ModeProvider><Show /></ModeProvider>);
     expect(document.head.querySelectorAll("link[id^=ao-font-]")).toHaveLength(0);
   });
@@ -69,7 +69,7 @@ describe("choosing a look", () => {
     expect(options.map((o) => o.textContent)).toEqual(MODES.map((m) => m.l));
     expect(within(dock).getByTestId("look-default")).toHaveAttribute("aria-checked", "true");
     expect(document.documentElement.dataset.dock).toBe("open");
-    for (const k of ["christmas", "handicrafts", "fun"]) {
+    for (const k of ["christmas", "handicrafts", "blockprint", "fun"]) {
       await user.click(within(dock).getByTestId(`look-${k}`));
       expect(screen.getByTestId("mode")).toHaveTextContent(k);
       expect(within(dock).getByTestId(`look-${k}`)).toHaveAttribute("aria-checked", "true");
@@ -153,6 +153,11 @@ describe("each look's backdrop", () => {
     }
   });
 
+  test("Block Print: block-printed butis and kantha stitches", () => {
+    show("blockprint");
+    expect(screen.getByTestId("art-blockprint")).toHaveClass("ao-tile");
+  });
+
   test("Handicrafts: a light scatter of mirrors, flowers and patches", () => {
     show("handicrafts");
     expect(screen.getByTestId("art-mirrorwork")).toHaveClass("ao-tile");
@@ -170,6 +175,13 @@ describe("drawing the art", () => {
     expect([a(), a(), a()]).toEqual([b(), b(), b()]);
     expect(crackle()).toBe(crackle());
     expect(crackle().match(/<path/g)).toHaveLength(16);
+  });
+
+  test("block printing lays butis in staggered rows across two kantha stitch lines", () => {
+    const tileSvg = blockPrint();
+    expect(tileSvg.match(/stroke-dasharray="6 5"/g)).toHaveLength(2);
+    expect(tileSvg.match(/<path d="M0 -9/g)).toHaveLength(8);
+    expect(tileSvg.match(/<g transform/g)).toHaveLength(8);
   });
 
   test("mirror work scatters every kind of motif in the craft colours, and leaves room", () => {
@@ -251,6 +263,13 @@ describe("the shop's hero follows the look", () => {
     expect(screen.getByTestId("santa")).toHaveAttribute("alt", "Santa Claus waving and holding a wrapped gift");
     sameWords();
     fireEvent.click(screen.getByTestId("explore-store-button"));
+  });
+
+  test("block print shows the block-printing workshop, with the same words", async () => {
+    shop("blockprint");
+    expect(await screen.findByTestId("workshop-scene")).toBeInTheDocument();
+    expect(screen.queryByTestId("sujani-scene")).toBeNull();
+    sameWords();
   });
 
   test("handicrafts shows village jackets being made, with the same words", async () => {
