@@ -1,6 +1,6 @@
 import { act, render, screen } from "@testing-library/react";
 import { useReducedMotion } from "framer-motion";
-import { MIRRORS, PATCHES, PRINTS, RACK, SEAM_STITCHES, SEWING, STAGES, SujaniScene, ZARI_LINES } from "@/components/site/SujaniScene";
+import { BLOOMS, MIRRORS, PATCHES, PLANS, pose, PRINTS, RACK, RIGHT_LAG, SEAM_STITCHES, STAGES, SujaniScene, TRACKS, ZARI_LINES } from "@/components/site/SujaniScene";
 
 jest.mock("framer-motion", () => ({ ...jest.requireActual("framer-motion"), useReducedMotion: jest.fn(() => false) }));
 
@@ -61,20 +61,50 @@ describe("making a village jacket", () => {
     unmount();
   });
 
-  test("a stitch goes into the cloth, draws the thread up and out, and comes back for the next", () => {
-    const { HAND, ELBOW, times } = SEWING;
-    for (const v of [HAND.x, HAND.y, ELBOW.x, ELBOW.y]) expect(v).toHaveLength(times.length);
-    expect(times[0]).toBe(0);
-    expect(times[times.length - 1]).toBe(1);
-    // ends where it started, so the loop has no jump
-    expect(HAND.x[0]).toBe(HAND.x[HAND.x.length - 1]);
-    expect(HAND.y[0]).toBe(HAND.y[HAND.y.length - 1]);
-    // the needle starts at the cloth and is drawn well up above it
-    expect(Math.hypot(HAND.x[0] - SEWING.WORK[0], HAND.y[0] - SEWING.WORK[1])).toBeLessThan(6);
-    expect(Math.min(...HAND.y)).toBeLessThan(SEWING.WORK[1] - 50);
-    // every seam stitch is a short dash, sewn within the stitching stage
-    for (const t of SEAM_STITCHES) expect(Math.hypot(t.x2 - t.x1, t.y2 - t.y1)).toBe(5);
-    expect(Math.max(...SEAM_STITCHES.map((t) => t.at))).toBeLessThan((at("mirror") - at("stitch")) / 1000);
+  test("the needle travels over the whole jacket: every seam on both halves, every mirror and flower", () => {
+    // her hand really gets to every place her needle is sent
+    for (const moves of Object.values(PLANS)) {
+      for (let i = 1; i < moves.length; i++) expect(moves[i].at).toBeGreaterThan(moves[i - 1].at);
+      for (const m of moves.filter((x) => !x.pull)) {
+        const q = pose(m);
+        expect(Math.hypot(q.near.hand[0] - q.work[0], q.near.hand[1] - q.work[1])).toBeLessThan(1);
+        // she leans in a little at most, and stays on her seat
+        expect(Math.abs(q.lean[0])).toBeLessThanOrEqual(14);
+        expect(Math.abs(q.lean[1])).toBeLessThanOrEqual(6);
+      }
+      // drawing the thread takes her hand away from the work
+      for (const m of moves.filter((x) => x.pull)) {
+        const q = pose(m);
+        expect(Math.hypot(q.near.hand[0] - q.work[0], q.near.hand[1] - q.work[1])).toBeGreaterThan(20);
+      }
+    }
+    // every seam between the patches is stitched, on both halves of the jacket
+    for (const y of [38, 84, 130]) {
+      for (const side of [-1, 1]) expect(SEAM_STITCHES.filter((t) => t.y1 === y && t.y2 === y && Math.sign(t.x1) === side).length).toBeGreaterThan(5);
+    }
+    for (const x of [-51, 51]) {
+      const ys = SEAM_STITCHES.filter((t) => t.x1 === x && t.x2 === x).flatMap((t) => [t.y1, t.y2]);
+      expect(Math.min(...ys)).toBeLessThan(0);
+      expect(Math.max(...ys)).toBeGreaterThan(165);
+    }
+    for (const t of SEAM_STITCHES) expect(Math.hypot(t.x2 - t.x1, t.y2 - t.y1)).toBeCloseTo(5, 0);
+    // everything is done within its stage, both crafters included
+    const len = (k) => (at(ORDER[ORDER.indexOf(k) + 1]) - at(k)) / 1000;
+    const ORDER = STAGES.map(([k]) => k);
+    expect(Math.max(...SEAM_STITCHES.map((t) => t.at))).toBeLessThan(len("stitch"));
+    expect(Math.max(...MIRRORS.map((m) => m.when)) + 1.2).toBeLessThan(len("mirror"));
+    expect(Math.max(...BLOOMS.map((b) => b.when)) + 0.8).toBeLessThan(len("zari"));
+    for (const k of ["stitch", "mirror", "zari"]) expect(TRACKS[k].total + RIGHT_LAG).toBeLessThan(len(k));
+    // and each stage picks up where the last left her, so she never jumps
+    for (const [from, to] of [["stitch", "mirror"], ["mirror", "zari"]]) {
+      expect(TRACKS[to].near[0]).toBe(TRACKS[from].near[TRACKS[from].near.length - 1]);
+      expect(TRACKS[to].hand.x[0]).toBe(TRACKS[from].hand.x[TRACKS[from].hand.x.length - 1]);
+    }
+    for (const t of Object.values(TRACKS)) {
+      expect(t.times[0]).toBe(0);
+      expect(t.times[t.times.length - 1]).toBeLessThan(1);
+      expect(t.near).toHaveLength(t.times.length);
+    }
   });
 
   test("the rack has Ajrak, Sujani and Rajasthani jackets in real prints, and the stages run in order", () => {

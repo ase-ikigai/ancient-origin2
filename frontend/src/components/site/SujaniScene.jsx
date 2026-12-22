@@ -32,10 +32,10 @@ const ease = [0.22, 1, 0.36, 1];
 // When each stage starts, in milliseconds from the moment the picture appears
 export const STAGES = [
   ["bring", 0],
-  ["stitch", 2800],
-  ["mirror", 5400],
-  ["zari", 7400],
-  ["reveal", 9600],
+  ["stitch", 2600],
+  ["mirror", 6100],
+  ["zari", 9100],
+  ["reveal", 13200],
 ];
 const ORDER = STAGES.map(([k]) => k);
 
@@ -118,26 +118,89 @@ const COLS = [-102, -51, 0, 51];
 const ROWS = [-8, 38, 84, 130];
 const PATCH_PRINTS = ["rose", "leheriya", "ajrakIndigo", "marigold", "bandhani", "mint"];
 export const PATCHES = ROWS.flatMap((y, r) => COLS.map((x, c) => ({ x, y, k: PATCH_PRINTS[(r * 4 + c * 5) % PATCH_PRINTS.length] })));
-// The seams, sewn as running stitch: each stitch is a short dash, in the order the needle makes
-// them. The crosswise seams are sewn from both outer edges in towards the opening at once.
+// ---------- the work ----------
+// Two crafters sew the whole jacket, each her own half, the right-hand one a mirror image of the
+// left and a moment behind her. Her needle goes wherever the work is: along every seam between
+// the patches, to every mirror, along the zari edges and to each flower. A plan is the list of
+// moves for one stage, for the left half in the jacket's own units: `at` is seconds into the
+// stage and `p` where the needle is; `pull` is when she draws the thread up and out. What she
+// sews appears as her needle passes.
+export const RIGHT_LAG = 0.2;
+const flipX = ([x, y]) => [-x, y];
+const r1 = (v) => Math.round(v * 10) / 10;
+
+// Stitching: the crosswise seams and the long seam between the patches, each run along with the
+// needle (running stitch) and then the thread drawn up before the next
+export const SEAMS = [
+  [[-96, 130], [-30, 130]],
+  [[-51, 176], [-51, 88]],
+  [[-96, 84], [-30, 84]],
+  [[-51, 80], [-51, -10]],
+  [[-96, 38], [-30, 38]],
+];
 const STEP = 9;
 const DASH = 5;
-export const SEAM_STITCHES = [];
-[38, 84, 130].forEach((y, seam) => {
-  for (let j = 0, x = -100; x + DASH <= -26; j++, x += STEP) {
-    SEAM_STITCHES.push({ x1: x, y1: y, x2: x + DASH, y2: y, at: seam * 0.42 + j * 0.04 });
-    SEAM_STITCHES.push({ x1: -x - DASH, y1: y, x2: -x, y2: y, at: seam * 0.42 + j * 0.04 });
+const TRAVEL = 0.32;
+const PULL = 0.16;
+const RETURN = 0.12;
+function seamPlan() {
+  const moves = [];
+  const stitches = [];
+  let t = 0.3;
+  for (const [a, b] of SEAMS) {
+    moves.push({ at: t, p: a }, { at: t + TRAVEL, p: b }, { at: t + TRAVEL + PULL, p: b, pull: true });
+    const len = Math.hypot(b[0] - a[0], b[1] - a[1]);
+    const along = (f) => [r1(a[0] + (b[0] - a[0]) * f), r1(a[1] + (b[1] - a[1]) * f)];
+    for (let d = 0; d + DASH <= len; d += STEP) {
+      const [x1, y1] = along(d / len);
+      const [x2, y2] = along((d + DASH) / len);
+      stitches.push({ x1, y1, x2, y2, at: Math.round((t + TRAVEL * ((d + DASH) / len)) * 100) / 100 });
+    }
+    t += TRAVEL + PULL + RETURN;
   }
-});
-[-51, 51].forEach((x, side) => {
-  for (let j = 0, y = -6; y + DASH <= 176; j++, y += STEP) SEAM_STITCHES.push({ x1: x, y1: y, x2: x, y2: y + DASH, at: 1.3 + j * 0.04 + side * 0.02 });
-});
+  return { moves, stitches };
+}
+const SEAM_PLAN = seamPlan();
+export const SEAM_STITCHES = [
+  ...SEAM_PLAN.stitches,
+  ...SEAM_PLAN.stitches.map((t) => ({ ...t, x1: -t.x1, x2: -t.x2, at: t.at + RIGHT_LAG })),
+];
 
-// Mirror work: where each mirror is set, and the embroidered flowers between them
-export const MIRRORS = [[-44, 30], [-44, 92], [-44, 150], [44, 30], [44, 92], [44, 150], [-80, 100], [80, 100], [-90, 136], [90, 136]];
-const BLOOMS = [[-44, 61], [-44, 121], [44, 61], [44, 121], [-76, 60], [76, 60]];
-// Zari: gold along the hem, both front edges, the cuffs, the collar and the shoulders
-export const ZARI_LINES = ["M-66 171L-18 173M18 173L66 171", "M-34 2L-30 174M34 2L30 174", "M-102 147L-76 153M102 147L76 153", "M-27-8Q0 0 27-8", "M-62 12L-22 0M62 12L22 0"];
+// Mirror work: she lays each mirror on and stitches it down, working up her half
+const MY_MIRRORS = [[-44, 150], [-90, 136], [-80, 100], [-44, 92], [-44, 30]];
+const VISIT = 0.32;
+const MIRROR_PLAN = {
+  moves: MY_MIRRORS.flatMap((p, i) => [{ at: 0.3 + i * VISIT, p }, { at: 0.3 + i * VISIT + 0.1, p }, { at: 0.3 + i * VISIT + 0.1 + PULL, p, pull: true }]),
+};
+export const MIRRORS = [...MY_MIRRORS.map((p, i) => ({ p, when: 0.3 + i * VISIT })), ...MY_MIRRORS.map((p, i) => ({ p: flipX(p), when: 0.3 + i * VISIT + RIGHT_LAG }))];
+
+// Zari and embroidery: she couches the gold down her front edge and along the hem, then
+// embroiders a flower at each of her three places
+const MY_BLOOMS = [[-44, 121], [-44, 61], [-76, 60]];
+const ZARI_PLAN = (() => {
+  const moves = [{ at: 0.3, p: [-33, 8] }, { at: 0.8, p: [-30, 168] }, { at: 0.8 + PULL, p: [-30, 168], pull: true }];
+  moves.push({ at: 1.08, p: [-32, 171] }, { at: 1.38, p: [-64, 170] }, { at: 1.38 + PULL, p: [-64, 170], pull: true });
+  MY_BLOOMS.forEach((p, i) => {
+    const t = 1.66 + i * 0.54;
+    moves.push({ at: t, p }, { at: t + 0.26, p }, { at: t + 0.26 + PULL, p, pull: true });
+  });
+  return { moves };
+})();
+export const BLOOMS = [
+  ...MY_BLOOMS.map((p, i) => ({ p, when: 1.66 + i * 0.54, c: [RED, TEAL, "#7C5CD6"][i] })),
+  ...MY_BLOOMS.map((p, i) => ({ p: flipX(p), when: 1.66 + i * 0.54 + RIGHT_LAG, c: [RED, TEAL, "#7C5CD6"][i] })),
+];
+// The gold lines, each drawn as the needle couches it: the front edges and hem with her hand,
+// then the cuffs, collar and shoulders
+export const ZARI_WORK = [
+  { d: "M-34 2L-30 174M34 2L30 174", at: 0.3, dur: 0.6 },
+  { d: "M-66 171L-18 173M18 173L66 171", at: 1.08, dur: 0.4 },
+  { d: "M-102 147L-76 153M102 147L76 153", at: 3.4, dur: 0.4 },
+  { d: "M-27-8Q0 0 27-8", at: 3.6, dur: 0.4 },
+  { d: "M-62 12L-22 0M62 12L22 0", at: 3.8, dur: 0.4 },
+];
+export const ZARI_LINES = ZARI_WORK.map((z) => z.d);
+export const PLANS = { stitch: SEAM_PLAN.moves, mirror: MIRROR_PLAN.moves, zari: ZARI_PLAN.moves };
 
 // A mirror (shisha): the round glass is laid on, then stitched down with a ring of thread and
 // short stitches out from it all round. While it is made, `when` is when the glass goes down.
@@ -234,7 +297,7 @@ function Jacket({ print, lining, mirrors = false, zari = false, step }) {
                     // each patch drops from the basket on the side it lands on
                     initial: { opacity: 0, x: (p.x < 0 ? -120 : 120) - p.x * 0.3, y: -190, scale: 0.35 },
                     animate: { opacity: 1, x: 0, y: 0, scale: 1 },
-                    transition: { duration: 0.6, delay: 1.5 + i * 0.07, ease },
+                    transition: { duration: 0.6, delay: 1.2 + i * 0.05, ease },
                   }
                 : {})}
               style={{ transformBox: "fill-box", originX: "50%", originY: "50%" }}
@@ -247,7 +310,7 @@ function Jacket({ print, lining, mirrors = false, zari = false, step }) {
         {print === "patchwork" && (
           <g stroke={STITCH} strokeWidth="1.6" strokeLinecap="round">
             {SEAM_STITCHES.map((t) => (
-              <motion.path key={`${t.x1} ${t.y1} ${t.x2} ${t.y2}`} d={`M${t.x1} ${t.y1}L${t.x2} ${t.y2}`} {...fade("stitch", 0.3 + t.at)} data-testid={making ? "seam-stitch" : undefined} />
+              <motion.path key={`${t.x1} ${t.y1} ${t.x2} ${t.y2}`} d={`M${t.x1} ${t.y1}L${t.x2} ${t.y2}`} {...(making ? { initial: { opacity: 0 }, animate: { opacity: at("stitch") ? 1 : 0 }, transition: { duration: 0.08, delay: at("stitch") ? t.at : 0 } } : {})} data-testid={making ? "seam-stitch" : undefined} />
             ))}
           </g>
         )}
@@ -255,37 +318,37 @@ function Jacket({ print, lining, mirrors = false, zari = false, step }) {
       <path d={OUTER} fill="none" stroke={INK} strokeOpacity=".35" strokeWidth="1.4" />
       {mirrors && (
         <g>
-          {BLOOMS.map(([x, y], i) =>
+          {BLOOMS.map(({ p: [x, y], when, c }) =>
             making && !at("zari") ? null : (
               <g key={`${x} ${y}`} data-testid={making ? "bloom" : undefined}>
-                <Bloom x={x} y={y} c={[RED, TEAL, "#7C5CD6"][i % 3]} when={making ? 0.6 + i * 0.22 : undefined} />
+                <Bloom x={x} y={y} c={c} when={making ? when : undefined} />
               </g>
             ),
           )}
-          {MIRRORS.map(([x, y], i) =>
+          {MIRRORS.map(({ p: [x, y], when }) =>
             making && !at("mirror") ? null : (
               <g key={`${x} ${y}`} data-testid={making ? "mirror" : undefined}>
-                <Mirror x={x} y={y} when={making ? 0.1 + i * 0.17 : undefined} />
+                <Mirror x={x} y={y} when={making ? when : undefined} />
               </g>
             ),
           )}
           {/* each mirror catches the light once it is stitched down */}
           {making &&
             at("mirror") &&
-            MIRRORS.map(([x, y], i) => (
+            MIRRORS.map(({ p: [x, y], when }) => (
               <motion.path
                 key={`glint ${x} ${y}`}
                 d={`M${x + 6} ${y - 16}l2 6 6 2-6 2-2 6-2-6-6-2 6-2Z`}
                 fill="#FFFFFF"
                 initial={{ opacity: 0 }}
                 animate={{ opacity: [0, 1, 0] }}
-                transition={{ duration: 0.6, delay: 1.1 + i * 0.17 }}
+                transition={{ duration: 0.6, delay: when + 1 }}
               />
             ))}
         </g>
       )}
       {zari &&
-        ZARI_LINES.map((d, i) => (
+        ZARI_WORK.map(({ d, at: start, dur }) => (
           <motion.path
             key={d}
             d={d}
@@ -297,7 +360,7 @@ function Jacket({ print, lining, mirrors = false, zari = false, step }) {
               ? {
                   initial: { pathLength: 0, opacity: 0 },
                   animate: at("zari") ? { pathLength: 1, opacity: 1 } : { pathLength: 0, opacity: 0 },
-                  transition: { duration: 0.9, delay: at("zari") ? i * 0.2 : 0, ease },
+                  transition: { duration: dur, delay: at("zari") ? start : 0, ease: "linear" },
                 }
               : {})}
             data-testid={making ? "zari" : undefined}
@@ -308,60 +371,123 @@ function Jacket({ print, lining, mirrors = false, zari = false, step }) {
 }
 
 // ---------- the people ----------
-// A woman seated on the floor sewing, drawn facing right with the middle of her seat at 0 0. Her
-// far hand holds the cloth flat; her near hand pushes the needle in at the work and then draws
-// the thread up and out to arm's length, and back down for the next stitch. The thread runs from
-// the cloth to the needle the whole time.
-const WORK = [80, -72]; // where the needle goes into the cloth
-const SHOULDER = [14, -90];
-// The near hand's path through one stitch: in, a little push, up and out, a pause, back down
-const HAND = { x: [76, 78, 58, 58, 76], y: [-70, -66, -142, -142, -70] };
-const ELBOW = { x: [44, 46, 46, 46, 44], y: [-60, -58, -96, -96, -60] };
-const STITCH_TIMES = [0, 0.15, 0.55, 0.7, 1];
-const armAt = (i) => `M${SHOULDER[0]} ${SHOULDER[1]}L${ELBOW.x[i]} ${ELBOW.y[i]}L${HAND.x[i]} ${HAND.y[i]}`;
-export const SEWING = { HAND, ELBOW, WORK, times: STITCH_TIMES };
+// Where the jacket lies while it is made, and where the left-hand crafter sits (the right-hand one
+// sits at the mirror image of it)
+const JACKET_AT = { x: 360, y: 230, s: 0.95 };
+const SEAT = [218, 404];
+// From the jacket's units to the crafter's own, with her seat at 0 0
+const toCrafter = ([x, y]) => [JACKET_AT.x + JACKET_AT.s * x - SEAT[0], JACKET_AT.y + JACKET_AT.s * y - SEAT[1]];
 
-function Crafter({ x, y, flip = false, kurti, skirt, dupatta, delay, sewing, thread }) {
-  const loop = (values) => (sewing ? { animate: values, transition: { duration: 1.6, delay, repeat: Infinity, ease: "easeInOut", times: STITCH_TIMES } } : { animate: {}, transition: {} });
+// Her body, facing right: shoulders, arm length, how far she can lean in towards the work, and
+// where her hand goes when she draws the thread up and out
+const NEAR_SHOULDER = [14, -90];
+const FAR_SHOULDER = [-6, -86];
+const ARM = 64;
+// she leans forward a little, never so far that she leaves her seat
+const MAX_LEAN = [14, 6];
+// drawing the thread: back from the work towards her, and a little up
+const PULL_BACK = 36;
+const PULL_UP = 12;
+
+// A two-jointed arm from the shoulder towards a point, the elbow bent downwards; if the point is
+// out of reach the arm stretches straight towards it
+function reach(shoulder, [tx, ty]) {
+  const [sx, sy] = shoulder;
+  const dist = Math.hypot(tx - sx, ty - sy);
+  const d = Math.min(dist, 2 * ARM * 0.999);
+  const dir = Math.atan2(ty - sy, tx - sx);
+  const hand = [sx + Math.cos(dir) * d, sy + Math.sin(dir) * d];
+  const bend = Math.acos(d / (2 * ARM));
+  const elbows = [dir + bend, dir - bend].map((a) => [sx + Math.cos(a) * ARM, sy + Math.sin(a) * ARM]);
+  const elbow = elbows[0][1] >= elbows[1][1] ? elbows[0] : elbows[1];
+  return { hand: hand.map(r1), path: `M${r1(sx)} ${r1(sy)}L${r1(elbow[0])} ${r1(elbow[1])}L${r1(hand[0])} ${r1(hand[1])}` };
+}
+
+// Her whole pose for one move: she leans in only as far as she needs to reach the work
+export function pose({ p, pull }) {
+  const work = toCrafter(p);
+  const dx = work[0] - NEAR_SHOULDER[0];
+  const dy = work[1] - NEAR_SHOULDER[1];
+  const dist = Math.hypot(dx, dy);
+  const lean = Math.max(0, dist - 2 * ARM * 0.95);
+  const lx = r1(Math.min(MAX_LEAN[0], Math.max(-MAX_LEAN[0], (dx / dist) * lean)));
+  const ly = r1(Math.min(MAX_LEAN[1], Math.max(-MAX_LEAN[1], (dy / dist) * lean)));
+  const shift = ([x, y]) => [x + lx, y + ly];
+  const pulled = [work[0] - (dx / dist) * PULL_BACK, work[1] - (dy / dist) * PULL_BACK - PULL_UP];
+  const near = reach(shift(NEAR_SHOULDER), pull ? pulled : work);
+  const far = reach(shift(FAR_SHOULDER), [work[0] + 12, work[1] + 14]);
+  return { lean: [lx, ly], work: work.map(r1), near, far };
+}
+
+// The keyframes for one stage's plan, starting from where the last stage left her
+function track(moves, from) {
+  const poses = [from, ...moves.map(pose)];
+  const total = moves[moves.length - 1].at + 0.1;
+  const times = [0, ...moves.map((m) => m.at / total)];
+  const pick = (f) => poses.map(f);
+  return {
+    total,
+    times,
+    lean: { x: pick((q) => q.lean[0]), y: pick((q) => q.lean[1]) },
+    near: pick((q) => q.near.path),
+    far: pick((q) => q.far.path),
+    hand: { x: pick((q) => q.near.hand[0]), y: pick((q) => q.near.hand[1]) },
+    hold: { x: pick((q) => q.far.hand[0]), y: pick((q) => q.far.hand[1]) },
+    thread: { x1: pick((q) => q.work[0]), y1: pick((q) => q.work[1]), x2: pick((q) => q.near.hand[0] + 3), y2: pick((q) => q.near.hand[1] - 2) },
+  };
+}
+const START = pose(PLANS.stitch[0]);
+const last = (moves) => pose(moves[moves.length - 1]);
+export const TRACKS = {
+  stitch: track(PLANS.stitch, START),
+  mirror: track(PLANS.mirror, last(PLANS.stitch)),
+  zari: track(PLANS.zari, last(PLANS.mirror)),
+};
+
+// A woman seated on the floor sewing, drawn facing right with her seat at 0 0. Her far hand holds
+// the cloth flat beside the work; her near hand runs the needle along the work and draws the
+// thread up and out; she leans in to reach the far side. Before the work starts she waits with
+// her needle at the first seam.
+function Crafter({ x, flip = false, kurti, skirt, dupatta, stage, lag }) {
+  const t = TRACKS[stage];
+  const go = (key, values) => (t ? { animate: { [key]: values }, transition: { duration: t.total, times: t.times, delay: lag, ease: "easeInOut" } } : {});
+  const goXY = (xy) => (t ? { animate: xy, transition: { duration: t.total, times: t.times, delay: lag, ease: "easeInOut" } } : {});
+  const thread = stage === "stitch" ? STITCH : ZARI;
   return (
-    <g transform={`translate(${x} ${y}) scale(${flip ? -1 : 1} 1)`} data-testid="crafter">
-      {/* the far arm, reaching under to hold the cloth flat */}
-      <path d="M-4-86Q30-52 72-58L90-62" stroke={kurti} strokeWidth="9" strokeLinecap="round" strokeLinejoin="round" fill="none" opacity=".85" />
-      <circle cx="92" cy="-62" r="5.5" fill={SKIN_DEEP} data-testid="holding-hand" />
+    <g transform={`translate(${x} ${SEAT[1]}) scale(${flip ? -1 : 1} 1)`} data-testid="crafter">
       <path d="M-48 0Q-52-30-24-38L26-38Q52-30 50 0Z" fill={skirt} />
       <path d="M-46-4H48" stroke={GOLD} strokeWidth="3" strokeDasharray="6 5" />
-      <path d="M-22-36L-18-96Q0-104 18-96L22-36Z" fill={kurti} />
-      <rect x="-6" y="-106" width="12" height="12" fill={SKIN} />
-      <circle cy="-120" r="16" fill={SKIN} />
-      <circle cx="-13" cy="-128" r="8" fill={HAIR} />
-      <path d="M-14-124Q0-138 16-126Q8-130 0-128Q-8-130-14-124Z" fill={HAIR} />
-      <circle cx="9" cy="-116" r="1.8" fill={HAIR} />
-      <path d="M-20-122Q0-148 20-124L26-58L16-58L12-118Q0-130-12-118L-18-40L-28-40Z" fill={dupatta} />
-      {/* the thread, from the cloth to the needle in her hand */}
+      {/* the far arm, holding the cloth flat beside the work */}
+      <motion.path d={START.far.path} initial={{ d: START.far.path }} {...go("d", t?.far)} stroke={kurti} strokeWidth="9" strokeLinecap="round" strokeLinejoin="round" fill="none" opacity=".85" />
+      <motion.g initial={{ x: START.far.hand[0], y: START.far.hand[1] }} {...goXY(t && t.hold)} data-testid="holding-hand">
+        <circle r="5.5" fill={SKIN_DEEP} />
+      </motion.g>
+      <motion.g initial={{ x: START.lean[0], y: START.lean[1] }} {...goXY(t && t.lean)} data-testid="upper-body">
+        <path d="M-22-26L-18-96Q0-104 18-96L22-26Z" fill={kurti} />
+        <rect x="-6" y="-106" width="12" height="12" fill={SKIN} />
+        <circle cy="-120" r="16" fill={SKIN} />
+        <circle cx="-13" cy="-128" r="8" fill={HAIR} />
+        <path d="M-14-124Q0-138 16-126Q8-130 0-128Q-8-130-14-124Z" fill={HAIR} />
+        <circle cx="9" cy="-116" r="1.8" fill={HAIR} />
+        <path d="M-20-122Q0-148 20-124L26-58L16-58L12-118Q0-130-12-118L-18-40L-28-40Z" fill={dupatta} />
+      </motion.g>
+      {/* the thread, from the cloth to the needle */}
       <motion.line
-        x1={WORK[0]}
-        y1={WORK[1]}
-        initial={{ x2: HAND.x[0] + 4, y2: HAND.y[0] - 2 }}
-        {...loop({ x2: HAND.x.map((v) => v + 4), y2: HAND.y.map((v) => v - 2) })}
+        x1={START.work[0]}
+        y1={START.work[1]}
+        x2={START.near.hand[0] + 3}
+        y2={START.near.hand[1] - 2}
+        initial={false}
+        {...goXY(t && t.thread)}
         stroke={thread}
         strokeWidth="1.1"
         data-testid="thread"
       />
-      {/* the near arm, drawing the needle */}
-      <motion.path
-        d={armAt(0)}
-        initial={{ d: armAt(0) }}
-        {...loop({ d: HAND.x.map((_, i) => armAt(i)) })}
-        stroke={kurti}
-        strokeWidth="10"
-        strokeLinecap="round"
-        strokeLinejoin="round"
-        fill="none"
-        data-testid="sewing-arm"
-      />
-      <motion.g initial={{ x: 0, y: 0 }} {...loop({ x: HAND.x.map((v) => v - HAND.x[0]), y: HAND.y.map((v) => v - HAND.y[0]) })} data-testid="needle-hand">
-        <circle cx={HAND.x[0]} cy={HAND.y[0]} r="6" fill={SKIN} />
-        <path d={`M${HAND.x[0] + 4} ${HAND.y[0] - 2}L${HAND.x[0] + 7} ${HAND.y[0] + 9}`} stroke="#8A8A9A" strokeWidth="1.5" strokeLinecap="round" />
+      {/* the near arm and the needle */}
+      <motion.path d={START.near.path} initial={{ d: START.near.path }} {...go("d", t?.near)} stroke={kurti} strokeWidth="10" strokeLinecap="round" strokeLinejoin="round" fill="none" data-testid="sewing-arm" />
+      <motion.g initial={{ x: START.near.hand[0], y: START.near.hand[1] }} {...goXY(t && t.hand)} data-testid="needle-hand">
+        <circle r="6" fill={SKIN} />
+        <path d="M3-2L6 9" stroke="#8A8A9A" strokeWidth="1.5" strokeLinecap="round" />
       </motion.g>
     </g>
   );
@@ -462,8 +588,6 @@ function Durrie() {
   );
 }
 
-const JACKET_AT = { x: 360, y: 230, s: 0.95 };
-
 export function SujaniScene({ className = "" }) {
   const still = useReducedMotion();
   const [stage, setStage] = useState(still ? "reveal" : "bring");
@@ -476,7 +600,6 @@ export function SujaniScene({ className = "" }) {
     return () => timers.forEach(clearTimeout);
   }, [still]);
   const making = stage !== "reveal";
-  const sewing = ["stitch", "mirror", "zari"].includes(stage);
   const bringing = stage === "bring";
   // The women walk in, wait while the patches go down, then walk back out
   const walk = (from, to) => ({
@@ -526,8 +649,8 @@ export function SujaniScene({ className = "" }) {
             <g transform={`translate(${JACKET_AT.x} ${JACKET_AT.y}) scale(${JACKET_AT.s})`}>
               <Jacket print="patchwork" lining="#E7A3C8" mirrors zari step={stage} />
             </g>
-            <Crafter x={196} y={430} kurti="#F06292" skirt="#1D2B6B" dupatta="#FFB84D" delay={0} sewing={sewing} thread={stage === "stitch" ? STITCH : ZARI} />
-            <Crafter x={524} y={430} flip kurti="#FFB84D" skirt="#D7263D" dupatta="#14A3A3" delay={0.5} sewing={sewing} thread={stage === "stitch" ? STITCH : ZARI} />
+            <Crafter x={SEAT[0]} kurti="#F06292" skirt="#1D2B6B" dupatta="#FFB84D" stage={stage} lag={0} />
+            <Crafter x={720 - SEAT[0]} flip kurti="#FFB84D" skirt="#D7263D" dupatta="#14A3A3" stage={stage} lag={RIGHT_LAG} />
           </g>
         )}
 
