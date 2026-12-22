@@ -1,10 +1,8 @@
-import { useState, useEffect } from "react";
 import { Link } from "react-router-dom";
-import { motion, AnimatePresence } from "framer-motion";
-import { ArrowRight } from "lucide-react";
+import { motion } from "framer-motion";
+import { ArrowRight, Play } from "lucide-react";
 import { BoutiqueHeader } from "@/components/site/BoutiqueHeader";
 import { BoutiqueFooter } from "@/components/site/BoutiqueFooter";
-import { ScrollStory } from "@/components/site/ScrollStory";
 
 const IMG = "https://static.prod-images.emergentagent.com/jobs/55e8a073-484f-45a0-9ce0-724193ee87a9/images/";
 
@@ -25,9 +23,10 @@ const INFO = [
 // The founders' own words. Only spelling, spacing and capitals have been corrected: please don't reword.
 function Founders() {
   return (
-    <section id="who-we-are" className="scroll-mt-36 mx-auto max-w-[760px] px-6 py-28" data-testid="who-we-are">
-      <p className="eyebrow">Who we are</p>
-      <h2 className="font-display text-4xl sm:text-5xl mt-4 leading-tight text-ao-ink">The Ancient Origins - Just another company?!</h2>
+    <section id="who-we-are" className="scroll-mt-36 mx-auto max-w-[760px] px-6 pt-16 sm:pt-20 pb-28" data-testid="who-we-are">
+      <p className="eyebrow">Our story</p>
+      <h1 className="font-display text-4xl sm:text-5xl mt-4 leading-tight text-ao-ink">The Ancient Origins - Just another company?!</h1>
+      <Link to="/intro?from=story" className="bq-ghost mt-7 !h-10 !px-4 !text-[15px]" data-testid="discover-origins"><Play className="h-4 w-4" aria-hidden /> Discover the origins</Link>
       <div className="mt-10 space-y-7 text-[18px] leading-[1.8] text-ao-ink-2" data-testid="who-we-are-text">
         <p>About 3 months ago, in my dad’s mind sparked an idea that gave birth to this app - “What if, and only if, we could sell Indian traditions to people all over the world, and not only limit it to the common people?” It looked like just another random thought that most people get at 4pm every day. But not this time. We immediately got to work. And after 4 months of hard work came to life an app that was not only a website - a tradition, a lifestyle, <strong className="font-bold text-ao-ink">an emotion</strong>.</p>
         <p>The sound of handicrafters somewhere in India, The Ancient Origins brings sarees, blue pottery, earrings, woodwork, leather, handmade textiles and even a chess board right to your doorstep! So, why are you waiting any further? Get ready to immerse yourself into a world that you’ve never seen before, including you, everyday shoppers!</p>
@@ -42,7 +41,7 @@ function Info() {
     <section id="about" className="scroll-mt-36 mx-auto max-w-6xl px-6 py-28" data-testid="info-section">
       <div className="grid md:grid-cols-12 gap-12">
         <div className="md:col-span-4 md:sticky md:top-48 self-start">
-          <p className="eyebrow">Our story</p>
+          <p className="eyebrow">What we do</p>
           <h2 className="font-display text-4xl sm:text-5xl mt-4 leading-tight">One nation.<br /><span className="font-serif-it text-ao-pop normal-case">a thousand looms.</span></h2>
         </div>
         <div className="md:col-span-8 space-y-14">
@@ -87,49 +86,10 @@ function Origins() {
   );
 }
 
-function StoryIntro({ onDone }) {
-  useEffect(() => {
-    const t = setTimeout(onDone, 3000);
-    return () => clearTimeout(t);
-  }, [onDone]);
-
-  return (
-    <motion.div
-      key="story-intro"
-      initial={{ opacity: 1 }}
-      animate={{ opacity: 1 }}
-      exit={{ opacity: 0, scale: 1.05 }}
-      transition={{ duration: 1, ease: [0.4, 0, 0.2, 1] }}
-      className="fixed inset-0 z-[60] bg-ao-sunk flex flex-col items-center justify-center text-center px-6"
-      data-testid="story-intro"
-    >
-      <motion.p
-        initial={{ opacity: 0, y: 20 }}
-        animate={{ opacity: 1, y: 0 }}
-        transition={{ duration: 0.8, delay: 0.3 }}
-        className="font-display italic text-4xl sm:text-6xl lg:text-7xl text-ao-ink leading-tight drop-shadow-[0_4px_20px_rgba(0,0,0,0.8)]"
-      >
-        Start the story?
-      </motion.p>
-      <motion.div
-        initial={{ scaleX: 0 }}
-        animate={{ scaleX: 1 }}
-        transition={{ duration: 2.2, delay: 0.8, ease: "linear" }}
-        className="mt-10 h-[1px] w-48 bg-ao-btn/50 origin-left"
-      />
-    </motion.div>
-  );
-}
-
 export default function Landing() {
-  const [showIntro, setShowIntro] = useState(true);
-
   return (
     <div className="boutique" data-testid="landing-page">
-      <AnimatePresence>{showIntro && <StoryIntro onDone={() => setShowIntro(false)} />}</AnimatePresence>
       <BoutiqueHeader />
-      <ScrollStory />
-      <div className="zari-divider mx-auto max-w-4xl" />
       <Founders />
       <div className="zari-divider mx-auto max-w-4xl" />
       <Info />

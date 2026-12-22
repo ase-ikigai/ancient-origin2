@@ -36,25 +36,27 @@ function Still({ name, alt = "", className }) {
   );
 }
 
-// A tale fills the screen with no frame or corner of its own. Behind it, the same painting is
-// blurred out to cover whatever the viewport leaves around a portrait image; the painting itself
-// is feathered at every edge (.story-feather), so it dissolves into its own colours.
+// A tale fills the screen with no frame or corner of its own. The whole painting always fits
+// (.story-frame), feathered at every edge (.story-feather) so it dissolves into its own colours:
+// behind it, the same painting is blurred out to cover the rest of the screen.
 function Scene({ o, s, origin = "50% 50%", name, alt, testid }) {
   return (
     <motion.div style={{ opacity: o }} className="absolute inset-0" data-testid={testid}>
-      <Still name={name} className="absolute inset-0 h-full w-full object-cover scale-125 blur-3xl opacity-70" />
-      <motion.div style={{ scale: s, transformOrigin: origin }} className="absolute inset-0">
-        <Still name={name} alt={alt} className="story-feather absolute left-1/2 top-0 h-full w-auto max-w-none -translate-x-1/2" />
-      </motion.div>
+      <Still name={name} className="absolute inset-0 h-full w-full object-cover scale-125 blur-3xl opacity-60" />
+      <div className="story-frame">
+        <motion.div style={{ scale: s, transformOrigin: origin }} className="h-full w-full">
+          <Still name={name} alt={alt} className="story-feather h-full w-full object-cover" />
+        </motion.div>
+      </div>
     </motion.div>
   );
 }
 
-function Chapter({ o, num, color = "rgb(var(--ao-accent))", children, className }) {
+function Chapter({ o, num, color = "rgb(var(--ao-accent))", children }) {
   return (
-    <motion.div style={{ opacity: o }} className={`absolute px-6 drop-shadow-[0_2px_14px_rgba(0,0,0,1)] ${className}`}>
+    <motion.div style={{ opacity: o }} className="absolute inset-x-0 bottom-0 h-52 px-6 pt-5 text-center">
       <p className="text-[11px] uppercase tracking-[0.5em]" style={{ color }}>Chapter {num}</p>
-      <p className="font-display italic text-3xl sm:text-5xl text-ao-ink mt-3 leading-tight">{children}</p>
+      <p className="font-display italic text-2xl sm:text-4xl text-ao-ink mt-2 leading-tight">{children}</p>
     </motion.div>
   );
 }
@@ -64,11 +66,11 @@ export function ScrollStory() {
   const ref = useRef(null);
   const { scrollYProgress: p } = useScroll({ target: ref, offset: ["start start", "end end"] });
   const natO = useTransform(p, [0, 0.2, 0.3], [1, 1, 0]);
-  const natS = useTransform(p, [0, 0.3], [1, 1.12]);
+  const natS = useTransform(p, [0, 0.3], [0.94, 1]);
   const eyeO = useTransform(p, [0.22, 0.32, 0.44, 0.52], [0, 1, 1, 0]);
-  const eyeS = useTransform(p, [0.22, 0.52], [1, 1.15]);
-  const danO = useTransform(p, [0.44, 0.52, 0.8, 0.92], [0, 1, 1, 0.4]);
-  const danS = useTransform(p, [0.46, 0.78], [3.4, 1]);
+  const eyeS = useTransform(p, [0.22, 0.52], [0.94, 1]);
+  const danO = useTransform(p, [0.44, 0.52, 0.8, 0.92], [0, 1, 1, 0.15]);
+  const danS = useTransform(p, [0.46, 0.78], [0.88, 1]);
   const c1 = useTransform(p, [0, 0.12, 0.2], [1, 1, 0]);
   const c2 = useTransform(p, [0.3, 0.36, 0.44, 0.48], [0, 1, 1, 0]);
   const c3 = useTransform(p, [0.62, 0.68, 0.76, 0.8], [0, 1, 1, 0]);
@@ -86,20 +88,19 @@ export function ScrollStory() {
         <Scene o={natO} s={natS} origin="50% 45%" name="nataraja" alt="Shiva as Nataraja, dancing in a ring of fire above a mountain river" testid="story-nataraja" />
         <Scene o={eyeO} s={eyeS} origin="50% 62%" name="temple" alt="A carved temple doorway opening onto the Ganga at sunrise, a Shiva lingam within" testid="story-creation" />
         <Scene o={danO} s={danS} origin="52% 33%" name="dancer" alt="A Bharatanatyam dancer holding a pose beneath the setting sun" testid="story-dancer" />
-        <div className="absolute inset-0 bg-[radial-gradient(ellipse_at_center,transparent_45%,rgb(var(--ao-page))_100%)]" />
-        <div className="absolute inset-x-0 bottom-0 h-1/3 bg-gradient-to-t from-ao-sunk to-transparent" />
+        <div className="absolute inset-x-0 bottom-0 h-72 bg-gradient-to-t from-ao-page via-ao-page/90 via-60% to-transparent" />
         <Embers />
 
-        <Chapter o={c1} num="I" className="inset-x-0 bottom-24 text-center">In the beginning, there was the dance.</Chapter>
-        <Chapter o={c2} num="II" color="rgb(var(--ao-pop))" className="inset-x-0 bottom-20 text-center">
+        <Chapter o={c1} num="I">In the beginning, there was the dance.</Chapter>
+        <Chapter o={c2} num="II" color="rgb(var(--ao-pop))">
           Then there was the creation.
-          <span className="block font-sans text-base sm:text-xl text-ao-ink/75 mt-3 max-w-2xl mx-auto">Sage Bharata wrote the Natya Shastra, and India carved its first dance into stone.</span>
+          <span className="block font-sans text-[15px] sm:text-lg text-ao-ink/80 mt-2 max-w-2xl mx-auto">Sage Bharata wrote the Natya Shastra, and India carved its first dance into stone.</span>
         </Chapter>
-        <Chapter o={c3} num="III" className="left-0 md:left-10 bottom-24 max-w-md">Now, the whole of India dances to this creation.</Chapter>
+        <Chapter o={c3} num="III">Now, the whole of India dances to this creation.</Chapter>
 
         <motion.div style={{ opacity: titleO, y: titleY }} className="absolute inset-0 flex flex-col items-center justify-center text-center px-6">
           <p className="text-[11px] uppercase tracking-[0.6em] text-ao-accent mb-6">{brand.name}</p>
-          <h1 className="font-display font-medium text-5xl sm:text-6xl lg:text-8xl leading-[0.95] tracking-tight max-w-6xl drop-shadow-[0_6px_30px_rgba(0,0,0,0.9)]" data-testid="hero-title">
+          <h1 className="font-display font-medium text-5xl sm:text-6xl lg:text-8xl leading-[0.95] tracking-tight max-w-6xl" data-testid="hero-title">
             Tales of Indian <span className="italic font-medium gold-text">heritage,</span><br /> redefined.
           </h1>
           <p className="font-serif-it text-2xl sm:text-3xl text-ao-ink/80 mt-6" data-testid="hero-subtitle">Sarees that speak for their own.</p>
@@ -108,7 +109,7 @@ export function ScrollStory() {
           </Link>
         </motion.div>
 
-        <motion.div style={{ opacity: hintO }} className="absolute bottom-6 left-6 md:left-0 md:inset-x-0 md:text-center text-[10px] uppercase tracking-[0.4em] text-ao-muted">
+        <motion.div style={{ opacity: hintO }} className="absolute bottom-6 inset-x-0 text-center text-[10px] uppercase tracking-[0.4em] text-ao-muted">
           Scroll to awaken
         </motion.div>
       </div>

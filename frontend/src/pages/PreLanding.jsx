@@ -1,13 +1,14 @@
 import { useEffect } from "react";
-import { Link } from "react-router-dom";
+import { Link, useSearchParams } from "react-router-dom";
 import { motion } from "framer-motion";
 import { ScrollStory } from "@/components/site/ScrollStory";
 import { Logo } from "@/components/site/Logo";
 import { markStorySeen } from "@/context/AuthContext";
 
-// Shown once, right after a first sign-in: the three chapters of the tale, which end on the
-// way into the store. Anyone can leave early with "Skip the story".
+// The three chapters of the tale, full screen. Shown once to a new visitor, ending on the way into
+// the store, and opened from Our story, which it goes back to. Anyone can leave early.
 export default function PreLanding() {
+  const back = useSearchParams()[0].get("from") === "story";
   useEffect(() => {
     markStorySeen();
     window.scrollTo(0, 0);
@@ -18,8 +19,8 @@ export default function PreLanding() {
       <div className="fixed top-0 inset-x-0 z-50 px-4 sm:px-8 h-20 flex items-center justify-between pointer-events-none">
         <span className="pointer-events-auto"><Logo /></span>
         <motion.span initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ delay: 1.2 }} className="pointer-events-auto">
-          <Link to="/store" replace className="text-sm text-ao-ink-2 hover:text-ao-ink underline underline-offset-4 decoration-ao-accent/50" data-testid="skip-story">
-            Skip the story
+          <Link to={back ? "/home" : "/store"} replace className="text-sm text-ao-ink-2 hover:text-ao-ink underline underline-offset-4 decoration-ao-accent/50" data-testid="skip-story">
+            {back ? "Back to our story" : "Skip the story"}
           </Link>
         </motion.span>
       </div>

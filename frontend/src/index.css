@@ -737,3 +737,16 @@ textarea.field { height: auto; min-height: 112px; padding: 16px 20px; }
     background: rgb(var(--ao-page));
 }
 .ao-sheen .ao-surface { background: rgb(var(--ao-chrome)); }
+
+/* The story's paintings (4:5): whole on any screen, above a clear band for the caption, with
+   every edge fading into the blurred copy of the painting behind it. */
+.story-frame { position: absolute; left: 50%; top: calc((100svh - 13rem) / 2); height: min(100svh - 13rem, 125vw); aspect-ratio: 4 / 5; transform: translate(-50%, -50%); }
+.story-feather {
+  -webkit-mask-image: linear-gradient(to right, transparent 1%, #0002 7%, #0009 16%, #000 27%, #000 73%, #0009 84%, #0002 93%, transparent 99%), linear-gradient(to bottom, transparent 1%, #0004 5%, #000b 10%, #000 16%, #000 78%, #0009 88%, #0002 95%, transparent 99%);
+  mask-image: linear-gradient(to right, transparent 1%, #0002 7%, #0009 16%, #000 27%, #000 73%, #0009 84%, #0002 93%, transparent 99%), linear-gradient(to bottom, transparent 1%, #0004 5%, #000b 10%, #000 16%, #000 78%, #0009 88%, #0002 95%, transparent 99%);
+  -webkit-mask-repeat: no-repeat;
+  mask-repeat: no-repeat; /* repeating leaves a hairline at each edge while it is scaled */
+  clip-path: inset(1px);
+  -webkit-mask-composite: source-in;
+  mask-composite: intersect;
+}

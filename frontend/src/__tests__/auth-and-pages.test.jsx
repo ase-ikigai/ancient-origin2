@@ -305,7 +305,7 @@ describe("App routing", () => {
 describe("the story", () => {
   test("Our story carries the founders' words, with their typos corrected", () => {
     renderAt(<Landing />, { route: "/home" });
-    expect(screen.getByText("The Ancient Origins - Just another company?!").tagName).toBe("H2");
+    expect(screen.getByText("The Ancient Origins - Just another company?!").tagName).toBe("H1");
     const paras = [...screen.getByTestId("who-we-are-text").children].map((p) => p.textContent);
     expect(paras).toEqual([
       "About 3 months ago, in my dad’s mind sparked an idea that gave birth to this app - “What if, and only if, we could sell Indian traditions to people all over the world, and not only limit it to the common people?” It looked like just another random thought that most people get at 4pm every day. But not this time. We immediately got to work. And after 4 months of hard work came to life an app that was not only a website - a tradition, a lifestyle, an emotion.",
@@ -326,14 +326,26 @@ describe("the story", () => {
     expect(loc()).toBe("/store");
   });
 
-  test("the home page opens with its intro, then the story and the craft", async () => {
-    jest.useFakeTimers();
-    renderAt(<Landing />, { route: "/home" });
-    expect(screen.getByTestId("story-intro")).toBeInTheDocument();
-    act(() => jest.advanceTimersByTime(3100));
+  test("the paintings' fit and faded edges are really in the stylesheet", () => {
+    renderAt(<PreLanding />, { route: "/intro" });
+    const css = require("fs").readFileSync("src/index.css", "utf8");
+    for (const [cls, rule] of [["story-frame", "aspect-ratio: 4 / 5"], ["story-feather", "mask-image"]]) {
+      expect(document.querySelectorAll(`.${cls}`)).toHaveLength(3);
+      expect(css.split(`.${cls} {`)[1].split("}")[0]).toContain(rule);
+    }
+  });
+
+  test("Our story opens the paintings full screen from a button, and comes back", async () => {
+    const { unmount } = renderAt(<Landing />, { route: "/home" });
+    expect(screen.queryByTestId("scroll-story")).toBeNull();
+    expect(screen.getByTestId("discover-origins")).toHaveTextContent("Discover the origins");
+    expect(screen.getByTestId("discover-origins")).toHaveAttribute("href", "/intro?from=story");
     expect(screen.getByTestId("info-section")).toBeInTheDocument();
     expect(screen.getByTestId("origin-mysore")).toHaveAttribute("href", "/store?origin=Mysore");
-    jest.useRealTimers();
+    unmount();
+    renderAt(<PreLanding />, { route: "/intro?from=story" });
+    await userEvent.click(screen.getByText("Back to our story"));
+    expect(loc()).toBe("/home");
   });
 });
 
