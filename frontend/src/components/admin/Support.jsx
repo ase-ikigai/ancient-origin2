@@ -3,6 +3,7 @@ import { toast } from "sonner";
 import { Pencil, Trash2 } from "lucide-react";
 import { api, errMsg } from "@/lib/api";
 import { threads } from "@/lib/threads";
+import { PhotoField, Photos } from "@/components/site/RequestPhotos";
 import { useAdmins } from "@/components/admin/AdminAccounts";
 
 const field = "w-full rounded-md border border-ao-line bg-ao-sunk px-3 text-[16px] text-ao-ink placeholder:text-ao-faint outline-none focus:border-ao-accent/70";
@@ -56,12 +57,15 @@ function Contact({ email, phone, account }) {
 
 function Answer({ r, reload }) {
   const [text, setText] = useState("");
+  const [photos, setPhotos] = useState([]);
+  const [adding, setAdding] = useState(false);
   const [busy, setBusy] = useState(false);
   const send = async (e) => {
     e.preventDefault();
     setBusy(true);
-    if (await act(() => api.post(`/admin/support/requests/${r.id}/reply`, { text }), "Sent. They'll see it in their notifications.")) {
+    if (await act(() => api.post(`/admin/support/requests/${r.id}/reply`, { text, photos }), "Sent. They'll see it in their notifications.")) {
       setText("");
+      setPhotos([]);
       reload();
     }
     setBusy(false);
@@ -72,7 +76,8 @@ function Answer({ r, reload }) {
     <form onSubmit={send} className="mt-3 max-w-[640px]">
       <label className={label} htmlFor={`answer-${r.id}`}>Your reply. It appears in their notifications on the shop{r.user_id ? "" : ", on the device they asked from"}.</label>
       <textarea id={`answer-${r.id}`} required rows={2} maxLength={2000} value={text} onChange={(e) => setText(e.target.value)} className={`${field} py-2`} data-testid={`request-reply-${r.id}`} />
-      <button disabled={busy || !text.trim()} className="bq-btn mt-2 !h-10" data-testid={`request-send-${r.id}`}>Send reply</button>
+      <div className="mt-2"><PhotoField id={`answer-${r.id}`} to="/upload" photos={photos} onChange={setPhotos} onBusy={setAdding} label="Add a sketch or photo" /></div>
+      <button disabled={busy || adding || !text.trim()} className="bq-btn mt-3 !h-10" data-testid={`request-send-${r.id}`}>Send reply</button>
     </form>
   );
 }
@@ -93,10 +98,17 @@ function Requests({ requests, reload }) {
         <li key={r.id} className="border-b border-ao-line py-4 text-[16px]" data-testid={`request-${r.id}`}>
           <p className="flex flex-wrap gap-x-3"><span className={`flex-1 min-w-[160px] break-words ${r.done ? "" : "font-bold"}`}>{whoIs(r.name, r)}</span><span className={r.done ? "text-ao-muted" : "text-ao-alert"}>{r.done ? "Answered" : "Waiting for you"}</span><span className="text-ao-muted">{when(r.at)}</span></p>
           <p className="mt-1 flex flex-wrap gap-x-4"><Contact email={r.email} phone={r.phone} account={r.user_id} /></p>
+          {r.kind === "custom" && <p className="mt-2 text-[16px] font-bold text-ao-accent">Custom made</p>}
           {(r.category || r.state) && <p className="mt-2 text-[15px] text-ao-muted">Looking in {looking(r)}</p>}
           <p className="mt-2 whitespace-pre-line break-words">{r.message}</p>
+          <Photos list={r.photos} />
           {!r.emailed && <p className="mt-2 text-[15px] text-ao-alert">This one couldn't be emailed to your support address.</p>}
-          {r.replies?.map((x) => <p key={x.id} className="mt-3 border-l-2 border-ao-accent pl-3 whitespace-pre-line break-words"><span className="block text-[14px] text-ao-muted">{x.by || "Your team"} replied, {when(x.at)}</span>{x.text}</p>)}
+          {r.replies?.map((x) => (
+            <div key={x.id} className={`mt-3 border-l-2 pl-3 ${x.role === "customer" ? "border-ao-line-strong" : "border-ao-accent"}`}>
+              <p className="whitespace-pre-line break-words"><span className="block text-[14px] text-ao-muted">{x.role === "customer" ? "Customer wrote" : `${x.by || "Your team"} replied`}, {when(x.at)}</span>{x.text}</p>
+              <Photos list={x.photos} />
+            </div>
+          ))}
           <Answer r={r} reload={reload} />
           <p className="mt-2 flex gap-5 text-[15px]">
             <button onClick={() => mark(r)} className="text-ao-accent underline underline-offset-4" data-testid={`request-done-${r.id}`}>{r.done ? "Mark as waiting" : "Mark as answered"}</button>
@@ -109,7 +121,7 @@ function Requests({ requests, reload }) {
 }
 
 const looking = (r) => [r.category.replaceAll(" > ", " › "), r.state].filter(Boolean).join(", ");
-const titleOf = (i) => (i.kind === "chat" ? "Chat" : ["Item request", looking(i)].filter(Boolean).join(": "));
+const titleOf = (i) => (i.kind === "chat" ? "Chat" : [i.kind_of === "custom" ? "Custom order" : "Item request", looking(i)].filter(Boolean).join(": "));
 
 // One chat or item request, inside its customer's thread
 function Conversation({ item, reload, replace, removed }) {
@@ -132,7 +144,7 @@ function Conversation({ item, reload, replace, removed }) {
       {chat && item.summary && <div className="mt-3 rounded-md bg-ao-hilite px-4 py-3 text-[16px] whitespace-pre-line" data-testid="support-summary"><p className="font-bold">Summary</p>{item.summary}</div>}
       <ol className="mt-4 space-y-4">
         {item.messages.map((m) => (
-          <li key={m.id} className="text-[16px]"><p className="text-[14px] text-ao-muted">{m.by || NAMES[m.role]}, {when(m.at)}</p><p className="whitespace-pre-line break-words">{m.text}</p></li>
+          <li key={m.id} className="text-[16px]"><p className="text-[14px] text-ao-muted">{m.by || NAMES[m.role]}, {when(m.at)}</p><p className="whitespace-pre-line break-words">{m.text}</p><Photos list={m.photos} /></li>
         ))}
       </ol>
       {!item.canReply && <p className="mt-3 text-[15px] text-ao-muted">{BEFORE}</p>}
@@ -359,7 +371,7 @@ function Settings() {
   );
 }
 
-const TABS = [["chats", "Customers"], ["requests", "Item requests"], ["knowledge", "Knowledge"], ["settings", "Settings"]];
+const TABS = [["chats", "Customers"], ["requests", "Special requests"], ["knowledge", "Knowledge"], ["settings", "Settings"]];
 
 export function Support({ chats, requests, replace, reload, tab, selected, go }) {
   const on = TABS.some(([k]) => k === tab) ? tab : "chats";

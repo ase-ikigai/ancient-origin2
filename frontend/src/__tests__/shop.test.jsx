@@ -402,19 +402,27 @@ describe("a shelf with nothing to buy", () => {
     expect(await screen.findByText(WORDS)).toBeInTheDocument();
     expect(screen.queryByTestId("store-empty")).toBeNull();
     await user.click(screen.getByTestId("request-open"));
-    expect(screen.getByTestId("request-send")).toBeDisabled();
-    await user.type(screen.getByLabelText("What do you need?"), "A carved elephant");
-    expect(screen.getAllByRole("textbox")).toHaveLength(1);
+    await user.type(screen.getByLabelText("Name the item"), "A carved elephant");
+    // The shelf they're on is chosen already
+    expect(screen.getByLabelText("Wooden handicrafts")).toBeChecked();
+    const many = screen.getByLabelText("How many");
+    for (const [n, says] of [["10", "More than 10 is"], ["11", "This is a bulk order."]]) {
+      await user.clear(many);
+      await user.type(many, n);
+      expect(screen.getByTestId("request-bulk")).toHaveTextContent(says);
+    }
+    await user.type(screen.getByLabelText("Anything else (optional)"), "Trunk raised");
+    expect(screen.queryByLabelText(/email|phone/i)).toBeNull();
     await user.click(screen.getByTestId("request-send"));
     // What they wrote is kept when it can't be sent
     expect(await screen.findByTestId("request-problem")).toHaveTextContent("couldn't be sent");
-    expect(screen.getByTestId("request-message")).toHaveValue("A carved elephant");
+    expect(screen.getByTestId("request-product")).toHaveValue("A carved elephant");
     server.routes["POST /requests"] = { ok: true, id: "r1", message: SENT };
     await user.click(screen.getByTestId("request-send"));
     expect(await screen.findByTestId("request-sent")).toHaveTextContent(SENT);
     expect(screen.getByTestId("request-sent")).toHaveTextContent("on this device");
     expect(JSON.parse(localStorage.getItem("ao_requests"))).toEqual(["r1"]);
-    expect(server.calls.filter((c) => c.url === "/requests").pop().body).toEqual({ message: "A carved elephant", category: "wood", state: "" });
+    expect(server.calls.filter((c) => c.url === "/requests").pop().body).toMatchObject({ kind: "item", needed_by: null, budget: null, photos: [], product: "A carved elephant", quantity: 11, category: "wood", custom: "Trunk raised", state: "" });
   });
 
   test("asks someone signed in only what they need", async () => {
@@ -424,13 +432,31 @@ describe("a shelf with nothing to buy", () => {
     const user = userEvent.setup();
     renderAt(<Shop />, { route: "/shop?state=Goa" });
     await user.click(await screen.findByTestId("request-open"));
-    expect(screen.getAllByRole("textbox")).toHaveLength(1);
     expect(await screen.findByText(/in your notifications/)).toBeInTheDocument();
-    await user.type(screen.getByTestId("request-message"), "Tiles");
+    await user.type(screen.getByTestId("request-product"), "Tiles");
+    // Nothing is chosen for them, so it has to be before it can go
+    expect(screen.getByLabelText("Something else")).toBeInvalid();
+    await user.click(screen.getByLabelText("Something else"));
     await user.click(screen.getByTestId("request-send"));
     await screen.findByTestId("request-sent");
     expect(localStorage.getItem("ao_requests")).toBeNull();
-    expect(server.calls.filter((c) => c.url === "/requests").pop().body).toEqual({ message: "Tiles", category: "", state: "Goa" });
+    expect(server.calls.filter((c) => c.url === "/requests").pop().body).toMatchObject({ product: "Tiles", quantity: 1, category: "", custom: "", state: "Goa" });
+  });
+
+  test("a shelf inside a category can be asked for by name", async () => {
+    stock([]);
+    const user = userEvent.setup();
+    renderAt(<Shop />, { route: "/shop?category=banaras" });
+    await user.click(await screen.findByTestId("request-open"));
+    expect(screen.getByLabelText("Which kind of Handloom/Textiles?")).toHaveDisplayValue("Sarees › Banaras");
+    // The list has said what it is, so nothing has to be typed
+    server.routes["POST /requests"] = { ok: true, id: "r1", message: SENT };
+    await user.click(screen.getByTestId("request-send"));
+    await user.click(await screen.findByTestId("request-again"));
+    expect(server.calls.filter((c) => c.url === "/requests").pop().body).toMatchObject({ product: "Banaras", category: "banaras" });
+    // Something rarer than the list has to be named
+    await user.selectOptions(screen.getByTestId("request-item"), "Not sure, or not in this list");
+    expect(screen.getByLabelText("Name the item")).toBeRequired();
   });
 
   test("offers it above pieces that are all sold out, but not beside one that can be bought", async () => {

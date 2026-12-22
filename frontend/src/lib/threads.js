@@ -12,10 +12,10 @@ const keyOf = ({ user_id, contact, id }) => {
 const fromChat = (c) => ({ ...c, kind: "chat", at: c.updated_at, canReply: true });
 
 const fromRequest = (r) => {
-  const replies = (r.replies || []).map((x) => ({ ...x, role: "owner" }));
+  const replies = (r.replies || []).map((x) => ({ role: "owner", ...x }));
   return {
-    ...r, kind: "request", contact: { email: r.email, phone: r.phone }, waiting: !r.done, unread: false,
-    messages: [{ id: `${r.id}-asked`, role: "customer", text: r.message, at: r.at }, ...replies],
+    ...r, kind: "request", kind_of: r.kind, contact: { email: r.email, phone: r.phone }, waiting: !r.done, unread: false,
+    messages: [{ id: `${r.id}-asked`, role: "customer", text: r.message, photos: r.photos, at: r.at }, ...replies],
     at: replies.length ? replies[replies.length - 1].at : r.at,
     canReply: Boolean(r.user_id || r.replies), // a guest's from before replies were shown on the shop can't be
   };

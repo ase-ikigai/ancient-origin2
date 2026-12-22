@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
+import { Link } from "react-router-dom";
 import { Bell, X } from "lucide-react";
 import { useAuth } from "@/context/AuthContext";
 import { asked, CHAT_KEY, FORGET, LOOK, OPEN, turn } from "@/lib/notices";
@@ -98,6 +99,7 @@ export function Notifications({ className }) {
                 <p className="mt-2 flex justify-between gap-4 text-[15px] text-ao-ink-2">
                   {fmtDate(n.at)}
                   {n.kind === "chat" && <button onClick={() => toChat(n)} className="text-ao-accent underline underline-offset-4" data-testid={`notification-chat-${n.id}`}>Continue the chat</button>}
+                  {n.kind === "request" && <Link to={`/special-requests?request=${n.source}`} onClick={() => setOpen(false)} className="text-ao-accent underline underline-offset-4" data-testid={`notification-request-${n.id}`}>Reply or discuss</Link>}
                 </p>
               </li>
             ))}

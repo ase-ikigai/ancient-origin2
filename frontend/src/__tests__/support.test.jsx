@@ -1,6 +1,6 @@
 import { act, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { renderAt, signIn, CATS } from "@/test-utils/render";
+import { AfterSignIn, renderAt, signIn, CATS } from "@/test-utils/render";
 import { SupportChat } from "@/components/site/SupportChat";
 import AdminPortal from "@/pages/AdminPortal";
 import Search from "@/pages/Search";
@@ -394,4 +394,28 @@ describe("the owner's side", () => {
     expect(screen.getByTestId("support-ai")).toHaveTextContent("set on the server");
     expect(screen.getByTestId("support-save")).toBeDisabled();
   });
+});
+
+test("a custom order shows its pictures and both sides, and is answered with a sketch", async () => {
+  const at = "2026-12-22T05:30:00Z";
+  signIn("admin");
+  Object.assign(server.routes, {
+    "GET /admin/support/chats": [], "POST /upload": { url: "/api/uploads/sketch.jpg" }, "POST /admin/support/requests/d1/reply": { id: "d1" },
+    "GET /admin/support/requests": [{ id: "d1", kind: "custom", at, message: "Carved door", photos: ["/api/uploads/a.jpg"], name: "Asha", email: "asha@example.com", phone: "", user_id: "asha", category: "", state: "", done: false, emailed: true,
+      replies: [{ id: "x", text: "Like this?", at, by: "Owner" }, { id: "y", role: "customer", text: "Bigger", photos: ["/api/uploads/b.jpg"], at }] }],
+  });
+  const { unmount } = renderAt(<AfterSignIn><AdminPortal /></AfterSignIn>, { route: "/admin?view=support&tab=requests" });
+  const u = userEvent.setup();
+  const card = await screen.findByTestId("request-d1");
+  expect(card).toHaveTextContent(/Custom made.*Owner replied, .*Like this\?.*Customer wrote, .*Bigger/);
+  expect(card.querySelectorAll("img")).toHaveLength(2);
+  await u.type(screen.getByTestId("request-reply-d1"), "And this?");
+  await u.upload(screen.getByTestId("answer-d1-photos"), new File(["x"], "s.jpg", { type: "image/jpeg" }));
+  await screen.findByAltText("To send, 1");
+  await u.click(screen.getByTestId("request-send-d1"));
+  await waitFor(() => expect(called("POST", "/admin/support/requests/d1/reply")[0].body).toEqual({ text: "And this?", photos: ["/api/uploads/sketch.jpg"] }));
+  unmount();
+  renderAt(<AfterSignIn><AdminPortal /></AfterSignIn>, { route: "/admin?view=support&chat=d1" });
+  expect(await screen.findByTestId("conversation-d1")).toHaveTextContent("Custom order");
+  expect(screen.getByTestId("conversation-d1")).toHaveTextContent(/Customer, .*Bigger/);
 });

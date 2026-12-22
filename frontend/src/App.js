@@ -20,6 +20,7 @@ import Login from "@/pages/Login";
 import AuthPage from "@/pages/AuthPage";
 import Legal from "@/pages/Legal";
 import Special from "@/pages/Special";
+import SpecialRequests from "@/pages/SpecialRequests";
 import QrSticker from "@/pages/QrSticker";
 import AdminPortal from "@/pages/AdminPortal";
 import { SupportChat } from "@/components/site/SupportChat";
@@ -91,6 +92,7 @@ function App() {
               <Route path="/welcome" element={<Navigate to="/account" replace />} />
               <Route path="/who-we-are" element={<Navigate to="/home" replace />} />
               <Route path="/special" element={<Special />} />
+              <Route path="/special-requests" element={<SpecialRequests />} />
               <Route path="/qr" element={<QrSticker />} />
               <Route path="/terms" element={<Legal page="terms" />} />
               <Route path="/privacy" element={<Legal page="privacy" />} />

@@ -1,5 +1,6 @@
 """Checkout, payments, the order workflow, tracking and reports."""
 import json
+from datetime import timedelta
 from pathlib import Path
 
 import pytest
@@ -283,6 +284,19 @@ def test_a_request_is_emailed_to_the_support_team(client, db, shopper, mails, mo
     assert mails[2]["subject"] == "Request: from the shop"
 
 
+def test_a_request_says_what_how_many_and_what_to_change(client, db, admin, mails):
+    make_category(db, "metal", "Metalcrafts")
+    ask = {"product": " Brass  lamp ", "category": "metal"}
+    ids = [client.post("/api/requests", json={**ask, **more}).json()["id"] for more in ({}, {"quantity": 10}, {"quantity": 11, "custom": " Engrave our name "})]
+    assert [m["subject"] for m in mails] == ["Request: Metalcrafts", "Request: Metalcrafts", "Bulk request: Metalcrafts"]
+    assert "What they need\nBrass lamp\nQuantity: 11 (bulk order)\nCustom request: Engrave our name\n" in mails[2]["text"]
+    kept = {r["id"]: r for r in client.get("/api/admin/support/requests", headers=admin).json()}
+    assert kept[ids[0]]["message"] == "Brass lamp\nQuantity: 1"
+    assert [(kept[i]["product"], kept[i]["quantity"], kept[i]["bulk"]) for i in ids] == [("Brass lamp", 1, False), ("Brass lamp", 10, False), ("Brass lamp", 11, True)]
+    for bad in ({"quantity": 0}, {"quantity": 1.5}, {"product": " "}):
+        assert client.post("/api/requests", json={**ask, **bad}).status_code == 422
+
+
 def test_a_request_needs_only_words(client, mails):
     r = client.post("/api/requests", json={"message": "  "})
     assert r.status_code == 422 and r.json()["detail"] == "Tell us what you're looking for."
@@ -485,3 +499,81 @@ def test_orders_belong_to_the_signed_in_customer(client, db, shopper, product):
 def test_a_bad_session_still_lets_a_guest_order(client, product):
     r = client.post("/api/orders", headers={"Authorization": "Bearer junk"}, json={**ORDER, "items": [{"product_id": "p1", "qty": 1}]})
     assert r.status_code == 200
+
+
+# ---------- custom orders, photos and the discussion ----------
+JPG = b"\xff\xd8\xff\xe0 a photo"
+DESIGN = {"kind": "custom", "product": "Carved door", "quantity": 12, "custom": "Peacocks on both panels", "advance": True}
+
+
+def photo(client, data=JPG, name="p.jpg"):
+    return client.post("/api/requests/photos", files={"file": (name, data)})
+
+
+def test_a_custom_order_carries_the_design_the_date_and_the_photos(client, db, admin, mails, monkeypatch):
+    monkeypatch.setenv("FRONTEND_URL", "https://shop.example")
+    make_category(db, "wood", "Wooden handicrafts")
+    url, day = photo(client).json()["url"], (server.datetime.now(server.timezone.utc) + timedelta(days=40)).date()
+    ask = {**DESIGN, "category": "wood", "needed_by": day.isoformat(), "budget": 25000, "discuss": True, "photos": [url]}
+    rid = client.post("/api/requests", json=ask).json()["id"]
+    assert mails[0]["subject"] == "Custom order: Wooden handicrafts"
+    for part in ("made to their own design", f"Carved door\nQuantity: 12 (bulk order)\nNeeded by: {day:%d %b %Y}\nBudget: Rs 25,000 for each piece\nDesign: Peacocks on both panels\nReady to order the minimum quantity and pay an advance\nWould like to discuss the design first", f"https://shop.example{url}"):
+        assert part in mails[0]["text"]
+    [r] = client.get("/api/admin/support/requests", headers=admin).json()
+    assert (r["kind"], r["photos"], r["needed_by"], r["budget"]) == ("custom", [url], day.isoformat(), 25000)
+    assert client.get(url).content == JPG
+    # A photo belongs to one request, and goes with it
+    assert client.post("/api/requests", json=ask).status_code == 422
+    client.delete(f"/api/admin/support/requests/{rid}", headers=admin)
+    assert client.get(url).status_code == 404
+
+
+def test_a_custom_order_needs_a_design_and_an_advance(client, mails):
+    for bad, why in (({"custom": " "}, "design"), ({"advance": False}, "advance"), ({"needed_by": "2020-01-01"}, "passed"), ({"photos": ["/api/uploads/logo.png"]}, "photos")):
+        r = client.post("/api/requests", json={**DESIGN, **bad})
+        assert r.status_code == 422 and why in r.json()["detail"]
+    for bad in ({"photos": ["x"] * 6}, {"budget": 0}, {"needed_by": "soon"}, {"kind": "other"}):
+        assert client.post("/api/requests", json={**DESIGN, **bad}).status_code == 422
+    assert mails == []
+
+
+def test_only_small_real_photos_are_taken_and_unsent_ones_are_cleared(client, db, monkeypatch):
+    for data, name in ((JPG, "a.exe"), (b"\x89PNG\r\n\x1a\n..", "b"), (b"RIFF1234WEBP", "c")):
+        assert photo(client, data, name).status_code == 200
+    for data in (b"<svg onload=x>", b"", JPG + b"0" * server.PHOTO_MAX):
+        assert photo(client, data).status_code == 400
+    run(db.uploads.insert_one({"name": "logo.png", "at": "2020"}))
+    run(db.uploads.update_many({"shopper": True}, {"$set": {"at": "2020"}}))
+    assert photo(client).status_code == 200
+    assert run(db.uploads.count_documents({})) == 2  # the shop's own are never touched
+    monkeypatch.setattr(server, "PHOTO_LIMITS", (1, 100))
+    assert photo(client).status_code == 429
+
+
+def test_the_design_is_discussed_by_its_owner_and_the_team_only(client, db, admin, shopper, mails, monkeypatch):
+    held = []
+    monkeypatch.setattr(server, "later", held.append)
+    guest, hers = (client.post("/api/requests", json=DESIGN, headers=h).json()["id"] for h in ({}, shopper))
+    mine = lambda h={}, *ids: [r["id"] for r in client.post("/api/requests/mine", headers=h, json={"request_ids": ids}).json()]
+    assert mine({}, guest, hers) == [guest] and mine(shopper, guest) == [hers] and mine() == []
+    sketch = photo(client).json()["url"]
+    client.post(f"/api/admin/support/requests/{hers}/reply", headers=admin, json={"text": "Like this?", "photos": ["/api/uploads/sketch.png"]})
+    say = lambda rid, h, **more: client.post(f"/api/requests/{rid}/messages", headers=h, json={"text": "Bigger, please", **more})
+    assert [say(hers, {}).status_code, say(guest, shopper).status_code, say("gone", {}).status_code] == [404] * 3
+    got = say(hers, shopper, photos=[sketch]).json()
+    assert (got["kind"], got["title"]) == ("custom", "Carved door")
+    assert [(m["role"], m["photos"]) for m in got["messages"]] == [("customer", []), ("owner", ["/api/uploads/sketch.png"]), ("customer", [sketch])]
+    assert "by" not in got["messages"][1]
+    # It waits for the team again, who hear of it by email
+    kept = {r["id"]: r for r in client.get("/api/admin/support/requests", headers=admin).json()}
+    assert kept[hers]["done"] is False
+    run(held.pop())
+    assert mails[-1]["subject"] == "About a request: Carved door" and "Asha wrote again" in mails[-1]["text"] and sketch in mails[-1]["text"]
+    # Only the team's words are notified
+    assert [n["text"] for n in client.post("/api/notifications", headers=shopper, json={}).json()] == ["Like this?"]
+    assert say(guest, {}).status_code == 200
+    monkeypatch.setattr(server, "send_mail", lambda *a: 1 / 0)
+    run(held.pop())
+    say(guest, {})
+    monkeypatch.delenv("SMTP_HOST")
+    run(held.pop())

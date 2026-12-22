@@ -13,8 +13,9 @@ import { Notifications } from "@/components/site/Notifications";
 import { HeaderSearch } from "@/components/site/HeaderSearch";
 
 const LINKS = [
-  { to: "/store", label: "Home", match: (l) => l.pathname === "/store" },
-  { to: "/shop?section=fresh", label: "New arrivals", match: (l) => l.search.includes("section=fresh") },
+  { to: "/store", label: "Home", id: "nav-store", match: (l) => l.pathname === "/store" },
+  { to: "/shop?section=fresh", label: "New arrivals", id: "nav-fresh", match: (l) => l.search.includes("section=fresh") },
+  { to: "/special-requests", label: "Special requests", id: "nav-requests", match: (l) => l.pathname === "/special-requests" },
 ];
 
 function Count({ n, bump = 0 }) {
@@ -71,7 +72,7 @@ export function BoutiqueHeader() {
   const lead = LINKS.map((l) => {
     const on = l.match(loc);
     return (
-      <Link key={l.label} to={l.to} aria-current={on ? "page" : undefined} className={`relative shrink-0 text-[17px] whitespace-nowrap transition-colors ${on ? "text-ao-accent" : "text-ao-ink-2 hover:text-ao-ink"}`} data-testid={l.label === "Home" ? "nav-store" : "nav-fresh"}>
+      <Link key={l.label} to={l.to} aria-current={on ? "page" : undefined} className={`relative shrink-0 text-[17px] whitespace-nowrap transition-colors ${on ? "text-ao-accent" : "text-ao-ink-2 hover:text-ao-ink"}`} data-testid={l.id}>
         {l.label}
         {on && <motion.span layoutId="nav-underline" className="absolute inset-x-0 -bottom-1.5 h-0.5 bg-ao-accent" />}
       </Link>

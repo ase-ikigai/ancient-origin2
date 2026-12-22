@@ -61,6 +61,10 @@ function Categories({ go, close, show }) {
         <Link to="/shop?section=fresh" onClick={close} className="rounded-md border border-ao-line px-1 py-2 text-center text-[17px] hover:border-ao-accent/60">New arrivals</Link>
         <button onClick={() => show("states")} className="rounded-md border border-ao-accent/60 px-1 py-2 text-center text-[17px] text-ao-accent hover:bg-ao-accent/10" data-testid="menu-by-state">By state</button>
       </div>
+      <Link to="/special-requests" onClick={close} className="mb-4 block rounded-md border border-ao-line bg-ao-well px-4 py-3 hover:border-ao-accent/60" data-testid="menu-requests">
+        <span className="block text-[17px] font-bold text-ao-ink">Special requests</span>
+        <span className="block text-[16px] text-ao-muted">Ask for an item, or have one custom made</span>
+      </Link>
       {!loaded ? <p className="text-[17px] text-ao-muted">Loading categories…</p> : roots.length === 0 ? (
         <p className="text-[17px] text-ao-muted">No categories yet.</p>
       ) : (

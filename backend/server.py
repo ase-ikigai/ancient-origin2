@@ -17,8 +17,8 @@ import secrets
 import smtplib
 from email.message import EmailMessage
 from email.utils import formataddr
-from datetime import datetime, timezone, timedelta
-from typing import Annotated, List, Optional
+from datetime import date, datetime, timezone, timedelta
+from typing import Annotated, List, Literal, Optional
 
 import assistant
 import order_mail
@@ -1234,10 +1234,64 @@ def clean_phone(v: str) -> str:
 Phone = Annotated[str, Field(max_length=30), AfterValidator(clean_phone)]
 
 
+BULK_OVER = 10  # asking for more than this many is a bulk order
+
+
+Photos = Annotated[List[Annotated[str, Field(max_length=100)]], Field(max_length=5)]
+
+
 class RequestIn(BaseModel):
-    message: str = Field(max_length=2000)
+    product: str = Field("", max_length=200)
+    quantity: int = Field(1, ge=1, le=100000)
+    custom: str = Field("", max_length=2000)  # anything to be made differently
+    message: str = Field("", max_length=2000)  # all a page opened before there was a form sends
     category: str = Field("", max_length=60)
     state: str = Field("", max_length=80)
+    kind: Literal["item", "custom"] = "item"  # custom: made to the shopper's own design
+    needed_by: Optional[date] = None
+    budget: Optional[int] = Field(None, ge=1, le=100_000_000)  # rupees for each piece
+    photos: Photos = []
+    advance: bool = False  # ready to order the minimum quantity and pay an advance
+    discuss: bool = False  # wants to talk the design over first
+
+
+# Pictures shoppers send with a request. Anyone can send them, so they are few and small (the shop
+# shrinks them first), each belongs to one request, and one that never got sent is cleared after a day.
+PHOTO_MAX = 2 * 1024 * 1024
+PHOTO_LIMITS = (15, 150)  # an hour from one visitor, and a day from everyone
+
+
+def picture_type(data: bytes) -> Optional[str]:
+    """What the file really is, whatever it's called."""
+    if data[:3] == b"\xff\xd8\xff":
+        return "image/jpeg"
+    if data[:8] == b"\x89PNG\r\n\x1a\n":
+        return "image/png"
+    return "image/webp" if data[:4] == b"RIFF" and data[8:12] == b"WEBP" else None
+
+
+@api.post("/requests/photos")
+async def add_request_photo(request: Request, file: UploadFile = File(...)):
+    data = await file.read(PHOTO_MAX + 1)
+    kind = picture_type(data)
+    if not kind:
+        raise HTTPException(400, "That file isn't a photo we can open. Use a JPG, PNG or WebP picture.")
+    if len(data) > PHOTO_MAX:
+        raise HTTPException(400, "That photo is too large. Please use one under 2 MB.")
+    await count_message(client_ip(request), PHOTO_LIMITS, "photo:")
+    await db.uploads.delete_many({"shopper": True, "request": None, "at": {"$lt": ago(timedelta(days=1))}})
+    name = f"{uuid.uuid4().hex}.{kind.split('/')[1]}"
+    await db.uploads.insert_one({"name": name, "data": data, "content_type": kind, "at": now_iso(), "shopper": True, "request": None})
+    return {"url": f"/api/uploads/{name}"}
+
+
+async def keep_photos(urls: List[str], rid: str):
+    """Gives a request the photos sent for it. Only ones a shopper has just sent will do."""
+    names = list({u.removeprefix("/api/uploads/") for u in urls})
+    mine = {"name": {"$in": names}, "shopper": True, "request": None}
+    if await db.uploads.count_documents(mine) != len(names):
+        raise HTTPException(422, "One of the photos didn't arrive. Please remove it and add it again.")
+    await db.uploads.update_many(mine, {"$set": {"request": rid}})
 
 
 @api.post("/requests")
@@ -1245,31 +1299,110 @@ async def place_request(body: RequestIn, request: Request, user=Depends(optional
     """Keeps what a shopper is looking for, for the workspace, and emails it to the support team. Nobody
     is asked how to reach them: the reply goes to their notifications. Someone signed in is known by
     their account; a guest stays unnamed."""
-    wants, name, email = body.message.strip(), (user or {}).get("name", ""), (user or {}).get("email", "")
+    product, custom, bulk = " ".join(body.product.split()), body.custom.strip(), body.quantity > BULK_OVER
+    name, email = (user or {}).get("name", ""), (user or {}).get("email", "")
+    # In words, for the email, the workspace and the shopper's notifications
+    made = body.kind == "custom"
+    wants = "\n".join(filter(None, [
+        product, f"Quantity: {body.quantity}" + (" (bulk order)" if bulk else ""),
+        body.needed_by and f"Needed by: {body.needed_by:%d %b %Y}", body.budget and f"Budget: Rs {body.budget:,} for each piece",
+        custom and f"{'Design' if made else 'Custom request'}: {custom}",
+        made and "Ready to order the minimum quantity and pay an advance", body.discuss and "Would like to discuss the design first",
+    ])) if product else body.message.strip()
     if not wants:
         raise HTTPException(422, "Tell us what you're looking for.")
+    if made and not custom:
+        raise HTTPException(422, "Describe the design you have in mind.")
+    if made and not body.advance:
+        raise HTTPException(422, "Custom work needs a minimum quantity and an advance payment. Please confirm you're ready for that.")
+    # It may already be tomorrow where the shopper is, or still yesterday
+    if body.needed_by and body.needed_by < datetime.now(timezone.utc).date() - timedelta(days=1):
+        raise HTTPException(422, "Choose a date that hasn't passed.")
     await count_message(client_ip(request), REQUEST_LIMITS, "request:")
+    rid = str(uuid.uuid4())
+    await keep_photos(body.photos, rid)
     b = await get_brand()
     shelf = next((path for path, cid in (await category_paths()).items() if cid == body.category), "")
     state = (await find_state(body.state) or {}).get("name", "")
     base = os.environ.get("FRONTEND_URL", "").strip().rstrip("/")
     text = "\n\n".join(filter(None, [
-        f"A shopper on {b['name']} is looking for something that isn't available.", f"What they need\n{wants}",
+        f"A shopper on {b['name']} would like something made to their own design." if made else f"A shopper on {b['name']} is looking for something that isn't available.", f"What they need\n{wants}",
+        body.photos and "Photos\n" + "\n".join(base + u for u in body.photos),
         "\n".join(filter(None, [shelf and f"Category: {shelf}", state and f"State: {state}"])),
         "From\n" + ("\n".join(filter(None, [name, email and f"Email: {email}"])) or "A guest, who can only be answered in your workspace, not by replying to this email."),
-        "Answer them in your workspace, under Customer chat > Item requests. Your reply appears in their notifications on the shop." + (f"\n{base}/admin?view=support&tab=requests" if base else "")])) + "\n"
-    doc = {"id": str(uuid.uuid4()), "at": now_iso(), "message": wants, "name": name, "email": email, "phone": "",
+        "Answer them in your workspace, under Customer chat > Special requests. Your reply appears in their notifications on the shop." + (f"\n{base}/admin?view=support&tab=requests" if base else "")])) + "\n"
+    doc = {"id": rid, "kind": body.kind, "at": now_iso(), "message": wants, "photos": body.photos, "product": product, "needed_by": body.needed_by.isoformat() if body.needed_by else "", "budget": body.budget, "quantity": body.quantity, "bulk": bulk, "custom": custom, "name": name, "email": email, "phone": "",
            "user_id": (user or {}).get("id"), "category": shelf, "state": state, "done": False, "emailed": False, "replies": []}
     await db.requests.insert_one(dict(doc))
     try:
         if not mail_ready():
             raise RuntimeError("SMTP_HOST is not set")
-        await asyncio.to_thread(send_mail, support_desk(), "Request: " + (shelf.split(" > ")[-1] or state or "from the shop"), text, email, formataddr((b["name"], support_desk())))
+        await asyncio.to_thread(send_mail, support_desk(), ("Custom order: " if made else "Bulk request: " if bulk else "Request: ") + (shelf.split(" > ")[-1] or state or "from the shop"), text, email, formataddr((b["name"], support_desk())))
         await db.requests.update_one({"id": doc["id"]}, {"$set": {"emailed": True}})
     except Exception:  # the team still finds it in the workspace, marked as not emailed
         logger.exception("could not email a shopper's request")
     # The id is a long random secret. A guest's browser keeps it, to be shown the reply
     return {"ok": True, "id": doc["id"], "message": assistant.SENT}
+
+
+class MyRequestsIn(BaseModel):
+    request_ids: Annotated[List[Annotated[str, Field(max_length=60)]], Field(max_length=50)] = []
+
+
+def own_requests(ids: List[str], user: Optional[dict]) -> dict:
+    """Which requests are this person's: a customer's are their account's, and a guest's are those their
+    browser kept the ids of, as with notifications."""
+    if user and user["role"] == "customer":
+        return {"user_id": user["id"]}
+    return {"id": {"$in": ids}, "user_id": None}
+
+
+def request_view(r: dict) -> dict:
+    said = [{"id": f"{r['id']}-asked", "role": "customer", "text": r["message"], "photos": r.get("photos", []), "at": r["at"]}]
+    said += [{"id": m["id"], "role": m.get("role", "owner"), "text": m["text"], "photos": m.get("photos", []), "at": m["at"]} for m in r.get("replies", [])]
+    return {"id": r["id"], "kind": r.get("kind", "item"), "title": r.get("product") or r["message"].split("\n")[0][:200], "at": r["at"], "messages": said}
+
+
+@api.post("/requests/mine")
+async def my_requests(body: MyRequestsIn, user=Depends(optional_user)):
+    return [request_view(r) for r in await db.requests.find(own_requests(body.request_ids, user), NO_ID).sort("at", -1).to_list(50)]
+
+
+class RequestMessageIn(BaseModel):
+    text: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=2000)]
+    photos: Photos = []
+
+
+TALK_LIMITS = (30, 300)
+
+
+@api.post("/requests/{rid}/messages")
+async def say_about_request(rid: str, body: RequestMessageIn, request: Request, user=Depends(optional_user)):
+    """The shopper's side of the discussion. The request waits for the team again, who are emailed."""
+    mine = {"$and": [{"id": rid}, own_requests([rid], user)]}
+    if not await db.requests.find_one(mine, {"_id": 1}):
+        raise HTTPException(404, "Request not found")
+    await count_message(client_ip(request), TALK_LIMITS, "talk:")
+    await keep_photos(body.photos, rid)
+    line = {"id": str(uuid.uuid4()), "role": "customer", "text": body.text, "photos": body.photos, "at": now_iso()}
+    r = await db.requests.find_one_and_update(mine, {"$push": {"replies": line}, "$set": {"done": False}}, NO_ID, return_document=True)
+    later(email_about_request(r, line))
+    return request_view(r)
+
+
+async def email_about_request(r: dict, line: dict):
+    if not mail_ready():
+        logger.warning("SMTP_HOST is not set, so the support team was not emailed about a request")
+        return
+    b, base = await get_brand(), os.environ.get("FRONTEND_URL", "").strip().rstrip("/")
+    text = "\n\n".join(filter(None, [
+        f"{r['name'] or 'A guest'} wrote again about their request on {b['name']}.", line["text"],
+        line["photos"] and "Photos\n" + "\n".join(base + u for u in line["photos"]), f"What they asked for\n{r['message']}",
+        "Answer them in your workspace." + (f"\n{base}/admin?view=support&tab=requests" if base else "")])) + "\n"
+    try:
+        await asyncio.to_thread(send_mail, support_desk(), "About a request: " + request_view(r)["title"], text, r["email"], formataddr((b["name"], support_desk())))
+    except Exception:
+        logger.exception("could not email the support team about a request")
 
 
 async def with_contacts(docs: List[dict]) -> List[dict]:
@@ -1310,10 +1443,14 @@ class ReplyIn(BaseModel):
     text: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=2000)]
 
 
+class RequestReplyIn(ReplyIn):
+    photos: Photos = []  # sent with /upload, such as a sketch of the design
+
+
 @api.post("/admin/support/requests/{rid}/reply")
-async def reply_request(rid: str, body: ReplyIn, user=Depends(admin_only)):
+async def reply_request(rid: str, body: RequestReplyIn, user=Depends(admin_only)):
     """Answers a shopper's request. They read it in their notifications on the shop."""
-    r = await db.requests.find_one_and_update({"id": rid}, {"$push": {"replies": {"id": str(uuid.uuid4()), "text": body.text, "at": now_iso(), "by": user["name"]}}, "$set": {"done": True}}, NO_ID, return_document=True)
+    r = await db.requests.find_one_and_update({"id": rid}, {"$push": {"replies": {"id": str(uuid.uuid4()), "text": body.text, "photos": body.photos, "at": now_iso(), "by": user["name"]}}, "$set": {"done": True}}, NO_ID, return_document=True)
     if not r:
         raise HTTPException(404, "Request not found")
     return r
@@ -1367,6 +1504,7 @@ async def notifications_read(body: SeenIn, user=Depends(optional_user)):
 @api.delete("/admin/support/requests/{rid}")
 async def delete_request(rid: str, _=Depends(admin_only)):
     await db.requests.delete_one({"id": rid})
+    await db.uploads.delete_many({"shopper": True, "request": rid})
     return {"ok": True}
 
 

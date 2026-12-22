@@ -35,6 +35,7 @@ export function BoutiqueFooter() {
         <Column title="Shop">
           <Link to="/shop" className={link}>Everything</Link>
           <Link to="/shop?section=fresh" className={link}>New arrivals</Link>
+          <Link to="/special-requests" className={link}>Special requests</Link>
           {stocked.map((r) => <Link key={r.id} to={`/shop?category=${r.id}`} className={link} data-testid={`footer-cat-${r.id}`}>{r.name}</Link>)}
         </Column>
         <Column title="Your things">
