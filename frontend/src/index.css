@@ -1396,8 +1396,25 @@ textarea.field { height: auto; min-height: 112px; padding: 16px 20px; }
     .jm-step { left: var(--x); top: var(--y); margin: -62px 0 0 -180px; }
 }
 
+/* ---------- the short stories and the category windows (ShortStories.jsx, CategoryTiles.jsx) ---------- */
+.st-card { transition: transform 0.45s var(--ao-glide); }
+.st-card:active { transform: scale(0.965); transition-duration: 0.12s; }
+.st-theatre[data-state="open"] { animation: st-grow 0.55s var(--ao-glide) backwards; }
+.st-theatre[data-state="closed"] { animation: st-shrink 0.26s var(--ao-ease) forwards; }
+@keyframes st-grow { from { opacity: 0; transform: scale(0.3); } }
+@keyframes st-shrink { to { opacity: 0; transform: scale(0.5); } }
+/* A gilt frame and its picture, both cut to the same arch */
+.jh-tile { transition: transform 0.6s var(--ao-glide); }
+.jh-frame { padding: 6px; background: rgb(var(--ao-gilt)); clip-path: url(#jharokha); }
+.jh-view { clip-path: url(#jharokha); }
+.jh-name { background: rgb(var(--ao-raised) / 0.9); border-block: 3px solid rgb(var(--ao-gilt)); }
+.jh-tile:active { transform: scale(0.965); transition-duration: 0.12s; }
+@media (hover: hover) and (prefers-reduced-motion: no-preference) {
+    .jh-tile:hover:not(:active) { transform: translateY(-6px); }
+}
+
 @media (prefers-reduced-motion: reduce) {
-    .App, .ao-arrive, .ao-panel, .ao-nudge, .App > .boutique > * { animation: none !important; }
+    .App, .ao-arrive, .ao-panel, .ao-nudge, .App > .boutique > *, .st-theatre { animation: none !important; }
     .ao-photo, .pr-on, .is-dressed .pr-on, .pr-suit, .pr-office { transition: none; }
     ::view-transition-group(*), ::view-transition-old(*), ::view-transition-new(*) { animation: none !important; }
 }

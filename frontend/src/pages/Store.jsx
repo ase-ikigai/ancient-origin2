@@ -14,6 +14,8 @@ import { useBrand } from "@/context/BrandContext";
 import { useMode } from "@/context/ModeContext";
 import { Trees } from "@/components/site/LookArt";
 import { SANTA_SRC } from "@/components/site/santa";
+import { ShortStories } from "@/components/site/ShortStories";
+import { CategoryTiles } from "@/components/site/CategoryTiles";
 import { Reveal } from "@/components/site/Reveal";
 import { useTop } from "@/lib/useTop";
 import { useOpening } from "@/lib/useOpening";
@@ -153,7 +155,8 @@ function Row({ title, note, section, items }) {
 // Addresses from before the shop had a page of its own, like /store?category=…, still work
 const MOVED = ["category", "section", "origin", "state", "sort"];
 
-// The home page: the theme, then the best-sellers and special deals, and nothing else
+// The home page: the theme, the best-sellers and special deals, then at the foot every
+// short story and a window onto each category
 export default function Store() {
   const loc = useLocation();
   const old = new URLSearchParams(loc.search);
@@ -188,6 +191,8 @@ function Home() {
           Only admins see this: nothing is ticked for the home page yet. Tick Best-seller or Special deal beside an item in your <Link to="/admin?view=inventory" className="link-gold">inventory</Link>.
         </p>
       )}
+      <ShortStories />
+      <CategoryTiles pieces={all || []} />
       <BoutiqueFooter />
     </div>
   );
