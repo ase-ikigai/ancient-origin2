@@ -2,6 +2,7 @@ import { render } from "@testing-library/react";
 import { MemoryRouter, Route, Routes, useLocation } from "react-router-dom";
 import { AuthProvider, useAuth } from "@/context/AuthContext";
 import { CartProvider } from "@/context/CartContext";
+import { RealProvider } from "@/context/RealContext";
 import { WishlistProvider } from "@/context/WishlistContext";
 import { CategoriesProvider } from "@/context/CategoriesContext";
 import { CartDrawer } from "@/components/site/CartDrawer";
@@ -28,6 +29,7 @@ export function signIn(role) {
 export function renderAt(ui, { route = "/", path } = {}) {
   return render(
     <AuthProvider>
+      <RealProvider>
       <CartProvider>
         <WishlistProvider>
           <CategoriesProvider>
@@ -39,6 +41,7 @@ export function renderAt(ui, { route = "/", path } = {}) {
           </CategoriesProvider>
         </WishlistProvider>
       </CartProvider>
+      </RealProvider>
     </AuthProvider>,
   );
 }

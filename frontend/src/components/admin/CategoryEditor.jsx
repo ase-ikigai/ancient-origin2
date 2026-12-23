@@ -242,7 +242,7 @@ export function CategoryEditor({ products = [], reloadProducts, go, selected = n
     <div data-testid="category-editor">
       <h1 className="font-display text-[40px] leading-none">Categories</h1>
       <p className="text-[16px] text-ao-muted mt-3 max-w-[64ch]">Shoppers see every category here in the shop menu. One with nothing in it offers to take a request, which is emailed to your support address. Choose a category to pick its picture, tick the items that belong in it, rename it, move it, add types inside it or delete it.</p>
-      <div className="mt-8 grid lg:grid-cols-[1fr_400px] gap-8 items-start">
+      <div className="mt-8 grid grid-cols-1 lg:grid-cols-[1fr_400px] gap-8 items-start">
         <div className={node ? "hidden lg:block" : ""}>
           <form onSubmit={addTop} className="flex gap-2 mb-4">
             <label className="sr-only" htmlFor="cat-top">New top-level category</label>

@@ -225,7 +225,7 @@ export function OrderDetail({ order, onChange }) {
       </ul>
       <p className="text-right mt-3 text-[16px]">Subtotal <span className="ml-3 text-[18px] font-semibold text-ao-accent tabular-nums">{inr(order.total)}</span></p>
 
-      <div className="border-t border-ao-line mt-7 pt-7 grid lg:grid-cols-[1fr_360px] gap-8 items-start">
+      <div className="border-t border-ao-line mt-7 pt-7 grid grid-cols-1 lg:grid-cols-[1fr_360px] gap-8 items-start">
         <div>
           <h2 className="font-display text-[26px]">Order history</h2>
           <History timeline={order.timeline} />

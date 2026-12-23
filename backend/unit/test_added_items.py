@@ -119,11 +119,12 @@ def test_the_owners_photographs_and_prices_are_never_lost(client, db, admin):
     assert by["S02"]["image_url"] == "/api/uploads/mine.jpg" and "S03" not in by
     client.patch(f"/api/portal/products/{by['H16']['id']}", headers=admin, json={"price": 750})
     client.patch(f"/api/portal/products/{by['H12']['id']}", headers=admin, json={"images": ["/hot/H12.webp", "/api/uploads/lamp.jpg"]})
+    client.patch(f"/api/portal/products/{by['H17']['id']}", headers=admin, json={"real": True})
     # Clearing the samples leaves whatever is the owner's, without the sample pictures
-    assert client.delete("/api/admin/added-items", headers=admin).json() == {"removed": len(added_items.MORE) - 2}
+    assert client.delete("/api/admin/added-items", headers=admin).json() == {"removed": len(added_items.MORE) - 3}
     now = {p["sku"]: p for p in client.get("/api/products").json()}
     assert now["H12"]["images"] == ["/api/uploads/lamp.jpg"]
     assert now["H16"]["price"] == 750 and now["H16"]["images"] == []
     assert now["S02"]["image_url"] == "/api/uploads/mine.jpg"
     assert now["S04"]["image_url"] == ""
-    assert client.post("/api/admin/added-items", headers=admin).json() == {"added": len(added_items.MORE) - 2}
+    assert client.post("/api/admin/added-items", headers=admin).json() == {"added": len(added_items.MORE) - 3}

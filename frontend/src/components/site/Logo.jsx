@@ -23,13 +23,14 @@ export function Medallion({ src = "", className = "h-12 w-12" }) {
 // The logo, the name, and the line the company goes by. It sizes itself to the screen; on a phone
 // the name's last word drops to a second line so it keeps clear of the icons, and a long name wraps
 // at every size. `compact` is the small one for the workspaces, without the line, and `stack` always
-// breaks the name in two, for the narrow side menu.
-export function Logo({ to = "/store", compact = false, stack = false }) {
+// breaks the name in two, for the narrow side menu. `bar` is the one in the header, where a phone has no room
+// for the line on one row, so it is left to the home page and the footer.
+export function Logo({ to = "/store", compact = false, stack = false, bar = false }) {
   const { brand } = useBrand();
   const words = brand.name.toUpperCase().split(" ");
   const last = words.pop();
   const long = brand.name.length > 22;
-  const size = compact ? "text-[17px] min-[480px]:text-[18px] tracking-[0.02em]" : long ? "text-[17px] sm:text-[18px] xl:text-[21px] tracking-[0.02em]" : "text-[17px] sm:text-[22px] xl:text-[27px] tracking-[0.03em]";
+  const size = compact ? "text-[17px] min-[480px]:text-[18px] tracking-[0.02em]" : long ? "text-[17px] sm:text-[18px] xl:text-[21px] tracking-[0.02em]" : "text-[19px] max-[359px]:text-[17px] sm:text-[22px] xl:text-[27px] tracking-[0.03em]";
   const wrap = long ? "max-w-[150px] min-[480px]:max-w-[240px] xl:max-w-[320px] [overflow-wrap:anywhere] leading-[1.1]" : "whitespace-nowrap max-[479px]:leading-[1.1]";
   return (
     <Link to={to} className={`flex items-center text-ao-accent min-w-0 lg:shrink-0 ${compact ? "" : "max-lg:flex-1"} ${compact ? "gap-2.5" : "gap-2.5 sm:gap-3.5"}`} data-testid="nav-logo">
@@ -38,7 +39,7 @@ export function Logo({ to = "/store", compact = false, stack = false }) {
         <span className={`block font-serif font-bold text-ao-ink ${size} ${wrap} ${stack ? "leading-[1.1]" : ""}`}>
           {words.join(" ")} <span className={long ? "" : stack ? "block" : "max-[479px]:block"}>{last}</span>
         </span>
-        {!compact && brand.tagline && <span className="block sm:whitespace-nowrap sm:max-w-[320px] sm:truncate leading-snug mt-0.5 sm:mt-1 font-serif-it text-[12px] min-[400px]:text-[13px] sm:text-[17px] xl:text-[18px] text-ao-accent" data-testid="tagline">{brand.tagline}</span>}
+        {!compact && brand.tagline && <span className={`${bar ? "max-sm:hidden" : ""} block sm:whitespace-nowrap sm:max-w-[320px] sm:truncate leading-snug mt-0.5 sm:mt-1 font-serif-it text-[14px] sm:text-[17px] xl:text-[18px] text-ao-accent`} data-testid="tagline">{brand.tagline}</span>}
       </span>
     </Link>
   );

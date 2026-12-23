@@ -413,9 +413,32 @@ describe("Bag page", () => {
     expect(screen.getByTestId("bag-subtotal")).toHaveTextContent("₹2,500");
     await user.click(screen.getByTestId("bag-remove-p2"));
     await waitFor(() => expect(screen.getByTestId("bag-subtotal")).toHaveTextContent("₹2,000"));
+    // At one, the minus becomes a bin that takes the piece out
+    const less = () => within(screen.getByTestId("bag-item-p1")).getByTestId("qty-dec");
+    await user.click(less());
+    expect(screen.getByTestId("bag-subtotal")).toHaveTextContent("₹1,000");
+    expect(less()).toHaveAccessibleName("Take Vase out of the bag");
+    expect(less()).toBeEnabled();
     expect(screen.getByTestId("checkout-guest-note")).toHaveTextContent("You don't need an account to order.");
     await user.click(screen.getByTestId("bag-checkout-button"));
     expect(loc()).toBe("/checkout");
+  });
+
+  test("the last piece can be taken out with the bin", async () => {
+    localStorage.setItem("ao_cart", JSON.stringify([{ id: "p1", name: "Vase", price: 1000, qty: 1, image_url: "" }]));
+    renderAt(<Bag />, { route: "/bag" });
+    await userEvent.click(screen.getByTestId("qty-dec"));
+    expect(await screen.findByTestId("bag-empty")).toBeInTheDocument();
+    expect(JSON.parse(localStorage.getItem("ao_cart"))).toEqual([]);
+  });
+
+  test("a piece's own page says how many are in the bag, and takes them out", async () => {
+    localStorage.setItem("ao_cart", JSON.stringify([{ id: "p1", name: "Vase", price: 1000, qty: 3, image_url: "" }]));
+    Object.assign(server.routes, { "GET /products/p1": VASE, "GET /products": [] });
+    renderAt(<ProductDetail />, { route: "/saree/p1", path: "/saree/:id" });
+    expect(await screen.findByTestId("in-bag")).toHaveTextContent("3 in your bag");
+    await userEvent.click(screen.getByTestId("in-bag-remove"));
+    expect(screen.queryByTestId("in-bag")).toBeNull();
   });
 });
 

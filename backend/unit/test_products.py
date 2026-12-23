@@ -115,6 +115,27 @@ def test_an_item_can_be_hidden_and_put_back(client, db, admin):
     assert p["status"] == "rejected" and "in_store" not in p and client.get("/api/products/p1").status_code == 404
 
 
+def test_every_item_is_a_trial_one_until_marked_real(client, db, admin, shopper):
+    run(server.add_demo_items())
+    make_product(db, id="old")  # from before there was a mark
+    new = client.post("/api/portal/products", headers=admin, json={"name": "Brass diya", "price": 500}).json()["id"]
+    mark = lambda: {p["id"]: p["real"] for p in client.get("/api/portal/products", headers=admin).json()}
+    assert set(mark().values()) == {False}
+    sample = run(db.products.find_one({"demo": True}))["id"]
+    for pid in ("old", sample):
+        assert client.patch(f"/api/portal/products/{pid}", headers=admin, json={"real": True}).status_code == 200
+    assert {k for k, v in mark().items() if v} == {"old", sample}
+    assert set(client.get("/api/portal/real", headers=admin).json()) == {"old", sample}
+    # Shoppers are never told
+    assert client.get("/api/portal/real", headers=shopper).status_code == 403 and client.get("/api/portal/real").status_code == 401
+    assert not any("real" in p for p in client.get("/api/products").json()) and "real" not in client.get("/api/products/old").json()
+    # Clearing the samples leaves one that is real, and it can be marked a trial one again
+    assert client.delete("/api/admin/demo", headers=admin).json() == {"removed": len(server.DEMO) - 1}
+    assert set(mark()) == {"old", sample, new}
+    client.patch("/api/portal/products/old", headers=admin, json={"real": False})
+    assert mark()["old"] is False
+
+
 def test_up_to_five_photographs_with_the_first_as_the_main_one(client, db, admin):
     new = {"name": "Silk", "price": 10}
     add = lambda **kw: client.post("/api/portal/products", headers=admin, json={**new, **kw})

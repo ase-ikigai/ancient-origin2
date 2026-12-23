@@ -178,8 +178,8 @@ export function SupportChat() {
   if (!open) {
     const fresh = fromOwner > seen;
     return (
-      <button onClick={() => setOpen(true)} data-glass className="no-print fixed bottom-5 right-4 sm:right-6 z-40 inline-flex items-center gap-2 rounded-full bg-ao-btn text-ao-btn-ink h-12 px-5 text-[17px] font-bold shadow-lg" data-testid="chat-open">
-        <MessageCircle className="h-5 w-5" /> {fresh ? "Our team replied" : "Ask us"}
+      <button onClick={() => setOpen(true)} data-glass className="no-print fixed bottom-5 right-4 sm:right-6 z-40 inline-flex items-center gap-2 rounded-full bg-ao-btn text-ao-btn-ink h-12 px-3.5 sm:px-5 text-[17px] font-bold shadow-lg" data-testid="chat-open">
+        <MessageCircle className="h-5 w-5" /> {fresh ? "Our team replied" : <span className="max-sm:sr-only">Ask us</span>}
       </button>
     );
   }

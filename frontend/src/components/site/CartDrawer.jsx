@@ -1,6 +1,5 @@
 import { useNavigate } from "react-router-dom";
 import { motion, AnimatePresence } from "framer-motion";
-import { X } from "lucide-react";
 import { Sheet, SheetContent, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import { QtyStepper } from "@/components/site/QtyStepper";
 import { useCart } from "@/context/CartContext";
@@ -36,11 +35,11 @@ export function CartDrawer() {
                     <img src={img(i.image_url)} alt="" className="h-20 w-20 object-contain bg-ao-well" />
                     <div className="flex-1 min-w-0">
                       <div className="flex justify-between gap-2">
-                        <p className="font-display text-[24px] leading-tight truncate">{i.name}</p>
-                        <button onClick={() => setQty(i.id, 0)} className="text-ao-muted hover:text-ao-ink" aria-label={`Remove ${i.name}`} data-testid={`cart-remove-${i.id}`}><X className="h-4 w-4" /></button>
+                        <p className="min-w-0 font-display text-[19px] sm:text-[21px] leading-tight line-clamp-2">{i.name}</p>
+                        <button onClick={() => setQty(i.id, 0)} className="-mt-1 h-9 shrink-0 text-[16px] text-ao-muted underline underline-offset-4 hover:text-ao-alert" aria-label={`Remove ${i.name}`} data-testid={`cart-remove-${i.id}`}>Remove</button>
                       </div>
                       <p className="text-[17px] text-ao-accent">{inr(i.price)}</p>
-                      <div className="mt-2" data-testid={`cart-qty-${i.id}`}><QtyStepper small qty={i.qty} setQty={(q) => setQty(i.id, q)} /></div>
+                      <div className="mt-2" data-testid={`cart-qty-${i.id}`}><QtyStepper small qty={i.qty} setQty={(q) => setQty(i.id, q)} onRemove={() => setQty(i.id, 0)} name={i.name} /></div>
                     </div>
                   </div>
                 </motion.li>

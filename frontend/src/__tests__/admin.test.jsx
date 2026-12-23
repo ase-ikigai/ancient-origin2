@@ -214,6 +214,35 @@ describe("inventory", () => {
     expect(called("DELETE", "/portal/products/p3")).toHaveLength(0);
   });
 
+  test("every item is a trial one until it is marked real", async () => {
+    backend({ "GET /portal/products": PRODUCTS.map((p) => ({ ...p, real: p.id === "p2" })), "PATCH /portal/products/*": {} });
+    const user = userEvent.setup();
+    open("/admin?view=inventory");
+    expect(await screen.findByTestId("real-count")).toHaveTextContent("1 real, 2 trial");
+    expect(screen.getByTestId("real-p1")).toHaveAttribute("aria-checked", "false");
+    expect(screen.getByTestId("real-p2")).toHaveAttribute("aria-checked", "true");
+    await user.click(screen.getByTestId("real-p1"));
+    await user.click(screen.getByTestId("real-phone-p2"));
+    await waitFor(() => expect(called("PATCH", "/portal/products/p1")[0].body).toEqual({ real: true }));
+    expect(called("PATCH", "/portal/products/p2")[0].body).toEqual({ real: false });
+    await user.selectOptions(screen.getByTestId("inventory-show"), "real");
+    expect(screen.getByTestId("product-row-p2")).toBeInTheDocument();
+    expect(screen.queryByTestId("product-row-p1")).toBeNull();
+    await user.selectOptions(screen.getByTestId("inventory-show"), "trial");
+    expect(screen.getByTestId("product-row-p1")).toBeInTheDocument();
+    expect(screen.queryByTestId("product-row-p2")).toBeNull();
+  });
+
+  test("the item form marks it real too", async () => {
+    backend({ "PATCH /portal/products/p1": {} });
+    const user = userEvent.setup();
+    open("/admin?view=inventory&item=p1");
+    await user.click(await screen.findByTestId("product-form-real"));
+    expect(screen.getByTestId("product-form-real")).toHaveAttribute("aria-checked", "true");
+    await user.click(screen.getByTestId("product-form-submit"));
+    await waitFor(() => expect(called("PATCH", "/portal/products/p1")[0].body).toMatchObject({ real: true }));
+  });
+
   test("an empty inventory says how to begin", async () => {
     backend({ "GET /portal/products": [] });
     open("/admin?view=inventory");

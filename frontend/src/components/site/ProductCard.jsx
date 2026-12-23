@@ -3,6 +3,7 @@ import { useCart } from "@/context/CartContext";
 import { useBrand } from "@/context/BrandContext";
 import { HeartButton } from "@/components/site/HeartButton";
 import { NoPhoto, Photo } from "@/components/site/Photo";
+import { ShopMark } from "@/components/site/TrialOrReal";
 import { askFor, img, inr, off, place, priceOf, priceText } from "@/lib/api";
 import { carry } from "@/lib/motion";
 
@@ -31,9 +32,9 @@ export function ProductCard({ p, categoryPath = "" }) {
           {p.is_new && p.in_stock && <Tag cls="bg-ao-btn text-ao-btn-ink">New</Tag>}
         </div>
       </div>
-      <div className="flex flex-1 flex-col px-2.5 pt-3.5 pb-3 sm:px-4 sm:pt-5 sm:pb-4 text-center">
+      <div className="flex flex-1 flex-col px-2.5 pt-4 pb-3 sm:px-4 sm:pt-5 sm:pb-4 text-center">
         <Link {...own} className="block">
-          <p className="text-[17px] sm:text-[20px] font-bold leading-[1.25] text-ao-ink line-clamp-2 group-hover:underline underline-offset-4 decoration-1">{p.name}</p>
+          <p className="text-[16px] sm:text-[20px] font-bold leading-[1.3] sm:leading-[1.25] text-ao-ink line-clamp-3 sm:line-clamp-2 group-hover:underline underline-offset-4 decoration-1">{p.name}</p>
           {place(p) && <p className="bq-place mt-1">{place(p)}</p>}
         </Link>
         {categoryPath && <Link to={`/shop?category=${p.category_id}`} className="mt-1 text-[14px] text-ao-muted hover:text-ao-ink hover:underline underline-offset-4" data-testid="card-category">{categoryPath}</Link>}
@@ -44,6 +45,7 @@ export function ProductCard({ p, categoryPath = "" }) {
           {onSale && off(p) > 0 && <Off p={p} />}
         </p>
         <div className="mt-auto">
+          <ShopMark p={p} className="mb-3" />
           {brand.shipping_note && <ShippingNote>{brand.shipping_note}</ShippingNote>}
           {!priced && p.in_stock ? <Link to={askFor(p)} className="grid h-11 sm:h-[52px] w-full place-items-center bg-ao-btn text-ao-btn-ink text-[16px] sm:text-[17px] font-bold hover:bg-ao-btn-hover transition-colors" aria-label={`Ask for ${p.name}`} data-testid={`ask-${p.id}`}>Ask for this piece</Link> : <button onClick={() => add(p)} disabled={!p.in_stock} className="h-11 sm:h-[52px] w-full bg-ao-btn text-ao-btn-ink text-[16px] sm:text-[17px] font-bold hover:bg-ao-btn-hover disabled:bg-ao-well disabled:text-ao-muted transition-colors" aria-label={p.in_stock ? `Add ${p.name} to bag` : undefined} data-testid={`quick-add-${p.id}`}>
             {p.in_stock ? "Add to bag" : "Sold out"}

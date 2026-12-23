@@ -23,7 +23,9 @@ const SECTIONS = [
   { k: "out", l: "Out of stock" },
 ];
 
-const pill = "rounded-full border px-3.5 py-1.5 text-[17px]";
+const pill = "shrink-0 rounded-full border px-4 py-2 sm:px-3.5 sm:py-1.5 text-[17px]";
+// A row of them: on a phone one line that slides sideways to the edges of the screen, or they would fill it
+const pills = "flex gap-2 sm:flex-wrap max-sm:-mx-4 max-sm:overflow-x-auto max-sm:whitespace-nowrap max-sm:px-4 max-sm:pb-1 max-sm:[scrollbar-width:none]";
 
 // Where you are in the tree. With no category chosen, the top-level ones that have pieces, `counted`
 // where everything in them is shown
@@ -46,7 +48,7 @@ function Shelf({ id, set, counted }) {
         </button>
       </nav>}
       {kids.length > 0 && (
-        <div className="mt-3 flex flex-wrap gap-2">
+        <div className={`mt-4 ${pills}`} data-testid="top-shelves">
           {kids.map((k) => (
             <button key={k.id} onClick={() => set("category", k.id)} className={`${pill} border-ao-line bg-ao-raised text-ao-ink-2 hover:border-ao-accent/60 hover:text-ao-ink`} data-testid={`subcategory-${k.id}`}>
               {k.name}{counted && <> <span className="text-ao-faint tabular-nums">{k.total}</span></>}
@@ -93,7 +95,7 @@ function Kinds({ id, pieces }) {
   const beside = byId[here.parent_id]?.children || [];
   if (beside.length < 2) return null;
   return (
-    <nav aria-label={`Kinds of ${byId[here.parent_id].name}`} className="mt-7 flex flex-wrap gap-2" data-testid="kind-tabs">
+    <nav aria-label={`Kinds of ${byId[here.parent_id].name}`} className={`mt-7 ${pills}`} data-testid="kind-tabs">
       {beside.map((k) => (
         <Link key={k.id} to={`/shop?category=${k.id}`} aria-current={k.id === id ? "page" : undefined} className={`${pill} ${k.id === id ? "border-ao-btn bg-ao-btn font-semibold text-ao-btn-ink" : "border-ao-line bg-ao-raised text-ao-ink-2 hover:border-ao-accent/60 hover:text-ao-ink"}`} data-testid={`kind-${k.id}`}>{k.name}</Link>
       ))}
@@ -236,8 +238,8 @@ export default function Shop() {
       <BoutiqueHeader />
       <section className="mx-auto max-w-[1520px] px-4 sm:px-8 xl:px-12 pt-10 sm:pt-14">
         <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-5">
-          <div>
-            <h1 className="font-display text-[36px] sm:text-[48px] leading-[1.1] text-ao-ink" data-testid="shop-title">{title}</h1>
+          <div className="min-w-0">
+            <h1 className="font-display text-[34px] sm:text-[48px] leading-[1.1] text-ao-ink" data-testid="shop-title">{title}</h1>
             <Shelf id={category} set={set} counted={section === "all"} />
             {state && (
               <p className="mt-3 flex flex-wrap items-center gap-2 text-[17px] text-ao-muted" data-testid="state-shelf">

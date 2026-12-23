@@ -71,7 +71,7 @@ function SceneHero({ onShop, still, scene }) {
   const Picture = SCENES[scene];
   return (
     <section className="relative overflow-hidden border-b border-ao-line bg-ao-sunk/60" data-testid="store-hero">
-      <div className="mx-auto max-w-[1520px] px-5 sm:px-8 xl:px-12 pt-10 pb-6 md:py-8 grid md:grid-cols-2 items-center gap-8 lg:gap-14">
+      <div className="mx-auto max-w-[1520px] px-5 sm:px-8 xl:px-12 pt-10 pb-6 md:py-8 grid grid-cols-1 md:grid-cols-2 items-center gap-8 lg:gap-14">
         <div className="relative z-10 flex flex-col items-center text-center md:items-start md:text-left">
           <HeroWords onShop={onShop} still={still} />
         </div>
@@ -86,7 +86,7 @@ function SceneHero({ onShop, still, scene }) {
 function ChristmasHero({ onShop, still }) {
   return (
     <section className="relative overflow-hidden" data-testid="christmas-hero">
-      <div className="mx-auto max-w-[1520px] px-5 sm:px-8 xl:px-12 pt-10 md:pt-14 grid md:grid-cols-[1.1fr_1fr] items-center gap-6">
+      <div className="mx-auto max-w-[1520px] px-5 sm:px-8 xl:px-12 pt-10 md:pt-14 grid grid-cols-1 md:grid-cols-[1.1fr_1fr] items-center gap-6">
         <div className="flex flex-col items-center text-center md:items-start md:text-left md:pb-32">
           <HeroWords onShop={onShop} still={still} />
         </div>

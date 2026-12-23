@@ -11,6 +11,7 @@ import { Reviews } from "@/components/site/Reviews";
 import { Reveal } from "@/components/site/Reveal";
 import { RichText } from "@/components/site/RichText";
 import { Off, ProductCard, ShippingNote } from "@/components/site/ProductCard";
+import { ShopMark } from "@/components/site/TrialOrReal";
 import { useBrand } from "@/context/BrandContext";
 import { useCart } from "@/context/CartContext";
 import { api, askFor, inr, off, place, priceOf, priceText } from "@/lib/api";
@@ -48,7 +49,8 @@ function Piece({ id }) {
   const [qty, setQty] = useState(1);
   const [added, setAdded] = useState(false);
   const [related, setRelated] = useState([]);
-  const { add } = useCart();
+  const { add, items: bag, remove } = useCart();
+  const inBag = bag.find((i) => i.id === id)?.qty || 0;
   const { brand } = useBrand();
   const { path } = useCategories();
 
@@ -104,20 +106,21 @@ function Piece({ id }) {
         )}
 
         {!p && !missing && (
-          <div className="grid md:grid-cols-[1.1fr_1fr] gap-10 lg:gap-14 mt-7">
+          <div className="grid grid-cols-1 md:grid-cols-[1.1fr_1fr] gap-10 lg:gap-14 mt-7">
             <div className="aspect-square rounded-[22px] bg-ao-well animate-pulse" />
             <div className="space-y-4 pt-4"><div className="h-4 w-28 rounded bg-ao-well" /><div className="h-10 w-72 rounded bg-ao-well" /><div className="h-6 w-24 rounded bg-ao-well" /></div>
           </div>
         )}
 
         {p && (
-          <div className="grid md:grid-cols-[1.1fr_1fr] gap-8 lg:gap-14 mt-7">
+          <div className="grid grid-cols-1 md:grid-cols-[1.1fr_1fr] gap-8 lg:gap-14 mt-7">
             <motion.div initial={{ opacity: 0, scale: 0.985 }} animate={{ opacity: 1, scale: 1 }} transition={{ duration: 0.6, ease: [0.22, 1, 0.36, 1] }}>
               <Gallery key={p.id} p={p} />
             </motion.div>
             <div className="md:pt-2 max-w-[620px]">
               <p className="text-[17px] text-ao-accent">{[place(p), trail.length ? trail[trail.length - 1].name : null].filter(Boolean).join(", ")}</p>
               <h1 className="font-display text-[40px] sm:text-[48px] leading-[1.05] text-ao-ink mt-2" data-testid="product-name">{p.name}</h1>
+              <ShopMark p={p} className="mt-4" />
               <div className="flex flex-wrap items-center gap-3 mt-4">
                 {priced && p.sale_price && <span className="text-[19px] text-ao-faint line-through">{inr(p.price)}</span>}
                 <span className="text-[30px] font-extrabold leading-none text-ao-ink" data-testid="product-price">{priceText(priceOf(p))}</span>
@@ -152,6 +155,12 @@ function Piece({ id }) {
                     <HeartButton p={p} size="h-6 w-6" className="relative h-[62px] w-[62px] !rounded-none border border-ao-line-strong hover:border-ao-accent" testid="product-wish" />
                   </div>
                 </div>
+                {inBag > 0 && (
+                  <p className="mt-4 flex flex-wrap items-center gap-x-4 text-[17px] text-ao-muted" data-testid="in-bag">
+                    {inBag} in your bag
+                    <button onClick={() => remove([id])} className="h-9 text-ao-ink underline underline-offset-4 hover:text-ao-alert" aria-label={`Take ${p.name} out of the bag`} data-testid="in-bag-remove">Remove from bag</button>
+                  </p>
+                )}
                 {p.highlights?.length > 0 && (
                   <ul className="mt-5 flex flex-wrap justify-center gap-x-6 gap-y-2 text-[17px] font-semibold text-ao-ink" data-testid="product-highlights">
                     {p.highlights.map((h) => <li key={h} className="flex items-center gap-2"><Star className="h-[18px] w-[18px] text-ao-accent" fill="currentColor" strokeWidth={0} aria-hidden /> {h}</li>)}

@@ -70,7 +70,7 @@ describe("light and dark", () => {
     expect(shade()).toBe(natural);
   });
 
-  test("the header's sun and moon switch it, and the choice is kept for the next visit and the next theme", async () => {
+  test("the header's sun and moon switch it, and the choice is kept for the next visit but not for another theme", async () => {
     Object.assign(server.routes, { "GET /categories": [] });
     wear("default");
     const { unmount } = renderAt(<Themed><BoutiqueHeader /></Themed>, { route: "/store" });
@@ -79,9 +79,12 @@ describe("light and dark", () => {
     expect(document.documentElement.dataset.mode).toBe("default");
     expect(screen.getByRole("button", { name: "Switch to light mode" })).toBeInTheDocument();
     unmount();
+    const again = render(<Themed><Show /></Themed>);
+    expect(shade()).toBe("dark");
+    again.unmount();
     wear("handwork");
     render(<Themed><Show /></Themed>);
-    expect(shade()).toBe("dark");
+    expect(shade()).toBe("light");
   });
 
   test("the menu has it as a labelled switch, which is where phones find it", async () => {
@@ -94,11 +97,12 @@ describe("light and dark", () => {
     fireEvent.click(dark);
     expect(dark).toHaveAttribute("aria-checked", "false");
     expect(shade()).toBe("light");
-    expect(localStorage.getItem("ao_shade")).toBe("light");
+    expect(localStorage.getItem("ao_shade")).toBe("festive:light");
   });
 
-  test("a saved choice that means nothing is ignored", () => {
-    localStorage.setItem("ao_shade", "sepia");
+  // "light" by itself is from before a choice was kept with its theme
+  test.each(["sepia", "light", "default:light", "christmas:sepia"])("every device wears the theme as it was drawn, whatever was once saved there (%s)", (old) => {
+    localStorage.setItem("ao_shade", old);
     wear("christmas");
     render(<Themed><Show /></Themed>);
     expect(shade()).toBe("dark");
@@ -170,7 +174,7 @@ describe("each look's backdrop", () => {
     expect(screen.queryByTestId("art-trees")).toBeNull();
     const night = snowLayers[2].style.getPropertyValue("--tile");
     cleanup();
-    localStorage.setItem("ao_shade", "light");
+    localStorage.setItem("ao_shade", "christmas:light");
     show("christmas");
     expect(screen.getAllByTestId("art-snow")[2].style.getPropertyValue("--tile")).not.toBe(night);
   });
@@ -181,7 +185,7 @@ describe("each look's backdrop", () => {
   });
 
   test("Festive in light mode is the dawn after it: a sun, no stars, and every firework", () => {
-    localStorage.setItem("ao_shade", "light");
+    localStorage.setItem("ao_shade", "festive:light");
     show("festive");
     expect(screen.getByTestId("art-diwali")).toHaveAttribute("src", diwaliSrc("dawn"));
     const dawn = diwaliScene("dawn");

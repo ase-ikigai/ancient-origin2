@@ -256,7 +256,7 @@ export default function Checkout() {
         {done ? (
           <Placed {...done} />
         ) : (
-          <div className="grid md:grid-cols-5 gap-12">
+          <div className="grid grid-cols-1 md:grid-cols-5 gap-12">
             <div className="md:col-span-3">
               <h1 className="font-display text-5xl sm:text-6xl mb-8">{["Your bag.", "Delivery details.", "Payment."][step]}</h1>
               {step === 0 && <BagStep next={() => setStep(1)} />}

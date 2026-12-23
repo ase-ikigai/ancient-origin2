@@ -8,6 +8,8 @@ import { CategoryPicker, realCategory } from "@/components/admin/CategoryPicker"
 import { DescriptionEditor } from "@/components/admin/DescriptionEditor";
 import { MAX_PHOTOS, PhotoPicker } from "@/components/admin/PhotoPicker";
 import { HighlightPicker, VideoPicker } from "@/components/admin/ShowOff";
+import { TrialOrReal } from "@/components/site/TrialOrReal";
+import { useReal } from "@/context/RealContext";
 import { AddInline, useSuggestions } from "@/components/admin/Suggestions";
 import { api, errMsg, img, inr, place, priceOf, priceText } from "@/lib/api";
 
@@ -36,6 +38,9 @@ function FileUnder({ p, usual, onFile, className = "" }) {
   );
 }
 
+// What "Show" can narrow the store's items to
+const SHOW = { live: () => true, real: (p) => p.real, trial: (p) => !p.real, in: (p) => p.in_stock, out: (p) => !p.in_stock, unpriced: (p) => !priceOf(p) };
+
 const Thumb = ({ p, className }) => (p.image_url ? <img src={img(p.image_url)} alt="" className={`object-contain bg-ao-well ${className}`} /> : <span className={`grid place-items-center bg-ao-well text-ao-faint ${className}`} title="No photograph yet"><ImageIcon className="h-5 w-5" strokeWidth={1.4} aria-hidden /></span>);
 
 export function Inventory({ products, reload, edit }) {
@@ -43,16 +48,18 @@ export function Inventory({ products, reload, edit }) {
   const [cat, setCat] = useState("");
   const [stock, setStock] = useState("live");
   const { subtree, reload: reloadCategories } = useCategories();
+  const { mark } = useReal();
   const { categories: usual } = useSuggestions();
   const live = products.filter((p) => !hidden(p));
   const away = products.length - live.length;
   const unpriced = live.filter((p) => !priceOf(p)).length;
+  const real = live.filter((p) => p.real).length;
 
   const shown = useMemo(() => {
     const words = q.toLowerCase().split(/\s+/).filter(Boolean);
     return products.filter((p) =>
       (!cat || subtree(cat).includes(p.category_id)) &&
-      (!stock || (stock === "hidden" ? hidden(p) : !hidden(p) && (stock === "live" || (stock === "unpriced" ? !priceOf(p) : stock === "in" ? p.in_stock : !p.in_stock)))) &&
+      (!stock || (stock === "hidden" ? hidden(p) : !hidden(p) && SHOW[stock](p))) &&
       words.every((w) => [p.name, p.sku, p.origin, p.state, p.payee_name].join(" ").toLowerCase().includes(w)));
   }, [products, q, cat, stock, subtree]);
 
@@ -63,6 +70,10 @@ export function Inventory({ products, reload, edit }) {
     } catch (e) {
       toast.error(errMsg(e));
     }
+  };
+  const markReal = async (p, on) => {
+    await mark(p.id, on);
+    reload();
   };
   // Its category comes back with it, if that had been taken out of the shop
   const putBack = async (p) => {
@@ -96,6 +107,7 @@ export function Inventory({ products, reload, edit }) {
         <div>
           <h1 className="font-display text-[40px] leading-none">Inventory</h1>
           <p className="text-[16px] text-ao-muted mt-3">{live.length} items in the store, {live.filter((p) => !p.in_stock).length} out of stock{unpriced > 0 && `, ${unpriced} waiting for a price`}{away > 0 && `. ${away} hidden and saved`}</p>
+          {live.length > 0 && <p className="mt-1 text-[16px] text-ao-muted" data-testid="real-count">{real} real, {live.length - real} trial. Only admins see this mark.</p>}
           {unpriced > 0 && <p className="mt-2 max-w-[70ch] text-[16px] text-ao-muted" data-testid="unpriced-note">Shoppers see "Price on request" on an item with no price, and can ask you for it. Add its price and photographs and it can be bought.</p>}
         </div>
         <button onClick={() => edit("new")} className="bq-btn" data-testid="add-product-button">Add an item</button>
@@ -109,6 +121,8 @@ export function Inventory({ products, reload, edit }) {
         <CategoryPicker value={cat} onChange={setCat} empty="All categories" usual={usual} className={field} aria-label="Category" />
         <select value={stock} onChange={(e) => setStock(e.target.value)} className={field} aria-label="Show" data-testid="inventory-show">
           <option value="live">In the store</option>
+          <option value="real">Real products</option>
+          <option value="trial">Trial products</option>
           <option value="in">In stock</option>
           <option value="out">Out of stock</option>
           <option value="unpriced">Waiting for a price</option>
@@ -125,7 +139,7 @@ export function Inventory({ products, reload, edit }) {
             <table className="w-full text-[16px]">
               <thead>
                 <tr className="text-left text-[14px] text-ao-accent bg-ao-well">
-                  {["Item", "Product name", "SKU", "Category", "Admin", "Home page", "Price", "Cost", "Margin", "In stock", ""].map((h, i) => <th key={i} className={`font-semibold px-3 py-3 whitespace-nowrap ${["Price", "Cost", "Margin"].includes(h) ? "text-right" : ""}`}>{h}</th>)}
+                  {["Item", "Product name", "Trial or real", "SKU", "Category", "Admin", "Home page", "Price", "Cost", "Margin", "In stock", ""].map((h, i) => <th key={i} className={`font-semibold px-3 py-3 whitespace-nowrap ${["Price", "Cost", "Margin"].includes(h) ? "text-right" : ""}`}>{h}</th>)}
                 </tr>
               </thead>
               <tbody>
@@ -139,6 +153,7 @@ export function Inventory({ products, reload, edit }) {
                         {hidden(p) && <span className="ml-2 text-[14px] text-ao-alert" data-testid={`hidden-${p.id}`}>Hidden from shoppers. <button onClick={() => putBack(p)} className="underline underline-offset-4" data-testid={`put-in-store-${p.id}`}>Put in store</button></span>}
                         <p className="text-[14px] text-ao-faint">{place(p) || "No region"}</p>
                       </td>
+                      <td className="px-3 py-2.5"><TrialOrReal real={Boolean(p.real)} of={p.name} onChange={(v) => markReal(p, v)} data-testid={`real-${p.id}`} /></td>
                       <td className="px-3 py-2.5 text-ao-muted tabular-nums whitespace-nowrap">{p.sku || "–"}</td>
                       <td className="px-3 py-2.5 max-w-[220px]"><FileUnder p={p} usual={usual} onFile={file} /></td>
                       <td className="px-3 py-2.5 text-ao-muted">{p.payee_name || "–"}</td>
@@ -176,6 +191,7 @@ export function Inventory({ products, reload, edit }) {
                   <p className="text-[15px] text-ao-accent">{priceText(priceOf(p))}{p.cost_price != null ? <span className="text-ao-muted">, cost {inr(p.cost_price)}</span> : null}</p>
                 </button>
                 <FileUnder p={p} usual={usual} onFile={file} className="mt-1 py-1 text-[15px]" />
+                <div className="mt-1"><TrialOrReal real={Boolean(p.real)} of={p.name} onChange={(v) => markReal(p, v)} data-testid={`real-phone-${p.id}`} /></div>
                 {hidden(p) && <button onClick={() => putBack(p)} className="block py-1 text-[15px] text-ao-accent underline underline-offset-4" data-testid={`put-back-${p.id}`}>Put in store</button>}
                 </div>
                 <Switch checked={p.in_stock} onCheckedChange={(v) => change(p, { in_stock: v })} aria-label={`${p.name} in stock`} />
@@ -188,7 +204,7 @@ export function Inventory({ products, reload, edit }) {
   );
 }
 
-const EMPTY = { sku: "", name: "", category_id: "", origin: "", state: "", price: "", sale_price: "", cost_price: "", description: "", images: [], video_url: "", highlights: [], is_new: true, is_best: false, is_deal: false, in_stock: true, in_store: true, payee_id: "" };
+const EMPTY = { sku: "", name: "", category_id: "", origin: "", state: "", price: "", sale_price: "", cost_price: "", description: "", images: [], video_url: "", highlights: [], is_new: true, is_best: false, is_deal: false, in_stock: true, real: false, in_store: true, payee_id: "" };
 const blankIfNone = (p) => ({ price: p.price ?? "", sale_price: p.sale_price ?? "", cost_price: p.cost_price ?? "", category_id: p.category_id || "" });
 // Items from before they could have several photographs carry just the one
 const photosOf = (p) => (p.images?.length ? p.images : [p.image_url].filter(Boolean));
@@ -208,6 +224,7 @@ export function ItemForm({ initial, done, category = "", stateId = "" }) {
   const [states, setStates] = useState([]);
   const { reload: reloadCategories } = useCategories();
   const { categories: usual, states: usualStates } = useSuggestions();
+  const { refresh: refreshReal } = useReal();
   const [under, setUnder] = useState("");
   const { admins, me } = useAdmins();
   // Only whoever is paid for an item, or the main admin, can change who that is
@@ -267,6 +284,7 @@ export function ItemForm({ initial, done, category = "", stateId = "" }) {
       } else {
         await api.post("/portal/products", body);
       }
+      refreshReal();
       toast.success(initial ? `Saved ${f.name}` : `${f.name} is in the store`);
       done(true);
     } catch (err) {
@@ -364,6 +382,7 @@ export function ItemForm({ initial, done, category = "", stateId = "" }) {
           <div className="sm:col-span-3 flex flex-wrap gap-x-8 gap-y-3 text-[16px]">
             <label className="flex items-center gap-3"><Switch checked={f.is_new} onCheckedChange={(v) => setF({ ...f, is_new: v })} data-testid="product-form-is-new" /> Show under new arrivals</label>
             <label className="flex items-center gap-3"><Switch checked={f.in_stock} onCheckedChange={(v) => setF({ ...f, in_stock: v })} data-testid="product-form-in-stock" /> In stock</label>
+            <div className="flex items-center gap-3"><TrialOrReal real={f.real} of={f.name || "This item"} onChange={(real) => setF({ ...f, real })} data-testid="product-form-real" /> Trial or real product, only admins see this</div>
             {initial && <label className="flex items-center gap-3"><Switch checked={f.in_store} onCheckedChange={(v) => setF({ ...f, in_store: v })} data-testid="product-form-in-store" /> In the store (off hides it from shoppers)</label>}
           </div>
         </>

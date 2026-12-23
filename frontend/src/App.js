@@ -7,6 +7,7 @@ import { AuthProvider, useAuth, storySeen } from "@/context/AuthContext";
 import { BrandProvider } from "@/context/BrandContext";
 import { CategoriesProvider } from "@/context/CategoriesContext";
 import { CartProvider } from "@/context/CartContext";
+import { RealProvider } from "@/context/RealContext";
 import { WishlistProvider } from "@/context/WishlistContext";
 import PreLanding from "@/pages/PreLanding";
 import Landing from "@/pages/Landing";
@@ -76,6 +77,7 @@ function App() {
       <Backdrop />
       <Glass />
       <AuthProvider>
+        <RealProvider>
         <CartProvider>
         <WishlistProvider>
         <CategoriesProvider>
@@ -113,6 +115,7 @@ function App() {
         </CategoriesProvider>
         </WishlistProvider>
         </CartProvider>
+        </RealProvider>
       </AuthProvider>
     </div>
     </ModeProvider>

@@ -83,12 +83,12 @@ export function BoutiqueHeader() {
     <>
       <TopBar user={user} />
       <header className="sticky top-0 z-50 border-b border-ao-line ao-sheen ao-bar" data-testid="site-header">
-        <div className="mx-auto max-w-[1520px] px-3 sm:px-8 xl:px-12 py-2.5 lg:py-3.5 flex flex-wrap lg:flex-nowrap items-center gap-x-1 sm:gap-x-3 lg:gap-x-5 2xl:gap-x-8 gap-y-2.5">
-          <button onClick={() => openMenu("categories")} className={`${icon} shrink-0 lg:flex lg:items-center lg:gap-2 lg:w-auto lg:px-3 lg:-ml-3`} aria-label="Menu: categories, states, account and orders" aria-expanded={menu} data-testid="nav-menu">
+        <div className="mx-auto max-w-[1520px] px-4 sm:px-8 xl:px-12 py-3 lg:py-3.5 flex flex-wrap lg:flex-nowrap items-center gap-x-1 sm:gap-x-3 lg:gap-x-5 2xl:gap-x-8 gap-y-3">
+          <button onClick={() => openMenu("categories")} className={`${icon} shrink-0 max-sm:-ml-2 lg:flex lg:items-center lg:gap-2 lg:w-auto lg:px-3 lg:-ml-3`} aria-label="Menu: categories, states, account and orders" aria-expanded={menu} data-testid="nav-menu">
             <Menu className="h-6 w-6" strokeWidth={1.6} />
             <span className="hidden lg:inline text-[17px]">Menu</span>
           </button>
-          <Logo />
+          <Logo bar />
 
           {!searching && <HeaderSearch className="order-last lg:order-none w-full lg:w-auto lg:min-w-0 lg:flex-1 lg:max-w-[640px] lg:mx-auto" />}
 

@@ -472,9 +472,9 @@ async def update_brand(body: BrandPatch, _=Depends(main_admin_only)):
 
 
 # ---------- products ----------
-# Owner-only fields: what an item cost to source, which admin is paid for it, and what to check before
-# selling it. Never sent to shoppers.
-PRIVATE = {"_id": 0, "cost_price": 0, "payee_id": 0, "research": 0}
+# Owner-only fields: what an item cost to source, which admin is paid for it, what to check before
+# selling it, and whether it is a real product or still a trial one. Never sent to shoppers.
+PRIVATE = {"_id": 0, "cost_price": 0, "payee_id": 0, "research": 0, "real": 0}
 
 
 # The first photograph is the one cards, bags and orders show; image_url always repeats it
@@ -511,6 +511,7 @@ class ProductIn(BaseModel):
     is_best: bool = False
     is_deal: bool = False
     in_stock: bool = True
+    real: bool = False  # every item is a trial one until an admin marks it real
     payee_id: Optional[str] = None
 
 
@@ -537,6 +538,7 @@ class ProductPatch(BaseModel):
     is_deal: Optional[bool] = None
     in_store: Optional[bool] = None  # False hides it from shoppers without deleting it
     in_stock: Optional[bool] = None
+    real: Optional[bool] = None
     payee_id: Optional[str] = None
 
 
@@ -792,7 +794,14 @@ async def check_payee(uid: str, people: dict):
 async def portal_products(_=Depends(admin_only)):
     people = await admins_by_id()
     found = await db.products.find({}, NO_ID).sort("created_at", -1).to_list(1000)
-    return [{**p, "payee_id": (uid := payee_of(p, people)), "payee_name": people[uid]["name"]} for p in found]
+    # One never marked either way is a trial one
+    return [{**p, "real": bool(p.get("real")), "payee_id": (uid := payee_of(p, people)), "payee_name": people[uid]["name"]} for p in found]
+
+
+@api.get("/portal/real")
+async def real_products(_=Depends(admin_only)):
+    """The ids of the items marked real, for the mark admins see beside each item in the shop."""
+    return await db.products.distinct("id", {"real": True})
 
 
 @api.post("/portal/products")
@@ -2423,7 +2432,8 @@ async def demo_add(_=Depends(admin_only)):
 
 @api.delete("/admin/demo")
 async def demo_remove(_=Depends(admin_only)):
-    res = await db.products.delete_many({"demo": True})
+    # One marked real is no longer a sample
+    res = await db.products.delete_many({"demo": True, "real": {"$ne": True}})
     return {"removed": res.deleted_count}
 
 
@@ -2526,13 +2536,13 @@ async def added_items_add(_=Depends(admin_only)):
 
 @api.delete("/admin/added-items")
 async def added_items_remove(_=Depends(admin_only)):
-    """Takes away the pieces that were added, and the drawn pictures. A piece the owner has priced or photographed is theirs, and stays."""
+    """Takes away the pieces that were added, and the drawn pictures. A piece the owner has priced, photographed or marked real is theirs, and stays."""
     removed = 0
     sampled = {"images": {"$regex": f"^{added_items.PICTURES}"}}
     priced = lambda p: p.get("price") not in (None, shop_prices.PRICES.get(p.get("sku")))  # by the owner, not by us
-    for p in await db.products.find(sampled, {"_id": 0, "id": 1, "sku": 1, "images": 1, "price": 1, "placeholder": 1}).to_list(1000):
+    for p in await db.products.find(sampled, {"_id": 0, "id": 1, "sku": 1, "images": 1, "price": 1, "placeholder": 1, "real": 1}).to_list(1000):
         own = [u for u in p["images"] if not u.startswith(added_items.PICTURES)]
-        if p.get("placeholder") and not own and not priced(p):
+        if p.get("placeholder") and not own and not priced(p) and not p.get("real"):
             removed += (await db.products.delete_one({"id": p["id"]})).deleted_count
         else:
             await db.products.update_one({"id": p["id"]}, {"$set": with_photos({"images": own})})

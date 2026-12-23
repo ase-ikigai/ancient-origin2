@@ -118,7 +118,7 @@ export function StatesEditor({ products = [], reloadProducts, go, selected = nul
     <div data-testid="states-editor">
       <h1 className="font-display text-[40px] leading-none">States</h1>
       <p className="text-[16px] text-ao-muted mt-3 max-w-[64ch]">Shoppers see every state here in the shop menu. One with nothing in it offers to take a request, which is emailed to your support address. Choose one to tick the items that come from there, rename it or remove it.</p>
-      <div className="mt-8 grid lg:grid-cols-[1fr_400px] gap-8 items-start">
+      <div className="mt-8 grid grid-cols-1 lg:grid-cols-[1fr_400px] gap-8 items-start">
         <div className={st ? "hidden lg:block" : ""}>
           <form onSubmit={add} className="flex gap-2 mb-4">
             <label className="sr-only" htmlFor="state-new">New state</label>

@@ -4,7 +4,7 @@ import { useBrand } from "@/context/BrandContext";
 // The themes the shop can wear, chosen for everyone by the owner under Company. Each one is a pair of
 // palettes in index.css ([data-mode="…"], one light and one dark) and its own backdrop (Backdrop.jsx);
 // the typefaces are the same in every look. `swatch` previews it, and `shade` is the one it was drawn
-// in, which people see until they choose light or dark for themselves.
+// in, which every device shows until someone chooses light or dark there for that theme.
 export const MODES = [
   { k: "default", l: "Default", shade: "light", d: "Blue and white, like hand-painted porcelain", swatch: ["#F2F1EC", "#1F3FA6", "#B03C2A"] },
   { k: "christmas", l: "Christmas", shade: "dark", d: "Snow, fir trees and Santa on festive red", swatch: ["#8A1218", "#174D2E", "#F6C744"] },
@@ -15,6 +15,8 @@ export const MODES = [
   { k: "handwork", l: "Hand Work", shade: "light", d: "Artisans' hands at work: printing, embroidery, pottery and clay", swatch: ["#FBD5C1", "#A8361F", "#2F49AE"] },
 ];
 
+// Kept with the theme it was chosen in ("christmas:light"). Kept on its own, as it once was, a choice made
+// long ago under one theme changed the next one too, and two devices showed the same theme in different colours.
 const KEY = "ao_shade";
 const Ctx = createContext({ mode: "default", shade: "light", setShade: () => {} });
 
@@ -25,11 +27,11 @@ export function ModeProvider({ children }) {
   const { brand } = useBrand();
   const [chosen, choose] = useState(() => localStorage.getItem(KEY));
   const look = MODES.find((m) => m.k === brand.theme) || MODES[0];
-  const shade = chosen === "light" || chosen === "dark" ? chosen : look.shade;
+  const shade = ["light", "dark"].find((s) => chosen === `${look.k}:${s}`) || look.shade;
   const setShade = useCallback((s) => {
-    localStorage.setItem(KEY, s);
-    choose(s);
-  }, []);
+    localStorage.setItem(KEY, `${look.k}:${s}`);
+    choose(`${look.k}:${s}`);
+  }, [look.k]);
   useLayoutEffect(() => {
     Object.assign(document.documentElement.dataset, { mode: look.k, shade });
   }, [look.k, shade]);
