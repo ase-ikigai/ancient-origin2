@@ -472,9 +472,14 @@ async def update_brand(body: BrandPatch, _=Depends(main_admin_only)):
 
 
 # ---------- products ----------
-# Owner-only fields: what an item cost to source, which admin is paid for it, what to check before
-# selling it, and whether it is a real product or still a trial one. Never sent to shoppers.
-PRIVATE = {"_id": 0, "cost_price": 0, "payee_id": 0, "research": 0, "real": 0}
+# Owner-only fields: what an item cost to source, which admin is paid for it, and what to check before
+# selling it. Never sent to shoppers.
+PRIVATE = {"_id": 0, "cost_price": 0, "payee_id": 0, "research": 0}
+
+
+def for_shoppers(p: dict) -> dict:
+    """Only what an admin has marked real can be bought. Shoppers aren't told of the mark, just whether it's on sale."""
+    return {**{k: v for k, v in p.items() if k != "real"}, "for_sale": bool(p.get("real"))}
 
 
 # The first photograph is the one cards, bags and orders show; image_url always repeats it
@@ -697,7 +702,7 @@ async def list_products(section: str = "all", origin: str = "", sort: str = "new
         items.sort(key=lambda p: (not price_of(p), sign * (price_of(p) or 0)))
     else:
         items.sort(key=lambda p: p.get("created_at") or "", reverse=True)
-    return items
+    return [for_shoppers(p) for p in items]
 
 
 @api.get("/origins")
@@ -773,7 +778,7 @@ async def get_product(pid: str):
     p = await db.products.find_one({"id": pid, **LIVE}, PRIVATE)
     if not p:
         raise HTTPException(404, "Not found")
-    return p
+    return for_shoppers(p)
 
 
 def with_photos(data: dict) -> dict:
@@ -1251,6 +1256,8 @@ async def split_cart(cart: List[CartItem]) -> List[dict]:
         p = await db.products.find_one({"id": it.product_id, **LIVE}, NO_ID)
         if not p or not p.get("in_stock"):
             raise HTTPException(400, f"Item unavailable: {p['name'] if p else it.product_id}")
+        if not p.get("real"):
+            raise HTTPException(400, f"{p['name']} isn't on sale yet. Take it out of your bag to go on, or ask us for it under Special requests.")
         price = price_of(p)
         if not price:
             raise HTTPException(400, f"{p['name']} has no price yet. Ask us for it under Special requests.")
@@ -1265,12 +1272,12 @@ async def split_cart(cart: List[CartItem]) -> List[dict]:
 
 async def double_check(g: dict):
     """Asks a second time, once everything is ready and before the customer can pay, that every item in
-    this order still belongs to the admin it is about to pay, at the same price, and that the payment
+    this order is still on sale and belongs to the admin it is about to pay, at the same price, and that the payment
     was opened in that admin's own account. If anything moved in between, nobody is charged."""
     people = await admins_by_id()
     for i in g["items"]:
         p = await db.products.find_one({"id": i["product_id"], **LIVE}, NO_ID)
-        if not p or payee_of(p, people) != g["payee_id"] or price_of(p) != i["price"]:
+        if not p or not p.get("real") or payee_of(p, people) != g["payee_id"] or price_of(p) != i["price"]:
             raise HTTPException(409, f"{i['name']} has just been changed by the store, so nothing was charged. Please check your bag and try again.")
     now = await pay_route(g["payee_id"])
     if (now["method"], now.get("key_id")) != (g["route"]["method"], g["route"].get("key_id")):
@@ -1946,9 +1953,9 @@ async def count_message(who: str, limits=None, kind: str = ""):
 
 async def for_sale() -> List[dict]:
     names = {cid: path for path, cid in (await category_paths()).items()}
-    found = await db.products.find(dict(LIVE), {"_id": 0, "id": 1, "name": 1, "category_id": 1, "origin": 1, "price": 1, "sale_price": 1, "in_stock": 1, "image_url": 1}).sort("id", 1).to_list(10000)
+    found = await db.products.find(dict(LIVE), {"_id": 0, "id": 1, "name": 1, "category_id": 1, "origin": 1, "price": 1, "sale_price": 1, "in_stock": 1, "real": 1, "image_url": 1}).sort("id", 1).to_list(10000)
     return [{"n": n, "id": p["id"], "name": p["name"], "category": names.get(p.get("category_id"), ""), "origin": p.get("origin") or "",
-             "price": price_of(p), "in_stock": p.get("in_stock", True), "image_url": p.get("image_url") or ""} for n, p in enumerate(found, 1)]
+             "price": price_of(p), "in_stock": p.get("in_stock", True), "for_sale": bool(p.get("real")), "image_url": p.get("image_url") or ""} for n, p in enumerate(found, 1)]
 
 
 def find_contact(text: str) -> dict:

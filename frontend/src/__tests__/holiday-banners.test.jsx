@@ -97,7 +97,7 @@ test("a sale is only spoken of when prices really are reduced", async () => {
   const full = product({ price: 1000, sale_price: null, in_stock: true });
   expect(saleLine([])).toBeNull();
   expect(saleLine([full, product({ price: null, sale_price: null })])).toBeNull();
-  expect(saleLine([full, cut(-20), cut(60, { in_stock: false })])).toBeNull();
+  expect(saleLine([full, cut(-20), cut(60, { in_stock: false }), cut(40, { for_sale: false })])).toBeNull();
   expect(saleLine([full, cut(40), cut(25)])).toBe("Up to 40% off");
   expect(saleLine([cut(40), cut(25)])).toBe("Up to 40% off");
   expect(saleLine([cut(40), cut(40)])).toBe("40% off everything");

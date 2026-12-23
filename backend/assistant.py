@@ -107,7 +107,7 @@ def shop_text(name: str, contact: str, knowledge: List[dict], items: List[dict],
     lines += ["", "Pieces in the shop (number, name, category, made in, price, availability)" + (
         ". This is only the part of the collection that matches the customer's words, so don't say the shop lacks something; suggest the search box too." if partial else "")]
     price = lambda i: f"Rs {i['price']:g}" if i["price"] else "price on request"
-    stock = lambda i: "sold out" if not i["in_stock"] else "in stock" if i["price"] else "ask the support team"
+    stock = lambda i: "sold out" if not i["in_stock"] else "ask the support team" if not i["price"] else "in stock" if i.get("for_sale", True) else "not on sale yet, ask the support team"
     lines += [f"{i['n']}. {i['name']} | {i['category'] or '-'} | {i['origin'] or '-'} | {price(i)} | {stock(i)}" for i in items]
     return "\n".join(lines if items else lines + ["(nothing yet)"])
 

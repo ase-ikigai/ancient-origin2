@@ -23,7 +23,7 @@ export const BANNERS = [
 
 // What is really taken off: only pieces that can be bought today, for less than their own price
 export function saleLine(pieces) {
-  const priced = pieces.filter((p) => p.price && p.in_stock);
+  const priced = pieces.filter((p) => p.price && p.in_stock && p.for_sale !== false);
   const cut = priced.filter((p) => p.sale_price && p.sale_price < p.price && off(p) > 0);
   const cuts = cut.map(off);
   if (!cuts.length) return null;

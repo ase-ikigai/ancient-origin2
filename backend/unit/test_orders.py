@@ -646,3 +646,15 @@ def test_an_item_without_a_price_cannot_be_ordered(client, db, product):
     run(db.products.update_one({"id": "p1"}, {"$set": {"price": None}}))
     r = client.post("/api/orders", json={**ORDER, "items": [{"product_id": "p1", "qty": 1}]})
     assert r.status_code == 400 and "has no price yet" in r.json()["detail"] and run(db.orders.count_documents({})) == 0
+
+
+@pytest.mark.parametrize("mark", [{"$set": {"real": False}}, {"$unset": {"real": ""}}])
+def test_a_trial_item_cannot_be_bought_until_it_is_marked_real(client, db, admin, product, mark):
+    run(db.products.update_one({"id": "p1"}, mark))
+    bag = [{"product_id": "p1", "qty": 1}]
+    for path, body in (("/api/payments/preview", {"items": bag}), ("/api/orders", {**ORDER, "items": bag}), ("/api/orders", {**ORDER, "method": "cod", "items": bag})):
+        r = client.post(path, json=body)
+        assert r.status_code == 400 and "isn't on sale yet" in r.json()["detail"] and "trial" not in r.json()["detail"]
+    assert run(db.orders.count_documents({})) == 0
+    client.patch("/api/portal/products/p1", headers=admin, json={"real": True})
+    assert client.post("/api/orders", json={**ORDER, "items": bag}).status_code == 200

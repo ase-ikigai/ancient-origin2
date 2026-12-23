@@ -21,7 +21,7 @@ export function WishlistProvider({ children }) {
     setItems((prev) =>
       prev.some((i) => i.id === p.id)
         ? prev.filter((i) => i.id !== p.id)
-        : [...prev, { id: p.id, name: p.name, price: p.price, sale_price: p.sale_price, image_url: p.image_url, origin: p.origin, in_stock: p.in_stock }],
+        : [...prev, { id: p.id, name: p.name, price: p.price, sale_price: p.sale_price, image_url: p.image_url, origin: p.origin, in_stock: p.in_stock, for_sale: p.for_sale }],
     );
 
   return <WishCtx.Provider value={{ items, has, toggle, count: items.length }}>{children}</WishCtx.Provider>;

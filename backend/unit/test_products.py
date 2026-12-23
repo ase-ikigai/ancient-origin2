@@ -117,7 +117,7 @@ def test_an_item_can_be_hidden_and_put_back(client, db, admin):
 
 def test_every_item_is_a_trial_one_until_marked_real(client, db, admin, shopper):
     run(server.add_demo_items())
-    make_product(db, id="old")  # from before there was a mark
+    make_product(db, id="old", real=None)  # from before there was a mark
     new = client.post("/api/portal/products", headers=admin, json={"name": "Brass diya", "price": 500}).json()["id"]
     mark = lambda: {p["id"]: p["real"] for p in client.get("/api/portal/products", headers=admin).json()}
     assert set(mark().values()) == {False}
@@ -126,7 +126,9 @@ def test_every_item_is_a_trial_one_until_marked_real(client, db, admin, shopper)
         assert client.patch(f"/api/portal/products/{pid}", headers=admin, json={"real": True}).status_code == 200
     assert {k for k, v in mark().items() if v} == {"old", sample}
     assert set(client.get("/api/portal/real", headers=admin).json()) == {"old", sample}
-    # Shoppers are never told
+    # Shoppers are never told of the mark, only what is on sale
+    assert {p["id"] for p in client.get("/api/products").json() if p["for_sale"]} == {"old", sample}
+    assert client.get("/api/products/old").json()["for_sale"] is True and client.get(f"/api/products/{new}").json()["for_sale"] is False
     assert client.get("/api/portal/real", headers=shopper).status_code == 403 and client.get("/api/portal/real").status_code == 401
     assert not any("real" in p for p in client.get("/api/products").json()) and "real" not in client.get("/api/products/old").json()
     # Clearing the samples leaves one that is real, and it can be marked a trial one again

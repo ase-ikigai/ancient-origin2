@@ -4,12 +4,13 @@ import { useBrand } from "@/context/BrandContext";
 import { HeartButton } from "@/components/site/HeartButton";
 import { NoPhoto, Photo } from "@/components/site/Photo";
 import { ShopMark } from "@/components/site/TrialOrReal";
+import { useForSale } from "@/context/RealContext";
 import { askFor, img, inr, off, place, priceOf, priceText } from "@/lib/api";
 import { carry } from "@/lib/motion";
 
 // One outlined card for each item: its photograph edge to edge, its name, where it's from, the
 // owner's messages about it ("Plastic free"), its price with what's taken off, and a wide button.
-// One whose price isn't settled yet has "Ask for this piece" instead, which opens the request form.
+// One whose price isn't settled yet, or that isn't on sale yet, has "Ask for this piece" instead, which opens the request form.
 // Given a `categoryPath`, as in the shop, it names its category and links to it.
 // It lifts and leans towards the mouse, with light moving over it like glass. Pressing it hands the
 // item to its own page, which can then open at once, its photograph growing out of this one.
@@ -17,6 +18,7 @@ export function ProductCard({ p, categoryPath = "" }) {
   const { add } = useCart();
   const { brand } = useBrand();
   const priced = Boolean(priceOf(p));
+  const buyable = useForSale(p) && priced;
   const onSale = priced && p.sale_price && p.in_stock;
   const own = { to: `/saree/${p.id}`, state: { piece: p }, onClick: (e) => carry(e.currentTarget.closest("article").querySelector("img")) };
   return (
@@ -47,7 +49,7 @@ export function ProductCard({ p, categoryPath = "" }) {
         <div className="mt-auto">
           <ShopMark p={p} className="mb-3" />
           {brand.shipping_note && <ShippingNote>{brand.shipping_note}</ShippingNote>}
-          {!priced && p.in_stock ? <Link to={askFor(p)} className="grid h-11 sm:h-[52px] w-full place-items-center bg-ao-btn text-ao-btn-ink text-[16px] sm:text-[17px] font-bold hover:bg-ao-btn-hover transition-colors" aria-label={`Ask for ${p.name}`} data-testid={`ask-${p.id}`}>Ask for this piece</Link> : <button onClick={() => add(p)} disabled={!p.in_stock} className="h-11 sm:h-[52px] w-full bg-ao-btn text-ao-btn-ink text-[16px] sm:text-[17px] font-bold hover:bg-ao-btn-hover disabled:bg-ao-well disabled:text-ao-muted transition-colors" aria-label={p.in_stock ? `Add ${p.name} to bag` : undefined} data-testid={`quick-add-${p.id}`}>
+          {!buyable && p.in_stock ? <Link to={askFor(p)} className="grid h-11 sm:h-[52px] w-full place-items-center bg-ao-btn text-ao-btn-ink text-[16px] sm:text-[17px] font-bold hover:bg-ao-btn-hover transition-colors" aria-label={`Ask for ${p.name}`} data-testid={`ask-${p.id}`}>Ask for this piece</Link> : <button onClick={() => add(p)} disabled={!p.in_stock} className="h-11 sm:h-[52px] w-full bg-ao-btn text-ao-btn-ink text-[16px] sm:text-[17px] font-bold hover:bg-ao-btn-hover disabled:bg-ao-well disabled:text-ao-muted transition-colors" aria-label={p.in_stock ? `Add ${p.name} to bag` : undefined} data-testid={`quick-add-${p.id}`}>
             {p.in_stock ? "Add to bag" : "Sold out"}
           </button>}
         </div>

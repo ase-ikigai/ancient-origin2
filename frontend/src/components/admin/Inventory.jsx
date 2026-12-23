@@ -107,7 +107,7 @@ export function Inventory({ products, reload, edit }) {
         <div>
           <h1 className="font-display text-[40px] leading-none">Inventory</h1>
           <p className="text-[16px] text-ao-muted mt-3">{live.length} items in the store, {live.filter((p) => !p.in_stock).length} out of stock{unpriced > 0 && `, ${unpriced} waiting for a price`}{away > 0 && `. ${away} hidden and saved`}</p>
-          {live.length > 0 && <p className="mt-1 text-[16px] text-ao-muted" data-testid="real-count">{real} real, {live.length - real} trial. Only admins see this mark.</p>}
+          {live.length > 0 && <p className="mt-1 text-[16px] text-ao-muted" data-testid="real-count">{real} real, {live.length - real} trial. Customers can only buy the real ones, and don't see this mark.</p>}
           {unpriced > 0 && <p className="mt-2 max-w-[70ch] text-[16px] text-ao-muted" data-testid="unpriced-note">Shoppers see "Price on request" on an item with no price, and can ask you for it. Add its price and photographs and it can be bought.</p>}
         </div>
         <button onClick={() => edit("new")} className="bq-btn" data-testid="add-product-button">Add an item</button>
@@ -382,7 +382,7 @@ export function ItemForm({ initial, done, category = "", stateId = "" }) {
           <div className="sm:col-span-3 flex flex-wrap gap-x-8 gap-y-3 text-[16px]">
             <label className="flex items-center gap-3"><Switch checked={f.is_new} onCheckedChange={(v) => setF({ ...f, is_new: v })} data-testid="product-form-is-new" /> Show under new arrivals</label>
             <label className="flex items-center gap-3"><Switch checked={f.in_stock} onCheckedChange={(v) => setF({ ...f, in_stock: v })} data-testid="product-form-in-stock" /> In stock</label>
-            <div className="flex items-center gap-3"><TrialOrReal real={f.real} of={f.name || "This item"} onChange={(real) => setF({ ...f, real })} data-testid="product-form-real" /> Trial or real product, only admins see this</div>
+            <div className="flex items-center gap-3"><TrialOrReal real={f.real} of={f.name || "This item"} onChange={(real) => setF({ ...f, real })} data-testid="product-form-real" /> Customers can only buy it once it is Real, and don't see this</div>
             {initial && <label className="flex items-center gap-3"><Switch checked={f.in_store} onCheckedChange={(v) => setF({ ...f, in_store: v })} data-testid="product-form-in-store" /> In the store (off hides it from shoppers)</label>}
           </div>
         </>

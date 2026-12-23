@@ -175,6 +175,7 @@ def test_admins_see_how_each_is_paid_but_not_their_details(client, db, two):
     (lambda db: db.products.update_one({"id": "shawl"}, {"$set": {"payee_id": "owner"}}), "Shawl has just been changed"),
     (lambda db: db.products.update_one({"id": "shawl"}, {"$set": {"price": 900}}), "Shawl has just been changed"),
     (lambda db: db.products.delete_one({"id": "shawl"}), "Shawl has just been changed"),
+    (lambda db: db.products.update_one({"id": "shawl"}, {"$set": {"real": False}}), "Shawl has just been changed"),
     (lambda db: db.payouts.update_one({"admin_id": "meera"}, {"$set": {"razorpay_key_id": "rzp_other"}}), "way to pay"),
     (lambda db: db.payouts.update_one({"admin_id": "meera"}, {"$set": {"method": "later"}}), "way to pay"),
 ])

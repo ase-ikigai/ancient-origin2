@@ -12,6 +12,7 @@ import { Reveal } from "@/components/site/Reveal";
 import { RichText } from "@/components/site/RichText";
 import { Off, ProductCard, ShippingNote } from "@/components/site/ProductCard";
 import { ShopMark } from "@/components/site/TrialOrReal";
+import { useForSale } from "@/context/RealContext";
 import { useBrand } from "@/context/BrandContext";
 import { useCart } from "@/context/CartContext";
 import { api, askFor, inr, off, place, priceOf, priceText } from "@/lib/api";
@@ -80,6 +81,7 @@ function Piece({ id }) {
   const trail = p?.category_id ? path(p.category_id) : [];
   const care = careFor([p?.name || "", ...trail.map((n) => n.name).reverse()].join(" "));
   const priced = Boolean(p && priceOf(p));
+  const buyable = useForSale(p) && priced;
 
   const addToBag = () => {
     add(p, qty, { open: false });
@@ -129,8 +131,10 @@ function Piece({ id }) {
 
               {!priced && <p className="mt-3 text-[17px] leading-relaxed text-ao-muted" data-testid="on-request">We're still settling the price and the finer details of this piece. Ask for it, and our team will write back to you.</p>}
 
+              {priced && !buyable && p.in_stock && <p className="mt-3 text-[17px] leading-relaxed text-ao-muted" data-testid="not-yet">This piece isn't on sale yet. Ask for it, and our team will write back to you.</p>}
+
               <div className="mt-7">
-                {priced && p.in_stock && (
+                {buyable && p.in_stock && (
                   <div>
                     <p className="mb-2 text-[17px] text-ao-ink">Quantity</p>
                     <Stepper qty={qty} setQty={setQty} />
@@ -139,7 +143,7 @@ function Piece({ id }) {
                 <div className="mt-6">
                   {brand.shipping_note && <ShippingNote>{brand.shipping_note}</ShippingNote>}
                   <div className="flex gap-3">
-                    {!priced && p.in_stock ? (
+                    {!buyable && p.in_stock ? (
                       <Link to={askFor(p)} className="bq-btn flex-1 !h-[62px] !rounded-none !text-[19px]" data-testid="ask-for-piece">Ask for this piece</Link>
                     ) : p.in_stock ? (
                       <button onClick={addToBag} className="bq-btn flex-1 !h-[62px] !rounded-none !text-[19px] overflow-hidden" data-testid="add-to-cart-button">

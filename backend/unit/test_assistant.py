@@ -613,3 +613,4 @@ def test_the_assistant_never_invents_a_price(db):
     [item] = run(server.for_sale())
     assert item["price"] is None
     assert "Brass lamp | - | Jaipur | price on request | ask the support team" in server.assistant.shop_text("Shop", "", [], [item], False)
+    assert "not on sale yet" in server.assistant.shop_text("Shop", "", [], [{**item, "price": 500, "for_sale": False}], False)

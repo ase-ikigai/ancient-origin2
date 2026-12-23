@@ -34,3 +34,10 @@ export function RealProvider({ children }) {
 }
 
 export const useReal = () => useContext(RealCtx);
+
+// Whether a piece can be bought: only the real ones. An admin's own mark counts at once; anyone else goes by
+// what the server says is on sale, and it has the last word at the checkout.
+export function useForSale(p) {
+  const { real } = useReal();
+  return real ? real.includes(p?.id) : p?.for_sale !== false;
+}
