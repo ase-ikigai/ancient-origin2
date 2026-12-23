@@ -199,12 +199,12 @@ describe("inventory", () => {
     expect(screen.getByText(/Nothing matches/)).toBeInTheDocument();
   });
 
-  test("toggles stock, deletes, and manages demo items", async () => {
-    backend({ "PATCH /portal/products/*": {}, "DELETE /portal/products/p2": fail("Locked"), "DELETE /portal/products/*": {}, "DELETE /admin/demo": { removed: 1 }, "POST /admin/demo": { added: 12 } });
+  test("toggles stock and deletes, and no item is marked as a demo", async () => {
+    backend({ "PATCH /portal/products/*": {}, "DELETE /portal/products/p2": fail("Locked"), "DELETE /portal/products/*": {} });
     const user = userEvent.setup();
     open("/admin?view=inventory");
-    await screen.findByTestId("demo-banner");
-    await user.click(screen.getAllByTestId("stock-toggle-p1")[0]);
+    await user.click((await screen.findAllByTestId("stock-toggle-p1"))[0]);
+    expect(screen.queryByText(/demo|sample/i)).toBeNull(); // p1 is one
     await waitFor(() => expect(called("PATCH", "/portal/products/p1")[0].body).toEqual({ in_stock: false }));
     await user.click(screen.getByTestId("delete-product-p1"));
     await waitFor(() => expect(called("DELETE", "/portal/products/p1")).toHaveLength(1));
@@ -212,23 +212,16 @@ describe("inventory", () => {
     window.confirm.mockReturnValueOnce(false);
     await user.click(screen.getByTestId("delete-product-p3"));
     expect(called("DELETE", "/portal/products/p3")).toHaveLength(0);
-    window.confirm.mockReturnValueOnce(false);
-    await user.click(screen.getByTestId("demo-remove"));
-    expect(called("DELETE", "/admin/demo")).toHaveLength(0);
-    await user.click(screen.getByTestId("demo-remove"));
-    await waitFor(() => expect(called("DELETE", "/admin/demo")).toHaveLength(1));
   });
 
-  test("offers demo items when there are none, and failures toast", async () => {
-    backend({ "GET /portal/products": [], "POST /admin/demo": fail("nope"), "PATCH /portal/products/*": fail("nope") });
+  test("an empty inventory says how to begin", async () => {
+    backend({ "GET /portal/products": [] });
     open("/admin?view=inventory");
     expect(await screen.findByText(/No items yet/)).toBeInTheDocument();
-    fireEvent.click(screen.getByTestId("demo-add"));
-    await waitFor(() => expect(called("POST", "/admin/demo")).toHaveLength(1));
   });
 
   test("a failing stock switch is reported", async () => {
-    backend({ "PATCH /portal/products/*": fail("nope"), "POST /admin/demo": { added: 1 } });
+    backend({ "PATCH /portal/products/*": fail("nope") });
     open("/admin?view=inventory");
     fireEvent.click((await screen.findAllByTestId("stock-toggle-p1"))[0]);
     await waitFor(() => expect(called("PATCH", "/portal/products/p1")).toHaveLength(1));
@@ -971,7 +964,6 @@ describe("items waiting for a price, and what was taken out of the shop", () => 
     open("/admin?view=inventory");
     expect(await screen.findByText("1 items in the store, 0 out of stock, 1 waiting for a price. 1 hidden and saved")).toBeInTheDocument();
     expect(screen.getByTestId("unpriced-note")).toHaveTextContent("Price on request");
-    expect(screen.getByTestId("demo-banner")).toHaveTextContent("1 demo items are saved here, hidden from shoppers.");
     await user.selectOptions(screen.getByTestId("inventory-show"), "unpriced");
     await user.click(screen.getByTestId("add-price-w"));
     expect(await screen.findByTestId("research-note")).toHaveTextContent("Trial, 74 out of 100Verify handweaving before charging a premium. Only admins see this.");

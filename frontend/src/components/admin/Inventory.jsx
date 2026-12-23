@@ -45,8 +45,6 @@ export function Inventory({ products, reload, edit }) {
   const { subtree, reload: reloadCategories } = useCategories();
   const { categories: usual } = useSuggestions();
   const live = products.filter((p) => !hidden(p));
-  const demo = products.filter((p) => p.demo).length;
-  const demoLive = live.filter((p) => p.demo).length;
   const away = products.length - live.length;
   const unpriced = live.filter((p) => !priceOf(p)).length;
 
@@ -91,16 +89,6 @@ export function Inventory({ products, reload, edit }) {
       toast.error(errMsg(e));
     }
   };
-  const demoAction = async (add) => {
-    if (!add && !window.confirm(`Delete all ${demo} demo items for good?`)) return;
-    try {
-      const { data } = add ? await api.post("/admin/demo") : await api.delete("/admin/demo");
-      toast.success(add ? `Added ${data.added} demo items` : `Removed ${data.removed} demo items`);
-      reload();
-    } catch (e) {
-      toast.error(errMsg(e));
-    }
-  };
 
   return (
     <div data-testid="products-table">
@@ -112,15 +100,6 @@ export function Inventory({ products, reload, edit }) {
         </div>
         <button onClick={() => edit("new")} className="bq-btn" data-testid="add-product-button">Add an item</button>
       </div>
-
-      {demo > 0 ? (
-        <div className="mt-6 flex flex-wrap items-center gap-x-4 gap-y-2 rounded-md border border-dashed border-ao-line-strong px-4 py-3 text-[15px] text-ao-ink-2" data-testid="demo-banner">
-          <span className="flex-1 min-w-[220px]">{demoLive ? `${demoLive} demo items are showing in the store so you can see how it looks. Remove them before you launch.` : `${demo} demo items are saved here, hidden from shoppers.`}</span>
-          <button onClick={() => demoAction(false)} className="text-ao-accent underline underline-offset-4" data-testid="demo-remove">Delete demo items</button>
-        </div>
-      ) : (
-        <button onClick={() => demoAction(true)} className="mt-4 text-[15px] text-ao-faint hover:text-ao-accent underline underline-offset-4" data-testid="demo-add">Add demo items</button>
-      )}
 
       <div className="mt-6 grid grid-cols-2 sm:grid-cols-[1fr_180px_160px] gap-3">
         <div className="relative col-span-2 sm:col-span-1">
@@ -157,7 +136,6 @@ export function Inventory({ products, reload, edit }) {
                       <td className="px-3 py-2.5"><Thumb p={p} className="h-14 w-14 min-w-14" /></td>
                       <td className="px-3 py-2.5">
                         <button onClick={() => edit(p.id)} className="text-left hover:text-ao-accent">{p.name}</button>
-                        {p.demo && <span className="ml-2 text-[13px] text-ao-faint">demo</span>}
                         {hidden(p) && <span className="ml-2 text-[14px] text-ao-alert" data-testid={`hidden-${p.id}`}>Hidden from shoppers. <button onClick={() => putBack(p)} className="underline underline-offset-4" data-testid={`put-in-store-${p.id}`}>Put in store</button></span>}
                         <p className="text-[14px] text-ao-faint">{place(p) || "No region"}</p>
                       </td>
