@@ -77,3 +77,26 @@ ITEMS = [
 def paths() -> list:
     """Every category as its path from the top, each heading before its collections."""
     return [p for top, kinds in TREE for p in ([top], *([top, k] for k in kinds))]
+
+
+# Later the same day the owner asked for their own menu back (CATEGORY_TREE in server.py), so each item is
+# filed in it instead of in the collections above, which are kept among the saved categories.
+SAREES = "Handloom/Textiles > Sarees"
+MENU = {
+    "S01": f"{SAREES} > Mysore Silk > KSIC Mysore Silk", "S02": f"{SAREES} > Cotton", "S03": f"{SAREES} > Rajasthani > Kota Duriya",
+    "S04": f"{SAREES} > Rajasthani > Modal", "S05": f"{SAREES} > Linen", "S06": f"{SAREES} > Jamdani", "S07": f"{SAREES} > Banaras",
+    "S08": f"{SAREES} > Kanjeevaram", "S09": f"{SAREES} > Rajasthani > Bagru", "S10": f"{SAREES} > Kota Silk",
+    "S11": f"{SAREES} > Georgètte > Georgètte embroidery", "S12": f"{SAREES} > Rajasthani > Maheshwari", "S13": f"{SAREES} > Crèpe > Printed Crèpe",
+    "H01": "Home Décor/Linen > Key holders and Wall Hangings", "H02": "Metalcrafts", "H03": "Home Décor/Linen > Key holders and Wall Hangings",
+    "H04": "Metalcrafts", "H05": "Metalcrafts", "H06": "Meenakari Arts & Crafts", "H07": "Home Décor/Linen > Kitchenware", "H08": "Wooden handicrafts",
+    **{code: "Handcrafted Jackets" for code in ("J01", "J02", "J03", "J04", "J05")},
+}
+
+
+def nearest(collection: str) -> str:
+    """Where anything else in one of the collections goes in the owner's menu."""
+    top, _, kind = collection.partition(" > ")
+    if top != "Handicrafts":
+        return SAREES if top == "Sarees" else "Handcrafted Jackets"
+    return {"Brass and metal": "Metalcrafts", "Meenakari": "Meenakari Arts & Crafts", "Wooden utility": "Wooden handicrafts", "Wooden décor": "Wooden handicrafts",
+            "Pottery": "Blue Art Pottery", "Toys and games": "Handicraft Toys", "Stone and marble": "Stone and Marble"}.get(kind, "Home Décor/Linen")

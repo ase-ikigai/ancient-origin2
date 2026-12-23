@@ -125,3 +125,40 @@ def test_items_can_wait_for_their_price(client, db, admin):
     assert client.patch(url, headers=admin, json={"price": 700, "sale_price": 600}).json()["sale_price"] == 600
     now = client.patch(url, headers=admin, json={"clear_price": True}).json()
     assert (now["price"], now["sale_price"]) == (None, None)
+
+
+def test_the_owners_menu_comes_back_in_order_with_the_items_filed_in_it(client, db, admin, before):
+    run(db.saved_categories.update_one({"id": "wood"}, {"$set": {"name": "Wooden handicrafts", "image_url": "/api/uploads/w.jpg"}}))
+    paths = run(server.category_paths())
+    # While the research's menu was up, the owner moved an item, added one, and added a category of their own
+    s02, s06 = server.fixed_id("S02"), server.fixed_id("S06")
+    run(db.products.update_one({"id": s02}, {"$set": {"category_id": None}}))
+    make_product(db, id="urli", category_id=paths["Handicrafts > Pottery"], sku="X")
+    make_category(db, "mine", "Terracotta", position=0)
+    make_category(db, "inner", "Ikat blouses", parent=paths["Sarees"])
+    run(server.owners_menu_once())
+    tree = client.get("/api/categories").json()
+    below = lambda pid: [c["name"] for c in sorted(tree, key=lambda c: c["position"]) if c["parent_id"] == pid]
+    now = run(server.category_paths())
+    tops = [n if isinstance(n, str) else n[0] for n in server.CATEGORY_TREE]
+    assert len(tops) == 16 and below(None) == [*tops, "Terracotta"]
+    assert below(now["Handloom/Textiles > Sarees"])[:5] == ["Timeless crafts", "Shaped by time", "Kanjeevaram", "Banaras", "Tussar"]
+    assert below(now["Handloom/Textiles > Sarees"])[-1] == "Ikat blouses"
+    assert set(now) == {" > ".join(p) for p in server.default_paths()} | {"Terracotta", "Handloom/Textiles > Sarees > Ikat blouses"}
+    # The very same categories, so their pictures and what was filed in them are as they were
+    assert now["Handloom/Textiles > Sarees > Banaras"] == "banaras" and run(db.categories.find_one({"id": "wood"}))["image_url"] == "/api/uploads/w.jpg"
+    where = {p["id"]: p["category_id"] for p in run(db.products.find({}).to_list(99))}
+    assert where[s06] == now["Handloom/Textiles > Sarees > Jamdani"] and where["urli"] == now["Blue Art Pottery"] and where[s02] is None
+    assert all(where[server.fixed_id(code)] == now[path] for code, path in items.MENU.items() if code != "S02")
+    assert len(client.get("/api/products").json()) == 26  # the 25 shown before, and the new one
+    assert run(db.saved_categories.count_documents({})) == len(items.paths())
+    # What the owner takes away after that stays away
+    client.delete(f"/api/admin/categories/{now['Bidriware']}", headers=admin)
+    run(server.owners_menu_once())
+    assert "Bidriware" not in run(server.category_paths())
+
+
+def test_every_item_and_collection_has_a_place_in_the_owners_menu():
+    menu = {" > ".join(p) for p in server.default_paths()}
+    assert set(items.MENU) == {i[0] for i in items.ITEMS} and set(items.MENU.values()) <= menu
+    assert {items.nearest(" > ".join(p)) for p in items.paths()} <= menu

@@ -17,11 +17,11 @@ def test_seed_backfills_old_products_and_wipes_once(db):
     assert run(db.products.count_documents({"id": "legacy"})) == 0
     assert run(db.products.count_documents({"demo": True})) == len(server.DEMO)
     assert run(db.products.count_documents({"demo": True, **server.LIVE})) == 0
-    # The researched categories and every state are there to begin with, each once, whether or not anything
-    # is in it. The categories from before are saved
-    assert set(run(server.category_paths())) == {" > ".join(p) for p in server.shop_items.paths()}
-    assert run(db.categories.count_documents({})) == len(server.shop_items.paths())
-    assert run(db.saved_categories.count_documents({})) == len(server.default_paths())
+    # Every category on the owner's list and every state is there to begin with, each once, whether or not
+    # anything is in it. The research's collections are saved
+    assert set(run(server.category_paths())) == {" > ".join(p) for p in server.default_paths()}
+    assert run(db.categories.count_documents({})) == len(server.default_paths())
+    assert run(db.saved_categories.count_documents({})) == len(server.shop_items.paths())
     assert sorted(st["name"] for st in run(db.states.find({}).to_list(99))) == sorted(server.STATES)
 
     make_product(db, id="legacy", status="odd", origin=" mysore ", created_at="")
@@ -75,23 +75,6 @@ def test_the_starting_lists_come_back_once_and_the_owners_own_stay(db, monkeypat
     run(db.categories.delete_one({"name": "Bidriware"}))
     run(server.restore_defaults_once())
     assert run(db.states.count_documents({"name": "Assam"})) == 0 and "Bidriware" not in run(server.category_paths())
-
-
-def test_the_two_retired_saree_types_go_once_and_nothing_under_them_is_lost(db):
-    make_category(db, "sarees", "Sarees")
-    make_category(db, "timeless", "Timeless crafts", parent="sarees")
-    make_category(db, "shaped", "Shaped by time", parent="sarees")
-    make_category(db, "inner", "Ikat", parent="shaped")
-    make_product(db, id="p", category_id="timeless")
-    run(server.retire_types_once())
-    left = {c["id"]: c["parent_id"] for c in run(db.categories.find({}).to_list(9))}
-    assert left == {"sarees": None, "inner": "sarees"}
-    assert run(db.products.find_one({"id": "p"}))["category_id"] == "sarees"
-    assert not {"Timeless crafts", "Shaped by time"} & {p[-1] for p in server.default_paths()}
-    # One the owner adds later under the same name is theirs to keep
-    make_category(db, "again", "Timeless crafts", parent="sarees")
-    run(server.retire_types_once())
-    assert run(db.categories.find_one({"id": "again"}))
 
 
 def test_ikat_and_ikat_silk_become_two_levels_once(db):

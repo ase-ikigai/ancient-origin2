@@ -5,7 +5,7 @@ description: What The Ancient Origins sells and why - the owner's research of 90
 
 # Shop items
 
-The owner's rule (23 December 2026): **only the researched categories and items are in the shop. Everything else is removed but kept**, so that it can come back.
+The owner's rule (23 December 2026): **only the researched items are in the shop, filed in the owner's own menu. Every other item is removed but kept**, so that it can come back. The menu is the owner's list of 16 headings (`CATEGORY_TREE` in `backend/server.py`): the research's three headings replaced it for an hour and the owner asked for theirs back, so never rearrange, merge or shorten the menu unless asked.
 
 ## The data
 
@@ -15,7 +15,7 @@ The owner's rule (23 December 2026): **only the researched categories and items 
 | --- | --- |
 | `product_id` | The item code, and its SKU in the shop: S sarees, H handicrafts, J jackets |
 | `rank`, `points` | Its place among the 30, and its score out of 100 |
-| `collection` | The category it belongs in, under its heading |
+| `collection` | Its group in the research. Not a menu category: `MENU` in `backend/shop_items.py` says where each item is filed |
 | `decision` | What to do with it (below) |
 | `buying_note` | What to check with the maker before selling it |
 | `signal`, `match`, `source`, `source_url` | The evidence: how much of a similar product someone else sold, and where |
@@ -29,13 +29,13 @@ What is in the shop is set out in `backend/shop_items.py`. A test (`backend/unit
 | Start | 5 | Yes: S02, S03, S04, S05, H01 |
 | Trial | 20 | Yes: S06 to S13, H02 to H08, J01 to J05 |
 | Verify supply | 1 | S01 (KSIC) is in Inventory but hidden, until its supply and KSIC code are verified |
-| Sample, By order, Enquiry | 64 | No. Their collections are in the menu, and an empty one offers to take a request |
+| Sample, By order, Enquiry | 64 | No. A menu category with nothing in it offers to take a request |
 
 For buying stock, by score: 75 and over first, 70 to 74 only within the category limits below, 60 to 69 as pre-orders or samples, and under 60 not at first. The decision in the list says what is shown in the shop.
 
 ## The order
 
-Headings: Sarees, Handicrafts, Jackets. Inside each, collections and items go by rank, highest first.
+The menu keeps the order of the owner's list. Items go by rank, highest first: sarees, then handicrafts, then jackets. The research's own groups, in order (kept among the saved categories):
 
 - **Sarees:** Light weaves, Printed cotton, Silk blends, Artisan prints, Occasion drapes, Silk traditions, Everyday drapes
 - **Handicrafts:** Textile décor, Brass and metal, Meenakari, Wooden utility, Pottery, Wooden décor, Toys and games, Stone and marble
@@ -68,5 +68,5 @@ A pair of lamps counts as one unit. Confirm KSIC supply before ordering S01. Whe
 ## How to change the shop
 
 - **One item:** Admin > Inventory. "Show: Hidden and saved" lists what was removed, and "Put in store" returns an item with its category.
-- **A category:** Admin > Categories. "Saved categories" at the foot has everything from before.
-- **Many at once on the live site:** the live database can't be reached from here, so write a function that runs once at start-up, like `shop_items_once()` in `backend/server.py`: a new marker, safe to run twice, and hiding rather than deleting. That one has already run, so editing `backend/shop_items.py` alone changes nothing that is live.
+- **A category:** Admin > Categories. "Saved categories" at the foot has the research's groups, and anything else taken out.
+- **Many at once on the live site:** the live database can't be reached from here, so write a function that runs once at start-up, like `owners_menu_once()` in `backend/server.py`: a new marker, safe to run twice, and hiding rather than deleting. That one has already run, so editing `backend/shop_items.py` alone changes nothing that is live.

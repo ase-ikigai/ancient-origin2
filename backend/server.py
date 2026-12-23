@@ -908,7 +908,7 @@ async def ensure_category(path: List[str]) -> dict:
 @api.get("/admin/suggestions")
 async def suggestions(_=Depends(admin_only)):
     """The usual categories (each as its path from the top) and states, for the owner to pick from."""
-    return {"categories": shop_items.paths(), "states": STATES}
+    return {"categories": default_paths(), "states": STATES}
 
 
 class SuggestedIn(BaseModel):
@@ -917,7 +917,7 @@ class SuggestedIn(BaseModel):
 
 @api.post("/admin/categories/suggested")
 async def add_suggested_category(body: SuggestedIn, _=Depends(admin_only)):
-    if body.path not in shop_items.paths():
+    if body.path not in default_paths():
         raise HTTPException(422, "Choose a category from the suggestions, or type your own.")
     return await ensure_category(body.path)
 
@@ -2468,6 +2468,7 @@ async def reports(start: str = "", end: str = "", _=Depends(admin_only)):
 # The owner's list, seeded once (flagged in db.meta) and edited from the admin portal after that.
 # Each entry is a name, or (name, [children]).
 SAREE_TYPES = [
+    "Timeless crafts", "Shaped by time",
     ("Kanjeevaram", ["All Kanjeevaram", "Pure Zari", "Printed Kanjeevaram", "Blockprint Kanjeevaram", "Kanjeevaram Ikat", "Kanjeevaram Organza",
                      "Kanjeevaram Shibori", "Kanjeevaram Twil", "Embroided Kanjeevaram", "Kanjeevaram pattu pettu (no zari)", "Khadi Kanjeevaram"]),
     ("Banaras", ["Banaras silk", "Printed Banaras Silk", "Crèpe Banaras", "Banaras Tussar", "Banaras Georgètte", "Banaras Tussar Georgètte"]),
@@ -2612,24 +2613,6 @@ async def restore_defaults_once():
     logger.info("starting lists: put back %d categories and %d states", len(docs), len(states))
 
 
-# Two saree types the owner took off the list on 23 December 2026. They go once, as if deleted in the
-# workspace: anything filed under them moves up to Sarees. A new category of the same name is left alone.
-RETIRED_TYPES = ["Timeless crafts", "Shaped by time"]
-RETIRE_MARK = "retired_types_2026_12_23"
-
-
-async def retire_types_once():
-    if await db.meta.find_one({"_id": RETIRE_MARK}):
-        return
-    async for c in db.categories.find({"name": {"$in": RETIRED_TYPES}}, NO_ID):
-        up = c.get("parent_id")
-        await db.products.update_many({"category_id": c["id"]}, {"$set": {"category_id": up}})
-        await db.categories.update_many({"parent_id": c["id"]}, {"$set": {"parent_id": up}})
-        await db.categories.delete_one({"id": c["id"]})
-    # Marked last: doing it twice changes nothing, and stopping halfway is finished at the next start
-    await db.meta.update_one({"_id": RETIRE_MARK}, {"$setOnInsert": {"at": now_iso()}}, upsert=True)
-
-
 # "Ikat - ikat silk" on the owner's list is two levels written on one line: Ikat, and Ikat silk under it.
 # Split once, from 23 December 2026. The category keeps its id, so what is filed there stays there.
 IKAT_MARK = "split_ikat_2026_12_23"
@@ -2683,6 +2666,39 @@ async def shop_items_once():
     logger.info("shop items: %d items hidden, %d categories saved, %d items added", hidden.modified_count, len(old), len(shop_items.ITEMS))
 
 
+# The owner then asked for their own menu back, the whole of CATEGORY_TREE in its order. Once: those
+# categories return from the saved ones, with their pictures and what was filed in them; the research's
+# collections are saved in their place, and what was in them is filed in the owner's.
+MENU_MARK = "owners_menu_2026_12_23"
+
+
+async def owners_menu_once():
+    if await db.meta.find_one({"_id": MENU_MARK}):
+        return
+    ids, filled = {}, {}
+    for path in default_paths():
+        c = await ensure_category(path)
+        ids[" > ".join(path)] = c["id"]
+        filled.setdefault(c["parent_id"], []).append(c["id"])
+        await db.categories.update_one({"id": c["id"]}, {"$set": {"position": len(filled[c["parent_id"]]) - 1}})
+    chosen = {fixed_id(code): ids[path] for code, path in shop_items.MENU.items()}
+    collections = {fixed_id(" > ".join(p)): ids[shop_items.nearest(" > ".join(p))] for p in shop_items.paths()}
+    async for p in db.products.find({"category_id": {"$in": list(collections)}}, {"_id": 0, "id": 1, "category_id": 1}):
+        await db.products.update_one({"id": p["id"]}, {"$set": {"category_id": chosen.get(p["id"]) or collections[p["category_id"]]}})
+    for c in await db.categories.find({"id": {"$nin": list(ids.values())}}, NO_ID).sort("position", 1).to_list(5000):
+        if c["id"] in collections:
+            await db.saved_categories.update_one({"id": c["id"]}, {"$set": c}, upsert=True)
+            await db.categories.delete_one({"id": c["id"]})
+            continue
+        # One the owner added themselves stays, after the ones on the list
+        up = collections.get(c["parent_id"], c["parent_id"])
+        filled.setdefault(up, []).append(c["id"])
+        await db.categories.update_one({"id": c["id"]}, {"$set": {"parent_id": up, "position": len(filled[up]) - 1}})
+    # Marked last: every step above can safely be done twice
+    await db.meta.update_one({"_id": MENU_MARK}, {"$setOnInsert": {"at": now_iso()}}, upsert=True)
+    logger.info("the owner's menu is back: %d categories", len(ids))
+
+
 # ---------- first run ----------
 # The demo catalogue and the env-seeded accounts are gone. This runs once, flagged in db.meta,
 # so the store empties itself on the next restart and never refills behind the owner's back.
@@ -2732,11 +2748,11 @@ async def seed():
     await seed_categories_once()
     await seed_states_once()
     await restore_defaults_once()
-    await retire_types_once()
     await split_ikat_once()
     await seed_demo_once()
     await describe_demo_items()
     await shop_items_once()
+    await owners_menu_once()
     await seed_knowledge_once()
     await chat_mail_to_support_once()
     await rename_order_steps()
