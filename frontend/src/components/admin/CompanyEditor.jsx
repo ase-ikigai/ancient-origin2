@@ -4,6 +4,7 @@ import { Medallion } from "@/components/site/Logo";
 import { useAdmins } from "@/components/admin/AdminAccounts";
 import { ThemePicker } from "@/components/admin/ThemePicker";
 import { useBrand } from "@/context/BrandContext";
+import { MODES } from "@/context/ModeContext";
 import { api, errMsg } from "@/lib/api";
 
 const field = "h-10 w-full rounded-md border border-ao-line bg-ao-sunk px-3 text-[16px] text-ao-ink placeholder:text-ao-faint outline-none focus:border-ao-accent/70";
@@ -34,13 +35,20 @@ function useSection(saved) {
 }
 
 function Theme() {
+  const { brand } = useBrand();
   const { f, put, changed, busy, save } = useSection("Theme saved. The shop wears it now.");
+  const named = (k) => MODES.find((m) => m.k === k)?.l || MODES[0].l;
+  const waiting = changed && f.theme !== brand.theme;
   return (
     <form onSubmit={save} className="mt-12 border-t border-ao-line pt-8" data-testid="theme-editor">
       <h2 className="font-display text-[28px] text-ao-accent">Theme</h2>
       <p className="text-[15px] text-ao-muted mt-1 mb-4">How the shop looks for every shopper. Only you can change it. Your name, logo and collection stay as they are.</p>
       <ThemePicker value={f.theme} onChange={(k) => put("theme", k)} />
-      <button disabled={busy || !changed} className="bq-btn mt-6 min-w-[160px]" data-testid="theme-save">{busy ? "Saving…" : "Save theme"}</button>
+      {/* Stays in sight however long the list is, or a theme that was only picked looks as if it was saved */}
+      <div className={`mt-6 flex flex-wrap items-center gap-x-4 gap-y-2 ${waiting ? "sticky bottom-0 z-10 bg-ao-page py-3" : ""}`}>
+        <button disabled={busy || !changed} className="bq-btn min-w-[160px]" data-testid="theme-save">{busy ? "Saving…" : "Save theme"}</button>
+        {waiting && <p role="status" className="text-[15px] text-ao-ink" data-testid="theme-waiting">{named(f.theme)} isn't saved yet. Shoppers still see {named(brand.theme)}.</p>}
+      </div>
     </form>
   );
 }

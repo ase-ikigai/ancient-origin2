@@ -1,8 +1,8 @@
-import { render, screen, waitFor, within } from "@testing-library/react";
+import { act, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { MemoryRouter } from "react-router-dom";
 import { renderAt, signIn, CATS } from "@/test-utils/render";
-import { BrandProvider, DEFAULT_BRAND } from "@/context/BrandContext";
+import { BrandProvider, DEFAULT_BRAND, EVERY, useBrand } from "@/context/BrandContext";
 import { Logo } from "@/components/site/Logo";
 import AdminPortal from "@/pages/AdminPortal";
 import Legal from "@/pages/Legal";
@@ -60,7 +60,10 @@ test("the theme is saved by itself, leaving the name and logo alone", async () =
   expect(screen.getByTestId("theme-default")).toHaveAttribute("aria-checked", "true");
   expect(screen.getByTestId("theme-save")).toBeDisabled();
   await u.type(screen.getByTestId("company-name"), "!"); // typed, but not saved
+  expect(screen.queryByTestId("theme-waiting")).toBeNull();
   await u.click(screen.getByTestId("theme-festive"));
+  // Picking one isn't saving it, and the page says so beside the button
+  expect(screen.getByTestId("theme-waiting")).toHaveTextContent("Festive isn't saved yet. Shoppers still see Default.");
   await u.click(screen.getByTestId("theme-save"));
   await waitFor(() => expect(screen.getByTestId("theme-save")).toBeDisabled());
   expect(called("PATCH", "/admin/brand").map((c) => c.body)).toEqual([{ theme: "festive" }]);
@@ -69,6 +72,56 @@ test("the theme is saved by itself, leaving the name and logo alone", async () =
   expect(screen.getByTestId("company-name")).toHaveValue("Rang Crafts!");
   await u.click(screen.getByTestId("company-save"));
   await waitFor(() => expect(called("PATCH", "/admin/brand")[1]?.body).toEqual({ name: "Rang Crafts!" }));
+});
+
+describe("a page left open on a phone", () => {
+  const root = document.documentElement;
+  const hide = (hidden) => { Object.defineProperty(document, "hidden", { configurable: true, value: hidden }); document.dispatchEvent(new Event("visibilitychange")); };
+  const wears = (theme) => { server.routes["GET /brand"] = { ...DEFAULT_BRAND, theme }; };
+  const later = () => act(async () => { jest.advanceTimersByTime(EVERY); });
+  const asked = () => called("GET", "/brand").length;
+  let save;
+  const Saver = () => { save = useBrand().setBrand; return null; };
+  beforeEach(() => jest.useFakeTimers());
+  afterEach(() => { hide(false); jest.useRealTimers(); });
+
+  test("takes on a new theme by itself, and at once when someone comes back to it", async () => {
+    wears("christmas");
+    const { unmount } = render(<BrandProvider><ModeProvider><p>shop</p></ModeProvider></BrandProvider>);
+    await act(async () => {});
+    expect(root.dataset.mode).toBe("christmas");
+    wears("festive");
+    await later();
+    expect(root.dataset.mode).toBe("festive");
+    // Out of sight it doesn't ask
+    act(() => hide(true));
+    wears("fun");
+    const before = asked();
+    await later();
+    expect(asked()).toBe(before);
+    await act(async () => hide(false));
+    expect(root.dataset.mode).toBe("fun");
+    // A dropped connection leaves the look as it is
+    server.routes["GET /brand"] = fail("down", 500);
+    await later();
+    expect(root.dataset.mode).toBe("fun");
+    unmount();
+    const done = asked();
+    await later();
+    expect(asked()).toBe(done);
+  });
+
+  test("an answer from before the owner saved doesn't undo what they saved", async () => {
+    wears("christmas");
+    render(<BrandProvider><ModeProvider><Saver /></ModeProvider></BrandProvider>);
+    await act(async () => {});
+    let answer;
+    server.routes["GET /brand"] = () => new Promise((ok) => { answer = ok; });
+    await later();
+    act(() => save({ ...DEFAULT_BRAND, theme: "fun" }));
+    await act(async () => answer({ ...DEFAULT_BRAND, theme: "christmas" }));
+    expect(root.dataset.mode).toBe("fun");
+  });
 });
 
 test("refusals keep what was typed", async () => {
