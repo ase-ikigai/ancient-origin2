@@ -2,6 +2,7 @@
 import "@testing-library/jest-dom";
 import { TextDecoder, TextEncoder } from "util";
 import { configure } from "@testing-library/react";
+import { forget } from "@/lib/shelf";
 import { reset } from "@/test-utils/mockApi";
 
 // Whole-page tests click through many steps; under a full parallel run (and on CI machines) they
@@ -39,6 +40,7 @@ beforeEach(() => {
   localStorage.clear();
   sessionStorage.clear();
   reset();
+  forget();
   window.confirm = jest.fn(() => true);
   window.print.mockClear?.();
 });

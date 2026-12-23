@@ -178,26 +178,36 @@ test("what is scrolled to rises into place, unless less motion is preferred", ()
 describe("Prema", () => {
   const act_ = () => screen.getByTestId("prema-stage").dataset.act;
 
-  test("she asks, twirls into her saree and has the last word, and does it again when asked", async () => {
+  const pass = (ms) => act(async () => jest.advanceTimersByTime(ms));
+
+  test("at the office she says why a peacock, then twirls into her saree and has the last word, and does it again when asked", async () => {
     jest.useFakeTimers();
     window.IntersectionObserver = Seen;
     render(<MeetPrema />);
     expect(screen.getByRole("heading")).toHaveTextContent("Meet our brand ambassador, Prema!");
-    expect(screen.getByRole("img", { name: "Prema, our peacock, just as she is" })).toBeInTheDocument();
-    await act(async () => jest.advanceTimersByTime(300));
-    expect(screen.getByTestId("prema-says")).toHaveTextContent("Think I can't wear sarees?");
+    const atWork = screen.getByRole("img", { name: /at the office in a dark suit, a white shirt and glasses/ });
+    expect(atWork).not.toHaveClass("is-dressed");
+    expect(screen.getByTestId("office")).not.toHaveClass("is-gone");
+    await pass(300);
+    expect([...screen.getByTestId("prema-says").children].map((l) => l.textContent)).toEqual(["Why a peacock, you might ask?", "But why not!"]);
     expect(screen.getByTestId("prema")).toHaveClass("is-talking");
-    await act(async () => jest.advanceTimersByTime(2500));
+    await pass(4700);
     expect(act_()).toBe("2");
+    expect(await screen.findByText("Think I can't wear sarees?")).toBeInTheDocument();
+    await pass(2400);
+    expect(act_()).toBe("3");
     const dressed = screen.getByRole("img", { name: /saree.*lipstick.*bindi.*jhumkas/ });
     expect(dressed).toHaveClass("is-dressed");
+    expect(dressed).not.toHaveClass("is-talking");
     expect(within(dressed).getByTestId("bindi")).toBeInTheDocument();
-    await act(async () => jest.advanceTimersByTime(2500));
-    expect(act_()).toBe("3");
+    expect(screen.getByTestId("office")).toHaveClass("is-gone");
+    await pass(2400);
+    expect(act_()).toBe("4");
     expect(await screen.findByText("Think again!")).toBeInTheDocument();
     fireEvent.click(screen.getByText("Watch her again"));
     expect(act_()).toBe("0");
     expect(screen.getByTestId("prema").dataset.dressed).toBe("false");
+    expect(screen.getByTestId("office")).not.toHaveClass("is-gone");
   });
 
   test("with less motion she is dressed already", () => {
@@ -205,7 +215,7 @@ describe("Prema", () => {
     render(<MeetPrema />);
     expect(act_()).toBe("0"); // off the screen, waiting
     fireEvent.click(screen.getByTestId("prema-again"));
-    expect(act_()).toBe("3");
+    expect(act_()).toBe("4");
   });
 });
 

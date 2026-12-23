@@ -9,6 +9,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { useCategories } from "@/context/CategoriesContext";
 import { Reveal } from "@/components/site/Reveal";
 import { useTop } from "@/lib/useTop";
+import { recall, remember } from "@/lib/shelf";
 import { api } from "@/lib/api";
 
 const SECTIONS = [
@@ -53,6 +54,30 @@ function Shelf({ id, set }) {
   );
 }
 
+// Card-shaped places for the pieces while they are fetched, and a word if that takes a while
+function Fetching() {
+  const [slow, setSlow] = useState(false);
+  useEffect(() => {
+    const t = setTimeout(() => setSlow(true), 3500);
+    return () => clearTimeout(t);
+  }, []);
+  return (
+    <>
+      <p role="status" className={`col-span-full text-[17px] text-ao-muted ${slow ? "" : "sr-only"}`} data-testid="fetching">{slow ? "Our pieces are taking longer than usual to load. Still trying…" : "Loading the pieces"}</p>
+      {Array.from({ length: 8 }, (_, i) => (
+        <div key={i} aria-hidden className="overflow-hidden rounded-[18px] border border-ao-line-strong bg-ao-raised" data-testid="fetching-card">
+          <div className="animate-pulse">
+            <div className="aspect-square bg-ao-ink/10" />
+            <div className="mx-auto mt-5 h-4 w-32 rounded bg-ao-ink/15" />
+            <div className="mx-auto mt-2.5 h-4 w-16 rounded bg-ao-ink/15" />
+            <div className="mx-4 mt-5 mb-4 h-11 rounded bg-ao-ink/10" />
+          </div>
+        </div>
+      ))}
+    </>
+  );
+}
+
 const trigger = "h-11 rounded-md bg-ao-raised border-ao-line text-[17px] text-ao-ink focus:ring-ao-accent/50";
 
 // One page for whatever was chosen (a category, a state, new arrivals, or everything), named for it
@@ -82,11 +107,12 @@ export default function Shop() {
 
   useEffect(() => {
     let gone = false; // a slower answer for the shelf before this one is ignored
-    setItems(null);
+    const shelf = { section, origin, category, state, sort };
+    setItems(recall(shelf));
     setFailed(false);
-    api.get("/products", { params: { section, origin, category, state, sort } })
-      .then((r) => !gone && setItems(r.data))
-      .catch(() => !gone && setFailed(true));
+    api.get("/products", { params: shelf })
+      .then((r) => remember(shelf, r.data) && !gone && setItems(r.data))
+      .catch(() => !gone && setFailed(!recall(shelf)));
     return () => {
       gone = true;
     };
@@ -154,14 +180,7 @@ export default function Shop() {
             </div>
           )}
           <div key={sp.toString()} className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-6" data-testid="product-grid">
-            {items === null && !failed &&
-              Array.from({ length: 8 }, (_, i) => (
-                <div key={i}>
-                  <div className="aspect-square rounded-[18px] bg-ao-well animate-pulse" />
-                  <div className="mx-auto mt-4 h-4 w-32 rounded bg-ao-well" />
-                  <div className="mx-auto mt-2 h-4 w-16 rounded bg-ao-well" />
-                </div>
-              ))}
+            {items === null && !failed && <Fetching />}
             {items?.map((p, i) => <Reveal key={p.id} i={i % 8}><ProductCard p={p} /></Reveal>)}
           </div>
         </div>

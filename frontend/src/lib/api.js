@@ -19,6 +19,25 @@ api.interceptors.request.use((c) => {
   return c;
 });
 
+// Nothing is waited for without end. A request that only reads is given up on after a while and asked
+// again, twice at most, as it is when the server can't be reached or is just being replaced. Anything
+// that changes something (an order, a message) is never repeated, or it could happen twice.
+export const PATIENCE = [6000, 15000, 30000];
+const PASSING = [502, 503, 504];
+
+api.interceptors.request.use((c) => {
+  if (c.method === "get" && !c.timeout) c.timeout = PATIENCE[0];
+  return c;
+});
+
+api.interceptors.response.use(undefined, async (e) => {
+  const c = e.config;
+  const tries = (c?.tries || 0) + 1;
+  if (c?.method !== "get" || axios.isCancel(e) || (e.response && !PASSING.includes(e.response.status)) || tries >= PATIENCE.length) throw e;
+  await new Promise((ok) => setTimeout(ok, 700 * tries));
+  return api.request({ ...c, tries, timeout: PATIENCE[tries] });
+});
+
 export const img = (u) => (u && u.startsWith("/api") ? BACKEND + u : u);
 // Where a piece comes from: "Jaipur, Rajasthan", or just one of them, never the same name twice
 export const place = (p) => [...new Set([p.origin, p.state].filter(Boolean))].join(", ");

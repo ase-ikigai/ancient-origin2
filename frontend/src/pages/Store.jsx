@@ -17,6 +17,7 @@ import { SANTA_SRC } from "@/components/site/santa";
 import { Reveal } from "@/components/site/Reveal";
 import { useTop } from "@/lib/useTop";
 import { useOpening } from "@/lib/useOpening";
+import { recall, remember } from "@/lib/shelf";
 import { api } from "@/lib/api";
 
 const ease = [0.22, 1, 0.36, 1];
@@ -164,12 +165,12 @@ function Home() {
   const { mode } = useMode();
   const { user } = useAuth();
   const nav = useNavigate();
-  const [all, setAll] = useState(null);
+  const [all, setAll] = useState(() => recall());
   const [failed, setFailed] = useState(false);
   useTop(useLocation().key);
 
   useEffect(() => {
-    api.get("/products").then((r) => setAll(r.data)).catch(() => setFailed(true));
+    api.get("/products").then((r) => setAll(remember({}, r.data))).catch(() => setFailed(!recall()));
   }, []);
 
   const onShop = () => nav("/shop");

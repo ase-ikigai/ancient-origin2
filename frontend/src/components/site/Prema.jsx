@@ -4,10 +4,11 @@ import { RotateCcw } from "lucide-react";
 import { Feather } from "@/components/site/PeacockDoor";
 import { SPRING } from "@/lib/motion";
 
-// Prema, the shop's peacock and brand ambassador. She asks whether you think she can't wear sarees,
-// twirls, and is wearing one, with everything that goes with it. One drawing: the plain peacock, and
-// on top of it her hair, clothes, jewellery and make-up in layers (.pr-on) that come on in turn once
-// she is `dressed` (movement is in index.css, .pr-*).
+// Prema, the shop's peacock and brand ambassador. At the office, in a suit, she answers what everyone
+// wonders: why a peacock? Then she asks whether you think she can't wear sarees, twirls, and is wearing
+// one, with everything that goes with it. One drawing: the plain peacock, and on top of it two outfits
+// in layers. The suit (.pr-suit) goes as she turns edge-on, and her hair, saree, jewellery and make-up
+// (.pr-on) come on in turn once she is `dressed` (movement is in index.css, .pr-*).
 
 // Tail feathers, [angle from straight up, length], back row first
 const FEATHERS = [
@@ -21,6 +22,11 @@ const SILK_DEEP = "#8E1145";
 
 // A layer of what she puts on: `after` is how long after the twirl it lands, in seconds
 const On = ({ after = 0, kind = "", children, ...rest }) => <g className={`pr-on ${kind}`} style={{ "--after": `${after}s` }} {...rest}>{children}</g>;
+
+// A layer of what she wears to work
+const Suit = ({ children, ...rest }) => <g className="pr-suit" {...rest}>{children}</g>;
+const CLOTH = "#33304A";
+const CLOTH_EDGE = "#1D1B2E";
 
 // Her wings are her arms: one on her hip, one raised
 function Wing({ raised }) {
@@ -54,12 +60,13 @@ const JASMINE = [[176, 128], [168, 144], [164, 161], [304, 128], [312, 144], [31
 
 export function PremaArt({ dressed = false, talking = false, className = "" }) {
   return (
-    <svg viewBox="0 0 480 610" className={`overflow-visible ${className} ${dressed ? "is-dressed" : ""} ${talking ? "is-talking" : ""}`} role="img" aria-label={dressed ? "Prema, our peacock, in a rani pink silk saree with a gold border, red lipstick, kohl, a bindi, jhumkas, bangles and jasmine in her hair" : "Prema, our peacock, just as she is"} data-testid="prema" data-dressed={dressed}>
+    <svg viewBox="0 0 480 610" className={`overflow-visible ${className} ${dressed ? "is-dressed" : ""} ${talking ? "is-talking" : ""}`} role="img" aria-label={dressed ? "Prema, our peacock, in a rani pink silk saree with a gold border, red lipstick, kohl, a bindi, jhumkas, bangles and jasmine in her hair" : "Prema, our peacock, at the office in a dark suit, a white shirt and glasses, with her hair in a bun"} data-testid="prema" data-dressed={dressed}>
       <defs>
         <linearGradient id="pr-neck" x1="0" y1="0" x2=".4" y2="1"><stop offset="0" stopColor="#2E5BE0" /><stop offset=".6" stopColor="#1E3FB4" /><stop offset="1" stopColor="#127C8C" /></linearGradient>
         <linearGradient id="pd-plume" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stopColor="#3DBE8B" /><stop offset="1" stopColor="#0E7C74" /></linearGradient>
         <linearGradient id="pr-silk" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stopColor="#DB2A72" /><stop offset=".55" stopColor={SILK} /><stop offset="1" stopColor={SILK_DEEP} /></linearGradient>
         <linearGradient id="pr-zari" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stopColor="#F6D77C" /><stop offset=".5" stopColor={GOLD} /><stop offset="1" stopColor="#F6D77C" /></linearGradient>
+        <linearGradient id="pr-cloth" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stopColor="#4A4668" /><stop offset="1" stopColor={CLOTH} /></linearGradient>
         <pattern id="pr-butti" width="26" height="26" patternUnits="userSpaceOnUse"><path d="M7 3Q11 8 7 13Q3 8 7 3ZM20 16Q24 21 20 26Q16 21 20 16Z" fill="#F6D77C" /></pattern>
         <pattern id="pr-temple" width="16" height="12" patternUnits="userSpaceOnUse"><path d="M0 12L8 1L16 12Z" fill={SILK_DEEP} /></pattern>
       </defs>
@@ -81,6 +88,13 @@ export function PremaArt({ dressed = false, talking = false, className = "" }) {
           <path d="M196 356q14 14 28 0M226 356q14 14 28 0M256 356q14 14 28 0M182 390q14 14 28 0M212 390q14 14 28 0M242 390q14 14 28 0M272 390q14 14 28 0M198 424q14 14 28 0M228 424q14 14 28 0M258 424q14 14 28 0M214 458q14 14 28 0M244 458q14 14 28 0" />
         </g>
 
+        {/* Court shoes, and a pencil skirt */}
+        <Suit>
+          <path d="M194 574Q206 566 220 574L223 590Q204 598 188 591Q187 581 194 574ZM250 574Q264 566 276 574Q293 581 292 591Q276 598 257 590Z" fill={CLOTH_EDGE} />
+          <path d="M144 386C138 440 154 504 172 548Q240 562 308 548C326 504 342 440 336 386Q240 410 144 386Z" fill="url(#pr-cloth)" stroke={CLOTH_EDGE} strokeWidth="1.6" />
+          <path d="M240 508V555M184 420Q178 470 190 524M296 420Q302 470 290 524" stroke={CLOTH_EDGE} strokeWidth="2.4" strokeLinecap="round" fill="none" opacity=".6" />
+        </Suit>
+
         {/* The skirt of the saree, its pleats and its zari border */}
         <On kind="pr-fall">
           <path d="M160 392C146 450 128 516 118 572Q240 598 362 572C352 516 334 450 320 392Q240 412 160 392Z" fill="url(#pr-silk)" />
@@ -95,8 +109,32 @@ export function PremaArt({ dressed = false, talking = false, className = "" }) {
           <path d="M196 288Q240 330 284 288" stroke="url(#pr-zari)" strokeWidth="6" fill="none" />
         </On>
 
+        {/* Her shirt, then the jacket over it, buttoned once */}
+        <Suit>
+          <path d="M196 284Q240 322 284 284L300 300L262 400H218L180 300Z" fill="#FFFFFF" stroke="#D9DCE8" strokeWidth="1.6" />
+          <path d="M240 322V398" stroke="#C9CDDD" strokeWidth="2" />
+          <path d="M192 290C164 300 142 330 139 366C138 392 141 408 146 424Q196 442 246 430L240 384L200 306Z" fill="url(#pr-cloth)" stroke={CLOTH_EDGE} strokeWidth="1.6" strokeLinejoin="round" />
+          <path d="M288 290C316 300 338 330 341 366C342 392 339 408 334 424Q284 442 234 430L240 384L280 306Z" fill="url(#pr-cloth)" stroke={CLOTH_EDGE} strokeWidth="1.6" strokeLinejoin="round" />
+        </Suit>
+
         <Wing />
         <Wing raised />
+        {/* Sleeves with a white cuff, and the collar and lapels over them */}
+        <Suit>
+          <path d="M168 318C126 332 106 362 116 386C119 393 126 398 136 401" stroke={CLOTH_EDGE} strokeWidth="43" strokeLinecap="butt" strokeLinejoin="round" fill="none" />
+          <path d="M168 318C126 332 106 362 116 386C119 393 126 398 136 401" stroke={CLOTH} strokeWidth="40" strokeLinejoin="round" fill="none" />
+          <path d="M136 401L145 403.500" stroke="#FFFFFF" strokeWidth="39" />
+          <path d="M312 318C352 330 384 322 398 292C401 286 402 281 403 275" stroke={CLOTH_EDGE} strokeWidth="43" strokeLinejoin="round" fill="none" />
+          <path d="M312 318C352 330 384 322 398 292C401 286 402 281 403 275" stroke={CLOTH} strokeWidth="40" strokeLinejoin="round" fill="none" />
+          <path d="M403 276L404.500 266" stroke="#FFFFFF" strokeWidth="39" />
+          <circle cx="170" cy="318" r="21" fill={CLOTH} /><circle cx="310" cy="318" r="21" fill={CLOTH} />
+          <path d="M196 284L176 304L190 330L182 338L240 392L212 316ZM284 284L304 304L290 330L298 338L240 392L268 316Z" fill="#423E5F" stroke={CLOTH_EDGE} strokeWidth="1.8" strokeLinejoin="round" />
+          <path d="M197 281L186 294L214 326L240 312L266 326L294 294L283 281Q240 316 197 281Z" fill="#FFFFFF" stroke="#D9DCE8" strokeWidth="1.6" strokeLinejoin="round" />
+          <circle cx="240" cy="404" r="5" fill={GOLD} stroke={GOLD_EDGE} strokeWidth="1.4" />
+          {/* A feather pinned to the lapel, and her name on a badge */}
+          <g transform="translate(287 352) rotate(18)"><ellipse rx="7" ry="9.500" fill={GOLD} stroke={GOLD_EDGE} strokeWidth="1.2" /><ellipse cy="1" rx="4.600" ry="6.400" fill="#17A398" /><ellipse cy="2" rx="2.600" ry="3.600" fill="#1B2F8F" /></g>
+          <g transform="translate(164 356)"><rect width="46" height="18" rx="4" fill="#FFF8EA" stroke={GOLD_EDGE} strokeWidth="1.4" /><text x="23" y="13" textAnchor="middle" fontSize="11.500" fontWeight="700" fill={CLOTH_EDGE} fontFamily="Inter, sans-serif">Prema</text></g>
+        </Suit>
         <On>
           <path d="M184 298C158 302 138 318 128 338L148 362C160 344 172 334 190 330Z" fill="#0E7F6E" stroke="#0A5C50" strokeWidth="1.6" strokeLinejoin="round" />
           <path d="M129 336L149 361" stroke="url(#pr-zari)" strokeWidth="7" strokeLinecap="round" />
@@ -122,6 +160,8 @@ export function PremaArt({ dressed = false, talking = false, className = "" }) {
         <On kind="pr-pop" after={0.95}><Bangles at={[[402, 268, -8], [404, 258, -4], [404, 248, 0]]} /><Bangles at={[[140, 402, 76], [150, 405, 80], [160, 406, 84]]} /></On>
 
         <g className="pr-head">
+          {/* A neat bun for work, behind her crest */}
+          <Suit><ellipse cx="240" cy="80" rx="34" ry="25" fill="#1B1420" /><path d="M216 76Q240 58 264 76M220 88Q240 72 260 88" stroke="#4A3B52" strokeWidth="2.6" fill="none" strokeLinecap="round" /></Suit>
           {/* Crest, then head and neck in one line */}
           <g className="pr-crest" stroke="#1B2F8F" strokeWidth="2.6" strokeLinecap="round" fill="#17A398">
             {[[-34, 58], [-18, 45], [0, 40], [18, 45], [34, 58]].map(([dx, y]) => <g key={dx}><path d={`M240 104Q${240 + dx * 0.4} 76 ${240 + dx} ${y}`} fill="none" /><circle cx={240 + dx} cy={y - 5} r="6.4" stroke={GOLD} strokeWidth="2.2" /></g>)}
@@ -137,6 +177,11 @@ export function PremaArt({ dressed = false, talking = false, className = "" }) {
           <On kind="pr-pop" after={1.15}>
             {JASMINE.map(([x, y]) => <g key={`${x} ${y}`}>{[0, 72, 144, 216, 288].map((a) => <ellipse key={a} cx={x} cy={y - 5} rx="3.4" ry="5" fill="#FFFDF4" stroke="#E5DCC0" strokeWidth=".7" transform={`rotate(${a} ${x} ${y})`} />)}<circle cx={x} cy={y} r="2.2" fill="#F2C94C" /></g>)}
           </On>
+
+          <Suit>
+            <path d="M240 82C194 82 170 112 173 152C176 162 180 168 184 172C184 138 204 112 254 104C284 112 296 138 296 172C300 168 304 162 307 152C310 112 286 82 240 82Z" fill="#1B1420" />
+            <path d="M254 104Q214 104 190 136M254 104Q280 108 294 132" stroke="#4A3B52" strokeWidth="2.6" fill="none" strokeLinecap="round" />
+          </Suit>
 
           {/* Eyes */}
           {[-1, 1].map((s) => (
@@ -156,6 +201,14 @@ export function PremaArt({ dressed = false, talking = false, className = "" }) {
               <path d={`M${s * -13}-24Q${s * 2}-34 ${s * 18}-23`} stroke="#14143A" strokeWidth="4" strokeLinecap="round" fill="none" />
             </g>
           ))}
+          {/* Glasses, a little colour on the beak, and pearls */}
+          <Suit>
+            <g fill="#FFFFFF" fillOpacity=".1" stroke="#7A2E3A" strokeWidth="4.200" strokeLinejoin="round">
+              <rect x="191" y="137" width="45" height="38" rx="15" /><rect x="244" y="137" width="45" height="38" rx="15" />
+              <path d="M236 153Q240 149 244 153M191 150L180 146M289 150L300 146" fill="none" strokeLinecap="round" />
+            </g>
+            <circle cx="188" cy="193" r="5" fill="#FFFDF4" stroke="#CFC6AE" strokeWidth="1.200" /><circle cx="292" cy="193" r="5" fill="#FFFDF4" stroke="#CFC6AE" strokeWidth="1.200" />
+          </Suit>
           <On after={0.75}><ellipse cx="203" cy="180" rx="12" ry="7.5" fill="#FF6FA5" opacity=".6" /><ellipse cx="277" cy="180" rx="12" ry="7.5" fill="#FF6FA5" opacity=".6" /></On>
 
           {/* The beak, in two halves so she can talk, and the lipstick on it */}
@@ -192,9 +245,42 @@ export function PremaArt({ dressed = false, talking = false, className = "" }) {
   );
 }
 
-// When each part of it begins, in milliseconds: she asks, twirls, and has the last word
-const ACTS = [[1, 250], [2, 2700], [3, 5000]];
-const LINES = { 1: "Think I can't wear sarees?", 3: "Think again!" };
+// The office behind her: a window on the city, a shelf, a lamp, and her desk. It gives way to the warm
+// arch as she twirls.
+function Office({ gone }) {
+  return (
+    <svg viewBox="0 0 500 667" preserveAspectRatio="xMidYMax slice" aria-hidden className={`pr-office ${gone ? "is-gone" : ""}`} data-testid="office">
+      <rect width="500" height="667" fill="#E3E8EC" />
+      <path d="M0 0H500V667H0Z" fill="#F3E9DA" opacity=".55" />
+      {/* The window */}
+      <g>
+        <rect x="42" y="150" width="190" height="250" rx="6" fill="#BFDDEE" stroke="#FFFFFF" strokeWidth="10" />
+        <circle cx="188" cy="196" r="17" fill="#FFE7A6" />
+        <path d="M47 395V318H72V286H98V332H116V262H144V306H160V340H184V292H206V326H227V395Z" fill="#8FB3C9" />
+        <path d="M47 395V352H64V330H88V366H108V338H132V395ZM150 395V358H176V376H196V344H227V395Z" fill="#6E97B1" />
+        <path d="M137 155V395M47 268H227" stroke="#FFFFFF" strokeWidth="6" />
+      </g>
+      {/* The shelf */}
+      <g>
+        <path d="M322 262H470M322 372H470" stroke="#9A6A3C" strokeWidth="9" strokeLinecap="round" />
+        <path d="M334 257V206H347V257ZM349 257V196H365V257ZM367 257V212H378V257Z" fill="#B0433F" /><path d="M349 257V196H365V257Z" fill="#2F7F78" /><path d="M367 257V212H378V257Z" fill={GOLD} />
+        <path d="M414 257C400 240 408 226 418 220V208H436V220C446 226 454 240 440 257Z" fill="#FFFFFF" stroke="#2E5BA8" strokeWidth="2.400" /><path d="M412 240Q427 230 442 240M418 214H436" stroke="#2E5BA8" strokeWidth="3" fill="none" />
+        <rect x="404" y="306" width="54" height="61" rx="3" fill="#FFF8EA" stroke="#9A6A3C" strokeWidth="5" /><path d="M431 355C420 344 418 330 431 318C444 330 442 344 431 355Z" fill="#17A398" /><circle cx="431" cy="334" r="5" fill="#1B2F8F" />
+      </g>
+      {/* The desk, a laptop, her name and a cup of chai */}
+      <path d="M0 520H500V544H0Z" fill="#A87243" /><path d="M0 544H500V667H0Z" fill="#8C5B33" /><path d="M0 520H500" stroke="#C99158" strokeWidth="4" />
+      <path d="M46 452H126L138 512H58Z" fill="#59607A" /><path d="M54 459H121L130 505H64Z" fill="#CFE3F2" /><path d="M54 512H146L152 521H52Z" fill="#7C839E" />
+      <path d="M396 488H424V512Q424 521 414 521H406Q396 521 396 512Z" fill="#C22745" /><path d="M424 494Q438 494 436 504Q434 512 424 510" stroke="#C22745" strokeWidth="4" fill="none" /><path className="pr-steam" d="M404 480Q399 472 405 465M415 480Q410 471 416 463" stroke="#FFFFFF" strokeWidth="3.400" strokeLinecap="round" fill="none" />
+    </svg>
+  );
+}
+
+// When each part of it begins, in milliseconds: why a peacock, a question of her own, the twirl, and
+// the last word. The first line is the longest, so it stays longest.
+const ACTS = [[1, 250], [2, 4900], [3, 7300], [4, 9600]];
+const SAREE = 3;
+const END = 4;
+const LINES = { 1: ["Why a peacock, you might ask?", "But why not!"], 2: ["Think I can't wear sarees?"], [END]: ["Think again!"] };
 
 export function MeetPrema() {
   const still = useReducedMotion();
@@ -207,7 +293,7 @@ export function MeetPrema() {
   useEffect(() => {
     if (!on) return undefined;
     if (still) {
-      setAct(3);
+      setAct(END);
       return undefined;
     }
     setAct(0);
@@ -220,20 +306,20 @@ export function MeetPrema() {
       <div className="text-center lg:text-left">
         <h2 className="text-5xl sm:text-6xl leading-[1.02] text-ao-ink">Meet our brand ambassador, <span className="font-serif-it text-ao-pop">Prema!</span></h2>
         <p className="mx-auto lg:mx-0 mt-6 max-w-[44ch] text-[18px] leading-[1.8] text-ao-ink-2">You'll run into her all over the shop. She minds the door of our privacy policy, serves our terms on a silver tray and brings your notifications by post. Today she has something to show you.</p>
-        <button onClick={() => setTurn((n) => n + 1)} className="bq-ghost mt-8" data-testid="prema-again"><RotateCcw className="h-4 w-4" aria-hidden /> {act === 3 ? "Watch her again" : "Watch her get ready"}</button>
+        <button onClick={() => setTurn((n) => n + 1)} className="bq-ghost mt-8" data-testid="prema-again"><RotateCcw className="h-4 w-4" aria-hidden /> {act === END ? "Watch her again" : "Watch her get ready"}</button>
       </div>
       <div ref={stage} className="pr-stage relative mx-auto w-full max-w-[500px]" data-testid="prema-stage" data-act={act}>
-        <div aria-hidden className="pr-arch absolute inset-0" />
+        <div aria-hidden className="pr-arch absolute inset-0 overflow-hidden"><Office gone={act >= SAREE} /></div>
         <div className="relative h-[104px] pt-7 flex justify-center items-start" aria-live="polite">
           <AnimatePresence mode="wait">
             {LINES[act] && (
-              <motion.p key={act} initial={still ? false : { opacity: 0, scale: 0.7, y: 14 }} animate={{ opacity: 1, scale: 1, y: 0 }} exit={{ opacity: 0, scale: 0.92 }} transition={SPRING} className="pr-bubble" data-testid="prema-says">
-                {LINES[act]}
+              <motion.p key={act} initial={still ? false : { opacity: 0, scale: 0.7, y: 14 }} animate={{ opacity: 1, scale: 1, y: 0 }} exit={{ opacity: 0, scale: 0.92 }} transition={SPRING} className="pr-bubble text-center" data-testid="prema-says">
+                {LINES[act].map((l, i) => <motion.span key={l} className="block" initial={still || !i ? false : { opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} transition={{ ...SPRING, delay: 1.7 }}>{l}</motion.span>)}
               </motion.p>
             )}
           </AnimatePresence>
         </div>
-        <PremaArt dressed={act >= 2} talking={act === 1} className="relative -mt-2 block w-full h-auto px-[6%] pb-3" />
+        <PremaArt dressed={act >= SAREE} talking={act === 1 || act === 2} className="relative -mt-2 block w-full h-auto px-[6%] pb-3" />
       </div>
     </section>
   );

@@ -1297,11 +1297,13 @@ textarea.field { height: auto; min-height: 112px; padding: 16px 20px; }
 
 /* ---------- Prema tries on a saree (Prema.jsx) ---------- */
 .pr-arch {
+    /* its gold rims are drawn over the office too, by ::after */
     border-radius: 999px 999px 28px 28px;
     background: radial-gradient(circle at 50% 38%, #FFF6E4, #FBDDB0 62%, #F3C488);
     border: 2px solid #D9A24A;
     box-shadow: inset 0 0 0 9px #FFF1D8, inset 0 0 0 11px rgb(217 162 74 / 0.7), 0 34px 60px -34px rgb(0 0 0 / 0.55);
 }
+.pr-arch::after { content: ""; position: absolute; inset: 0; border-radius: inherit; box-shadow: inset 0 0 0 9px #FFF1D8, inset 0 0 0 11px rgb(217 162 74 / 0.7); }
 .pr-bubble {
     position: relative;
     z-index: 2;
@@ -1328,7 +1330,13 @@ textarea.field { height: auto; min-height: 112px; padding: 16px 20px; }
 .pr-crest { transform-origin: 240px 104px; animation: pd-sway 2.2s ease-in-out infinite alternate; }
 .pr-eye { transform-box: fill-box; transform-origin: center; animation: pd-blink 6s linear infinite; }
 .pr-swing { animation: pd-sway 1.7s ease-in-out infinite alternate; }
-.is-talking .pr-jaw { animation: pr-talk 0.24s ease-in-out 9; }
+.is-talking .pr-jaw { animation: pr-talk 0.24s ease-in-out infinite; }
+/* The office, and the suit she wears there, both of which go as she turns edge-on */
+.pr-office { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 1; transition: opacity 0.7s var(--ao-ease); }
+.pr-office.is-gone { opacity: 0; }
+.pr-suit { transition: opacity 0.1s linear 0.25s; }
+.is-dressed .pr-suit { opacity: 0; }
+.pr-steam { animation: pd-sway 2.4s ease-in-out infinite alternate; transform-box: fill-box; transform-origin: 50% 100%; }
 /* Each layer is put on out of sight, as she is edge-on (a quarter of the way round), then the jewels
    and the make-up land one by one */
 .pr-on { opacity: 0; transform-box: fill-box; transform-origin: center; }
@@ -1390,6 +1398,6 @@ textarea.field { height: auto; min-height: 112px; padding: 16px 20px; }
 
 @media (prefers-reduced-motion: reduce) {
     .App, .ao-arrive, .ao-panel, .ao-nudge, .App > .boutique > * { animation: none !important; }
-    .ao-photo, .pr-on, .is-dressed .pr-on { transition: none; }
+    .ao-photo, .pr-on, .is-dressed .pr-on, .pr-suit, .pr-office { transition: none; }
     ::view-transition-group(*), ::view-transition-old(*), ::view-transition-new(*) { animation: none !important; }
 }
