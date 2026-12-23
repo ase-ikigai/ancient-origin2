@@ -22,15 +22,23 @@ export const MENU_TABS = [
 
 const btn = "inline-flex items-center justify-center h-11 px-5 rounded-md text-[17px] font-semibold";
 
+// A heading, a sub heading, and what comes under one. Types that have types of their own (Kanjeevaram,
+// inside Sarees) are sub headings too.
+const HEADING = "text-[18px] font-bold text-ao-ink";
+const SUB = "text-[17px] font-semibold text-ao-ink";
+const UNDER = "text-[16px] text-ao-muted";
+const look = (node, level) => (level === 0 ? HEADING : level === 1 || node.children.length ? SUB : UNDER);
+
 // One branch of the tree. A thin gold thread runs down the left of each open branch, like a warp
 // thread, so it's clear which parent a long list of saree types belongs to.
-function Branch({ node, depth, open, toggle, go }) {
+function Branch({ node, level = 0, open, toggle, go }) {
+  const depth = level ? 1 : 0; // how far it is set in from the branch it hangs on
   const isOpen = open.has(node.id);
   const has = node.children.length > 0;
   return (
     <li>
       <div className="flex items-center" style={{ paddingLeft: depth * 14 }}>
-        <button onClick={() => go(node.id)} className={`flex-1 min-w-0 text-left py-2 pr-2 truncate text-[17px] ${depth === 0 ? "font-bold text-ao-ink" : "text-ao-ink-2"} hover:text-ao-accent`} data-testid={`menu-cat-${node.id}`}>
+        <button onClick={() => go(node.id)} className={`flex-1 min-w-0 text-left py-2 pr-2 truncate ${look(node, level)} hover:text-ao-accent`} data-testid={`menu-cat-${node.id}`}>
           {node.name}
           {node.total > 0 && <span className="ml-2 text-[16px] font-sans text-ao-faint tabular-nums">{node.total}</span>}
         </button>
@@ -43,7 +51,7 @@ function Branch({ node, depth, open, toggle, go }) {
       <AnimatePresence initial={false}>
         {has && isOpen && (
           <motion.ul initial={{ height: 0, opacity: 0 }} animate={{ height: "auto", opacity: 1 }} exit={{ height: 0, opacity: 0 }} transition={{ duration: 0.42, ease: GLIDE }} className="overflow-hidden border-l border-ao-accent/25" style={{ marginLeft: depth * 14 + 6 }}>
-            {node.children.map((k) => <Branch key={k.id} node={k} depth={1} open={open} toggle={toggle} go={go} />)}
+            {node.children.map((k) => <Branch key={k.id} node={k} level={level + 1} open={open} toggle={toggle} go={go} />)}
           </motion.ul>
         )}
       </AnimatePresence>
@@ -65,7 +73,7 @@ function Categories({ go, close, show }) {
       {!loaded ? <p className="text-[17px] text-ao-muted">Loading categories…</p> : roots.length === 0 ? (
         <p className="text-[17px] text-ao-muted">No categories yet.</p>
       ) : (
-        <ul data-testid="menu-categories">{roots.map((n) => <Branch key={n.id} node={n} depth={0} open={open} toggle={toggle} go={go} />)}</ul>
+        <ul data-testid="menu-categories">{roots.map((n) => <Branch key={n.id} node={n} open={open} toggle={toggle} go={go} />)}</ul>
       )}
       <Link to="/special-requests" onClick={close} className="mt-5 block rounded-md border border-ao-line bg-ao-well px-4 py-3 hover:border-ao-accent/60" data-testid="menu-requests">
         <span className="block text-[17px] font-bold text-ao-ink">Special requests</span>

@@ -36,6 +36,26 @@ test("a click opens the panel, grouping types under their subcategory, and a pic
   expect(screen.getByTestId("bar-cat-tex")).toHaveAttribute("aria-current", "true");
 });
 
+test("a heading is set out in sub headings, each with its sub-sub headings under it", async () => {
+  const u = userEvent.setup();
+  const more = (id, name, parent_id, position = 0) => ({ id, name, parent_id, position, count: 0 });
+  bar("/store", [...CATS, more("zari", "Pure Zari", "kanjeevaram"), more("kanjeevaram", "Kanjeevaram", "sarees", 2), more("dhoti", "Dhoti", "tex", 1), more("silk", "Silk Dhoti", "dhoti"), more("shawls", "Shawls", "tex", 2)]);
+  await u.click(await screen.findByTestId("bar-cat-tex"));
+  const sarees = screen.getByTestId("panel-part-sarees");
+  const under = (part, id) => [...within(part).getByTestId(`panel-cat-${id}`).closest("li").querySelectorAll("li")].map((li) => li.textContent);
+  expect(under(sarees, "kanjeevaram")).toEqual(["Pure Zari"]);
+  expect(within(sarees).getByTestId("panel-cat-zari")).toHaveAttribute("href", "/shop?category=zari");
+  // Types with nothing under them follow, and look like the sub headings they are
+  expect(under(sarees, "jamdani")).toEqual([]);
+  expect(within(sarees).getByTestId("panel-cat-jamdani").className).toBe(within(sarees).getByTestId("panel-cat-kanjeevaram").className);
+  expect(within(sarees).getByTestId("panel-cat-zari").className).not.toMatch(/font-bold/);
+  // What isn't a saree has a part of its own
+  const rest = screen.getByTestId("panel-part-rest");
+  expect(under(rest, "dhoti")).toEqual(["Silk Dhoti"]);
+  expect(within(rest).getByTestId("panel-cat-shawls")).toBeInTheDocument();
+  expect(within(rest).queryByTestId("panel-cat-kanjeevaram")).toBeNull();
+});
+
 test("plain subcategories are simple links, and a childless category offers just itself", async () => {
   const u = userEvent.setup();
   bar();

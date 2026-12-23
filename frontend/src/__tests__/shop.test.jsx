@@ -505,7 +505,11 @@ describe("shop header and side menu", () => {
     expect(screen.queryByTestId("menu-cat-sarees")).toBeNull();
     await user.click(screen.getByTestId("menu-toggle-tex"));
     await user.click(await screen.findByTestId("menu-toggle-sarees"));
-    expect(await screen.findByTestId("menu-cat-banaras")).toBeInTheDocument();
+    // Heading, sub heading and what's under it each have a look of their own
+    const looks = ["tex", "sarees", "banaras"].map((id) => screen.getByTestId(`menu-cat-${id}`).className);
+    expect(looks[0]).toMatch(/font-bold/);
+    expect(looks[1]).toMatch(/font-semibold/);
+    expect(looks[2]).toMatch(/text-ao-muted/);
     await user.click(screen.getByTestId("menu-toggle-sarees"));
     await waitFor(() => expect(screen.queryByTestId("menu-cat-banaras")).toBeNull());
     await user.click(screen.getByTestId("menu-toggle-sarees"));

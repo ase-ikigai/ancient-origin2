@@ -1393,7 +1393,7 @@ textarea.field { height: auto; min-height: 112px; padding: 16px 20px; }
 .jm-step[data-on="true"] .jm-card { border-color: var(--c); box-shadow: 0 0 0 2px var(--c), 0 22px 40px -24px rgb(0 0 0 / 0.6); }
 .jm-art { background: #FFF1DC; }
 @media (min-width: 1024px) {
-    .jm-step { left: var(--x); top: var(--y); margin: -62px 0 0 -165px; }
+    .jm-step { left: var(--x); top: var(--y); margin: -62px 0 0 -180px; }
 }
 
 @media (prefers-reduced-motion: reduce) {

@@ -91,6 +91,21 @@ def test_the_two_retired_saree_types_go_once_and_nothing_under_them_is_lost(db):
     assert run(db.categories.find_one({"id": "again"}))
 
 
+def test_ikat_and_ikat_silk_become_two_levels_once(db):
+    make_category(db, "sarees", "Sarees")
+    make_category(db, "ikat", "Ikat - ikat silk", parent="sarees", position=4)
+    make_product(db, id="p", category_id="ikat")
+    run(server.split_ikat_once())
+    paths = run(server.category_paths())
+    assert paths["Sarees > Ikat"] == "ikat" and set(paths) == {"Sarees", "Sarees > Ikat", "Sarees > Ikat > Ikat silk"}
+    assert run(db.products.find_one({"id": "p"}))["category_id"] == "ikat"
+    # What the owner takes away after that stays away
+    run(db.categories.delete_one({"name": "Ikat silk"}))
+    run(server.split_ikat_once())
+    assert "Sarees > Ikat > Ikat silk" not in run(server.category_paths())
+    assert ["Handloom/Textiles", "Sarees", "Ikat", "Ikat silk"] in server.default_paths()
+
+
 def test_seed_with_retry_gives_up_after_five_tries(monkeypatch):
     calls = []
 

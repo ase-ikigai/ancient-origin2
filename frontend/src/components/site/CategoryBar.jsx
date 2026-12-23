@@ -3,7 +3,7 @@ import { Link, useLocation } from "react-router-dom";
 import { AnimatePresence, motion } from "framer-motion";
 import { ChevronDown } from "lucide-react";
 import { GLIDE, SPRING } from "@/lib/motion";
-import { useCategories } from "@/context/CategoriesContext";
+import { arrange, useCategories } from "@/context/CategoriesContext";
 
 const shelf = (id) => `/shop?category=${id}`;
 
@@ -11,12 +11,42 @@ const shelf = (id) => `/shop?category=${id}`;
 const SHOWN = 6;
 const FITS = ["", "", "", "hidden min-[1180px]:block", "hidden min-[1280px]:block", "hidden min-[1400px]:block"];
 
+const sub = "block py-1 text-[17px] font-bold leading-snug text-ao-ink hover:text-ao-accent";
+
+// One part of a heading: sub headings with their sub-sub headings under them on a thread, in columns,
+// then the sub headings that have nothing under them
+function Part({ name, groups, single }) {
+  return (
+    <section className="mt-6 border-t border-ao-line/60 pt-5" data-testid={`panel-part-${name?.id || "rest"}`}>
+      {name && <Link to={shelf(name.id)} className="mb-4 inline-block font-display text-[21px] leading-tight text-ao-accent hover:underline underline-offset-4" data-testid={`panel-cat-${name.id}`}>{name.name}</Link>}
+      {groups.length > 0 && (
+        <ul className="columns-2 md:columns-3 lg:columns-4 xl:columns-5 gap-x-8">
+          {groups.map((k) => (
+            <li key={k.id} className="mb-5 break-inside-avoid">
+              <Link to={shelf(k.id)} className={sub} data-testid={`panel-cat-${k.id}`}>{k.name}</Link>
+              <ul className="mt-1 border-l border-ao-accent/40 pl-3">
+                {k.children.map((g) => (
+                  <li key={g.id}><Link to={shelf(g.id)} className="block py-[3px] text-[16px] leading-snug text-ao-muted hover:text-ao-accent" data-testid={`panel-cat-${g.id}`}>{g.name}</Link></li>
+                ))}
+              </ul>
+            </li>
+          ))}
+        </ul>
+      )}
+      {single.length > 0 && (
+        <ul className={`grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 gap-x-8 gap-y-1 ${groups.length ? "mt-5" : ""}`}>
+          {single.map((k) => <li key={k.id}><Link to={shelf(k.id)} className={sub} data-testid={`panel-cat-${k.id}`}>{k.name}</Link></li>)}
+        </ul>
+      )}
+    </section>
+  );
+}
+
 // The top-level categories in a row under the header, those with pieces in them first. The rest are
 // one press away, in the menu that `onAll` opens. `lead` is the page links that start the row, and
 // `tail` the one that ends it.
 // Pointing at one (or tapping it) opens a
-// panel of everything inside it, in columns; a subcategory with types of its own heads a group of
-// them, so Sarees reads as one block of Kanjeevaram, Banaras and the rest.
+// panel of everything inside it: the heading, its sub headings, and under each its sub-sub headings.
 export function CategoryBar({ lead = null, tail = null, onAll }) {
   const { roots, byId, path } = useCategories();
   const loc = useLocation();
@@ -107,30 +137,11 @@ export function CategoryBar({ lead = null, tail = null, onAll }) {
             className="absolute inset-x-0 top-full border-y border-ao-line ao-surface shadow-[0_24px_40px_-24px_rgba(3,8,30,0.4)]"
             data-testid="category-panel"
           >
-            <div key={node.id} className="ao-arrive mx-auto max-w-[1520px] px-5 sm:px-8 xl:px-12 py-7 max-h-[min(62vh,560px)] overflow-y-auto scrollbar-thin">
+            <div key={node.id} className="ao-arrive mx-auto max-w-[1520px] px-5 sm:px-8 xl:px-12 py-7 max-h-[min(70vh,680px)] overflow-y-auto scrollbar-thin">
               <Link to={shelf(node.id)} className="font-display text-[24px] text-ao-ink hover:text-ao-accent" data-testid="panel-all">
                 Everything in {node.name}
               </Link>
-              {node.children.length > 0 && (
-                <ul className="mt-5 columns-2 md:columns-3 lg:columns-4 gap-x-10">
-                  {node.children.map((k) =>
-                    k.children.length ? (
-                      <li key={k.id} className="mb-4">
-                        <Link to={shelf(k.id)} className="block py-1 text-[17px] font-bold text-ao-ink hover:text-ao-accent break-after-avoid" data-testid={`panel-cat-${k.id}`}>{k.name}</Link>
-                        <ul>
-                          {k.children.map((g) => (
-                            <li key={g.id}><Link to={shelf(g.id)} className="block py-1 text-[17px] text-ao-muted hover:text-ao-accent" data-testid={`panel-cat-${g.id}`}>{g.name}</Link></li>
-                          ))}
-                        </ul>
-                      </li>
-                    ) : (
-                      <li key={k.id} className="break-inside-avoid">
-                        <Link to={shelf(k.id)} className="block py-1.5 text-[17px] text-ao-ink-2 hover:text-ao-accent" data-testid={`panel-cat-${k.id}`}>{k.name}</Link>
-                      </li>
-                    ),
-                  )}
-                </ul>
-              )}
+              {arrange(node).map((part) => <Part key={part.name?.id || "rest"} {...part} />)}
             </div>
           </motion.div>
         )}

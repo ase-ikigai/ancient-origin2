@@ -27,6 +27,16 @@ export function buildTree(list) {
   return { roots, byId, path, flat, label, subtree };
 }
 
+// A heading's shelves as the owner's list sets them out: sub headings, each with its sub-sub headings.
+// Where there is a level more (Handloom/Textiles > Sarees > Kanjeevaram > Pure Zari) that middle one
+// names a part of its own, whose types are the sub headings; the rest make up the last part.
+export function arrange(node) {
+  const deep = (k) => k.children.some((g) => g.children.length);
+  const part = (name, subs) => ({ name, groups: subs.filter((k) => k.children.length), single: subs.filter((k) => !k.children.length) });
+  const rest = node.children.filter((k) => !deep(k));
+  return [...node.children.filter(deep).map((k) => part(k, k.children)), ...(rest.length ? [part(null, rest)] : [])];
+}
+
 export function CategoriesProvider({ children }) {
   const [list, setList] = useState(null);
   const reload = useCallback(() => api.get("/categories").then((r) => setList(r.data)).catch(() => setList((l) => l || [])), []);

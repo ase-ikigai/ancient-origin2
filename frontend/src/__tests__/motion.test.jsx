@@ -224,8 +224,13 @@ describe("the journey of a piece", () => {
 
   test("five steps, in order, from the maker to the door", () => {
     render(<JourneyMap />);
-    expect(screen.getAllByRole("listitem").map((li) => within(li).getByRole("heading").textContent)).toEqual([
-      "1. Made in one home town", "2. Gathered from all over India", "3. Kept safe in our warehouse", "4. Packed and shipped", "5. Home, with you",
+    expect(screen.getByRole("heading")).toHaveTextContent(/^The journey$/);
+    expect(screen.getAllByRole("listitem").map((li) => li.textContent)).toEqual([
+      "1. Every thread of fabric is woven with grace in factories all over India. And the result? A beautiful Banarasi silk, flawlessly crafted in time.",
+      "2. All your favourite products are collected from all over India, each product carrying its own legacy.",
+      "3. The collection of products reaches our warehouse, and is stored safely, ready for shipment.",
+      "4. When you place an order, this product is identified, packed and sent right to your doorstep!",
+      "5. The result? A jacket you'll admire for the next year!",
     ]);
     expect(lit()).toEqual([]); // until it is scrolled to
   });

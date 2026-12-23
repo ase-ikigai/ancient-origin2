@@ -2271,7 +2271,7 @@ SAREE_TYPES = [
     ("Banaras", ["Banaras silk", "Printed Banaras Silk", "Crèpe Banaras", "Banaras Tussar", "Banaras Georgètte", "Banaras Tussar Georgètte"]),
     ("Tussar", ["Tussar Embroidery", "Printed Tussar", "Semi Tussar", "Shibori Tussar"]),
     ("Organza", ["Organza Silk", "Organza Embroidery"]),
-    "Ikat - ikat silk", "Gadwal", "Eco-print", "Jamdani", "Mashru",
+    ("Ikat", ["Ikat silk"]), "Gadwal", "Eco-print", "Jamdani", "Mashru",
     ("Mysore Silk", ["KSIC Mysore Silk", "Mysore Silk", "Printed Mysore Silk"]),
     "Patola Silk", "Patan Patola", "Chanderi Silk", "Chaniya Silk", "Printed Chiffon",
     ("Cotton", ["Silk Cotton"]),
@@ -2428,6 +2428,22 @@ async def retire_types_once():
     await db.meta.update_one({"_id": RETIRE_MARK}, {"$setOnInsert": {"at": now_iso()}}, upsert=True)
 
 
+# "Ikat - ikat silk" on the owner's list is two levels written on one line: Ikat, and Ikat silk under it.
+# Split once, from 23 December 2026. The category keeps its id, so what is filed there stays there.
+IKAT_MARK = "split_ikat_2026_12_23"
+
+
+async def split_ikat_once():
+    if await db.meta.find_one({"_id": IKAT_MARK}):
+        return
+    async for c in db.categories.find({"name": "Ikat - ikat silk"}, NO_ID):
+        # Its place under it first, so that stopping halfway is finished at the next start
+        await db.categories.update_one({"parent_id": c["id"], "name": "Ikat silk"},
+                                       {"$setOnInsert": {"id": str(uuid.uuid4()), "position": 0, "created_at": now_iso()}}, upsert=True)
+        await db.categories.update_one({"id": c["id"]}, {"$set": {"name": "Ikat"}})
+    await db.meta.update_one({"_id": IKAT_MARK}, {"$setOnInsert": {"at": now_iso()}}, upsert=True)
+
+
 # ---------- first run ----------
 # The demo catalogue and the env-seeded accounts are gone. This runs once, flagged in db.meta,
 # so the store empties itself on the next restart and never refills behind the owner's back.
@@ -2477,6 +2493,7 @@ async def seed():
     await seed_states_once()
     await restore_defaults_once()
     await retire_types_once()
+    await split_ikat_once()
     await seed_demo_once()
     await describe_demo_items()
     await seed_knowledge_once()

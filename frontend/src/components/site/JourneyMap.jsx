@@ -8,11 +8,11 @@ import { GLIDE, LAND, SPRING } from "@/lib/motion";
 // then a parcel goes round, lighting each step in turn. After that, pointing at a step lights it.
 const RED = "#C2413A";
 const STEPS = [
-  { t: "Made in one home town", d: "Every piece begins in a single state, in the hands of artisans who grew up with the craft.", c: RED, x: 20, y: 12, art: Loom },
-  { t: "Gathered from all over India", d: "We bring pieces together from every corner of the country, each with its own story.", c: "#1F7A8C", x: 80, y: 12, art: India },
-  { t: "Kept safe in our warehouse", d: "They rest in our warehouse until somebody falls for them.", c: "#B7791F", x: 84, y: 76, art: Warehouse },
-  { t: "Packed and shipped", d: "Yours is wrapped, labelled and sent on its way, and you can follow every step.", c: "#6B4FA0", x: 50, y: 90, art: Truck },
-  { t: "Home, with you", d: "It reaches your door, and the rest of its story is yours to write.", c: "#2F855A", x: 16, y: 76, art: Door },
+  { d: "Every thread of fabric is woven with grace in factories all over India. And the result? A beautiful Banarasi silk, flawlessly crafted in time.", c: RED, x: 20, y: 12, art: Loom },
+  { d: "All your favourite products are collected from all over India, each product carrying its own legacy.", c: "#1F7A8C", x: 80, y: 12, art: India },
+  { d: "The collection of products reaches our warehouse, and is stored safely, ready for shipment.", c: "#B7791F", x: 84, y: 76, art: Warehouse },
+  { d: "When you place an order, this product is identified, packed and sent right to your doorstep!", c: "#6B4FA0", x: 50, y: 90, art: Truck },
+  { d: "The result? A jacket you'll admire for the next year!", c: "#2F855A", x: 16, y: 76, art: Jacket },
 ];
 // From the middle of the map (590, 360) out to each step, on a 1180 × 720 sheet
 const BRANCHES = ["M590 350C470 320 430 110 236 86", "M590 350C710 320 750 110 944 86", "M590 370C740 380 800 530 991 547", "M590 370C606 440 574 540 590 640", "M590 370C440 380 380 530 189 547"];
@@ -33,8 +33,9 @@ function Warehouse({ c }) {
 function Truck({ c }) {
   return <g><path d="M8 30H60V70H8Z" fill={c} stroke="#4A2A18" strokeWidth="3" strokeLinejoin="round" /><path d="M60 42H78L92 56V70H60Z" fill="#FFF8EA" stroke="#4A2A18" strokeWidth="3" strokeLinejoin="round" /><path d="M66 48H76L84 57H66Z" fill="#9AD0DA" /><path d="M34 40Q44 50 34 60Q24 50 34 40Z" fill="#F6D77C" />{[24, 76].map((x) => <g key={x}><circle cx={x} cy="72" r="9" fill="#33211A" /><circle cx={x} cy="72" r="3.600" fill="#F2E6D0" /></g>)}</g>;
 }
-function Door({ c }) {
-  return <g><path d="M24 88V36Q24 12 50 12Q76 12 76 36V88Z" fill={c} stroke="#4A2A18" strokeWidth="3" /><path d="M33 88V40Q33 22 50 22Q67 22 67 40V88" fill="none" stroke="#F6D77C" strokeWidth="2.400" /><circle cx="61" cy="56" r="2.600" fill="#F6D77C" /><rect x="56" y="66" width="30" height="23" rx="2.500" fill="#C98A4B" stroke="#7A4522" strokeWidth="2.400" /><path d="M71 66v23M56 76h30" stroke="#D3143C" strokeWidth="3.200" /><path d="M71 66Q61 54 60 62Q61 67 71 66Q81 67 82 62Q81 54 71 66Z" fill="#D3143C" /><path d="M14 90H90" stroke="#4A2A18" strokeWidth="4" strokeLinecap="round" /></g>;
+// A patchwork jacket on its hanger
+function Jacket({ c }) {
+  return <g strokeLinejoin="round" strokeLinecap="round"><path d="M50 20V15Q50 8 56 9Q61 11 57 16M26 28L50 19L74 28" fill="none" stroke="#7A4522" strokeWidth="3" /><path d="M36 24L20 32L8 66L20 71L27 54V90H73V54L80 71L92 66L80 32L64 24L50 38Z" fill={c} stroke="#4A2A18" strokeWidth="3" /><path d="M27 56H49V73H27Z" fill="#C2413A" /><path d="M51 56H73V73H51Z" fill="#E8B23A" /><path d="M27 73H49V88H27Z" fill="#E8B23A" /><path d="M51 73H73V88H51Z" fill="#1F7A8C" /><path d="M38 60l4 4.500-4 4.500-4-4.500ZM62 76l4 4.500-4 4.500-4-4.500Z" fill="#FFF1DC" /><path d="M50 38V90" stroke="#4A2A18" strokeWidth="2.600" /><path d="M36 24L41 46L50 38L59 46L64 24" fill="#FFF1DC" stroke="#4A2A18" strokeWidth="2.600" /><path d="M10.500 60L22 65M89.500 60L78 65" stroke="#E8B23A" strokeWidth="3.200" />{[52, 64, 80].map((y) => <circle key={y} cx="54" cy={y} r="1.900" fill="#FFF1DC" />)}</g>;
 }
 
 export function JourneyMap({ className = "" }) {
@@ -60,8 +61,7 @@ export function JourneyMap({ className = "" }) {
   const calm = over < 0 && at === last; // the round is over, and every step is lit
   return (
     <section ref={map} className={`mx-auto max-w-[1240px] px-5 sm:px-8 py-24 lg:pt-16 lg:pb-32 ${className}`} data-testid="journey-map">
-      <h2 className="text-center text-4xl sm:text-6xl leading-[1.05] text-ao-ink">From their hands <span className="font-serif-it text-ao-pop">to yours</span></h2>
-      <p className="mx-auto mt-5 max-w-[46ch] text-center text-[18px] leading-[1.7] text-ao-ink-2">The journey every piece makes before it reaches you.</p>
+      <h2 className="text-center text-4xl sm:text-6xl leading-[1.05] text-ao-ink">The <span className="font-serif-it text-ao-pop">journey</span></h2>
 
       <div className="relative mt-14 lg:mt-6 lg:h-[600px]">
         <svg viewBox="0 0 1180 720" preserveAspectRatio="none" className="absolute inset-0 hidden h-full w-full lg:block" aria-hidden>
@@ -77,15 +77,12 @@ export function JourneyMap({ className = "" }) {
         </motion.div>
 
         <ol className="relative mx-auto mt-8 grid max-w-[560px] gap-5 lg:static lg:m-0 lg:max-w-none">
-          {STEPS.map(({ t, d, c, x, y, art: Art }, i) => (
-            <motion.li key={t} initial={still ? false : { opacity: 0, y: 24 }} animate={grown ? { opacity: calm || lit === i || at < 0 ? 1 : 0.82, y: 0, scale: lit === i && !calm ? 1.03 : 1 } : {}} transition={{ ...SPRING, delay: at < 0 && over < 0 ? 0.5 + i * 0.12 : 0 }}
-              onPointerEnter={() => setOver(i)} onPointerLeave={() => setOver(-1)} className="jm-step relative lg:absolute lg:w-[330px]" style={{ "--x": `${x}%`, "--y": `${y}%`, "--c": c }} data-on={calm || lit === i} data-testid={`journey-${i + 1}`}>
+          {STEPS.map(({ d, c, x, y, art: Art }, i) => (
+            <motion.li key={c} initial={still ? false : { opacity: 0, y: 24 }} animate={grown ? { opacity: calm || lit === i || at < 0 ? 1 : 0.82, y: 0, scale: lit === i && !calm ? 1.03 : 1 } : {}} transition={{ ...SPRING, delay: at < 0 && over < 0 ? 0.5 + i * 0.12 : 0 }}
+              onPointerEnter={() => setOver(i)} onPointerLeave={() => setOver(-1)} className="jm-step relative lg:absolute lg:w-[360px]" style={{ "--x": `${x}%`, "--y": `${y}%`, "--c": c }} data-on={calm || lit === i} data-testid={`journey-${i + 1}`}>
               <div data-glass className="jm-card flex items-center gap-4 rounded-[20px] p-4 lg:p-5">
                 <svg viewBox="0 0 100 100" className="jm-art h-[84px] w-[84px] shrink-0 rounded-[16px] p-1.5" aria-hidden><Art c={c} /></svg>
-                <div>
-                  <h3 className="text-[19px] leading-tight text-ao-ink"><span style={{ color: "rgb(var(--ao-accent))" }}>{i + 1}.</span> {t}</h3>
-                  <p className="mt-1.5 text-[16px] leading-snug text-ao-ink-2">{d}</p>
-                </div>
+                <p className="text-[17px] leading-snug text-ao-ink"><span aria-hidden className="mr-1 font-extrabold text-ao-accent">{i + 1}.</span> {d}</p>
               </div>
               {at === i && !still && (
                 <motion.span layoutId="parcel" transition={LAND} className="absolute -right-4 -top-5 z-10 grid h-11 w-11 place-items-center rounded-xl bg-ao-btn text-ao-btn-ink shadow-lg" aria-hidden data-testid="parcel"><Package className="h-6 w-6" strokeWidth={1.8} /></motion.span>
