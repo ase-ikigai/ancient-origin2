@@ -56,7 +56,8 @@ function Nav({ view, go, counts, onPick }) {
   );
 }
 
-export function AdminShell({ view, go, counts, crumb, children }) {
+export function AdminShell({ view, go, counts, crumb, orders, children }) {
+  const [bell, setBell] = useState(false);
   const { user } = useAuth();
   const { brand } = useBrand();
   const [open, setOpen] = useState(false);
@@ -78,25 +79,25 @@ export function AdminShell({ view, go, counts, crumb, children }) {
       )}
 
       <div className="min-w-0">
-        <header className="no-print sticky top-0 z-40 h-[72px] border-b border-ao-line ao-sheen backdrop-blur-xl px-4 sm:px-8 flex items-center gap-3">
+        <header className="no-print sticky top-0 z-40 h-[72px] border-b border-ao-line ao-sheen px-4 sm:px-8 flex items-center gap-3">
           <button onClick={() => setOpen(true)} className="lg:hidden -ml-1 h-9 w-9 grid place-items-center text-ao-ink" aria-label="Open menu"><Menu className="h-5 w-5" /></button>
           <nav className="flex-1 min-w-0 text-[15px] text-ao-muted truncate" aria-label="Breadcrumb">
             <span className="hidden sm:inline">{brand.name} / </span>
             {crumb ? <><button onClick={() => go(view)} className="hover:text-ao-ink">{label}</button> / <span className="text-ao-ink">{crumb}</span></> : <span className="text-ao-ink">{label}</span>}
           </nav>
           <ShadeToggle className="h-9 w-9" />
-          <Popover>
-            <PopoverTrigger className="relative h-9 w-9 grid place-items-center rounded-full text-ao-ink hover:bg-ao-ink/5" aria-label="Recent activity" data-testid="notification-bell">
+          <Popover open={bell} onOpenChange={setBell}>
+            <PopoverTrigger className="relative h-9 w-9 grid place-items-center rounded-full text-ao-ink hover:bg-ao-ink/5" aria-label="Notifications: orders placed and recent activity" data-testid="notification-bell">
               <Bell className="h-[18px] w-[18px]" strokeWidth={1.6} />
               {counts.orders > 0 && <span className="absolute top-1 right-1 h-2 w-2 rounded-full bg-ao-btn" data-testid="notification-count" />}
             </PopoverTrigger>
             <PopoverContent align="end" className="w-[360px] p-0 bg-transparent border-0 shadow-none">
-              <LiveActivity onOpenOrders={() => go("orders")} />
+              <LiveActivity onOpenOrders={() => go("orders")} orders={orders || []} openOrder={(order) => { setBell(false); go("orders", { order }); }} />
             </PopoverContent>
           </Popover>
           <span className="hidden sm:inline text-[15px] text-ao-ink-2">{user?.name}</span>
         </header>
-        <main className="px-4 sm:px-8 py-8 max-w-[1320px]">{children}</main>
+        <main key={view} className="ao-arrive px-4 sm:px-8 py-8 max-w-[1320px]">{children}</main>
       </div>
     </div>
   );

@@ -347,7 +347,9 @@ describe("the story", () => {
     expect(screen.queryByTestId("scroll-story")).toBeNull();
     expect(screen.getByTestId("discover-origins")).toHaveTextContent("Discover the origins");
     expect(screen.getByTestId("discover-origins")).toHaveAttribute("href", "/intro?from=story");
-    expect(screen.getByTestId("info-section")).toBeInTheDocument();
+    expect(screen.queryByText("What we do")).toBeNull();
+    expect(screen.getByTestId("meet-prema")).toHaveTextContent("Meet our brand ambassador, Prema!");
+    expect(screen.getByTestId("journey-map")).toBeInTheDocument();
     expect(screen.getByTestId("origin-mysore")).toHaveAttribute("href", "/shop?origin=Mysore");
     unmount();
     renderAt(<PreLanding />, { route: "/intro?from=story" });
@@ -556,7 +558,7 @@ describe("other pages", () => {
     renderAt(<Legal page="help" />);
     const about = within(screen.getByTestId("site-footer")).getByRole("navigation", { name: "About us" });
     expect(within(about).getAllByRole("link").map((a) => [a.textContent, a.getAttribute("href")])).toEqual([
-      ["Our story", "/home"], ["Watch the story", "/intro"], ["Need help?", "/help"], ["Exchange policy", "/exchange"], ["Privacy policy", "/privacy"], ["Terms and conditions", "/terms"],
+      ["Our story", "/home"], ["Watch the story", "/intro"], ["Need help?", "/help"], ["Exchange policy", "/exchange"], ["Privacy policy", "/privacy"], ["Terms of service", "/terms"],
     ]);
   });
 
@@ -586,7 +588,7 @@ describe("other pages", () => {
       expect(art.querySelector(`.${part}`)).not.toBeNull();
       expect(css).toMatch(new RegExp(`\\.${part} \\{[^}]*animation:`));
     }
-    expect(css).toContain('[class^="pd-"] { animation: none; }');
+    expect(css).toMatch(/prefers-reduced-motion: reduce\) \{\s*\[class\^="pd-"\][^{]*\{ animation: none !important; \}/);
     // It keeps its place on the screen, behind the policy, while the page scrolls
     expect(art).toHaveClass("fixed", "z-0", "pointer-events-none");
     expect(screen.getByTestId("policy").closest(".z-10")).not.toBeNull();
@@ -602,10 +604,13 @@ describe("other pages", () => {
     const words = TERMS.split("\n").map((l) => l.replace(/^(#{1,3}|-) /, "").replace(/\[([^\]]+)\]\([^)]+\)/g, "$1").replace(/\*\*/g, ""));
     for (const w of words) expect(doc.textContent).toContain(w);
     expect(doc.textContent).not.toMatch(/\*\*|\]\(|placeholder/);
+    // They go by one name everywhere; the only other is that of the tool they were written with
+    expect(doc.textContent.match(/terms and conditions/gi)).toEqual(["Terms and Conditions"]);
+    expect(within(doc).getByRole("link", { name: "Terms and Conditions Generator" })).toBeInTheDocument();
     expect(within(doc).getByText("Affiliate").tagName).toBe("STRONG");
     expect(within(doc).getByRole("link", { name: "Privacy Policy" })).toHaveAttribute("href", "/privacy");
     expect(document.getElementById(within(doc).getByRole("link", { name: "Section 17" }).getAttribute("href").slice(1))).toHaveTextContent("17. Contact Us");
-    expect(screen.getByText(/Last updated: 22 December 2026/)).toBeInTheDocument();
+    expect(screen.getByText(/Last updated: 23 December 2026/)).toBeInTheDocument();
   });
 
   test("the peacock serves the terms in a suit and sunglasses, and stays while the page scrolls", () => {

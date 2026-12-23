@@ -82,7 +82,7 @@ export function BoutiqueHeader() {
   return (
     <>
       <TopBar user={user} />
-      <header className="sticky top-0 z-50 border-b border-ao-line ao-sheen backdrop-blur-xl" data-testid="site-header">
+      <header className="sticky top-0 z-50 border-b border-ao-line ao-sheen ao-bar" data-testid="site-header">
         <div className="mx-auto max-w-[1520px] px-3 sm:px-8 xl:px-12 py-2.5 lg:py-3.5 flex flex-wrap lg:flex-nowrap items-center gap-x-1 sm:gap-x-3 lg:gap-x-5 2xl:gap-x-8 gap-y-2.5">
           <button onClick={() => openMenu("categories")} className={`${icon} shrink-0 lg:flex lg:items-center lg:gap-2 lg:w-auto lg:px-3 lg:-ml-3`} aria-label="Menu: categories, states, account and orders" aria-expanded={menu} data-testid="nav-menu">
             <Menu className="h-6 w-6" strokeWidth={1.6} />

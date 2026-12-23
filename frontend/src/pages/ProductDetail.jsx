@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { Link, useParams } from "react-router-dom";
+import { Link, useLocation, useParams } from "react-router-dom";
 import { motion, AnimatePresence } from "framer-motion";
 import { Check, Star } from "lucide-react";
 import { BoutiqueHeader } from "@/components/site/BoutiqueHeader";
@@ -7,6 +7,7 @@ import { BoutiqueFooter } from "@/components/site/BoutiqueFooter";
 import { HeartButton } from "@/components/site/HeartButton";
 import { QtyStepper as Stepper } from "@/components/site/QtyStepper";
 import { Gallery } from "@/components/site/Gallery";
+import { Reveal } from "@/components/site/Reveal";
 import { RichText } from "@/components/site/RichText";
 import { Off, ProductCard, ShippingNote } from "@/components/site/ProductCard";
 import { useBrand } from "@/context/BrandContext";
@@ -28,9 +29,16 @@ const CARE = [
 ];
 const careFor = (text) => CARE.find(([re]) => re.test(text)) || [null, "Handmade", "Handle with care and keep away from damp."];
 
+// Each item is a page of its own, begun afresh
 export default function ProductDetail() {
   const { id } = useParams();
-  const [p, setP] = useState(null);
+  return <Piece key={id} id={id} />;
+}
+
+function Piece({ id }) {
+  // Opened from a card, what the card knew is shown at once and brought up to date in a moment
+  const given = useLocation().state?.piece;
+  const [p, setP] = useState(given?.id === id ? given : null);
   const [missing, setMissing] = useState(false);
   const [qty, setQty] = useState(1);
   const [added, setAdded] = useState(false);
@@ -40,11 +48,11 @@ export default function ProductDetail() {
   const { path } = useCategories();
 
   useEffect(() => {
-    setP(null);
-    setMissing(false);
-    setQty(1);
     window.scrollTo(0, 0);
-    api.get(`/products/${id}`).then((r) => setP(r.data)).catch(() => setMissing(true));
+    api.get(`/products/${id}`).then((r) => setP(r.data)).catch(() => {
+      setP(null);
+      setMissing(true);
+    });
   }, [id]);
 
   useEffect(() => {
@@ -60,7 +68,7 @@ export default function ProductDetail() {
         setRelated(list);
       })
       .catch(() => setRelated([]));
-  }, [p]);
+  }, [p?.id, p?.category_id]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const trail = p?.category_id ? path(p.category_id) : [];
   const care = careFor([...trail.map((n) => n.name), p?.name || ""].reverse().join(" "));
@@ -158,7 +166,7 @@ export default function ProductDetail() {
           <section className="mt-20" data-testid="related">
             <h2 className="font-display text-[28px] text-ao-ink">You may also like</h2>
             <div className="mt-6 grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-x-3 sm:gap-x-6 gap-y-9">
-              {related.map((r) => <ProductCard key={r.id} p={r} />)}
+              {related.map((r, i) => <Reveal key={r.id} i={i}><ProductCard p={r} /></Reveal>)}
             </div>
           </section>
         )}

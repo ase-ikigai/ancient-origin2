@@ -1,11 +1,13 @@
 import { useEffect } from "react";
 import { Link, useSearchParams } from "react-router-dom";
+import { ArrowRight } from "lucide-react";
 import { motion } from "framer-motion";
 import { ScrollStory } from "@/components/site/ScrollStory";
+import { JourneyMap } from "@/components/site/JourneyMap";
 import { Logo } from "@/components/site/Logo";
 import { markStorySeen } from "@/context/AuthContext";
 
-// The three chapters of the tale, full screen. Shown once to a new visitor, ending on the way into
+// The three chapters of the tale, full screen, and under them how a piece reaches its owner. Shown once to a new visitor, ending on the way into
 // the store, and opened from Our story, which it goes back to. Anyone can leave early.
 export default function PreLanding() {
   const back = useSearchParams()[0].get("from") === "story";
@@ -27,6 +29,10 @@ export default function PreLanding() {
         </motion.span>
       </div>
       <ScrollStory />
+      <div className="boutique relative">
+        <JourneyMap />
+        <p className="pb-28 text-center"><Link to="/store" className="btn-primary min-w-[280px]" data-testid="journey-store">Explore our store <ArrowRight className="h-4 w-4" /></Link></p>
+      </div>
     </div>
   );
 }

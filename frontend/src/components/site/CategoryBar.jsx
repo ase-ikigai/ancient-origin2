@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { Link, useLocation } from "react-router-dom";
 import { AnimatePresence, motion } from "framer-motion";
 import { ChevronDown } from "lucide-react";
+import { GLIDE, SPRING } from "@/lib/motion";
 import { useCategories } from "@/context/CategoriesContext";
 
 const shelf = (id) => `/shop?category=${id}`;
@@ -98,15 +99,15 @@ export function CategoryBar({ lead = null, tail = null, onAll }) {
           <motion.div
             key="panel"
             id="category-panel"
-            initial={{ opacity: 0, y: -6 }}
+            initial={{ opacity: 0, y: -14 }}
             animate={{ opacity: 1, y: 0 }}
-            exit={{ opacity: 0 }}
-            transition={{ duration: 0.18 }}
+            exit={{ opacity: 0, y: -8, transition: { duration: 0.2, ease: GLIDE } }}
+            transition={SPRING}
             onMouseEnter={() => clearTimeout(timer.current)}
             className="absolute inset-x-0 top-full border-y border-ao-line ao-surface shadow-[0_24px_40px_-24px_rgba(3,8,30,0.4)]"
             data-testid="category-panel"
           >
-            <div className="mx-auto max-w-[1520px] px-5 sm:px-8 xl:px-12 py-7 max-h-[min(62vh,560px)] overflow-y-auto scrollbar-thin">
+            <div key={node.id} className="ao-arrive mx-auto max-w-[1520px] px-5 sm:px-8 xl:px-12 py-7 max-h-[min(62vh,560px)] overflow-y-auto scrollbar-thin">
               <Link to={shelf(node.id)} className="font-display text-[24px] text-ao-ink hover:text-ao-accent" data-testid="panel-all">
                 Everything in {node.name}
               </Link>

@@ -519,8 +519,13 @@ describe("workspace shell", () => {
     await user.click(screen.getAllByLabelText("Close menu")[1]);
     await user.click(screen.getByTestId("notification-bell"));
     expect(await screen.findByTestId("live-activity")).toHaveTextContent("AO-1");
-    await user.click(screen.getByText("AO-1", { selector: "span" }));
-    expect(loc()).toBe("/admin?view=orders");
+    // The newest orders come first, each opening its own; one placed isn't said again under the updates
+    const placed = screen.getByTestId("orders-placed");
+    expect(within(placed).getAllByRole("button")).toHaveLength(Math.min(5, ORDERS.length));
+    expect(screen.queryByTestId("activity-e1")).toBeNull();
+    await user.click(screen.getByTestId("placed-o1"));
+    expect(loc()).toBe("/admin?view=orders&order=o1");
+    expect(screen.queryByTestId("live-activity")).toBeNull();
     await user.click(screen.getAllByTestId("logout-button")[0]);
     expect(loc()).toBe("/login");
   });

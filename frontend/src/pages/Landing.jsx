@@ -1,8 +1,11 @@
 import { Link } from "react-router-dom";
-import { motion } from "framer-motion";
 import { ArrowRight, Play } from "lucide-react";
 import { BoutiqueHeader } from "@/components/site/BoutiqueHeader";
 import { BoutiqueFooter } from "@/components/site/BoutiqueFooter";
+import { JourneyMap } from "@/components/site/JourneyMap";
+import { MeetPrema } from "@/components/site/Prema";
+import { Photo } from "@/components/site/Photo";
+import { Reveal } from "@/components/site/Reveal";
 
 const IMG = "https://static.prod-images.emergentagent.com/jobs/55e8a073-484f-45a0-9ce0-724193ee87a9/images/";
 
@@ -13,11 +16,6 @@ const ORIGINS = [
   { name: "Paithan", state: "Maharashtra", img: "2e698f8fbc956c68b5c9b055dd5534ffee4870ebaad97f0b0476791a7bc7a0c5.jpeg" },
   { name: "Bishnupur", state: "West Bengal", img: "7a421613856a290dd64868c65af7422c5c1549d63478232c407ead17cd0b2e06.jpeg" },
   { name: "Kerala", state: "Kerala", img: "3d81d06734a58350ca14e16934c90d3957d28eb2d7d2ae266b890f973a85527f.jpeg" },
-];
-
-const INFO = [
-  { k: "01", t: "What we do", d: "We bring handwoven silk sarees from India's great weaving towns into one place - Mysore crepe, Banarasi brocade, Kanjeevaram temple borders, Paithani peacocks and more - sourced directly from the looms that made them famous." },
-  { k: "02", t: "Who it's for", d: "For brides and their mothers, for collectors of craft, for the diaspora longing for home, and for anyone who believes a saree should carry a story - not just a pattern." },
 ];
 
 // The founders' own words. Only spelling, spacing and capitals have been corrected: please don't reword.
@@ -36,30 +34,6 @@ function Founders() {
   );
 }
 
-function Info() {
-  return (
-    <section id="about" className="scroll-mt-36 mx-auto max-w-6xl px-6 py-28" data-testid="info-section">
-      <div className="grid md:grid-cols-12 gap-12">
-        <div className="md:col-span-4 md:sticky md:top-48 self-start">
-          <p className="eyebrow">What we do</p>
-          <h2 className="font-display text-4xl sm:text-5xl mt-4 leading-tight">One nation.<br /><span className="font-serif-it text-ao-pop normal-case">a thousand looms.</span></h2>
-        </div>
-        <div className="md:col-span-8 space-y-14">
-          {INFO.map((x, i) => (
-            <motion.div key={x.k} initial={{ opacity: 0, y: 30 }} whileInView={{ opacity: 1, y: 0 }} viewport={{ once: true, margin: "-80px" }} transition={{ duration: 0.7, delay: i * 0.05 }} className="border-t border-ao-accent/15 pt-8 grid sm:grid-cols-[80px_1fr] gap-4" data-testid={`info-${x.k}`}>
-              <span className="font-display text-ao-accent">{x.k}</span>
-              <div>
-                <h3 className="font-display text-2xl">{x.t}</h3>
-                <p className="mt-3 text-ao-muted leading-relaxed">{x.d}</p>
-              </div>
-            </motion.div>
-          ))}
-        </div>
-      </div>
-    </section>
-  );
-}
-
 function Origins() {
   return (
     <section id="origins" className="scroll-mt-36 py-24" data-testid="origins-strip">
@@ -71,15 +45,17 @@ function Origins() {
         <Link to="/store" className="hidden sm:inline link-gold text-[17px]">All sarees</Link>
       </div>
       <div className="mt-12 flex gap-5 overflow-x-auto scrollbar-thin px-6 pb-4 snap-x">
-        {ORIGINS.map((o) => (
-          <Link key={o.name} to={`/shop?origin=${o.name}`} className="group relative shrink-0 snap-start w-60 sm:w-72 overflow-hidden rounded-t-full border border-ao-accent/40 p-1.5" data-testid={`origin-${o.name.toLowerCase()}`}>
-            <div className="overflow-hidden rounded-t-full"><img src={IMG + o.img} alt={o.name} className="aspect-[3/4] w-full object-cover transition-transform duration-1000 group-hover:scale-110" /></div>
+        {ORIGINS.map((o, i) => (
+          <Reveal key={o.name} i={i} className="shrink-0 snap-start">
+          <Link to={`/shop?origin=${o.name}`} className="group relative block w-60 sm:w-72 overflow-hidden rounded-t-full border border-ao-accent/40 p-1.5" data-testid={`origin-${o.name.toLowerCase()}`}>
+            <div className="overflow-hidden rounded-t-full"><Photo src={IMG + o.img} alt={o.name} className="aspect-[3/4] w-full object-cover group-hover:scale-[1.06]" /></div>
             <div className="absolute inset-1.5 rounded-t-full bg-gradient-to-t from-ao-sunk via-ao-sunk/10 to-transparent" />
             <div className="absolute bottom-5 left-5">
               <p className="font-display text-3xl">{o.name}</p>
               <p className="font-serif-it text-ao-muted">{o.state}</p>
             </div>
           </Link>
+          </Reveal>
         ))}
       </div>
     </section>
@@ -92,7 +68,9 @@ export default function Landing() {
       <BoutiqueHeader />
       <Founders />
       <div className="zari-divider mx-auto max-w-4xl" />
-      <Info />
+      <MeetPrema />
+      <div className="zari-divider mx-auto max-w-4xl" />
+      <JourneyMap />
       <div className="zari-divider mx-auto max-w-4xl" />
       <Origins />
       <section className="mx-auto max-w-6xl px-6 py-20 text-center">

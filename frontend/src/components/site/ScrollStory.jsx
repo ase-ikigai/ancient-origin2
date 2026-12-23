@@ -1,7 +1,7 @@
 import { useRef } from "react";
 import { Link } from "react-router-dom";
 import { motion, useScroll, useTransform } from "framer-motion";
-import { ArrowRight } from "lucide-react";
+import { ArrowRight, ChevronDown } from "lucide-react";
 import { Embers } from "@/components/site/Embers";
 import { useBrand } from "@/context/BrandContext";
 
@@ -108,6 +108,10 @@ export function ScrollStory() {
             Explore our store <ArrowRight className="h-4 w-4" />
           </Link>
         </motion.div>
+
+        <motion.p style={{ opacity: titleO }} className="absolute bottom-7 inset-x-0 flex flex-col items-center gap-1 text-[17px] text-ao-ink-2 pointer-events-none" data-testid="more-below">
+          Scroll to see how a piece reaches you <ChevronDown className="ao-nudge h-5 w-5" aria-hidden />
+        </motion.p>
 
         <motion.div style={{ opacity: hintO }} className="absolute bottom-6 inset-x-0 text-center text-[13px] uppercase tracking-[0.4em] text-ao-muted">
           Scroll to awaken

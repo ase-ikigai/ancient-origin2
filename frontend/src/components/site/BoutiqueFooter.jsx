@@ -49,7 +49,7 @@ export function BoutiqueFooter() {
           <Link to="/help" className={link}>Need help?</Link>
           <Link to="/exchange" className={link}>Exchange policy</Link>
           <Link to="/privacy" className={link}>Privacy policy</Link>
-          <Link to="/terms" className={link}>Terms and conditions</Link>
+          <Link to="/terms" className={link}>Terms of service</Link>
         </Column>
       </div>
       <div className="border-t border-ao-line/60">

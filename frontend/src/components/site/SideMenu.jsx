@@ -10,6 +10,7 @@ import { useCategories } from "@/context/CategoriesContext";
 import { OrderSteps } from "@/components/site/OrderSteps";
 import { api, inr } from "@/lib/api";
 import { OPEN } from "@/lib/notices";
+import { GLIDE } from "@/lib/motion";
 import { CANCELLED, isOld } from "@/lib/orderStates";
 
 export const MENU_TABS = [
@@ -35,13 +36,13 @@ function Branch({ node, depth, open, toggle, go }) {
         </button>
         {has && (
           <button onClick={() => toggle(node.id)} aria-expanded={isOpen} aria-label={`${isOpen ? "Hide" : "Show"} ${node.name} types`} className="h-8 w-8 grid place-items-center rounded-full text-ao-muted hover:bg-ao-ink/5" data-testid={`menu-toggle-${node.id}`}>
-            <ChevronRight className={`h-4 w-4 transition-transform duration-200 ${isOpen ? "rotate-90" : ""}`} />
+            <ChevronRight className={`h-4 w-4 transition-transform duration-500 ao-glides ${isOpen ? "rotate-90" : ""}`} />
           </button>
         )}
       </div>
       <AnimatePresence initial={false}>
         {has && isOpen && (
-          <motion.ul initial={{ height: 0, opacity: 0 }} animate={{ height: "auto", opacity: 1 }} exit={{ height: 0, opacity: 0 }} transition={{ duration: 0.22 }} className="overflow-hidden border-l border-ao-accent/25" style={{ marginLeft: depth * 14 + 6 }}>
+          <motion.ul initial={{ height: 0, opacity: 0 }} animate={{ height: "auto", opacity: 1 }} exit={{ height: 0, opacity: 0 }} transition={{ duration: 0.42, ease: GLIDE }} className="overflow-hidden border-l border-ao-accent/25" style={{ marginLeft: depth * 14 + 6 }}>
             {node.children.map((k) => <Branch key={k.id} node={k} depth={1} open={open} toggle={toggle} go={go} />)}
           </motion.ul>
         )}
@@ -160,7 +161,7 @@ function Order({ o }) {
       </button>
       <AnimatePresence initial={false}>
         {open && (
-          <motion.div initial={{ height: 0, opacity: 0 }} animate={{ height: "auto", opacity: 1 }} exit={{ height: 0, opacity: 0 }} transition={{ duration: 0.22 }} className="overflow-hidden">
+          <motion.div initial={{ height: 0, opacity: 0 }} animate={{ height: "auto", opacity: 1 }} exit={{ height: 0, opacity: 0 }} transition={{ duration: 0.42, ease: GLIDE }} className="overflow-hidden">
             <ul className="text-[17px] text-ao-ink-2 space-y-1">
               {o.items.map((i) => <li key={i.product_id} className="flex justify-between gap-3"><span className="truncate">{i.name} × {i.qty}</span><span className="tabular-nums">{inr(i.price * i.qty)}</span></li>)}
             </ul>
@@ -232,7 +233,7 @@ export function SideMenu({ open, setOpen, tab, setTab }) {
             ))}
           </div>
         </div>
-        <div className="flex-1 overflow-y-auto scrollbar-thin px-6 py-5" role="tabpanel">
+        <div key={tab} className="ao-arrive flex-1 overflow-y-auto scrollbar-thin px-6 py-5" role="tabpanel">
           {tab === "categories" && <Categories go={goCategory} close={close} show={setTab} />}
           {tab === "states" && <States close={close} />}
           {tab === "account" && <Account close={close} show={setTab} />}
@@ -245,7 +246,7 @@ export function SideMenu({ open, setOpen, tab, setTab }) {
           <Link to="/help" onClick={close} className="hover:text-ao-ink">Need help?</Link>
           <Link to="/exchange" onClick={close} className="hover:text-ao-ink">Exchange policy</Link>
           <Link to="/privacy" onClick={close} className="hover:text-ao-ink">Privacy policy</Link>
-          <Link to="/terms" onClick={close} className="hover:text-ao-ink">Terms and conditions</Link>
+          <Link to="/terms" onClick={close} className="hover:text-ao-ink">Terms of service</Link>
         </nav>
       </SheetContent>
     </Sheet>

@@ -14,6 +14,7 @@ import { useBrand } from "@/context/BrandContext";
 import { useMode } from "@/context/ModeContext";
 import { Trees } from "@/components/site/LookArt";
 import { SANTA_SRC } from "@/components/site/santa";
+import { Reveal } from "@/components/site/Reveal";
 import { useTop } from "@/lib/useTop";
 import { useOpening } from "@/lib/useOpening";
 import { api } from "@/lib/api";
@@ -134,15 +135,15 @@ function Row({ title, note, section, items }) {
   if (!items.length) return null;
   return (
     <section className="mx-auto max-w-[1520px] px-4 sm:px-8 xl:px-12 pt-14 sm:pt-20" data-testid={`home-${section}`}>
-      <div className="flex flex-wrap items-end justify-between gap-4">
+      <Reveal className="flex flex-wrap items-end justify-between gap-4">
         <div>
           <h2 className="font-display text-[34px] sm:text-[44px] leading-[1.1] text-ao-ink">{title}</h2>
           <p className="mt-2 text-[18px] text-ao-muted">{note}</p>
         </div>
         {items.length > MOST && <Link to={`/shop?section=${section}`} className="bq-ghost" data-testid={`home-${section}-all`}>View all</Link>}
-      </div>
+      </Reveal>
       <div className="mt-8 grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-6">
-        {items.slice(0, MOST).map((p) => <ProductCard key={p.id} p={p} />)}
+        {items.slice(0, MOST).map((p, i) => <Reveal key={p.id} i={i % 4}><ProductCard p={p} /></Reveal>)}
       </div>
     </section>
   );

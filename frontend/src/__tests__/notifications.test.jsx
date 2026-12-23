@@ -1,7 +1,8 @@
-import { act, fireEvent, screen, waitFor } from "@testing-library/react";
+import { act, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { renderAt, signIn, CATS } from "@/test-utils/render";
 import { BoutiqueHeader } from "@/components/site/BoutiqueHeader";
+import { DELIVERY } from "@/components/site/Postwoman";
 import { SupportChat } from "@/components/site/SupportChat";
 import { useAuth } from "@/context/AuthContext";
 
@@ -11,6 +12,12 @@ const { server, called } = require("@/test-utils/mockApi");
 const note = (over) => ({ id: "n1", kind: "request", source: "r1", about: "A carved elephant", text: "We have one.", at: "2026-12-22T05:30:00Z", read: false, ...over });
 const header = (extra = null) => renderAt(<><BoutiqueHeader />{extra}<p>Elsewhere</p></>, { route: "/store" });
 const bell = () => screen.getByTestId("nav-notifications");
+// Presses the bell, and skips Prema's delivery
+const ring = async (u) => {
+  await u.click(bell());
+  await u.click(screen.getByTestId("delivery-skip"));
+};
+const shut = () => waitFor(() => expect(screen.queryByTestId("notifications-box")).toBeNull());
 
 beforeEach(() => Object.assign(server.routes, { "GET /categories": CATS, "POST /notifications/read": { ok: true } }));
 afterEach(() => {
@@ -22,11 +29,11 @@ test("someone who has asked nothing has an empty box, and nothing is looked up",
   localStorage.setItem("ao_requests", "not json");
   header();
   await screen.findByTestId("nav-signin");
-  await userEvent.click(bell());
-  expect(screen.getByTestId("notifications-box")).toHaveTextContent("Nothing yet");
+  await ring(userEvent);
+  expect(screen.getByTestId("notifications-box")).toHaveTextContent("No notifications yet");
   expect(called("POST", "/notifications")).toHaveLength(0);
   await userEvent.click(screen.getByRole("button", { name: "Close notifications" }));
-  expect(screen.queryByTestId("notifications-box")).toBeNull();
+  await shut();
 });
 
 test("a guest reads the reply to their request, once as new", async () => {
@@ -37,7 +44,7 @@ test("a guest reads the reply to their request, once as new", async () => {
   expect(await screen.findByTestId("notifications-count")).toHaveTextContent("1");
   expect(bell()).toHaveAccessibleName("Notifications, 1 new");
   expect(called("POST", "/notifications")[0].body).toEqual({ chat_ids: [], request_ids: ["r1"] });
-  await u.click(bell());
+  await ring(u);
   expect(screen.getByTestId("notification-n1")).toHaveTextContent(/New.*You asked: A carved elephant.*We have one\./);
   expect(screen.getByTestId("notification-n0")).not.toHaveTextContent("New");
   expect(screen.queryByTestId("notifications-count")).toBeNull();
@@ -46,11 +53,16 @@ test("a guest reads the reply to their request, once as new", async () => {
   fireEvent.keyDown(document, { key: "a" });
   expect(screen.getByTestId("notifications-box")).toBeInTheDocument();
   fireEvent.mouseDown(screen.getByText("Elsewhere"));
-  expect(screen.queryByTestId("notifications-box")).toBeNull();
-  await u.click(bell());
+  await shut();
+  await ring(u);
   expect(screen.getByTestId("notification-n1")).not.toHaveTextContent("New");
   fireEvent.keyDown(document, { key: "Escape" });
-  expect(screen.queryByTestId("notifications-box")).toBeNull();
+  await shut();
+  // The bell closes the box too, without another delivery
+  await ring(u);
+  fireEvent.click(bell());
+  expect(screen.queryByTestId("delivery")).toBeNull();
+  await shut();
 });
 
 test("someone signed in opens the box from their account, and carries on the chat it came from", async () => {
@@ -65,8 +77,10 @@ test("someone signed in opens the box from their account, and carries on the cha
   await screen.findByTestId("notifications-count");
   await u.click(await screen.findByTestId("nav-account"));
   await u.click(await screen.findByText("Notifications"));
+  await waitFor(() => expect(screen.getByTestId("delivery")).toBeInTheDocument());
+  fireEvent.click(screen.getByTestId("delivery-skip"));
   await u.click(await screen.findByTestId("notification-chat-n1"));
-  expect(screen.queryByTestId("notifications-box")).toBeNull();
+  await shut();
   expect(localStorage.getItem("ao_chat")).toBe("c9");
   expect(await screen.findByTestId("chat-owner")).toHaveTextContent("Yes, two.");
   // Reading it in the chat counts as reading it
@@ -110,7 +124,7 @@ describe("when somebody signs in or out", () => {
     const u = userEvent.setup();
     header(<><SupportChat /><Grab /></>);
     await screen.findByTestId("notifications-count");
-    await u.click(bell());
+    await ring(u);
     expect(screen.getByTestId("notifications-box")).toHaveTextContent("For the guest");
     await act(async () => { await auth.login("asha@example.com", "pw"); });
     expect(called("POST", "/support/mine")[0].body).toEqual({ chat_ids: ["g1"] });
@@ -124,9 +138,9 @@ describe("when somebody signs in or out", () => {
     expect(screen.queryByTestId("chat-panel")).toBeNull();
     expect(screen.getByTestId("chat-open")).toHaveTextContent("Ask us");
     expect(localStorage.getItem("ao_chat")).toBeNull();
-    await u.click(bell());
-    if (!screen.queryByTestId("notifications-box")) await u.click(bell());
-    expect(screen.getByTestId("notifications-box")).toHaveTextContent("Nothing yet");
+    await shut();
+    await ring(u);
+    expect(screen.getByTestId("notifications-box")).toHaveTextContent("No notifications yet");
   });
 
   test("an answer still on its way to the last person is dropped", async () => {
@@ -157,4 +171,64 @@ describe("when somebody signs in or out", () => {
     expect(screen.queryByTestId("chat-owner")).toBeNull();
     expect(screen.queryByTestId("chat-error")).toBeNull();
   });
+});
+
+describe("Prema brings them", () => {
+  test("she covers the site while she posts the letters, then the box opens by itself", async () => {
+    jest.useFakeTimers();
+    header();
+    await act(async () => {});
+    bell().focus();
+    fireEvent.click(bell());
+    const scene = screen.getByRole("dialog", { name: "Prema is bringing your notifications" });
+    expect(scene).toHaveClass("fixed", "inset-0");
+    expect(scene.parentElement).toBe(document.body);
+    expect(scene.querySelectorAll(".pp-walk, .pp-arm, .pp-letter, .pp-box, .pp-out")).toHaveLength(5);
+    expect(screen.getByTestId("delivery-skip")).toHaveFocus();
+    expect(screen.queryByTestId("notifications-box")).toBeNull();
+    await act(async () => jest.advanceTimersByTime(DELIVERY - 1));
+    expect(screen.queryByTestId("notifications-box")).toBeNull();
+    await act(async () => jest.advanceTimersByTime(1));
+    expect(screen.queryByTestId("delivery")).toBeNull();
+    expect(within(screen.getByTestId("notifications-box")).getByTestId("postwoman")).toBeInTheDocument();
+    expect(bell()).toHaveFocus();
+  });
+
+  test("a press anywhere or Escape goes straight to the box, and her steps are in the stylesheet", async () => {
+    header();
+    await screen.findByTestId("nav-signin");
+    fireEvent.click(bell());
+    fireEvent.keyDown(document, { key: "a" });
+    expect(screen.getByTestId("delivery")).toBeInTheDocument();
+    fireEvent.keyDown(document, { key: "Escape" });
+    expect(screen.queryByTestId("delivery")).toBeNull();
+    expect(screen.getByTestId("notifications-box")).toBeInTheDocument();
+    const css = require("fs").readFileSync("src/index.css", "utf8");
+    for (const part of ["pp-walk", "pp-leg", "pp-arm", "pp-letter", "pp-box", "pp-out"]) expect(css).toMatch(new RegExp(`\\.${part} \\{[^}]*animation:`));
+  });
+});
+
+test("an admin is told of the orders placed, and opens one from there", async () => {
+  signIn("admin");
+  const order = (id, over) => ({ id, kind: "order", source: id, about: `AO-${id}`, who: "Asha Menon", total: 5550, text: "Neel Floral Vase × 3", at: "2026-12-23T05:30:00Z", read: false, ...over });
+  server.routes["POST /notifications"] = [order("7"), order("6", { who: "Leela", at: "2026-12-22T05:30:00Z", read: true })];
+  const u = userEvent.setup();
+  header();
+  expect(await screen.findByTestId("notifications-count")).toHaveTextContent("1");
+  await ring(u);
+  expect(screen.getByTestId("notification-7")).toHaveTextContent(/Asha Menon placed an orderNew₹5,550Neel Floral Vase × 3/);
+  expect(screen.getByTestId("notification-6")).not.toHaveTextContent("New");
+  expect(called("POST", "/notifications/read").map((c) => c.body)).toEqual([{ chat_ids: [], request_ids: [], upto: "2026-12-23T05:30:00Z", orders: true }]);
+  await u.click(screen.getByTestId("notification-order-7"));
+  expect(screen.getByTestId("location")).toHaveTextContent("/admin?view=orders&order=7");
+  await shut();
+});
+
+test("an admin with nothing yet is told what will come", async () => {
+  signIn("admin");
+  server.routes["POST /notifications"] = [];
+  header();
+  await screen.findByTestId("nav-account");
+  await ring(userEvent);
+  expect(screen.getByTestId("notifications-box")).toHaveTextContent("When somebody places an order");
 });

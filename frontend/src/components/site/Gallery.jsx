@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { ChevronLeft, ChevronRight, Play } from "lucide-react";
 import { img } from "@/lib/api";
+import { PIECE } from "@/lib/motion";
 
 const arrow = "absolute top-1/2 -translate-y-1/2 h-11 w-11 grid place-items-center rounded-full bg-ao-raised/90 text-ao-ink border border-ao-line hover:text-ao-accent";
 
@@ -19,7 +20,7 @@ export function Gallery({ p }) {
       <div className="relative overflow-hidden rounded-[22px] bg-ao-raised">
         {now.video
           ? <video key={now.src} src={img(now.src)} poster={photos[0] && img(photos[0])} controls playsInline preload="metadata" aria-label={`Video of ${p.name}`} className="block w-full max-h-[86vh]" data-testid="gallery-video" />
-          : <img src={img(now.src)} alt={photos.length > 1 ? `${p.name}, photo ${at + 1} of ${photos.length}` : p.name} className={`mx-auto block h-auto w-full max-h-[86vh] object-contain ${p.in_stock ? "" : "grayscale"}`} data-testid="gallery-main" />}
+          : <img src={img(now.src)} alt={photos.length > 1 ? `${p.name}, photo ${at + 1} of ${photos.length}` : p.name} className={`mx-auto block h-auto w-full max-h-[86vh] object-contain ${p.in_stock ? "" : "grayscale"}`} style={{ viewTransitionName: PIECE }} data-piece data-testid="gallery-main" />}
         {many && <button onClick={() => step(-1)} className={`${arrow} left-3`} aria-label="Previous photo"><ChevronLeft className="h-6 w-6" /></button>}
         {many && <button onClick={() => step(1)} className={`${arrow} right-3`} aria-label="Next photo"><ChevronRight className="h-6 w-6" /></button>}
       </div>

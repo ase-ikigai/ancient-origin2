@@ -1,6 +1,5 @@
 import { useEffect, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
-import { motion } from "framer-motion";
 import { X } from "lucide-react";
 import { BoutiqueHeader } from "@/components/site/BoutiqueHeader";
 import { BoutiqueFooter } from "@/components/site/BoutiqueFooter";
@@ -8,6 +7,7 @@ import { ProductCard } from "@/components/site/ProductCard";
 import { RequestPiece } from "@/components/site/RequestPiece";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { useCategories } from "@/context/CategoriesContext";
+import { Reveal } from "@/components/site/Reveal";
 import { useTop } from "@/lib/useTop";
 import { api } from "@/lib/api";
 
@@ -153,7 +153,7 @@ export default function Shop() {
               {(place || category || section !== "all") && <Link to="/shop" className="bq-ghost mt-6">Show everything</Link>}
             </div>
           )}
-          <motion.div key={sp.toString()} initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ duration: 0.4 }} className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-6" data-testid="product-grid">
+          <div key={sp.toString()} className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-6" data-testid="product-grid">
             {items === null && !failed &&
               Array.from({ length: 8 }, (_, i) => (
                 <div key={i}>
@@ -162,8 +162,8 @@ export default function Shop() {
                   <div className="mx-auto mt-2 h-4 w-16 rounded bg-ao-well" />
                 </div>
               ))}
-            {items?.map((p) => <ProductCard key={p.id} p={p} />)}
-          </motion.div>
+            {items?.map((p, i) => <Reveal key={p.id} i={i % 8}><ProductCard p={p} /></Reveal>)}
+          </div>
         </div>
       </section>
       <BoutiqueFooter />

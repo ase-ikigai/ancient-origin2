@@ -74,6 +74,23 @@ def test_the_starting_lists_come_back_once_and_the_owners_own_stay(db, monkeypat
     assert run(db.states.count_documents({"name": "Assam"})) == 0 and "Bidriware" not in run(server.category_paths())
 
 
+def test_the_two_retired_saree_types_go_once_and_nothing_under_them_is_lost(db):
+    make_category(db, "sarees", "Sarees")
+    make_category(db, "timeless", "Timeless crafts", parent="sarees")
+    make_category(db, "shaped", "Shaped by time", parent="sarees")
+    make_category(db, "inner", "Ikat", parent="shaped")
+    make_product(db, id="p", category_id="timeless")
+    run(server.retire_types_once())
+    left = {c["id"]: c["parent_id"] for c in run(db.categories.find({}).to_list(9))}
+    assert left == {"sarees": None, "inner": "sarees"}
+    assert run(db.products.find_one({"id": "p"}))["category_id"] == "sarees"
+    assert not {"Timeless crafts", "Shaped by time"} & {p[-1] for p in server.default_paths()}
+    # One the owner adds later under the same name is theirs to keep
+    make_category(db, "again", "Timeless crafts", parent="sarees")
+    run(server.retire_types_once())
+    assert run(db.categories.find_one({"id": "again"}))
+
+
 def test_seed_with_retry_gives_up_after_five_tries(monkeypatch):
     calls = []
 

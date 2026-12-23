@@ -1,6 +1,7 @@
 import "@/App.css";
 import { useRef } from "react";
-import { BrowserRouter, Routes, Route, Navigate, useSearchParams } from "react-router-dom";
+import { Routes, Route, Navigate, useSearchParams } from "react-router-dom";
+import { MotionConfig } from "framer-motion";
 import { Toaster } from "sonner";
 import { AuthProvider, useAuth, storySeen } from "@/context/AuthContext";
 import { BrandProvider } from "@/context/BrandContext";
@@ -26,6 +27,8 @@ import AdminPortal from "@/pages/AdminPortal";
 import { SupportChat } from "@/components/site/SupportChat";
 import { CartDrawer } from "@/components/site/CartDrawer";
 import { Backdrop } from "@/components/site/Backdrop";
+import { Glass } from "@/components/site/Glass";
+import { GlideRouter } from "@/components/site/GlideRouter";
 import { ModeProvider, useMode } from "@/context/ModeContext";
 
 function Protected({ roles, children }) {
@@ -66,15 +69,17 @@ function Toasts() {
 
 function App() {
   return (
+    <MotionConfig reducedMotion="user">
     <BrandProvider>
     <ModeProvider>
     <div className="App grain">
       <Backdrop />
+      <Glass />
       <AuthProvider>
         <CartProvider>
         <WishlistProvider>
         <CategoriesProvider>
-          <BrowserRouter>
+          <GlideRouter>
             <Routes>
               <Route path="/" element={<Front />} />
               <Route path="/intro" element={<PreLanding />} />
@@ -103,7 +108,7 @@ function App() {
             </Routes>
             <CartDrawer />
             <SupportChat />
-          </BrowserRouter>
+          </GlideRouter>
           <Toasts />
         </CategoriesProvider>
         </WishlistProvider>
@@ -112,6 +117,7 @@ function App() {
     </div>
     </ModeProvider>
     </BrandProvider>
+    </MotionConfig>
   );
 }
 

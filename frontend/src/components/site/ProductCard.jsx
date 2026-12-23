@@ -2,20 +2,24 @@ import { Link } from "react-router-dom";
 import { useCart } from "@/context/CartContext";
 import { useBrand } from "@/context/BrandContext";
 import { HeartButton } from "@/components/site/HeartButton";
+import { Photo } from "@/components/site/Photo";
 import { img, inr, off, place } from "@/lib/api";
+import { carry } from "@/lib/motion";
 
 // One outlined card for each item: its photograph edge to edge, its name, where it's from, the
 // owner's messages about it ("Plastic free"), its price with what's taken off, and a wide button.
-// It lifts and tilts a little under a mouse.
+// It lifts and leans towards the mouse, with light moving over it like glass. Pressing it hands the
+// item to its own page, which can then open at once, its photograph growing out of this one.
 export function ProductCard({ p }) {
   const { add } = useCart();
   const { brand } = useBrand();
   const onSale = p.sale_price && p.in_stock;
+  const own = { to: `/saree/${p.id}`, state: { piece: p }, onClick: (e) => carry(e.currentTarget.closest("article").querySelector("img")) };
   return (
-    <article className="group relative flex h-full flex-col overflow-hidden rounded-[18px] border border-ao-line-strong bg-ao-raised transition duration-300 ease-out motion-safe:[@media(hover:hover)]:hover:-translate-y-1 motion-safe:[@media(hover:hover)]:hover:rotate-[0.7deg] hover:shadow-xl" data-testid="saree-card">
+    <article className="group relative flex h-full flex-col overflow-hidden rounded-[18px] border border-ao-line-strong bg-ao-raised " data-glass="lean" data-testid="saree-card">
       <div className="relative">
-        <Link to={`/saree/${p.id}`} className="block" data-testid={`saree-card-link-${p.id}`}>
-          <img src={img(p.image_url)} alt={p.name} loading="lazy" className={`aspect-square w-full object-cover bg-ao-well ${p.in_stock ? "" : "grayscale opacity-60"}`} />
+        <Link {...own} className="block" data-testid={`saree-card-link-${p.id}`}>
+          <span className="block overflow-hidden bg-ao-well"><Photo src={img(p.image_url)} alt={p.name} loading="lazy" className={`aspect-square w-full object-cover ${p.in_stock ? "" : "grayscale !opacity-60"}`} /></span>
         </Link>
         <HeartButton p={p} className="absolute top-2.5 right-2.5 h-9 w-9 bg-ao-page/80 backdrop-blur hover:bg-ao-page" />
         <div className="absolute top-2.5 left-2.5 right-14 flex flex-wrap gap-1.5 pointer-events-none">
@@ -25,7 +29,7 @@ export function ProductCard({ p }) {
         </div>
       </div>
       <div className="flex flex-1 flex-col px-2.5 pt-3.5 pb-3 sm:px-4 sm:pt-5 sm:pb-4 text-center">
-        <Link to={`/saree/${p.id}`} className="block">
+        <Link {...own} className="block">
           <p className="text-[17px] sm:text-[20px] font-bold leading-[1.25] text-ao-ink line-clamp-2 group-hover:underline underline-offset-4 decoration-1">{p.name}</p>
           <p className="bq-place mt-1">{place(p) || "Handmade in India"}</p>
         </Link>

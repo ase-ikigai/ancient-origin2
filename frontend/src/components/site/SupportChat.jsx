@@ -178,13 +178,13 @@ export function SupportChat() {
   if (!open) {
     const fresh = fromOwner > seen;
     return (
-      <button onClick={() => setOpen(true)} className="no-print fixed bottom-5 right-4 sm:right-6 z-40 inline-flex items-center gap-2 rounded-full bg-ao-btn text-ao-btn-ink h-12 px-5 text-[17px] font-bold shadow-lg" data-testid="chat-open">
+      <button onClick={() => setOpen(true)} data-glass className="no-print fixed bottom-5 right-4 sm:right-6 z-40 inline-flex items-center gap-2 rounded-full bg-ao-btn text-ao-btn-ink h-12 px-5 text-[17px] font-bold shadow-lg" data-testid="chat-open">
         <MessageCircle className="h-5 w-5" /> {fresh ? "Our team replied" : "Ask us"}
       </button>
     );
   }
   return (
-    <section role="dialog" aria-label={`Chat with ${brand.name}`} onKeyDown={(e) => e.key === "Escape" && setOpen(false)} className="boutique no-print fixed z-50 inset-x-0 bottom-0 sm:inset-x-auto sm:right-6 sm:bottom-6 sm:w-[400px] h-[85dvh] sm:h-[600px] sm:max-h-[85dvh] flex flex-col rounded-t-xl sm:rounded-xl border border-ao-line !bg-ao-page text-ao-ink shadow-2xl overflow-hidden" data-testid="chat-panel">
+    <section role="dialog" aria-label={`Chat with ${brand.name}`} onKeyDown={(e) => e.key === "Escape" && setOpen(false)} className="ao-panel boutique no-print fixed z-50 inset-x-0 bottom-0 sm:inset-x-auto sm:right-6 sm:bottom-6 sm:w-[400px] h-[85dvh] sm:h-[600px] sm:max-h-[85dvh] flex flex-col rounded-t-xl sm:rounded-xl border border-ao-line !bg-ao-page text-ao-ink shadow-2xl overflow-hidden" data-testid="chat-panel">
       <header className="flex items-start gap-3 px-5 py-4 border-b border-ao-line">
         <div className="flex-1">
           <h2 className="text-[20px] font-bold leading-tight">How can we help?</h2>

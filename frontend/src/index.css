@@ -907,7 +907,7 @@ body {
 .pd-words { font-family: var(--ao-font-head); font-weight: 700; font-size: 25px; fill: #8E1B30; }
 
 @media (prefers-reduced-motion: reduce) {
-    [class^="pd-"] { animation: none; }
+    [class^="pd-"], [class^="pr-"], [class^="pp-"], .pr-on { animation: none !important; }
     .ao-backdrop::before, .ao-backdrop::after, .ao-snow, .ao-flame, .ao-bob, .ao-toy { animation: none; }
     .ao-burst { animation: none; opacity: 0.9; }
 }
@@ -941,7 +941,6 @@ body {
 
 /* Header bars: the look's chrome colour, with its own ink so they read on any page */
 .ao-sheen {
-    background: rgb(var(--ao-chrome) / 0.96);
     --ao-ink: var(--ao-chrome-ink);
     --ao-ink-2: var(--ao-chrome-ink-2);
     --ao-muted: var(--ao-chrome-muted);
@@ -949,6 +948,22 @@ body {
     --ao-line: var(--ao-chrome-line);
     --ao-accent: var(--ao-chrome-accent);
     color: rgb(var(--ao-ink));
+}
+
+/* The bar is a sheet of glass: whatever passes under it shows through, blurred and a little brighter.
+   The glass is on a layer of its own, so that panels opening from the bar can be glass as well. */
+.ao-sheen::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    z-index: -1;
+    background: rgb(var(--ao-chrome) / 0.84);
+    -webkit-backdrop-filter: blur(22px) saturate(1.7);
+    backdrop-filter: blur(22px) saturate(1.7);
+    box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.10);
+}
+@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+    .ao-sheen::before { background: rgb(var(--ao-chrome) / 0.97); }
 }
 
 ::selection { background: rgb(var(--ao-accent) / 0.3); color: rgb(var(--ao-ink)); }
@@ -1070,10 +1085,8 @@ textarea.field { height: auto; min-height: 112px; padding: 16px 20px; }
     color: rgb(var(--ao-btn-ink));
     font-weight: 600;
     font-size: 17px;
-    transition: background-color 0.25s ease, transform 0.15s ease;
 }
 .btn-primary:hover { background: rgb(var(--ao-btn-hover)); }
-.btn-primary:active { transform: translateY(1px); }
 .btn-primary:disabled { opacity: 0.5; pointer-events: none; }
 .btn-outline {
     display: inline-flex;
@@ -1087,7 +1100,6 @@ textarea.field { height: auto; min-height: 112px; padding: 16px 20px; }
     color: rgb(var(--ao-ink));
     font-weight: 500;
     font-size: 16px;
-    transition: border-color 0.25s ease, background-color 0.25s ease;
 }
 .btn-outline:hover { border-color: rgb(var(--ao-accent) / 0.6); background: rgb(var(--ao-accent) / 0.05); }
 .link-gold { color: rgb(var(--ao-pop)); text-decoration: underline; text-underline-offset: 4px; text-decoration-thickness: 1px; }
@@ -1148,10 +1160,8 @@ textarea.field { height: auto; min-height: 112px; padding: 16px 20px; }
     color: rgb(var(--ao-btn-ink));
     font-weight: 600;
     font-size: 17px;
-    transition: background-color 0.2s ease, transform 0.12s ease;
 }
 .boutique .bq-btn:hover { background: rgb(var(--ao-btn-hover)); }
-.boutique .bq-btn:active { transform: translateY(1px); }
 .boutique .bq-btn:disabled { opacity: 0.45; pointer-events: none; }
 .boutique .bq-ghost {
     display: inline-flex;
@@ -1164,7 +1174,6 @@ textarea.field { height: auto; min-height: 112px; padding: 16px 20px; }
     border: 1px solid rgb(var(--ao-line-strong));
     color: rgb(var(--ao-ink));
     font-size: 17px;
-    transition: border-color 0.2s ease, background-color 0.2s ease;
 }
 .boutique .bq-ghost:hover { border-color: rgb(var(--ao-accent) / 0.55); background: rgb(var(--ao-accent) / 0.06); }
 .boutique :focus-visible { outline: 2px solid rgb(var(--ao-pop)); outline-offset: 3px; border-radius: 4px; }
@@ -1193,7 +1202,11 @@ textarea.field { height: auto; min-height: 112px; padding: 16px 20px; }
 .boutique.admin-grid {
     background: rgb(var(--ao-page));
 }
-.ao-sheen .ao-surface { background: rgb(var(--ao-chrome)); }
+.ao-sheen .ao-surface {
+    background: rgb(var(--ao-chrome) / 0.92);
+    -webkit-backdrop-filter: blur(30px) saturate(1.7);
+    backdrop-filter: blur(30px) saturate(1.7);
+}
 
 /* The story's paintings (4:5): whole on any screen, above a clear band for the caption, with
    every edge fading into the blurred copy of the painting behind it. */
@@ -1206,4 +1219,177 @@ textarea.field { height: auto; min-height: 112px; padding: 16px 20px; }
   clip-path: inset(1px);
   -webkit-mask-composite: source-in;
   mask-composite: intersect;
+}
+
+/* ---------- how everything moves ----------
+   One curve for almost everything: it sets off at once and takes its time to settle. The reasons, and
+   when to use which, are in .claude/skills/apple-like-animation/SKILL.md; lib/motion.js has the same
+   values for framer-motion. */
+:root {
+    --ao-glide: cubic-bezier(0.32, 0.72, 0, 1);
+    --ao-ease: cubic-bezier(0.65, 0, 0.35, 1);
+}
+.ao-glides { transition-timing-function: var(--ao-glide) !important; animation-timing-function: var(--ao-glide) !important; }
+@property --lit { syntax: "<number>"; inherits: false; initial-value: 0; }
+
+@keyframes ao-arrive { from { opacity: 0; transform: translateY(20px); } }
+@keyframes ao-appear { from { opacity: 0; } }
+@keyframes ao-leave { to { opacity: 0; } }
+
+/* The site itself, the first time it is drawn; then each page, whose parts rise one after another
+   under a header that stays where it is. A part that holds something fixed to the screen only fades,
+   because moving it would carry the fixed thing along. */
+.App { animation: ao-appear 0.7s var(--ao-glide) backwards; }
+.ao-arrive { animation: ao-arrive 0.6s var(--ao-glide) backwards; }
+.App > .boutique:not([role="dialog"], .admin-grid) > :not(header, [data-testid="top-bar"]) { animation: ao-arrive 0.8s var(--ao-glide) backwards; }
+.App > .boutique > :not(header) + :not(header) { animation-delay: 0.07s; }
+.App > .boutique:not([role="dialog"]) > :has(> .fixed) { animation-name: ao-appear; }
+
+/* From one page to the next: the old one dissolves into the new, the header stays put, and the
+   photograph that was pressed grows into its place (lib/motion.js) */
+[data-gliding] .ao-bar { view-transition-name: site-header; } /* only then: a named thing can't blur what is behind it */
+::view-transition { pointer-events: none; }
+::view-transition-old(root) { animation: ao-leave 0.26s var(--ao-ease) both; }
+::view-transition-new(root) { animation: ao-appear 0.42s var(--ao-ease) both; }
+::view-transition-group(site-header) { animation-duration: 0.42s; animation-timing-function: var(--ao-glide); }
+::view-transition-group(piece) { animation-duration: 0.62s; animation-timing-function: var(--ao-glide); z-index: 1; }
+::view-transition-old(piece), ::view-transition-new(piece) { height: 100%; width: 100%; object-fit: cover; overflow: clip; border-radius: 20px; }
+
+/* A photograph develops once it has loaded (Photo.jsx) */
+.ao-photo { transition: opacity 0.6s var(--ao-glide), scale 0.9s var(--ao-glide); }
+.ao-photo:not([data-ready]) { opacity: 0; }
+
+/* Buttons give a little when pressed, and catch the light where the mouse is */
+.boutique .bq-btn, .boutique .bq-ghost, .btn-primary, .btn-outline {
+    background-image: radial-gradient(140px circle at var(--px, 50%) var(--py, 50%), rgb(255 255 255 / calc(var(--lit) * 0.26)), transparent 70%);
+    transition: background-color 0.35s var(--ao-glide), border-color 0.35s var(--ao-glide), box-shadow 0.45s var(--ao-glide), transform 0.45s var(--ao-glide), --lit 0.45s ease;
+}
+.bq-btn[data-lit], .bq-ghost[data-lit], .btn-primary[data-lit], .btn-outline[data-lit] { --lit: 1; }
+.boutique .bq-btn:active, .boutique .bq-ghost:active, .btn-primary:active, .btn-outline:active { transform: scale(0.965); transition-duration: 0.12s; }
+
+/* Glass: light follows the mouse over it (Glass.jsx), and a card leans towards the mouse too */
+[data-glass]::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    border-radius: inherit;
+    pointer-events: none;
+    opacity: 0;
+    background: radial-gradient(340px circle at var(--px, 50%) var(--py, 50%), rgb(255 255 255 / 0.24), rgb(255 255 255 / 0.05) 45%, transparent 70%);
+    box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.28);
+    transition: opacity 0.5s var(--ao-glide);
+}
+[data-glass][data-lit]::after { opacity: 1; }
+[data-glass="lean"] { transition: transform 0.7s var(--ao-glide), box-shadow 0.7s var(--ao-glide); }
+@media (hover: hover) and (prefers-reduced-motion: no-preference) {
+    [data-glass="lean"][data-lit] {
+        transform: perspective(1000px) translateY(-6px) rotateX(calc(var(--gy) * -3.5deg)) rotateY(calc(var(--gx) * 3.5deg));
+        box-shadow: 0 26px 44px -22px rgb(0 0 0 / 0.5);
+        transition-duration: 0.28s;
+    }
+}
+
+/* The chat rises from its button */
+.ao-panel { transform-origin: 90% 100%; animation: ao-rise 0.55s var(--ao-glide) backwards; }
+@keyframes ao-rise { from { opacity: 0; transform: translateY(40px) scale(0.94); } }
+@keyframes ao-nudge { 0%, 60%, 100% { transform: none; } 80% { transform: translateY(6px); } }
+.ao-nudge { animation: ao-nudge 2.4s var(--ao-ease) infinite; }
+
+/* ---------- Prema tries on a saree (Prema.jsx) ---------- */
+.pr-arch {
+    border-radius: 999px 999px 28px 28px;
+    background: radial-gradient(circle at 50% 38%, #FFF6E4, #FBDDB0 62%, #F3C488);
+    border: 2px solid #D9A24A;
+    box-shadow: inset 0 0 0 9px #FFF1D8, inset 0 0 0 11px rgb(217 162 74 / 0.7), 0 34px 60px -34px rgb(0 0 0 / 0.55);
+}
+.pr-bubble {
+    position: relative;
+    z-index: 2;
+    margin-top: 6px;
+    padding: 12px 22px;
+    border-radius: 24px;
+    background: #FFFFFF;
+    color: #5B1230;
+    font-weight: 700;
+    font-size: clamp(18px, 4.6vw, 22px);
+    line-height: 1.25;
+    box-shadow: 0 14px 30px -14px rgb(91 18 48 / 0.55);
+}
+.pr-bubble::after { content: ""; position: absolute; left: calc(50% - 9px); bottom: -8px; width: 18px; height: 18px; border-radius: 0 0 5px 0; background: inherit; transform: rotate(45deg); }
+@keyframes pr-twirl { 0% { transform: none; } 22% { transform: scaleX(0.05); } 44% { transform: scaleX(-1); } 66% { transform: scaleX(0.05); } 100% { transform: none; } }
+@keyframes pr-talk { 0%, 100% { transform: none; } 50% { transform: translateY(5px); } }
+@keyframes pr-fan-out { from { transform: scale(0.94) rotate(-1.5deg); } to { transform: scale(1) rotate(1.5deg); } }
+@keyframes pr-nod { 0%, 100% { transform: rotate(-2.5deg); } 50% { transform: rotate(2.5deg); } }
+@keyframes pr-spark { 0% { opacity: 0; scale: 0.2; } 40% { opacity: 1; scale: 1; } 100% { opacity: 0; scale: 0.4; } }
+.pr-figure { transform-origin: 240px 400px; }
+.is-dressed .pr-figure { animation: pr-twirl 1.15s var(--ao-ease); }
+.pr-fan { transform-origin: 240px 350px; animation: pr-fan-out 4.5s ease-in-out infinite alternate; }
+.pr-head { transform-origin: 240px 260px; animation: pr-nod 5s ease-in-out infinite; }
+.pr-crest { transform-origin: 240px 104px; animation: pd-sway 2.2s ease-in-out infinite alternate; }
+.pr-eye { transform-box: fill-box; transform-origin: center; animation: pd-blink 6s linear infinite; }
+.pr-swing { animation: pd-sway 1.7s ease-in-out infinite alternate; }
+.is-talking .pr-jaw { animation: pr-talk 0.24s ease-in-out 9; }
+/* Each layer is put on out of sight, as she is edge-on (a quarter of the way round), then the jewels
+   and the make-up land one by one */
+.pr-on { opacity: 0; transform-box: fill-box; transform-origin: center; }
+.is-dressed .pr-on { opacity: 1; transform: none; transition: opacity 0.12s linear calc(0.25s + var(--after)), transform 0.6s var(--ao-glide) calc(0.25s + var(--after)); }
+.pr-fall { transform: scaleY(0.4); transform-origin: 50% 0; }
+.pr-drape { transform: translateY(-14px); }
+.pr-pop { transform: scale(0.5); }
+.is-dressed .pr-pop { transition-timing-function: linear, cubic-bezier(0.34, 1.56, 0.64, 1); }
+.pr-plain { transition: opacity 0.1s linear 0.25s; }
+.is-dressed .pr-plain { opacity: 0; }
+.pr-sparks path { opacity: 0; transform-box: fill-box; transform-origin: center; }
+.is-dressed .pr-sparks path { animation: pr-spark 1.3s ease-out calc(0.2s + var(--i) * 0.13s) 2; }
+
+/* ---------- Prema brings the post (Postwoman.jsx) ----------
+   4.7 seconds: she walks in, posts three letters, one comes out to you, and the scene clears. */
+.pp-scene {
+    background: radial-gradient(circle at 72% 20%, #FFF3D6 0 9%, transparent 9.4%), linear-gradient(180deg, #FBD9A4, #FFEFD2 62%);
+    color: #4A2210;
+    cursor: pointer;
+    animation: ao-appear 0.35s ease-out backwards, ao-leave 0.45s var(--ao-ease) 4.25s forwards;
+}
+.pp-ground { fill: #DBA066; }
+@keyframes pp-in { from { transform: translateX(calc(-55vw - 520px)); } to { transform: none; } }
+@keyframes pp-step { 0%, 100% { transform: rotate(21deg); } 50% { transform: rotate(-21deg); } }
+@keyframes pp-bounce { 0%, 100% { transform: none; } 50% { transform: translateY(-11px); } }
+@keyframes pp-reach { 0% { transform: rotate(52deg); } 42%, 66% { transform: none; } 100% { transform: rotate(52deg); } }
+@keyframes pp-post { 0% { transform: none; opacity: 0; } 14%, 46% { transform: none; opacity: 1; } 62% { transform: translateX(44px) scaleX(0.3); opacity: 1; } 64%, 100% { transform: translateX(48px) scaleX(0.1); opacity: 0; } }
+@keyframes pp-gulp { 0%, 48%, 100% { transform: none; } 62% { transform: scale(1.045, 0.965); } 80% { transform: scale(0.985, 1.015); } }
+@keyframes pp-out {
+    0% { transform: translate(534px, 414px) scale(0.3); opacity: 0; }
+    12% { opacity: 1; }
+    45% { transform: translate(470px, 250px) scale(1.5) rotate(-9deg); opacity: 1; }
+    100% { transform: translate(330px, 330px) scale(26); opacity: 1; }
+}
+.pp-walk { animation: pp-in 1.45s cubic-bezier(0.25, 0.6, 0.35, 1) backwards; }
+.pp-bob { animation: pp-bounce 0.29s ease-in-out 5; }
+.pp-leg { animation: pp-step 0.58s ease-in-out 2.5; }
+.pp-leg-2 { animation-delay: -0.29s; animation-iteration-count: 3; }
+.pp-train { transform-origin: 205px 478px; animation: pd-sway 1.2s ease-in-out infinite alternate; }
+.pp-head { transform-origin: 270px 360px; animation: pd-sway 1.6s ease-in-out infinite alternate; }
+.pp-eye { transform-box: fill-box; transform-origin: center; animation: pd-blink 3s linear infinite; }
+.pp-arm { transform-origin: 280px 408px; transform: rotate(52deg); animation: pp-reach 0.62s var(--ao-ease) 1.45s 3; }
+.pp-letter { transform-box: fill-box; transform-origin: 100% 50%; opacity: 0; animation: pp-post 0.62s linear 1.45s 3; }
+.pp-box { transform-origin: 552px 690px; animation: pp-gulp 0.62s ease-out 1.45s 3; }
+.pp-out { opacity: 0; animation: pp-out 1.2s cubic-bezier(0.5, 0, 0.3, 1) 3.4s forwards; }
+.pp-words { font-family: var(--ao-font-head); font-weight: 700; font-size: 30px; fill: #8E1B30; }
+.pp-note { position: absolute; inset: auto 24px max(2.6vh, 14px); text-align: center; font-family: var(--ao-font-head); font-weight: 700; font-size: clamp(30px, 6.4vh, 56px); line-height: 1.05; animation: ao-arrive 0.8s var(--ao-glide) 0.5s backwards; }
+.pp-skip { position: absolute; right: 20px; top: 20px; height: 44px; padding: 0 22px; border-radius: 999px; background: rgb(255 255 255 / 0.75); color: #4A2210; font-size: 17px; font-weight: 600; }
+.pp-skip:focus-visible { outline: 2px solid #4A2210; outline-offset: 3px; }
+
+/* ---------- the journey of a piece (JourneyMap.jsx) ---------- */
+.jm-hub { background: rgb(var(--ao-raised)); border: 2px solid rgb(var(--ao-gilt)); box-shadow: 0 0 0 9px rgb(var(--ao-raised) / 0.45), 0 26px 50px -22px rgb(0 0 0 / 0.55); }
+.jm-card { position: relative; background: rgb(var(--ao-raised) / 0.92); border: 1px solid rgb(var(--ao-line-strong)); transition: border-color 0.5s var(--ao-glide), box-shadow 0.6s var(--ao-glide); }
+.jm-step[data-on="true"] .jm-card { border-color: var(--c); box-shadow: 0 0 0 2px var(--c), 0 22px 40px -24px rgb(0 0 0 / 0.6); }
+.jm-art { background: #FFF1DC; }
+@media (min-width: 1024px) {
+    .jm-step { left: var(--x); top: var(--y); margin: -62px 0 0 -165px; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .App, .ao-arrive, .ao-panel, .ao-nudge, .App > .boutique > * { animation: none !important; }
+    .ao-photo, .pr-on, .is-dressed .pr-on { transition: none; }
+    ::view-transition-group(*), ::view-transition-old(*), ::view-transition-new(*) { animation: none !important; }
 }

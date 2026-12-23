@@ -6,7 +6,7 @@ from pathlib import Path
 import pytest
 
 import server
-from conftest import add_user, make_category, make_product, run
+from conftest import add_user, auth, make_category, make_product, run
 
 ORDER = {"name": "Asha", "phone": "9845000000", "email": "asha@example.com", "address": "Sample Road, Bengaluru"}
 
@@ -367,6 +367,28 @@ def test_replies_in_the_chat_are_notified_too(client, db, admin, shopper):
     assert [(n["kind"], n["about"], n["text"]) for n in got] == [("chat", "Big ones?", "One is"), ("chat", "Any urlis?", "Yes, two")]
     client.post("/api/notifications/read", headers=shopper, json={"chat_ids": ["c1"], "upto": "2026-12-22T10:02"})
     assert [n["read"] for n in client.post("/api/notifications", headers=shopper, json={}).json()] == [False, True]
+
+
+def test_admins_are_notified_of_orders_placed(client, db, admin, shopper, product):
+    place(client)
+    add_user(db, "meera", "admin", "Meera")
+    look = lambda h: client.post("/api/notifications", headers=h, json={}).json()
+    [n] = look(admin)
+    o = run(db.orders.find_one({}))
+    assert (n["kind"], n["source"], n["about"], n["who"], n["total"], n["read"]) == ("order", o["id"], o["order_number"], "Asha", 2000, False)
+    assert n["text"] == f"{o['items'][0]['name']} × 2" and n["at"] == o["timeline"][0]["at"]
+    # Nobody else hears of it, or can mark it read, and one still being paid for isn't placed yet
+    assert look(shopper) == [] and client.post("/api/notifications", json={}).json() == []
+    seen = lambda h, **kw: client.post("/api/notifications/read", headers=h, json={"upto": n["at"], **kw})
+    seen(shopper, orders=True), seen(admin)
+    assert look(admin)[0]["read"] is False
+    run(db.orders.insert_one({**{k: v for k, v in o.items() if k != "_id"}, "id": "unpaid", "payment_status": "pending"}))
+    assert len(look(admin)) == 1
+    # Each admin reads it for themselves, until one of them opens it in the workspace
+    seen(admin, orders=True)
+    assert look(admin)[0]["read"] is True and look(auth("meera", "admin"))[0]["read"] is False
+    client.post(f"/api/orders/{o['id']}/read", headers=admin)
+    assert look(auth("meera", "admin"))[0]["read"] is True
 
 
 def test_requests_cannot_flood_the_support_team(client, mails):

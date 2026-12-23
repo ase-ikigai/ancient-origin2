@@ -1461,7 +1461,8 @@ async def reply_request(rid: str, body: RequestReplyIn, user=Depends(admin_only)
 
 
 # ---------- notifications ----------
-# The support team's replies, shown to whoever asked and nobody else. A customer who is signed in sees
+# The support team's replies, shown to whoever asked and nobody else, and for admins the orders placed
+# as well. A customer who is signed in sees
 # the replies to what they asked from their account, on any device, and nothing a guest asked in the same
 # browser. A guest sees those to what they asked in this browser, which kept the ids; knowing an id isn't
 # enough for something asked from an account. (The team asks as guests do when they try the shop.)
@@ -1475,16 +1476,30 @@ class MineIn(BaseModel):
 
 
 class SeenIn(MineIn):
-    upto: str = Field(max_length=40)  # when the newest reply they were shown was written
+    upto: str = Field(max_length=40)  # when the newest thing they were shown was written
+    orders: bool = False  # an admin was shown the orders placed too
 
 
 def theirs(ids: List[str], user) -> dict:
     return {"id": {"$in": ids}, "user_id": {"$in": [None, user["id"]] if user else [None]}}
 
 
+async def orders_placed(admin: dict) -> List[dict]:
+    """The newest orders, for an admin's notifications: who ordered what, and for how much. One is read
+    once this admin has been shown it here, or any of them has opened it in the workspace."""
+    out = []
+    async for o in db.orders.find(dict(PAID_FILTER), NO_ID).sort("created_at", -1).limit(NOTICES_MAX):
+        # One paid online counts as placed when the payment came through, which is its first step
+        at = o["timeline"][0]["at"] if o.get("timeline") else o["created_at"]
+        out.append({"id": o["id"], "kind": "order", "source": o["id"], "about": o["order_number"], "who": o["customer"]["name"], "total": o["total"],
+                    "text": ", ".join(f"{i['name']} × {i['qty']}" for i in o["items"]), "at": at,
+                    "read": not o.get("unread_admin") or at <= admin.get("orders_seen_at", "")})
+    return out
+
+
 @api.post("/notifications")
 async def notifications(body: MineIn, user=Depends(optional_user)):
-    out = []
+    out = await orders_placed(user) if user and user["role"] == "admin" else []
     for kind, table, ids in (("chat", db.chats, body.chat_ids), ("request", db.requests, body.request_ids)):
         if user and user["role"] == "customer":
             ids = []
@@ -1502,6 +1517,8 @@ async def notifications(body: MineIn, user=Depends(optional_user)):
 async def notifications_read(body: SeenIn, user=Depends(optional_user)):
     for table, ids in ((db.chats, body.chat_ids), (db.requests, body.request_ids)):
         await table.update_many(theirs(ids, user), {"$max": {"seen_at": body.upto}})
+    if body.orders and user and user["role"] == "admin":
+        await db.users.update_one({"id": user["id"]}, {"$max": {"orders_seen_at": body.upto}})
     return {"ok": True}
 
 
@@ -2249,7 +2266,6 @@ async def reports(start: str = "", end: str = "", _=Depends(admin_only)):
 # The owner's list, seeded once (flagged in db.meta) and edited from the admin portal after that.
 # Each entry is a name, or (name, [children]).
 SAREE_TYPES = [
-    "Timeless crafts", "Shaped by time",
     ("Kanjeevaram", ["All Kanjeevaram", "Pure Zari", "Printed Kanjeevaram", "Blockprint Kanjeevaram", "Kanjeevaram Ikat", "Kanjeevaram Organza",
                      "Kanjeevaram Shibori", "Kanjeevaram Twil", "Embroided Kanjeevaram", "Kanjeevaram pattu pettu (no zari)", "Khadi Kanjeevaram"]),
     ("Banaras", ["Banaras silk", "Printed Banaras Silk", "Crèpe Banaras", "Banaras Tussar", "Banaras Georgètte", "Banaras Tussar Georgètte"]),
@@ -2394,6 +2410,24 @@ async def restore_defaults_once():
     logger.info("starting lists: put back %d categories and %d states", len(docs), len(states))
 
 
+# Two saree types the owner took off the list on 23 December 2026. They go once, as if deleted in the
+# workspace: anything filed under them moves up to Sarees. A new category of the same name is left alone.
+RETIRED_TYPES = ["Timeless crafts", "Shaped by time"]
+RETIRE_MARK = "retired_types_2026_12_23"
+
+
+async def retire_types_once():
+    if await db.meta.find_one({"_id": RETIRE_MARK}):
+        return
+    async for c in db.categories.find({"name": {"$in": RETIRED_TYPES}}, NO_ID):
+        up = c.get("parent_id")
+        await db.products.update_many({"category_id": c["id"]}, {"$set": {"category_id": up}})
+        await db.categories.update_many({"parent_id": c["id"]}, {"$set": {"parent_id": up}})
+        await db.categories.delete_one({"id": c["id"]})
+    # Marked last: doing it twice changes nothing, and stopping halfway is finished at the next start
+    await db.meta.update_one({"_id": RETIRE_MARK}, {"$setOnInsert": {"at": now_iso()}}, upsert=True)
+
+
 # ---------- first run ----------
 # The demo catalogue and the env-seeded accounts are gone. This runs once, flagged in db.meta,
 # so the store empties itself on the next restart and never refills behind the owner's back.
@@ -2442,6 +2476,7 @@ async def seed():
     await seed_categories_once()
     await seed_states_once()
     await restore_defaults_once()
+    await retire_types_once()
     await seed_demo_once()
     await describe_demo_items()
     await seed_knowledge_once()

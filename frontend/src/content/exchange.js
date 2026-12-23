@@ -14,4 +14,4 @@ export const EXCHANGE = `# Returns, exchanges and refunds
 ${under("Returns, Exchanges and Refunds")}
 # How to ask for an exchange
 Email [support@theancientorigins.com](mailto:support@theancientorigins.com) with your order number, what is wrong and, if you can, photographs of the product.
-Read the full [Terms and conditions](/terms).`;
+Read the full [Terms of service](/terms).`;

@@ -1,25 +1,25 @@
 // The shop's terms, in the owner's words, written the same way as content/privacy.js; **words** are bold.
-export const TERMS_UPDATED = "22 December 2026";
-export const TERMS = `Please read these Terms and Conditions carefully before using Our Service.
+export const TERMS_UPDATED = "23 December 2026";
+export const TERMS = `Please read these Terms of Service carefully before using Our Service.
 # 1. Interpretation and Definitions
 ## Interpretation
 The words whose initial letters are capitalised have meanings defined under the following conditions. The following definitions shall have the same meaning regardless of whether they appear in singular or in plural.
 ## Definitions
-For the purposes of these Terms and Conditions:
+For the purposes of these Terms of Service:
 - **Affiliate** means an entity that controls, is controlled by, or is under common control with a party, where "control" means ownership of 50% or more of the shares, equity interest or other securities entitled to vote for election of directors or other managing authority.
 - **Country** refers to Karnataka, India.
-- **Company** (referred to as either "the Company", "We", "Us" or "Our" in these Terms and Conditions) refers to The Ancient Origins, House of Hiranandani, Akshayanagar.
+- **Company** (referred to as either "the Company", "We", "Us" or "Our" in these Terms of Service) refers to The Ancient Origins, House of Hiranandani, Akshayanagar.
 - **Device** means any device that can access the Service such as a computer, a cell phone or a digital tablet.
 - **Feedback** means feedback, innovations or suggestions sent by You regarding the attributes, performance or features of Our Service.
 - **Service** refers to The Ancient Origins mobile application and Website.
-- **Terms and Conditions** (also referred to as "Terms") means these Terms and Conditions, including any documents expressly incorporated by reference, which govern Your access to and use of the Service and form the entire agreement between You and the Company regarding the Service. These Terms and Conditions have been created with the help of the [Terms and Conditions Generator](https://www.termsfeed.com/terms-conditions-generator/).
+- **Terms of Service** (also referred to as "Terms") means these Terms of Service, including any documents expressly incorporated by reference, which govern Your access to and use of the Service and form the entire agreement between You and the Company regarding the Service. These Terms of Service have been created with the help of the [Terms and Conditions Generator](https://www.termsfeed.com/terms-conditions-generator/).
 - **Third-Party Social Media Service** means any services or content (including data, information, products or services) provided by a third party that is displayed, included, made available, or linked to through the Service.
 - **Website** refers to The Ancient Origins, accessible from [https://theancientorigins.com/](https://theancientorigins.com/).
 - **You** means the individual accessing or using the Service, or the company, or other legal entity on behalf of which such individual is accessing or using the Service, as applicable.
 # 2. Acknowledgement
-These are the Terms and Conditions governing the use of this Service and the agreement between You and the Company. These Terms and Conditions set out the rights and obligations of all users regarding the use of the Service.
-Your access to and use of the Service is conditioned on Your acceptance of and compliance with these Terms and Conditions. These Terms and Conditions apply to all visitors, users and others who access or use the Service.
-By accessing or using the Service, You agree to be bound by these Terms and Conditions. If You disagree with any part of these Terms and Conditions, You may not access the Service.
+These are the Terms of Service governing the use of this Service and the agreement between You and the Company. These Terms of Service set out the rights and obligations of all users regarding the use of the Service.
+Your access to and use of the Service is conditioned on Your acceptance of and compliance with these Terms of Service. These Terms of Service apply to all visitors, users and others who access or use the Service.
+By accessing or using the Service, You agree to be bound by these Terms of Service. If You disagree with any part of these Terms of Service, You may not access the Service.
 You represent that You are at least 18 years of age. The Company does not permit those under 18 to use the Service.
 Your access to and use of the Service is also subject to Our Privacy Policy, which describes how We collect, use and disclose personal information. Please read Our [Privacy Policy](/privacy) carefully before using Our Service.
 ## 2.1 User Accounts
@@ -27,7 +27,7 @@ When You create an account with Us, You must provide information that is accurat
 You agree not to disclose Your login credentials to any third party. You must notify Us immediately upon becoming aware of any breach of security, unauthorised access or unauthorised use of Your account.
 You may not use the identity of another person or entity, provide misleading information or create an account for fraudulent or unlawful purposes.
 You agree to keep Your personal information, contact details, billing information and delivery addresses accurate and up to date to ensure the proper functioning of Our Service and the successful processing of Your orders.
-We reserve the right to suspend or terminate Your account if You violate these Terms and Conditions, engage in fraudulent activities or misuse Our Service, subject to applicable law.
+We reserve the right to suspend or terminate Your account if You violate these Terms of Service, engage in fraudulent activities or misuse Our Service, subject to applicable law.
 You may request the closure or deletion of Your account by contacting Us. Account closure shall not automatically cancel existing orders, outstanding payment obligations or Your entitlement to applicable refunds.
 Your personal information shall be collected, processed, stored and managed in accordance with Our Privacy Policy and applicable data protection laws.
 ## 2.2 E-Commerce
@@ -43,7 +43,7 @@ These variations shall not limit Your statutory rights concerning defective, dam
 All prices displayed through Our Service are expressed in Indian Rupees (INR), unless otherwise specified.
 Applicable taxes, shipping charges and other additional costs shall be disclosed before You confirm Your purchase.
 By placing an order, You agree to pay the total amount displayed at checkout using a payment method You are authorised to use.
-Payments may be processed through third-party payment service providers. Your use of such payment services may also be subject to the respective terms and conditions and privacy policies of those providers.
+Payments may be processed through third-party payment service providers. Your use of such payment services may also be subject to the respective terms of service and privacy policies of those providers.
 We reserve the right to request additional verification where reasonably necessary to prevent fraudulent or unauthorised transactions.
 ### Order Confirmation and Cancellation
 The placement of an order through Our Service constitutes an offer by You to purchase the selected products, subject to availability and acceptance by the Company.
@@ -61,7 +61,7 @@ All cancellations, returns, exchanges and refunds shall be governed by Our appli
 If You receive a damaged, defective, incorrect or materially misdescribed product, You may contact Us using the contact details provided in [Section 17](#17-contact-us).
 We may request reasonable supporting information, including Your order number, photographs of the product or other relevant details, to assist in processing Your request.
 Eligible refunds shall be processed within the applicable timelines and in accordance with Our Refund Policy and applicable law.
-Nothing in these Terms and Conditions shall exclude or restrict any mandatory consumer rights available to You under applicable law, including the Consumer Protection Act, 2019 and the Consumer Protection (E-Commerce) Rules, 2020, as amended from time to time.
+Nothing in these Terms of Service shall exclude or restrict any mandatory consumer rights available to You under applicable law, including the Consumer Protection Act, 2019 and the Consumer Protection (E-Commerce) Rules, 2020, as amended from time to time.
 # 3. Intellectual Property
 The Service and its original content (excluding content provided by You or other users), features and functionality are and will remain the exclusive property of the Company and its licensors.
 The Service is protected by copyright, trademark and other laws of both the Country and foreign countries.
@@ -73,7 +73,7 @@ If for any reason such assignment is ineffective, You agree to grant the Company
 Our Service may contain links to third-party websites or services that are not owned or controlled by the Company.
 The Company has no control over, and assumes no responsibility for, the content, privacy policies or practices of any third-party websites or services.
 You further acknowledge and agree that the Company shall not be responsible or liable, directly or indirectly, for any damage or loss caused or alleged to be caused by or in connection with the use of or reliance on any such content, goods or services available on or through any such websites or services.
-We strongly advise You to read the terms and conditions and privacy policies of any third-party websites or services that You visit.
+We strongly advise You to read the terms of service and privacy policies of any third-party websites or services that You visit.
 ## 5.1 Links from a Third-Party Social Media Service
 The Service may display, include, make available or link to content or services provided by a Third-Party Social Media Service.
 A Third-Party Social Media Service is not owned or controlled by the Company, and the Company does not endorse or assume responsibility for any Third-Party Social Media Service.
@@ -94,7 +94,7 @@ You agree not to:
 - Copy, resell or sublicense access to the Service, or use the Service to build a competing product or service, without Our prior written permission.
 If You breach this section, We may suspend or terminate Your access to the Service, remove any content involved and report the breach to the relevant law enforcement authorities.
 # 7. Termination
-We may terminate or suspend Your access immediately, without prior notice or liability, for any reason whatsoever, including without limitation if You breach these Terms and Conditions, subject to applicable law.
+We may terminate or suspend Your access immediately, without prior notice or liability, for any reason whatsoever, including without limitation if You breach these Terms of Service, subject to applicable law.
 Upon termination, Your right to use the Service will cease immediately.
 Termination shall not affect any rights, obligations, outstanding payments, existing orders or applicable refund entitlements that arose before the date of termination.
 # 8. Limitation of Liability
@@ -136,16 +136,16 @@ If any provision of these Terms is held to be unenforceable or invalid, such pro
 ## 14.2 Waiver
 Except as provided herein, the failure to exercise a right or to require performance of an obligation under these Terms shall not affect a party's ability to exercise such right or require such performance at any time thereafter, nor shall the waiver of a breach constitute a waiver of any subsequent breach.
 # 15. Translation Interpretation
-These Terms and Conditions may have been translated if We have made them available to You on Our Service.
+These Terms of Service may have been translated if We have made them available to You on Our Service.
 You agree that the original English text shall prevail in the case of a dispute, subject to applicable law.
-# 16. Changes to These Terms and Conditions
+# 16. Changes to These Terms of Service
 We reserve the right, at Our sole discretion, to modify or replace these Terms at any time.
 If a revision is material, We will make reasonable efforts to provide at least 30 days' notice prior to any new terms taking effect.
 What constitutes a material change will be determined at Our sole discretion, subject to applicable law.
 By continuing to access or use Our Service after those revisions become effective, You agree to be bound by the revised terms.
 If You do not agree to the new terms, in whole or in part, please stop using the Service.
 # 17. Contact Us
-If You have any questions, concerns, complaints or enquiries regarding these Terms and Conditions, Your account or any purchase made through Our Service, You may contact Us using the following details:
+If You have any questions, concerns, complaints or enquiries regarding these Terms of Service, Your account or any purchase made through Our Service, You may contact Us using the following details:
 **The Ancient Origins**
 - Address: House of Hiranandani, Akshayanagar, Bengaluru, Karnataka, India.
 - Proprietor: Radhakrishna EV
