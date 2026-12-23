@@ -31,8 +31,11 @@ describe("the header", () => {
     expect(screen.getByTestId("nav-store")).toHaveAttribute("aria-current", "page");
     expect(screen.getByTestId("nav-fresh")).not.toHaveAttribute("aria-current");
     expect(screen.queryByText("Hot")).toBeNull();
-    // Special requests ends the row
-    expect([...screen.getByTestId("category-bar").querySelectorAll("a, button")].pop()).toBe(screen.getByTestId("nav-requests"));
+    // Home, the categories, then these three, in the owner's sequence
+    const row = [...screen.getByTestId("category-bar").querySelectorAll("a, button")].map((e) => e.dataset.testid);
+    expect(row[0]).toBe("nav-store");
+    expect(row.slice(1, -3).every((id) => id.startsWith("bar-cat-"))).toBe(true);
+    expect(row.slice(-3)).toEqual(["nav-fresh", "nav-all", "nav-requests"]);
     expect(screen.getByTestId("top-bar")).toHaveTextContent("Handmade across India, delivered worldwide");
     // The menu button is there on computers too, not only on phones
     expect(screen.getByTestId("nav-menu").className).not.toMatch(/hidden/);

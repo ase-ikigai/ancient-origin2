@@ -8,9 +8,16 @@ import { arrange, useCategories } from "@/context/CategoriesContext";
 
 const shelf = (id) => `/shop?category=${id}`;
 
-// How many fit beside the page links before the row would run off the bar: fewer on a laptop
+// The owner's number (24 December 2026). All six always show: where the row is tight, a long name takes two lines
 export const SHOWN = 6;
-const FITS = ["", "", "", "hidden min-[1180px]:block", "hidden min-[1280px]:block", "hidden min-[1400px]:block"];
+
+// A name in two halves of about the same length, so that it never takes more than two lines
+function Name({ children }) {
+  const words = children.split(" ");
+  const cuts = words.map((_, i) => [words.slice(0, i + 1).join(" "), words.slice(i + 1).join(" ")]);
+  const [a, b] = cuts.reduce((best, c) => (Math.max(...c.map((x) => x.length)) < Math.max(...best.map((x) => x.length)) ? c : best));
+  return <span><span className="whitespace-nowrap">{a}</span>{b && <> <span className="whitespace-nowrap">{b}</span></>}</span>;
+}
 
 const sub = "flex items-center gap-2.5 py-1 text-[17px] font-bold leading-snug text-ao-ink hover:text-ao-accent";
 
@@ -43,13 +50,12 @@ function Part({ name, groups, single }) {
   );
 }
 
-// As many top-level categories as fit in a row under the header: in the order an admin gives them
-// (Admin > Categories), or else those that sell and score best first; the server says which (`rank`). All of
-// them are one press away in the menu that `onAll` opens. `lead` is the page links that start the row, and
-// `tail` the one that ends it.
+// The first six top-level categories in the display order (Admin > Categories), in a row under the header. All
+// of them, in the same order, are one press away in the menu that `onAll` opens. `lead` is the page link that
+// starts the row, `next` the one after the categories, and `tail` the one that ends it.
 // Pointing at one (or tapping it) opens a
 // panel of everything inside it: the heading, its sub headings, and under each its sub-sub headings.
-export function CategoryBar({ lead = null, tail = null, onAll }) {
+export function CategoryBar({ lead = null, next = null, tail = null, onAll }) {
   const { roots, byId, path } = useCategories();
   const loc = useLocation();
   const [open, setOpen] = useState(null);
@@ -86,7 +92,7 @@ export function CategoryBar({ lead = null, tail = null, onAll }) {
     buttons.current[id]?.focus();
   };
 
-  const shown = [...roots].sort((a, b) => a.rank - b.rank).slice(0, SHOWN);
+  const shown = roots.slice(0, SHOWN);
   const node = open && byId[open];
   return (
     <div
@@ -95,15 +101,14 @@ export function CategoryBar({ lead = null, tail = null, onAll }) {
       onKeyDown={(e) => e.key === "Escape" && open && close()}
       data-testid="category-bar"
     >
-      <div className="mx-auto max-w-[1520px] px-3 sm:px-8 xl:px-12 h-12 flex items-center gap-7">
+      <div className="mx-auto max-w-[1520px] px-3 sm:px-8 xl:px-12 h-14 flex items-center gap-3 min-[1160px]:gap-4 min-[1360px]:gap-5 min-[1440px]:gap-7">
         {lead}
         <nav aria-label="Categories" className="min-w-0">
-          {/* a long name that still doesn't fit drops out of sight whole, rather than running into the next */}
-          <ul className="flex h-12 flex-wrap items-center gap-x-7 overflow-hidden">
-            {shown.map((r, i) => {
+          <ul className="flex h-14 items-center gap-3 min-[1160px]:gap-4 min-[1360px]:gap-5 min-[1440px]:gap-7">
+            {shown.map((r) => {
               const on = open === r.id;
               return (
-                <li key={r.id} className={`shrink-0 ${FITS[i]}`}>
+                <li key={r.id}>
                   <button
                     ref={(el) => (buttons.current[r.id] = el)}
                     onMouseEnter={() => hover(r.id)}
@@ -111,18 +116,19 @@ export function CategoryBar({ lead = null, tail = null, onAll }) {
                     aria-expanded={on}
                     aria-controls="category-panel"
                     aria-current={here === r.id ? "true" : undefined}
-                    className={`h-12 inline-flex items-center gap-1.5 text-[17px] whitespace-nowrap transition-colors ${on || here === r.id ? "text-ao-accent" : "text-ao-ink-2 hover:text-ao-ink"}`}
+                    className={`h-14 inline-flex items-center gap-1 text-left text-[14px] leading-[1.15] min-[1160px]:text-[15px] min-[1360px]:text-[16px] min-[1440px]:text-[17px] transition-colors ${on || here === r.id ? "text-ao-accent" : "text-ao-ink-2 hover:text-ao-ink"}`}
                     data-testid={`bar-cat-${r.id}`}
                   >
-                    {r.name}
-                    <ChevronDown aria-hidden className={`h-4 w-4 transition-transform duration-200 ${on ? "rotate-180" : ""}`} strokeWidth={1.8} />
+                    <Name>{r.name}</Name>
+                    <ChevronDown aria-hidden className={`h-4 w-4 shrink-0 max-[1179px]:hidden transition-transform duration-200 ${on ? "rotate-180" : ""}`} strokeWidth={1.8} />
                   </button>
                 </li>
               );
             })}
           </ul>
         </nav>
-        {onAll && <button onClick={onAll} className="ml-auto h-12 shrink-0 text-[17px] font-bold whitespace-nowrap text-ao-ink hover:text-ao-accent" data-testid="nav-all">All categories</button>}
+        {next}
+        {onAll && <button onClick={onAll} className="h-14 text-left text-[14px] font-bold leading-[1.15] min-[1160px]:text-[15px] min-[1360px]:text-[16px] min-[1440px]:text-[17px] text-ao-ink hover:text-ao-accent" data-testid="nav-all">All categories</button>}
         {tail}
       </div>
 

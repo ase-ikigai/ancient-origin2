@@ -20,7 +20,7 @@ test("shows every top-level category in a row", async () => {
   expect(screen.queryByTestId("category-panel")).toBeNull();
 });
 
-test("they come in the order the server gives", async () => {
+test("they come in the display order, whatever their place in the list", async () => {
   const rank = { tex: 2, jewel: 3, pottery: 0, wood: 1 };
   bar("/store", CATS.map((c) => (c.id in rank ? { ...c, rank: rank[c.id] } : c)));
   const row = await screen.findByRole("navigation", { name: "Categories" });

@@ -6,7 +6,7 @@ import { useCategories } from "@/context/CategoriesContext";
 import { CategoryPicture } from "@/components/admin/CategoryPicture";
 import { CategoryPicker } from "@/components/admin/CategoryPicker";
 import { ItemChecklist } from "@/components/admin/ItemChecklist";
-import { TopMenuOrder } from "@/components/admin/TopMenuOrder";
+import { DisplayOrder } from "@/components/admin/DisplayOrder";
 import { SuggestionPicker, useSuggestions } from "@/components/admin/Suggestions";
 import { api, errMsg } from "@/lib/api";
 
@@ -98,13 +98,13 @@ function Detail({ n, done, select, reveal, products, reloadProducts, go }) {
           <CategoryPicker value={parent} onChange={setParent} empty="Top level" exclude={subtree(n.id)} className={field} aria-label="Sits under" data-testid="cat-parent" />
           <button disabled={busy || parent === (n.parent_id || "")} onClick={() => run(() => api.patch(`/admin/categories/${n.id}`, parent ? { parent_id: parent } : { to_top: true }), parent ? `Moved under ${byId[parent].name}` : "Moved to the top level", () => reveal(parent))} className="bq-ghost !h-10 shrink-0" data-testid="cat-move">Move</button>
         </div>
-        <div className="flex gap-2 mt-3">
+        {n.parent_id && <div className="flex gap-2 mt-3">
           {["up", "down"].map((d) => (
             <button key={d} disabled={busy} onClick={() => run(() => api.post(`/admin/categories/${n.id}/move`, { direction: d }), d === "up" ? "Moved earlier" : "Moved later")} className="bq-ghost !h-9 !px-3 !text-[15px]" aria-label={`Move ${n.name} ${d === "up" ? "earlier" : "later"} in the list`} data-testid={`cat-${d}`}>
               {d === "up" ? <ArrowUp className="h-4 w-4" /> : <ArrowDown className="h-4 w-4" />} {d === "up" ? "Earlier" : "Later"}
             </button>
           ))}
-        </div>
+        </div>}
       </div>
 
       <form onSubmit={(e) => { e.preventDefault(); run(() => api.post("/admin/categories", { name: child, parent_id: n.id }), `Added ${child.trim()} under ${n.name}`, () => { setChild(""); reveal(n.id); }); }}>
@@ -243,7 +243,8 @@ export function CategoryEditor({ products = [], reloadProducts, go, selected = n
     <div data-testid="category-editor">
       <h1 className="font-display text-[40px] leading-none">Categories</h1>
       <p className="text-[16px] text-ao-muted mt-3 max-w-[64ch]">Shoppers see every category here in the shop menu. One with nothing in it offers to take a request, which is emailed to your support address. Choose a category to pick its picture, tick the items that belong in it, rename it, move it, add types inside it or delete it.</p>
-      <div className="mt-8 grid grid-cols-1 lg:grid-cols-[1fr_400px] gap-8 items-start">
+      <DisplayOrder />
+      <div className="mt-10 grid grid-cols-1 lg:grid-cols-[1fr_400px] gap-8 items-start">
         <div className={node ? "hidden lg:block" : ""}>
           <form onSubmit={addTop} className="flex gap-2 mb-4">
             <label className="sr-only" htmlFor="cat-top">New top-level category</label>
@@ -258,7 +259,6 @@ export function CategoryEditor({ products = [], reloadProducts, go, selected = n
               {roots.map((n) => <Node key={n.id} n={n} depth={0} sel={sel} setSel={setSel} open={open} toggle={toggle} />)}
             </ul>
           )}
-          <TopMenuOrder />
           <Saved saved={saved} putBack={putBack} busy={busy} />
         </div>
         <AnimatePresence mode="wait">

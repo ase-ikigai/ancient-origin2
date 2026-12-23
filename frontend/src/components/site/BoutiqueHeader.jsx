@@ -12,10 +12,8 @@ import { ShadeToggle } from "@/components/site/ShadeToggle";
 import { Notifications } from "@/components/site/Notifications";
 import { HeaderSearch } from "@/components/site/HeaderSearch";
 
-const LINKS = [
-  { to: "/store", label: "Home", id: "nav-store", match: (l) => l.pathname === "/store" },
-  { to: "/shop?section=fresh", label: "New arrivals", id: "nav-fresh", match: (l) => l.search.includes("section=fresh") },
-];
+const HOME = { to: "/store", label: "Home", id: "nav-store", match: (l) => l.pathname === "/store" };
+const FRESH = { to: "/shop?section=fresh", label: "New arrivals", id: "nav-fresh", match: (l) => l.search.includes("section=fresh") };
 const LAST = { to: "/special-requests", label: "Special requests", id: "nav-requests", match: (l) => l.pathname === "/special-requests" };
 
 function Count({ n, bump = 0 }) {
@@ -72,7 +70,7 @@ export function BoutiqueHeader() {
   const pageLink = (l) => {
     const on = l.match(loc);
     return (
-      <Link key={l.label} to={l.to} aria-current={on ? "page" : undefined} className={`relative shrink-0 text-[17px] whitespace-nowrap transition-colors ${on ? "text-ao-accent" : "text-ao-ink-2 hover:text-ao-ink"}`} data-testid={l.id}>
+      <Link key={l.label} to={l.to} aria-current={on ? "page" : undefined} className={`relative text-[14px] leading-[1.15] min-[1160px]:text-[15px] min-[1360px]:text-[16px] min-[1440px]:text-[17px] transition-colors ${on ? "text-ao-accent" : "text-ao-ink-2 hover:text-ao-ink"}`} data-testid={l.id}>
         {l.label}
         {on && <motion.span layoutId="nav-underline" className="absolute inset-x-0 -bottom-1.5 h-0.5 bg-ao-accent" />}
       </Link>
@@ -109,7 +107,7 @@ export function BoutiqueHeader() {
             </button>
           </div>
         </div>
-        <div className="hidden lg:block"><CategoryBar lead={LINKS.map(pageLink)} tail={pageLink(LAST)} onAll={() => openMenu("categories")} /></div>
+        <div className="hidden lg:block"><CategoryBar lead={pageLink(HOME)} next={pageLink(FRESH)} tail={pageLink(LAST)} onAll={() => openMenu("categories")} /></div>
 
         <SideMenu open={menu} setOpen={setMenu} tab={tab} setTab={setTab} />
       </header>

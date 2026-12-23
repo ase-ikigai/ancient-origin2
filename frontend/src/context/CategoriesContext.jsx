@@ -9,7 +9,9 @@ export function buildTree(list) {
   const byId = Object.fromEntries(list.map((c) => [c.id, { ...c, children: [] }]));
   const roots = [];
   list.forEach((c) => (byId[c.id].parent_id && byId[byId[c.id].parent_id] ? byId[byId[c.id].parent_id].children : roots).push(byId[c.id]));
-  const order = (nodes) => nodes.sort((a, b) => a.position - b.position).forEach((n) => order(n.children));
+  // The top level follows the display order (`rank`, from Admin > Categories), wherever it is shown
+  const place = (n) => n.rank ?? n.position;
+  const order = (nodes) => nodes.sort((a, b) => place(a) - place(b)).forEach((n) => order(n.children));
   order(roots);
   const sum = (n) => (n.total = n.count + n.children.reduce((s, k) => s + sum(k), 0));
   roots.forEach(sum);

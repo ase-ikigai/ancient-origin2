@@ -43,7 +43,7 @@ The menu keeps the order of the owner's list. Items go by rank, highest first: s
 
 ## The top menu
 
-The header has room for five or six headings. The owner's rule (24 December 2026): **an admin's own order, set in Admin > Categories under "Order in the top menu", comes first; until there is one, what has sold most, then what scores best** (each heading's three best pieces). Never pick them any other way. `menu_places()` in `backend/server.py` does it. "All categories" and the shop keep the order of the owner's list.
+The row is Home, six headings, New arrivals, All categories, Special requests: the owner's sequence, and all six always show. The owner's rule (24 December 2026): **an admin's own order, set in Admin > Categories under "Display order", comes first; until there is one, what has sold most, then what scores best** (each heading's three best pieces). Never pick them any other way. `menu_places()` in `backend/server.py` does it. The shop page and the side menu follow the same display order.
 
 ## No Hot shelf
 

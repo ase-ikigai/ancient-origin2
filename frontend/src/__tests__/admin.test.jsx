@@ -785,18 +785,18 @@ describe("categories", () => {
     expect(list).toHaveTextContent("5 pieces, 0 sold, scores 78 out of 100");
     expect(list).toHaveTextContent("1 piece, 2 sold");
     expect(screen.getByTestId("top-menu-by")).toHaveTextContent("Ordered by sales, then score.");
-    await user.selectOptions(screen.getByTestId("place-pottery"), "1");
-    expect(called("PUT", "/admin/top-menu")[0].body).toEqual({ order: ["pottery", "tex", "jewel"] });
-    await waitFor(() => expect(within(list).getAllByRole("listitem")[0]).toHaveTextContent("Blue Art Pottery"));
+    await user.selectOptions(screen.getByTestId("place-1"), "Blue Art Pottery");
+    expect(called("PUT", "/admin/top-menu")[0].body).toEqual({ order: ["pottery", "jewel", "tex"] });
+    await waitFor(() => expect(screen.getByTestId("place-1")).toHaveDisplayValue("Blue Art Pottery"));
     expect(screen.getByTestId("top-menu-by")).toHaveTextContent("This is your own order.");
     server.routes["PUT /admin/top-menu"] = fail("Try later", 500);
-    await user.selectOptions(screen.getByTestId("place-jewel"), "1");
+    await user.selectOptions(screen.getByTestId("place-1"), "Jewellery");
     await waitFor(() => expect(called("PUT", "/admin/top-menu")).toHaveLength(2));
-    await waitFor(() => expect(screen.getByTestId("place-jewel")).toBeEnabled());
-    expect(within(list).getAllByRole("listitem")[0]).toHaveTextContent("Blue Art Pottery");
+    await waitFor(() => expect(screen.getByTestId("place-1")).toBeEnabled());
+    expect(screen.getByTestId("place-1")).toHaveDisplayValue("Blue Art Pottery");
     server.routes["PUT /admin/top-menu"] = put;
     await user.click(screen.getByTestId("top-menu-auto"));
-    await waitFor(() => expect(within(list).getAllByRole("listitem")[0]).toHaveTextContent("Handloom/Textiles"));
+    await waitFor(() => expect(screen.getByTestId("place-1")).toHaveDisplayValue("Handloom/Textiles"));
   });
 
   test("an empty tree invites the first category", async () => {
