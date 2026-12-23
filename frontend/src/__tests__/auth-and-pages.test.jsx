@@ -604,9 +604,8 @@ describe("other pages", () => {
     const words = TERMS.split("\n").map((l) => l.replace(/^(#{1,3}|-) /, "").replace(/\[([^\]]+)\]\([^)]+\)/g, "$1").replace(/\*\*/g, ""));
     for (const w of words) expect(doc.textContent).toContain(w);
     expect(doc.textContent).not.toMatch(/\*\*|\]\(|placeholder/);
-    // They go by one name everywhere; the only other is that of the tool they were written with
-    expect(doc.textContent.match(/terms and conditions/gi)).toEqual(["Terms and Conditions"]);
-    expect(within(doc).getByRole("link", { name: "Terms and Conditions Generator" })).toBeInTheDocument();
+    // They go by one name everywhere
+    expect(doc.textContent).not.toMatch(/terms and conditions|generator/i);
     expect(within(doc).getByText("Affiliate").tagName).toBe("STRONG");
     expect(within(doc).getByRole("link", { name: "Privacy Policy" })).toHaveAttribute("href", "/privacy");
     expect(document.getElementById(within(doc).getByRole("link", { name: "Section 17" }).getAttribute("href").slice(1))).toHaveTextContent("17. Contact Us");

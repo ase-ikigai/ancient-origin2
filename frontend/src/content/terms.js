@@ -12,7 +12,7 @@ For the purposes of these Terms of Service:
 - **Device** means any device that can access the Service such as a computer, a cell phone or a digital tablet.
 - **Feedback** means feedback, innovations or suggestions sent by You regarding the attributes, performance or features of Our Service.
 - **Service** refers to The Ancient Origins mobile application and Website.
-- **Terms of Service** (also referred to as "Terms") means these Terms of Service, including any documents expressly incorporated by reference, which govern Your access to and use of the Service and form the entire agreement between You and the Company regarding the Service. These Terms of Service have been created with the help of the [Terms and Conditions Generator](https://www.termsfeed.com/terms-conditions-generator/).
+- **Terms of Service** (also referred to as "Terms") means these Terms of Service, including any documents expressly incorporated by reference, which govern Your access to and use of the Service and form the entire agreement between You and the Company regarding the Service.
 - **Third-Party Social Media Service** means any services or content (including data, information, products or services) provided by a third party that is displayed, included, made available, or linked to through the Service.
 - **Website** refers to The Ancient Origins, accessible from [https://theancientorigins.com/](https://theancientorigins.com/).
 - **You** means the individual accessing or using the Service, or the company, or other legal entity on behalf of which such individual is accessing or using the Service, as applicable.
