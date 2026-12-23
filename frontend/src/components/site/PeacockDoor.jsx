@@ -23,10 +23,11 @@ export function Feather({ x, y, angle, length }) {
   );
 }
 
-function Peacock() {
+// Drawn on its own in the holiday pictures too (scripts/holiday-pictures), with its tail fully open
+export function Peacock({ feathers = FEATHERS }) {
   return (
     <g className="pd-peep">
-      <g className="pd-fan">{FEATHERS.map(([a, l]) => <Feather key={`${a}-${l}`} {...FAN} angle={a} length={l} />)}</g>
+      <g className="pd-fan">{feathers.map(([a, l]) => <Feather key={`${a}-${l}`} {...FAN} angle={a} length={l} />)}</g>
       <path d="M226 404V426M226 426l-8 5M226 426l9 5M246 402V426M246 426l-8 5M246 426l9 5" stroke="#C98A2B" strokeWidth="3.4" strokeLinecap="round" fill="none" />
       {/* Body and neck in one line, a long S up to the head */}
       <path d="M190 368C190 330 212 316 226 296C240 276 228 252 229 226C230 203 244 190 262 190C281 190 292 204 290 221C288 238 275 243 270 258C264 278 281 304 281 340C281 384 254 408 228 408C204 408 190 392 190 368Z" fill="url(#pd-neck)" />

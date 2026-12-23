@@ -14,6 +14,7 @@ import { useBrand } from "@/context/BrandContext";
 import { useMode } from "@/context/ModeContext";
 import { Trees } from "@/components/site/LookArt";
 import { SANTA_SRC } from "@/components/site/santa";
+import { HolidayBanners } from "@/components/site/HolidayBanners";
 import { ShortStories } from "@/components/site/ShortStories";
 import { GodawanTribute } from "@/components/site/GodawanTribute";
 import { CategoryTiles } from "@/components/site/CategoryTiles";
@@ -159,7 +160,7 @@ function Row({ title, note, section, items, showCategory = false }) {
 // Addresses from before the shop had a page of its own, like /store?category=…, still work
 const MOVED = ["category", "section", "origin", "state", "sort"];
 
-// The home page: the theme, the best-sellers and special deals, then at the foot every
+// The home page: the theme, Prema's holiday banners, the best-sellers and special deals, then at the foot every
 // short story, the Godawan film, a window onto each category and what customers said
 export default function Store() {
   const loc = useLocation();
@@ -189,6 +190,7 @@ function Home() {
     <div className="boutique min-h-screen" data-testid="store-page">
       <BoutiqueHeader />
       <Opening key={mode} mode={mode} onShop={onShop} />
+      <HolidayBanners pieces={all || []} />
       {failed && <p className="mx-auto max-w-[1520px] px-4 sm:px-8 xl:px-12 pt-14 text-ao-muted" data-testid="store-error">Our best-sellers couldn't be loaded. Refresh the page to try again.</p>}
       <Row title="Hot right now" note="Our top picks from across the shop." section="hot" items={hot} showCategory />
       <Row title="Best-sellers" note="The pieces our customers love most." section="best" items={best} />
