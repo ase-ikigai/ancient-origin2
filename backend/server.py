@@ -2550,6 +2550,20 @@ async def godawan_plate_once():
     logger.info("godawan plate: %d added", added)
 
 
+# The owner then set the plate's own prices (23 December 2026): 2,300, selling at 2,000. Once: what they set in
+# Inventory afterwards stays. It is their sale price and not the holiday sale's, so it doesn't end with that
+PLATE_PRICED_MARK = "godawan_plate_price_2026_12_23"
+PLATE_PRICES = {"price": 2300.0, "sale_price": 2000.0}
+
+
+async def price_godawan_plate_once():
+    if await db.meta.find_one({"_id": PLATE_PRICED_MARK}):
+        return
+    await db.products.update_many({"sku": added_items.PLATE, "created_by": {"$in": OURS}}, {"$set": PLATE_PRICES, "$unset": {"holiday_sale": ""}})
+    # Marked last: the step above can safely be done twice
+    await db.meta.update_one({"_id": PLATE_PRICED_MARK}, {"$setOnInsert": {"at": now_iso()}}, upsert=True)
+
+
 async def end_holiday_sale():
     """Once it is over, every piece goes back to its full price. A sale price the owner has set since stays."""
     if not sale_over():
@@ -2917,6 +2931,7 @@ async def seed():
     await first_prices_once()
     await holiday_sale_once()
     await godawan_plate_once()
+    await price_godawan_plate_once()
     await seed_knowledge_once()
     await chat_mail_to_support_once()
     await rename_order_steps()

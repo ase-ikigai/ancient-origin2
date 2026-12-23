@@ -158,3 +158,23 @@ def test_after_the_sale_the_plate_comes_at_its_full_price(client, db, monkeypatc
     run(server.godawan_plate_once())
     plate = next(p for p in client.get("/api/products").json() if p["sku"] == "GODAWAN")
     assert plate["price"] == 1299 and plate["sale_price"] is None
+
+
+def test_the_owners_prices_for_the_plate_outlast_the_holiday_sale(client, db, admin, monkeypatch):
+    shop()
+    now = datetime.now(timezone.utc)
+    monkeypatch.setattr(server, "SALE_ENDS", now + timedelta(days=1))
+    run(server.godawan_plate_once())  # as it went live, reduced for the sale
+    run(server.price_godawan_plate_once())
+    plate = lambda: next(p for p in client.get("/api/products").json() if p["sku"] == "GODAWAN")
+    assert (plate()["price"], plate()["sale_price"]) == (2300, 2000)
+    monkeypatch.setattr(server, "SALE_ENDS", now - timedelta(days=1))
+    run(server.end_holiday_sale())
+    assert (plate()["price"], plate()["sale_price"]) == (2300, 2000)
+    # Once: what the owner sets in Inventory afterwards stays
+    client.patch(f"/api/portal/products/{plate()['id']}", headers=admin, json={"price": 2500})
+    run(server.price_godawan_plate_once())
+    assert plate()["price"] == 2500
+    # A piece they have priced is theirs, and isn't cleared away with the samples
+    client.delete("/api/admin/added-items", headers=admin)
+    assert plate()["price"] == 2500
