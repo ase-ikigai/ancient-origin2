@@ -51,7 +51,7 @@ The menu keeps the order of the owner's list. Items go by rank, highest first: s
 - **A close score needs a close match.** Grade ratings of a similar product (plastic boxes, a set of three) as a related style, one grade down, as the owner's research does.
 - The points are `buy_grade` x 10 + `trend_grade` x 4 + `fit_grade` x 3 + `ease_grade` x 3. Buying: 4 for 500 or more buyers or ratings of a close match, 3 for 100, 2 for fewer, 1 for none; a related style is marked down. `test_hot_items.py` holds both files, the ranking and the shelf together.
 - A new score changes nothing that is live by itself: `BY_SCORE` has to follow, and a function that runs once, like `hot_forty_percent_once()`.
-- **Every piece has a picture**, drawn by `scripts/hot-pictures`, S01 and the ones that aren't hot included. The owner had the "Sample picture" labels taken off, so don't put them back. The first photograph the owner uploads takes a drawing's place: a piece needs one before it is given a price.
+- **Every piece has a picture**, drawn by `scripts/hot-pictures`, S01 and the ones that aren't hot included. The owner had the "Sample picture" labels taken off, so don't put them back. The first photograph the owner uploads takes a drawing's place.
 - An admin can take away the pieces added for the shelf, and every drawn picture, with `DELETE /api/admin/hot-placeholders`, and put them back with `POST`. Anything the owner has priced or photographed stays.
 - "Hot" says what the owner has picked. Don't say that these are selling fast.
 
@@ -69,7 +69,8 @@ A pair of lamps counts as one unit. Confirm KSIC supply before ordering S01. Whe
 
 ## Before an item can be bought
 
-1. **Price.** The research gives none. The prices in the PDFs are other sellers', for comparison. Ask the owner; never make one up. Until then the shop says "Price on request" and offers to take a request.
+1. **Price.** The owner asked for a price on every piece (23 December 2026). The first ones are in `backend/shop_prices.py`, and `prices.csv` beside this file gives what other sellers ask for similar pieces, with each comparison. They are **not** based on what the owner pays, which isn't known, so check each against its cost and delivery: the checkout adds no delivery charge. `first_prices_once()` gave them out once, only where the owner had set none, and the owner's own price always wins. For a new piece, find what others ask, suggest a price and say what it rests on. With no price a piece says "Price on request" and offers to take a request. S01 has none: KSIC sets it.
+   **A piece with a price that is in stock can be ordered at once**, cash on delivery included. One that can't be supplied should be marked out of stock.
 2. **Photographs.** Only the owner's own, or ones they have the right to use. Never a seller's from `source_url`.
 3. **Stock, origin and fibre**, checked with the maker, with the `buying_note` done.
 

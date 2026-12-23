@@ -4,8 +4,8 @@ Of the 90 designs scored, the 26 marked Start, Trial or Verify supply are in the
 Sample, By order or Enquiry are left out: their collections are in the menu and offer to take a request.
 All 90, with the rules for choosing, are in .claude/skills/shop_items.
 
-The research gives no prices, photographs or stock, so the items carry none: the shop says "Price on
-request" until the owner adds them. Nothing here claims how, where or by whom a piece was made, because
+The research gives no prices, photographs or stock, so the items here carry none. Their first prices are in
+shop_prices.py. Nothing here claims how, where or by whom a piece was made, because
 the research says to check that with each maker first."""
 
 # Each heading's collections, in the order they were ranked

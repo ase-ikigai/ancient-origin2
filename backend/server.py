@@ -24,6 +24,7 @@ import assistant
 import hot_items
 import order_mail
 import shop_items
+import shop_prices
 import bcrypt
 import httpx
 import razorpay
@@ -2574,6 +2575,21 @@ async def hot_forty_percent_once():
     logger.info("hot shelf: %d pieces outside the best 40%% taken off", off.modified_count)
 
 
+# The owner asked for a price on everything (23 December 2026). Once: whatever they haven't priced takes ours
+PRICED_MARK = "first_prices_2026_12_23"
+
+
+async def first_prices_once():
+    if await db.meta.find_one({"_id": PRICED_MARK}):
+        return
+    given = 0
+    for code, price in shop_prices.PRICES.items():
+        given += (await db.products.update_many({"sku": code, "created_by": {"$in": OURS}, "price": None}, {"$set": {"price": float(price)}})).modified_count
+    # Marked last: the step above can safely be done twice
+    await db.meta.update_one({"_id": PRICED_MARK}, {"$setOnInsert": {"at": now_iso()}}, upsert=True)
+    logger.info("first prices: %d pieces priced", given)
+
+
 @api.post("/admin/hot-placeholders")
 async def hot_placeholders_add(_=Depends(admin_only)):
     return {"added": await add_hot_items()}
@@ -2584,9 +2600,10 @@ async def hot_placeholders_remove(_=Depends(admin_only)):
     """Takes away the pieces added for the shelf, and the drawn pictures. A piece the owner has priced or photographed is theirs, and stays."""
     removed = 0
     sampled = {"images": {"$regex": f"^{hot_items.PICTURES}"}}
-    for p in await db.products.find(sampled, {"_id": 0, "id": 1, "images": 1, "price": 1, "placeholder": 1}).to_list(1000):
+    priced = lambda p: p.get("price") not in (None, shop_prices.PRICES.get(p.get("sku")))  # by the owner, not by us
+    for p in await db.products.find(sampled, {"_id": 0, "id": 1, "sku": 1, "images": 1, "price": 1, "placeholder": 1}).to_list(1000):
         own = [u for u in p["images"] if not u.startswith(hot_items.PICTURES)]
-        if p.get("placeholder") and not own and not p.get("price"):
+        if p.get("placeholder") and not own and not priced(p):
             removed += (await db.products.delete_one({"id": p["id"]})).deleted_count
         else:
             await db.products.update_one({"id": p["id"]}, {"$set": {**with_photos({"images": own}), **({} if own else {"is_hot": False})}})
@@ -2932,6 +2949,7 @@ async def seed():
     await hot_from_the_list_once()
     await hot_all_scored_once()
     await hot_forty_percent_once()
+    await first_prices_once()
     await seed_knowledge_once()
     await chat_mail_to_support_once()
     await rename_order_steps()

@@ -10,7 +10,7 @@ page groups them by heading.
 
 Every piece has a picture drawn by scripts/hot-pictures: frontend/public/hot/<code>.webp. A photograph the
 owner adds takes its place. As in shop_items.py, nothing here says how, where or by whom a piece was made,
-and there are no prices."""
+and the prices are in shop_prices.py."""
 from collections import Counter
 
 from shop_items import MENU
