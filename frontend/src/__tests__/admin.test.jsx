@@ -416,14 +416,14 @@ describe("the item form's newer parts", () => {
     expect(screen.getByText(/No items are filed in this category yet/)).toBeInTheDocument();
   });
 
-  test("the first real photograph takes the place of a sample picture", async () => {
+  test("the first real photograph takes the place of a drawn picture", async () => {
     let sent = 0;
     const images = ["/hot/H15.webp"];
     const onChange = jest.fn((next) => images.splice(0, 9, ...next([...images])));
     backend({ "POST /upload": () => (sent++ ? { url: "/api/uploads/real.jpg" } : fail("down", 500)()) });
     render(<PhotoPicker images={["/hot/H15.webp"]} onChange={onChange} onBusy={() => {}} />);
     const choose = () => userEvent.upload(screen.getByTestId("photo-input"), new File(["x"], "box.jpg", { type: "image/jpeg" }));
-    await choose(); // one that fails to upload leaves the sample where it is
+    await choose(); // one that fails to upload leaves the drawn one where it is
     await waitFor(() => expect(called("POST", "/upload")).toHaveLength(1));
     await waitFor(() => expect(screen.getByTestId("photo-add")).toBeEnabled());
     expect(onChange).not.toHaveBeenCalled();

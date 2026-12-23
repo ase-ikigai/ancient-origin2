@@ -2441,19 +2441,28 @@ async def demo_remove(_=Depends(admin_only)):
 
 
 # ---------- the hot shelf ----------
-# Five to ten named pieces under each heading (hot_items.py), each with a sample picture until the owner's
-# photoshoot. Those from the research that are in the shop are only marked and given the picture; the rest
-# are added with placeholder: True.
+# The top five of each heading (hot_items.py), each with a drawn picture until there is a photograph. Those
+# from the research that are in the shop are only marked and given the picture; the rest are added with
+# placeholder: True.
 HOT_MARK = "hot_items_2026_12_23"
+OURS = ["research", "placeholder"]  # who added the pieces with codes: never one of the owner's own
+
+
+def hot_mark(code: str) -> dict:
+    return {"is_hot": True, "hot_rank": hot_items.RANK[code]} if code in hot_items.RANK else {"is_hot": False}
+
+
+async def add_pictures():
+    """Every piece of ours with no picture gets the one drawn for it, never over a photograph of the owner's."""
+    for code in [*hot_items.ORDER, *hot_items.PICTURE_ONLY]:
+        await db.products.update_many({"sku": code, "created_by": {"$in": OURS}, "image_url": {"$in": ["", None]}}, {"$set": with_photos({"image_url": hot_items.picture(code)})})
 
 
 async def add_hot_items() -> int:
-    for code in [*hot_items.IN_SHOP, *hot_items.PICTURE_ONLY]:
-        ours = {"id": fixed_id(code)}
+    for code in hot_items.IN_SHOP:
         if code in hot_items.RANK:
-            await db.products.update_one(ours, {"$set": {"is_hot": True, "hot_rank": hot_items.RANK[code]}})
-        # Never over a photograph of the owner's
-        await db.products.update_one({**ours, "image_url": {"$in": ["", None]}}, {"$set": with_photos({"image_url": hot_items.picture(code)})})
+            await db.products.update_one({"id": fixed_id(code)}, {"$set": hot_mark(code)})
+    await add_pictures()
     here = set(await db.products.distinct("sku", {"placeholder": True}))
     docs, now = [], datetime.now(timezone.utc)
     for code, name, path, about in hot_items.MORE:
@@ -2463,8 +2472,8 @@ async def add_hot_items() -> int:
         docs.append(with_photos({
             "id": str(uuid.uuid4()), "sku": code, "name": name, "category_id": category["id"], "origin": "", "state": "",
             "price": None, "sale_price": None, "cost_price": None, "description": about, "highlights": [], "image_url": hot_items.picture(code), "video_url": "",
-            "is_new": False, "is_best": False, "is_deal": False, "is_hot": True, "hot_rank": hot_items.RANK[code], "in_stock": True, "status": "approved",
-            "created_at": (now - timedelta(minutes=hot_items.RANK[code])).isoformat(),
+            "is_new": False, "is_best": False, "is_deal": False, **hot_mark(code), "in_stock": True, "status": "approved",
+            "created_at": (now - timedelta(minutes=hot_items.ORDER.index(code))).isoformat(),
             "created_by": "placeholder", "created_by_name": "Hot picks", "placeholder": True,
         }))
     if docs:
@@ -2486,6 +2495,33 @@ async def hot_items_once():
     logger.info("hot shelf: %d unnamed pieces gone, %d named ones added", len(untouched), added)
 
 
+# The owner then asked for the top five of each heading, each connected to its category. Once: the rest stay
+# in the shop but come off the shelf, whatever has no picture is given its own, and a piece of the shelf's
+# whose category is gone (deleting one leaves its pieces under none) is filed where it belongs.
+TOP_FIVE_MARK = "hot_top_five_2026_12_23"
+
+
+async def hot_top_five_once():
+    if await db.meta.find_one({"_id": TOP_FIVE_MARK}):
+        return
+    await add_pictures()
+    paths = {**shop_items.MENU, **{code: path for code, _, path, _ in hot_items.MORE}}
+    menu = await db.categories.distinct("id")
+    for code in hot_items.ORDER:
+        ours = {"sku": code, "created_by": {"$in": OURS}}
+        if code in hot_items.RANK:
+            # Only one still on the shelf: what the owner has unticked stays off
+            await db.products.update_many({**ours, "is_hot": True}, {"$set": hot_mark(code)})
+        else:  # without its rank, so that one the owner ticks again leads, as their own picks do
+            await db.products.update_many(ours, {"$set": {"is_hot": False}, "$unset": {"hot_rank": ""}})
+        if await db.products.find_one({**ours, **LIVE, "category_id": {"$nin": menu}}, {"_id": 0, "id": 1}):
+            home = await ensure_category(paths[code].split(" > "))
+            await db.products.update_many({**ours, **LIVE, "category_id": {"$nin": menu}}, {"$set": {"category_id": home["id"]}})
+    # Marked last: every step above can safely be done twice
+    await db.meta.update_one({"_id": TOP_FIVE_MARK}, {"$setOnInsert": {"at": now_iso()}}, upsert=True)
+    logger.info("hot shelf: the top %d of each heading", hot_items.TOP)
+
+
 @api.post("/admin/hot-placeholders")
 async def hot_placeholders_add(_=Depends(admin_only)):
     return {"added": await add_hot_items()}
@@ -2493,7 +2529,7 @@ async def hot_placeholders_add(_=Depends(admin_only)):
 
 @api.delete("/admin/hot-placeholders")
 async def hot_placeholders_remove(_=Depends(admin_only)):
-    """Takes away the sample pieces and pictures. A piece the owner has priced or photographed is theirs, and stays."""
+    """Takes away the pieces added for the shelf, and the drawn pictures. A piece the owner has priced or photographed is theirs, and stays."""
     removed = 0
     sampled = {"images": {"$regex": f"^{hot_items.PICTURES}"}}
     for p in await db.products.find(sampled, {"_id": 0, "id": 1, "images": 1, "price": 1, "placeholder": 1}).to_list(1000):
@@ -2840,6 +2876,7 @@ async def seed():
     await shop_items_once()
     await owners_menu_once()
     await hot_items_once()
+    await hot_top_five_once()
     await seed_knowledge_once()
     await chat_mail_to_support_once()
     await rename_order_steps()

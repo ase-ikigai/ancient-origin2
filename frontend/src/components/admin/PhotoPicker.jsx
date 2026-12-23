@@ -1,14 +1,14 @@
 import { useRef, useState } from "react";
 import { toast } from "sonner";
 import { ArrowLeft, ArrowRight, Upload, X } from "lucide-react";
-import { api, errMsg, img, isSample } from "@/lib/api";
+import { api, errMsg, img, isDrawn } from "@/lib/api";
 
 export const MAX_PHOTOS = 5;
 const small = "h-8 w-8 grid place-items-center text-ao-ink hover:text-ao-accent disabled:opacity-30";
 
 // Up to five photographs, chosen together or a few at a time. The first is the main one, which cards
 // and orders show; the arrows change the order. `onChange` takes a function of the list, so uploads
-// that finish after other changes don't undo them. A sample picture gives way to the first real one.
+// that finish after other changes don't undo them. A drawn picture gives way to the first real one.
 export function PhotoPicker({ images, onChange, onBusy }) {
   const input = useRef(null);
   const [busy, setBusy] = useState(false);
@@ -21,7 +21,7 @@ export function PhotoPicker({ images, onChange, onBusy }) {
     const chosen = [...e.target.files];
     e.target.value = ""; // so the same file can be chosen again after removing it
     if (!chosen.length) return;
-    const room = MAX_PHOTOS - images.filter((u) => !isSample(u)).length;
+    const room = MAX_PHOTOS - images.filter((u) => !isDrawn(u)).length;
     if (chosen.length > room) toast.error(`An item can have ${MAX_PHOTOS} photos, so only the first ${room} of these will be added.`);
     working(true);
     const sent = await Promise.all(chosen.slice(0, room).map(async (file) => {
@@ -35,7 +35,7 @@ export function PhotoPicker({ images, onChange, onBusy }) {
       }
     }));
     const added = sent.filter(Boolean);
-    if (added.length) onChange((list) => [...list.filter((u) => !isSample(u)), ...added].slice(0, MAX_PHOTOS));
+    if (added.length) onChange((list) => [...list.filter((u) => !isDrawn(u)), ...added].slice(0, MAX_PHOTOS));
     working(false);
   };
   const swap = (i, j) => onChange((list) => list.map((x, n) => (n === i ? list[j] : n === j ? list[i] : x)));

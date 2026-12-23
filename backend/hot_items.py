@@ -1,27 +1,30 @@
-"""What is on the "Hot right now" shelf while the owner prepares their photoshoot: five to ten named
-pieces in each of the 16 menu headings.
+"""The picks for the "Hot right now" shelf: the top five of each of the 16 menu headings, 80 in all. Each
+stays in its own category too, and the Hot page groups them by heading, with a link to each.
 
 The pieces from the owner's research (codes S, H and J, see shop_items.py) come first: the most popular of
-each heading, then the second of each, and so on, or the shelf would open with nine sarees in a row. Five headings aren't in the research and others have under five pieces there, so
-those are made up to five or six with the kind of piece each craft is known for (codes N).
+each heading, then the second of each, and so on, or the shelf would open with five sarees in a row. Five
+headings aren't in the research and others have under five pieces there, so those are made up to five or
+six with the kind of piece each craft is known for (codes N). What is sixth or lower in its heading is in
+the shop, and not hot.
 
-Every picture is a sample, drawn by scripts/hot-pictures: frontend/public/hot/<code>.webp. The shop
-says so on each one, until the owner adds a photograph of their own. As in shop_items.py, nothing here
-says how, where or by whom a piece was made, and there are no prices."""
+Every piece has a picture drawn by scripts/hot-pictures: frontend/public/hot/<code>.webp. A photograph the
+owner adds takes its place. As in shop_items.py, nothing here says how, where or by whom a piece was made,
+and there are no prices."""
 from shop_items import MENU
 
-PICTURES = "/hot/"  # a picture whose address starts with this is a sample
+PICTURES = "/hot/"  # a picture whose address starts with this was drawn, and gives way to a photograph
+TOP = 5  # of each heading are hot
 
 HOME = "Home Décor/Linen"
 JACKETS = "Handcrafted Jackets"
 LEHENGAS = "Lehengas > Rajasthani Lehengas"
 TOYS = "Handicraft Toys"
 
-# Those already in the shop: only marked as hot and given a picture. In the research's order
+# Those already in the shop: given a picture, and marked as hot if in the top five. In the research's order
 IN_SHOP = ["S02", "S03", "S04", "S05", "H01", "S06", "S07", "S08", "S09", "H02", "H03", "H04", "H05", "H06",
            "J01", "J02", "J03", "J04", "S10", "S11", "H07", "H08", "J05"]
-# Also in the shop but not hot, since a heading has ten at most: these are only given a picture
-PICTURE_ONLY = ["S12", "S13"]
+# These are only given a picture. S01 is hidden until its supply is verified
+PICTURE_ONLY = ["S01", "S12", "S13"]
 
 # The rest: code, name, category, description
 MORE = [
@@ -105,16 +108,17 @@ MORE = [
 
 
 def in_turn() -> list:
-    """The codes in the order they are shown"""
+    """Every code with its place in its own heading, in the order they are shown"""
     seen, turns = {}, []
     for code, path in [*((c, MENU[c]) for c in IN_SHOP), *((m[0], m[2]) for m in MORE)]:
         heading = path.split(" > ")[0]
         seen[heading] = seen.get(heading, 0) + 1
         turns.append((code[0] == "N", seen[heading], code))
-    return [code for _, _, code in sorted(turns, key=lambda t: t[:2])]
+    return [(code, place) for _, place, code in sorted(turns, key=lambda t: t[:2])]
 
 
-RANK = {code: n for n, code in enumerate(in_turn())}
+ORDER = [code for code, _ in in_turn()]
+RANK = {code: n for n, code in enumerate(code for code, place in in_turn() if place <= TOP)}
 
 
 def picture(code: str) -> str:

@@ -26,8 +26,9 @@ const SECTIONS = [
 
 const pill = "rounded-full border px-3.5 py-1.5 text-[17px]";
 
-// Where you are in the tree. With no category chosen, the top-level ones that have pieces
-function Shelf({ id, set }) {
+// Where you are in the tree. With no category chosen, the top-level ones that have pieces, `counted`
+// where everything in them is shown
+function Shelf({ id, set, counted }) {
   const { path, roots } = useCategories();
   const trail = path(id);
   const kids = id ? [] : roots.filter((k) => k.total > 0);
@@ -49,7 +50,7 @@ function Shelf({ id, set }) {
         <div className="mt-3 flex flex-wrap gap-2">
           {kids.map((k) => (
             <button key={k.id} onClick={() => set("category", k.id)} className={`${pill} border-ao-line bg-ao-raised text-ao-ink-2 hover:border-ao-accent/60 hover:text-ao-ink`} data-testid={`subcategory-${k.id}`}>
-              {k.name} <span className="text-ao-faint tabular-nums">{k.total}</span>
+              {k.name}{counted && <> <span className="text-ao-faint tabular-nums">{k.total}</span></>}
             </button>
           ))}
         </div>
@@ -101,6 +102,25 @@ function Kinds({ id, pieces }) {
   );
 }
 
+// The Hot page: the top pieces of each category under its name, in the order of the menu, with the way on
+// to the rest of it. A piece filed under no category comes last.
+function HotByCategory({ items }) {
+  const { roots, path, label } = useCategories();
+  const under = (id) => items.filter((p) => path(p.category_id)[0]?.id === id);
+  const rows = [...roots, { name: "More of our picks" }].map((top) => ({ top, pieces: under(top.id) })).filter((r) => r.pieces.length);
+  return rows.map(({ top, pieces }) => (
+    <section key={top.id || "more"} className="mb-14 sm:mb-20" aria-label={top.name} data-testid={`hot-${top.id || "more"}`}>
+      <Reveal className="flex flex-wrap items-end justify-between gap-x-4 gap-y-3">
+        <h2 className="font-display text-[28px] sm:text-[36px] leading-[1.15] text-ao-ink">{top.id ? <Link to={`/shop?category=${top.id}`} className="hover:underline underline-offset-8 decoration-1">{top.name}</Link> : top.name}</h2>
+        {top.id && <Link to={`/shop?category=${top.id}`} className="bq-ghost" aria-label={`See all of ${top.name}`} data-testid={`hot-all-${top.id}`}>See all {top.total}</Link>}
+      </Reveal>
+      <div className="mt-6 grid grid-cols-2 md:grid-cols-3 xl:grid-cols-5 gap-3 sm:gap-6">
+        {pieces.map((p, i) => <Reveal key={p.id} i={i % 5}><ProductCard p={p} categoryPath={label(p.category_id)} /></Reveal>)}
+      </div>
+    </section>
+  ));
+}
+
 // Card-shaped places for the pieces while they are fetched, and a word if that takes a while
 function Fetching() {
   const [slow, setSlow] = useState(false);
@@ -130,7 +150,7 @@ const trigger = "h-11 rounded-md bg-ao-raised border-ao-line text-[17px] text-ao
 // One page for whatever was chosen (a category, a state, new arrivals, or everything), named for it
 export default function Shop() {
   const [sp, setSp] = useSearchParams();
-  const { byId, label } = useCategories();
+  const { byId, label, loaded } = useCategories();
   const section = sp.get("section") || "all";
   const origin = sp.get("origin") || "";
   const sort = sp.get("sort") || "newest";
@@ -166,6 +186,8 @@ export default function Shop() {
   }, [section, origin, category, state, sort, attempt]);
 
   const place = state || origin;
+  const byCategory = section === "hot" && !category;
+  const waiting = !failed && (items === null || (byCategory && !loaded));
   // The whole of a category or state, with nothing in it to buy: an offer to take a request instead
   const nothing = Boolean(category || state) && section === "all" && !origin && Boolean(items) && items.every((p) => !p.in_stock);
   const title = byId[category]?.name || (section !== "all" && SECTIONS.find((s) => s.k === section)?.l) || (place ? `From ${place}` : "Everything in the shop");
@@ -177,7 +199,7 @@ export default function Shop() {
         <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-5">
           <div>
             <h1 className="font-display text-[36px] sm:text-[48px] leading-[1.1] text-ao-ink" data-testid="shop-title">{title}</h1>
-            <Shelf id={category} set={set} />
+            <Shelf id={category} set={set} counted={section === "all"} />
             {state && (
               <p className="mt-3 flex flex-wrap items-center gap-2 text-[17px] text-ao-muted" data-testid="state-shelf">
                 From <span className="text-ao-accent">{state}</span>
@@ -228,10 +250,11 @@ export default function Shop() {
               {(place || category || section !== "all") && <Link to="/shop" className="bq-ghost mt-6">Show everything</Link>}
             </div>
           )}
-          <div key={sp.toString()} className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-6" data-testid="product-grid">
-            {items === null && !failed && <Fetching />}
-            {items?.map((p, i) => <Reveal key={p.id} i={i % 8}><ProductCard p={p} categoryPath={section === "hot" ? label(p.category_id) : ""} /></Reveal>)}
-          </div>
+          {byCategory && !waiting && items && <div key={sp.toString()}><HotByCategory items={items} /></div>}
+          {(!byCategory || waiting) && <div key={sp.toString()} className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-6" data-testid="product-grid">
+            {waiting && <Fetching />}
+            {!byCategory && items?.map((p, i) => <Reveal key={p.id} i={i % 8}><ProductCard p={p} categoryPath={section === "hot" ? label(p.category_id) : ""} /></Reveal>)}
+          </div>}
         </div>
       </section>
       <BoutiqueFooter />

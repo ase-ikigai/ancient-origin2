@@ -55,6 +55,20 @@ const drape = (draw, bg, o = {}) => {
 };
 
 const S = {
+  // One plain colour of silk, and the narrow border of zari that KSIC's are known by
+  S01: () =>
+    drape(
+      (g) => {
+        fill(g, "#0c6470");
+        band(g, 1816, 5, GOLD);
+        band(g, 1834, 96, GOLD);
+        dashes(g, 1850, W, 26, 13, 7, "#0c6470");
+        dashes(g, 1908, W, 26, 13, 7, "#0c6470");
+        band(g, 1944, 5, GOLD);
+      },
+      "#ecdcc4",
+      { seed: 27, folds: 7, weave: 3, sheen: 0.34, key: 11 },
+    ),
   S02: () =>
     drape(
       (g) => {

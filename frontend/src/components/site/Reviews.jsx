@@ -8,14 +8,6 @@ import { api, errMsg } from "@/lib/api";
 
 const SHOWN = 6;
 
-// Only an admin is ever shown these, marked as samples, to see how the section will look. They must
-// never reach shoppers: a made-up review shown as a real one is against consumer law.
-export const SAMPLES = [
-  { id: "s1", name: "Sample customer", stars: 5, text: "A longer review sits like this. It might describe the weave, the colour against the photographs, and how the parcel was packed.", product_name: "Banarasi Silk Saree" },
-  { id: "s2", name: "Sample customer", stars: 4, text: "A shorter one sits like this.", product_name: "Neel Floral Vase" },
-  { id: "s3", name: "Sample customer", stars: 5, text: "And one of middling length, perhaps about a gift and what the person who got it said.", product_name: "Gulab Jhumkas" },
-];
-
 export function Stars({ n }) {
   return (
     <span role="img" aria-label={`${n} out of 5 stars`} className="inline-flex gap-0.5 text-ao-accent">
@@ -24,7 +16,8 @@ export function Stars({ n }) {
   );
 }
 
-// What customers said, about everything or about one `product`. Nothing is shown until somebody has.
+// What customers said, about everything or about one `product`. Nothing is shown until somebody has: a
+// made-up review must never be, not even to show an admin the layout.
 export function Reviews({ product = "" }) {
   const { user } = useAuth();
   const [list, setList] = useState(null);
@@ -35,7 +28,7 @@ export function Reviews({ product = "" }) {
 
   const admin = user?.role === "admin";
   if (!list) return null;
-  if (!list.length && !admin) {
+  if (!list.length) {
     if (!product) return null;
     return (
       <section className="mx-auto max-w-[1320px] px-4 pt-14 sm:px-8 sm:pt-20" aria-labelledby="reviews-title" data-testid="reviews">
@@ -46,9 +39,7 @@ export function Reviews({ product = "" }) {
       </section>
     );
   }
-  const sample = !list.length;
-  const said = sample ? SAMPLES : list;
-  const average = (said.reduce((sum, r) => sum + r.stars, 0) / said.length).toFixed(1);
+  const average = (list.reduce((sum, r) => sum + r.stars, 0) / list.length).toFixed(1);
   const remove = async (r) => {
     if (!window.confirm(`Remove ${r.name}'s review? It can't be brought back.`)) return;
     try {
@@ -62,24 +53,22 @@ export function Reviews({ product = "" }) {
     <section className="mx-auto max-w-[1320px] px-4 pt-14 sm:px-8 sm:pt-20" aria-labelledby="reviews-title" data-testid="reviews">
       <Reveal className="text-center">
         <h2 id="reviews-title" className="font-display text-[34px] leading-[1.1] text-ao-ink sm:text-[44px]">What our customers say</h2>
-        {sample
-          ? <p className="mx-auto mt-3 max-w-[64ch] rounded-md border border-dashed border-ao-accent px-4 py-3 text-[17px] text-ao-ink-2" data-testid="reviews-sample">Only admins see this. These are samples of the layout; shoppers see nothing here until a customer reviews an item that was delivered to them.</p>
-          : <p className="mt-2 text-[18px] text-ao-muted" data-testid="reviews-average">{average} out of 5, from {list.length} {list.length === 1 ? "review" : "reviews"}</p>}
+        <p className="mt-2 text-[18px] text-ao-muted" data-testid="reviews-average">{average} out of 5, from {list.length} {list.length === 1 ? "review" : "reviews"}</p>
       </Reveal>
       <ul className="mt-8 columns-1 gap-5 sm:columns-2 lg:columns-3">
-        {(all ? said : said.slice(0, SHOWN)).map((r, i) => (
+        {(all ? list : list.slice(0, SHOWN)).map((r, i) => (
           <li key={r.id} className="mb-5 break-inside-avoid">
             <Reveal i={i % 3} className="rounded-[18px] border border-ao-line-strong bg-ao-raised p-6">
               <Stars n={r.stars} />
               <p className="mt-3 whitespace-pre-line break-words text-[17px] leading-relaxed text-ao-ink">{r.text}</p>
               <p className="mt-4 text-[17px] font-bold text-ao-ink">{r.name}</p>
               {!product && <p className="text-[16px] text-ao-muted">{r.product_id ? <Link to={`/saree/${r.product_id}`} className="underline underline-offset-4 hover:text-ao-ink">{r.product_name}</Link> : r.product_name}</p>}
-              {admin && !sample && <button onClick={() => remove(r)} className="mt-3 text-[15px] text-ao-alert underline underline-offset-4" data-testid={`review-remove-${r.id}`}>Remove</button>}
+              {admin && <button onClick={() => remove(r)} className="mt-3 text-[15px] text-ao-alert underline underline-offset-4" data-testid={`review-remove-${r.id}`}>Remove</button>}
             </Reveal>
           </li>
         ))}
       </ul>
-      {said.length > SHOWN && !all && <p className="mt-3 text-center"><button onClick={() => setAll(true)} className="bq-ghost" data-testid="reviews-all">Show all {said.length} reviews</button></p>}
+      {list.length > SHOWN && !all && <p className="mt-3 text-center"><button onClick={() => setAll(true)} className="bq-ghost" data-testid="reviews-all">Show all {list.length} reviews</button></p>}
     </section>
   );
 }

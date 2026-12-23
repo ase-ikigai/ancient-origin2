@@ -2,7 +2,7 @@ import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { toast } from "sonner";
 import { AfterSignIn, CATS, product, renderAt, signIn } from "@/test-utils/render";
-import { Reviews, SAMPLES, WriteReview } from "@/components/site/Reviews";
+import { Reviews, WriteReview } from "@/components/site/Reviews";
 import { CategoryPicture } from "@/components/admin/CategoryPicture";
 import { CategoryEditor } from "@/components/admin/CategoryEditor";
 
@@ -14,22 +14,23 @@ const review = (n, over = {}) => ({ id: `r${n}`, name: "Meera", stars: 4, text: 
 beforeEach(() => jest.clearAllMocks());
 
 describe("what customers say", () => {
-  test("shoppers never see a sample: with no reviews there is no section", async () => {
+  test("with no reviews there is no section", async () => {
     server.routes["GET /reviews"] = [];
     renderAt(<Reviews />);
     await waitFor(() => expect(called("GET", "/reviews")).toHaveLength(1));
     expect(screen.queryByTestId("reviews")).toBeNull();
-    SAMPLES.forEach((s) => expect(screen.queryByText(s.text)).toBeNull());
   });
 
-  test("an admin sees samples, marked as samples, until there is a real one", async () => {
+  test("an admin sees what shoppers do: no made-up reviews, on the home page or an item's", async () => {
     signIn("admin");
     server.routes["GET /reviews"] = [];
-    renderAt(<AfterSignIn><Reviews /></AfterSignIn>);
-    expect(await screen.findByTestId("reviews-sample")).toHaveTextContent("Only admins see this");
-    expect(screen.getAllByText("Sample customer")).toHaveLength(3);
-    expect(screen.queryByTestId("reviews-average")).toBeNull();
-    expect(screen.queryByText("Remove")).toBeNull();
+    const { unmount } = renderAt(<AfterSignIn><Reviews /></AfterSignIn>);
+    await waitFor(() => expect(called("GET", "/reviews")).toHaveLength(1));
+    expect(screen.queryByTestId("reviews")).toBeNull();
+    unmount();
+    renderAt(<AfterSignIn><Reviews product="p1" /></AfterSignIn>);
+    expect(await screen.findByTestId("reviews-empty")).toBeInTheDocument();
+    expect(screen.queryByText(/sample/i)).toBeNull();
   });
 
   test("real ones show their average and item, six at first", async () => {
@@ -47,7 +48,6 @@ describe("what customers say", () => {
     server.routes["GET /reviews"] = [];
     renderAt(<Reviews product="p1" />);
     expect(await screen.findByTestId("reviews-empty")).toHaveTextContent("comes from a customer it was delivered to");
-    SAMPLES.forEach((s) => expect(screen.queryByText(s.text)).toBeNull());
   });
 
   test("the home page with no reviews stays empty for shoppers", async () => {

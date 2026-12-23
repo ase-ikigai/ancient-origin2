@@ -1,7 +1,7 @@
 {
   "name": "hot-pictures",
   "private": true,
-  "description": "Draws the sample pictures on the Hot shelf",
+  "description": "Draws the shop's pictures, until there are photographs",
   "dependencies": {
     "esbuild": "0.28.2",
     "puppeteer-core": "26.3.0",

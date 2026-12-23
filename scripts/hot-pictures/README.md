@@ -1,8 +1,8 @@
-# The Hot shelf's sample pictures
+# The shop's drawn pictures
 
-Every picture in `frontend/public/hot/` is drawn here, from scratch, as a small 3D scene. None is a photograph, or copied from anyone's, and the shop labels each one "Sample picture". Each is named after its piece's code in `backend/hot_items.py`.
+Every picture in `frontend/public/hot/` is drawn here, from scratch, as a small 3D scene. None is a photograph, or copied from anyone's. There is one for every piece in the shop, named after its code in `backend/hot_items.py`.
 
-They are only for the time before the photoshoot. Upload a real photograph in Admin > Inventory and it takes the sample's place.
+They are only for the time before the photoshoot. Upload a real photograph in Admin > Inventory and it takes the drawing's place.
 
 ## Drawing one again
 

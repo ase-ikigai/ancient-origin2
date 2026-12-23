@@ -38,8 +38,8 @@ api.interceptors.response.use(undefined, async (e) => {
   return api.request({ ...c, tries, timeout: PATIENCE[tries] });
 });
 
-// The Hot shelf's pictures until the owner's photoshoot are drawn by scripts/hot-pictures, and always say so
-export const isSample = (u) => Boolean(u?.startsWith("/hot/"));
+// Pictures drawn by scripts/hot-pictures, which give way to the owner's photographs
+export const isDrawn = (u) => Boolean(u?.startsWith("/hot/"));
 export const img = (u) => (u && u.startsWith("/api") ? BACKEND + u : u);
 // Where a piece comes from: "Jaipur, Rajasthan", or just one of them, never the same name twice
 export const place = (p) => [...new Set([p.origin, p.state].filter(Boolean))].join(", ");

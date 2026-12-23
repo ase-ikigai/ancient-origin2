@@ -72,6 +72,7 @@ describe("the home page", () => {
     expect(within(row).getByRole("heading", { name: "Hot right now" })).toBeInTheDocument();
     // The hot shelf names the original category and sub-category
     expect(within(row).getByTestId("card-category")).toHaveTextContent("Handloom/Textiles › Sarees › Banaras");
+    expect(within(row).getByTestId("card-category")).toHaveAttribute("href", "/shop?category=banaras");
     // An item that isn't ticked hot stays out of the shelf
     expect(within(row).queryByText("Best vase")).toBeNull();
     expect(screen.getByTestId("nav-hot")).toHaveAttribute("href", "/shop?section=hot");
@@ -85,13 +86,35 @@ describe("the home page", () => {
     expect(screen.getByTestId("card-category")).toHaveTextContent("Handloom/Textiles › Sarees › Banaras");
   });
 
-  test("the Hot shelf keeps its own order, after what the owner ticked, and says which pictures are samples", async () => {
+  test("the hot page puts the picks under their categories, in the menu's order, each linked to the rest of it", async () => {
+    const hot = (id, name, category_id) => product({ id, name, category_id, is_hot: true });
+    stock([hot("h1", "Hot vase", "pottery"), hot("h2", "Hot jhumkas", "earrings"), hot("h3", "Hot saree", "banaras"), hot("h4", "Hot mug", "pottery"), hot("h5", "Hot stray", null)]);
+    renderAt(<Shop />, { route: "/shop?section=hot" });
+    const pottery = await screen.findByTestId("hot-pottery");
+    expect(screen.getAllByRole("heading", { level: 2 }).map((h) => h.textContent).slice(0, 4)).toEqual(["Handloom/Textiles", "Jewellery", "Blue Art Pottery", "More of our picks"]);
+    expect(within(pottery).getAllByTestId("saree-card")).toHaveLength(2);
+    expect(within(within(pottery).getByRole("heading", { name: "Blue Art Pottery" })).getByRole("link")).toHaveAttribute("href", "/shop?category=pottery");
+    expect(screen.getByTestId("hot-all-tex")).toHaveAttribute("href", "/shop?category=tex");
+    expect(screen.getByTestId("hot-all-tex")).toHaveTextContent("See all 1");
+    // A heading with no picks has no row, and a piece under no category comes last with no link to one
+    expect(screen.queryByTestId("hot-wood")).toBeNull();
+    expect(within(screen.getByTestId("hot-more")).getByText("Hot stray")).toBeInTheDocument();
+    expect(within(screen.getByTestId("hot-more")).queryByTestId("card-category")).toBeNull();
+    // One category's picks alone, without counting what isn't among them
+    expect(screen.getByTestId("subcategory-pottery").textContent.trim()).toBe("Blue Art Pottery");
+    await userEvent.click(screen.getByTestId("subcategory-pottery"));
+    await waitFor(() => expect(screen.queryByText("Hot saree")).toBeNull());
+    expect(screen.queryByTestId("hot-pottery")).toBeNull();
+    expect(screen.getByText("Hot mug")).toBeInTheDocument();
+  });
+
+  test("the Hot shelf keeps its own order, after what the owner ticked, and no picture is labelled", async () => {
     const hot = (id, name, more) => product({ id, name, is_hot: true, is_best: false, ...more });
     stock([hot("h2", "Second pick", { hot_rank: 1, image_url: "/hot/S03.webp" }), hot("h1", "First pick", { hot_rank: 0, image_url: "/hot/S02.webp" }), hot("own", "The owner's own", { image_url: "/api/uploads/a.jpg" })]);
     const { unmount } = renderAt(<Store />, { route: "/store" });
     const row = await screen.findByTestId("home-hot");
     expect(within(row).getAllByTestId("saree-card").map((c) => within(c).getByRole("img").alt)).toEqual(["The owner's own", "First pick", "Second pick"]);
-    expect(within(row).getAllByTestId("sample-tag")).toHaveLength(2);
+    expect(within(row).queryByText(/sample/i)).toBeNull();
     // Nothing on it is said to be selling fast: it is what the owner has picked
     expect(row).toHaveTextContent("Handpicked for this season");
     unmount();
@@ -302,14 +325,6 @@ describe("Product page", () => {
     expect(photo.style.transform).toBe("");
     expect(photo.className).toContain("object-contain");
     expect(screen.queryByLabelText("Next photo")).toBeNull();
-  });
-
-  test("a sample picture says so under it, and a photograph of the owner's doesn't", async () => {
-    Object.assign(server.routes, { "GET /categories": CATS, "GET /products": [], "GET /products/p1": product({ images: ["/hot/H15.webp", "/b.jpg"] }) });
-    at();
-    expect(await screen.findByTestId("sample-note")).toHaveTextContent("This is a sample picture. Our own photographs are on the way.");
-    fireEvent.click(screen.getByLabelText("Next photo"));
-    expect(screen.queryByTestId("sample-note")).toBeNull();
   });
 
   test("several photos can be stepped through or picked, and the description keeps its headings", async () => {
