@@ -1076,7 +1076,7 @@ async def create_admin(body: AdminIn, _=Depends(main_admin_only)):
 async def delete_admin(uid: str, user=Depends(main_admin_only)):
     if uid == user["id"]:
         raise HTTPException(400, "The main admin can't be removed")
-    waiting = await db.orders.count_documents({"payee_id": uid, "payment_status": "awaiting_transfer", "status": {"$ne": "Cancelled"}})
+    waiting = await db.orders.count_documents({"payee_id": uid, "payment_status": {"$in": ["awaiting_transfer", "pay_later", "cod"]}, "status": {"$ne": "Cancelled"}})
     if waiting:
         raise HTTPException(409, f"{waiting} of their orders {'is' if waiting == 1 else 'are'} still waiting for a customer's payment. Settle or cancel them first.")
     await db.users.delete_one({"id": uid, "role": "admin"})
@@ -1212,6 +1212,7 @@ class OrderIn(BaseModel):
     address_line3: str = Field("", max_length=150)  # city, state and PIN code
     address: str = Field("", max_length=500)  # all of it, one line under another
     items: List[CartItem]
+    method: str = ""  # the shopper's choice: "cod" for cash on delivery, otherwise pay online now
 
     @model_validator(mode="after")
     def whole_address(self):
@@ -1655,8 +1656,10 @@ async def place_order(body: OrderIn, tasks: BackgroundTasks, user=Depends(option
     docs, out = [], []
     groups = await split_cart(body.items)
     for g in groups:
-        method, online = g["route"]["method"], g["route"]["method"] == "razorpay"
-        note = {"later": "Payment on confirmation", "bank": "Waiting for a bank transfer", "upi": "Waiting for a UPI payment"}.get(method)
+        cod = body.method == "cod"
+        method = "cod" if cod else g["route"]["method"]
+        online = not cod and method == "razorpay"
+        note = "Cash on delivery" if cod else {"later": "Payment on confirmation", "bank": "Waiting for a bank transfer", "upi": "Waiting for a UPI payment"}.get(method)
         order = {
             "id": str(uuid.uuid4()), "order_number": f"AO-{random.randint(100000, 999999)}", "created_at": now_iso(),
             "customer": {"name": body.name, "phone": body.phone, "email": body.email, "address": body.address},
@@ -1664,7 +1667,7 @@ async def place_order(body: OrderIn, tasks: BackgroundTasks, user=Depends(option
             "items": g["items"], "total": g["total"], "status": "Awaiting payment" if online else NEW_ORDER,
             "public_status": "Awaiting payment" if online else NEW_ORDER,
             "payee_id": g["payee_id"], "payee_name": g["payee_name"], "payment_method": method,
-            "payment_status": {"razorpay": "pending", "later": "pay_later"}.get(method, "awaiting_transfer"),
+            "payment_status": "cod" if cod else {"razorpay": "pending", "later": "pay_later"}.get(method, "awaiting_transfer"),
             "timeline": [] if online else [tl("customer", body.name, NEW_ORDER, note)],
             "unread_admin": not online,
         }
@@ -1733,7 +1736,7 @@ async def mark_paid(oid: str, tasks: BackgroundTasks, user=Depends(admin_only)):
     people = await admins_by_id()
     if payee_of(o, people) != user["id"]:
         raise HTTPException(403, f"Only {people[payee_of(o, people)]['name']}, who is paid for this order, can confirm the payment")
-    if o["payment_status"] not in ("awaiting_transfer", "pay_later"):
+    if o["payment_status"] not in ("awaiting_transfer", "pay_later", "cod"):
         raise HTTPException(400, "This order isn't waiting for a payment")
     entry = tl("admin", user["name"], "Payment received")
     await db.orders.update_one({"id": oid}, {"$set": {"payment_status": "paid"}, "$push": {"timeline": entry}})
@@ -2432,6 +2435,55 @@ async def demo_remove(_=Depends(admin_only)):
     return {"removed": res.deleted_count}
 
 
+# ---------- hot placeholders ----------
+# Five to eight "hot" placeholder pieces per category, each filed under a real sub-category and marked
+# placeholder: True so the owner can clear them in one go once the real, photographed pieces are up.
+HOT_PLACEHOLDER_MARK = "hot_placeholders_2026_12_23"
+
+
+async def add_hot_placeholders() -> int:
+    rows = hot_placeholder_rows()
+    for path, _ in rows:
+        await ensure_category(path)
+    ids = await category_paths()
+    have = {(p.get("category_id"), p["name"]) async for p in db.products.find({"placeholder": True}, {"_id": 0, "category_id": 1, "name": 1})}
+    docs = []
+    for i, (path, name) in enumerate(rows):
+        cid = ids.get(" > ".join(path))
+        if (cid, name) in have:
+            continue
+        have.add((cid, name))
+        docs.append({
+            "id": str(uuid.uuid4()), "name": name, "category_id": cid, "origin": "", "state": "",
+            "price": None, "sale_price": None, "cost_price": None,
+            "description": f"A {name.lower()} piece, hot this season. Our own photographs are on the way.",
+            "highlights": ["Photoshoot coming soon"], "image_url": "/hot-placeholder.svg",
+            "is_new": False, "is_hot": True, "in_stock": True, "status": "approved",
+            "created_at": (datetime.now(timezone.utc) - timedelta(minutes=i)).isoformat(),
+            "created_by": "placeholder", "created_by_name": "Hot picks", "placeholder": True,
+        })
+    if docs:
+        await db.products.insert_many(docs)
+    return len(docs)
+
+
+async def seed_hot_placeholders_once():
+    if (await db.meta.update_one({"_id": HOT_PLACEHOLDER_MARK}, {"$setOnInsert": {"at": now_iso()}}, upsert=True)).upserted_id is None:
+        return
+    logger.info("hot placeholders: added %d pieces", await add_hot_placeholders())
+
+
+@api.post("/admin/hot-placeholders")
+async def hot_placeholders_add(_=Depends(admin_only)):
+    return {"added": await add_hot_placeholders()}
+
+
+@api.delete("/admin/hot-placeholders")
+async def hot_placeholders_remove(_=Depends(admin_only)):
+    res = await db.products.delete_many({"placeholder": True})
+    return {"removed": res.deleted_count}
+
+
 # ---------- reports ----------
 COUNTED_OUT = ["Cancelled", "Awaiting payment"]
 
@@ -2524,6 +2576,33 @@ CATEGORY_TREE = [
     "Meenakari Arts & Crafts",
 ]
 CATEGORY_MARK = "categories_2026_12_21"
+
+
+def category_leaves(node, above):
+    """Every deepest node under one category entry, as its path from the top."""
+    name, kids = (node, []) if isinstance(node, str) else node
+    here = [*above, name]
+    if not kids:
+        return [here]
+    out = []
+    for k in kids:
+        out += category_leaves(k, here)
+    return out
+
+
+def hot_placeholder_rows():
+    """For each top-level category, five to eight placeholder pieces spread across its sub-categories,
+    waiting for the owner's photoshoot. Each is (path from the top, the piece's name)."""
+    rows = []
+    for entry in CATEGORY_TREE:
+        lvs = category_leaves(entry, [])
+        target = min(8, max(5, len(lvs)))
+        picks = [lvs[(i * len(lvs)) // target] for i in range(target)]
+        used = {}
+        for p in picks:
+            used[p[-1]] = used.get(p[-1], 0) + 1
+            rows.append((p, p[-1] if picks.count(p) == 1 else f"{p[-1]} {used[p[-1]]}"))
+    return rows
 
 
 def default_paths() -> List[List[str]]:
@@ -2766,6 +2845,7 @@ async def seed():
     await mark_demo_hot_once()
     await shop_items_once()
     await owners_menu_once()
+    await seed_hot_placeholders_once()
     await seed_knowledge_once()
     await chat_mail_to_support_once()
     await rename_order_steps()

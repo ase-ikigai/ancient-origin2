@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 400" role="img" aria-label="Photograph coming soon">
+  <rect width="400" height="400" fill="#F4EFE6"/>
+  <rect x="12" y="12" width="376" height="376" fill="none" stroke="#C9BBA2" stroke-width="2" stroke-dasharray="8 8"/>
+  <g transform="translate(200 168)" fill="none" stroke="#1F3F6E" stroke-width="7" stroke-linecap="round" stroke-linejoin="round">
+    <rect x="-62" y="-36" width="124" height="86" rx="12"/>
+    <path d="M-30 -36 l10 -16 h40 l10 16"/>
+    <circle cx="0" cy="10" r="26"/>
+    <circle cx="0" cy="10" r="2.5" fill="#1F3F6E"/>
+    <circle cx="44" cy="-18" r="3" fill="#1F3F6E" stroke="none"/>
+  </g>
+  <text x="200" y="300" text-anchor="middle" font-family="Georgia, 'Times New Roman', serif" font-size="30" fill="#1F3F6E">Photograph</text>
+  <text x="200" y="338" text-anchor="middle" font-family="Georgia, 'Times New Roman', serif" font-size="30" fill="#1F3F6E">coming soon</text>
+</svg>

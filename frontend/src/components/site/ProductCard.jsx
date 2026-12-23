@@ -11,7 +11,7 @@ import { carry } from "@/lib/motion";
 // One whose price isn't settled yet has "Ask for this piece" instead, which opens the request form.
 // It lifts and leans towards the mouse, with light moving over it like glass. Pressing it hands the
 // item to its own page, which can then open at once, its photograph growing out of this one.
-export function ProductCard({ p }) {
+export function ProductCard({ p, categoryPath = "" }) {
   const { add } = useCart();
   const { brand } = useBrand();
   const priced = Boolean(priceOf(p));
@@ -35,6 +35,7 @@ export function ProductCard({ p }) {
           <p className="text-[17px] sm:text-[20px] font-bold leading-[1.25] text-ao-ink line-clamp-2 group-hover:underline underline-offset-4 decoration-1">{p.name}</p>
           {place(p) && <p className="bq-place mt-1">{place(p)}</p>}
         </Link>
+        {categoryPath && <p className="mt-1 text-[14px] text-ao-muted" data-testid="card-category">{categoryPath}</p>}
         {p.highlights?.length > 0 && <p className="mt-1 text-[15px] font-semibold leading-snug text-ao-pop line-clamp-2" data-testid="saree-card-highlights">{p.highlights.slice(0, 2).join(" ★ ")}</p>}
         <p className="mt-2 mb-3.5 flex flex-wrap items-center justify-center gap-x-2.5 gap-y-1" data-testid="saree-card-price">
           {onSale && <span className="text-[16px] text-ao-faint line-through">{inr(p.price)}</span>}

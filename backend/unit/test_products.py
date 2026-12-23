@@ -149,6 +149,25 @@ def test_the_home_page_shows_what_the_owner_ticks(client, db, admin):
     assert names(client.get("/api/products", params={"section": "best"})) == []
 
 
+def test_hot_placeholders_fill_every_category(client, db, admin):
+    added = run(server.add_hot_placeholders())
+    assert added >= 80  # five to eight per top-level category
+    hot = client.get("/api/products", params={"section": "hot"}).json()
+    assert len(hot) == added
+    # Every placeholder waits for a photoshoot: no price, the placeholder image, a real category to name
+    assert all(p["price"] is None and p["image_url"] == "/hot-placeholder.svg" and p["category_id"] for p in hot)
+    assert all(p["highlights"] == ["Photoshoot coming soon"] for p in hot)
+    # They are spread across the shop, in many different categories and sub-categories
+    assert len({p["category_id"] for p in hot}) >= 40
+    # Adding again changes nothing, and the one-time seed is guarded both ways
+    assert run(server.add_hot_placeholders()) == 0
+    run(server.seed_hot_placeholders_once())
+    run(server.seed_hot_placeholders_once())
+    # The owner clears them all in one go once the real, photographed pieces are up, and can re-add
+    assert client.delete("/api/admin/hot-placeholders", headers=admin).json()["removed"] == added
+    assert client.post("/api/admin/hot-placeholders", headers=admin).json()["added"] == added
+
+
 def test_demo_items_lead_the_hot_shelf(client, db, admin):
     run(server.add_demo_items())
     assert "Banarasi Silk Saree" in names(client.get("/api/products", params={"section": "hot"}))

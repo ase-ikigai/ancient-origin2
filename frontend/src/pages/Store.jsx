@@ -17,6 +17,7 @@ import { SANTA_SRC } from "@/components/site/santa";
 import { ShortStories } from "@/components/site/ShortStories";
 import { GodawanTribute } from "@/components/site/GodawanTribute";
 import { CategoryTiles } from "@/components/site/CategoryTiles";
+import { useCategories } from "@/context/CategoriesContext";
 import { Reviews } from "@/components/site/Reviews";
 import { Reveal } from "@/components/site/Reveal";
 import { useTop } from "@/lib/useTop";
@@ -136,7 +137,8 @@ function Opening({ mode, onShop }) {
 // What the owner has ticked in the workspace, two rows of it at most
 const MOST = 8;
 
-function Row({ title, note, section, items }) {
+function Row({ title, note, section, items, showCategory = false }) {
+  const { label } = useCategories();
   if (!items.length) return null;
   return (
     <section className="mx-auto max-w-[1520px] px-4 sm:px-8 xl:px-12 pt-14 sm:pt-20" data-testid={`home-${section}`}>
@@ -148,7 +150,7 @@ function Row({ title, note, section, items }) {
         {items.length > MOST && <Link to={`/shop?section=${section}`} className="bq-ghost" data-testid={`home-${section}-all`}>View all</Link>}
       </Reveal>
       <div className="mt-8 grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-6">
-        {items.slice(0, MOST).map((p, i) => <Reveal key={p.id} i={i % 4}><ProductCard p={p} /></Reveal>)}
+        {items.slice(0, MOST).map((p, i) => <Reveal key={p.id} i={i % 4}><ProductCard p={p} categoryPath={showCategory ? label(p.category_id) : ""} /></Reveal>)}
       </div>
     </section>
   );
@@ -187,7 +189,7 @@ function Home() {
       <BoutiqueHeader />
       <Opening key={mode} mode={mode} onShop={onShop} />
       {failed && <p className="mx-auto max-w-[1520px] px-4 sm:px-8 xl:px-12 pt-14 text-ao-muted" data-testid="store-error">Our best-sellers couldn't be loaded. Refresh the page to try again.</p>}
-      <Row title="Hot right now" note="The pieces flying off our shelves this season." section="hot" items={hot} />
+      <Row title="Hot right now" note="The pieces flying off our shelves this season." section="hot" items={hot} showCategory />
       <Row title="Best-sellers" note="The pieces our customers love most." section="best" items={best} />
       <Row title="Special deals" note="Handpicked offers, while they last." section="deals" items={deals} />
       {all && !best.length && !deals.length && !hot.length && user?.role === "admin" && (

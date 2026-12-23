@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { toast } from "sonner";
-import { ArrowRight, CreditCard, Minus, Plus, ShieldCheck } from "lucide-react";
+import { ArrowRight, Banknote, CreditCard, Minus, Plus, ShieldCheck } from "lucide-react";
 import { BoutiqueFooter } from "@/components/site/BoutiqueFooter";
 import { BoutiqueHeader } from "@/components/site/BoutiqueHeader";
 import { LiveTracker } from "@/components/site/LiveTracker";
@@ -113,12 +113,13 @@ const payOnline = (order, f, name) =>
     }).open();
   });
 
-// A bag with items from several admins becomes one order for each, paid separately, because each
-// is paid straight to its own account.
+// The shopper chooses how to pay: online now (whatever the shop is set up for, usually Razorpay) or
+// cash on delivery. A bag with items from several admins still becomes one order for each.
 function PaymentStep({ f, done, back }) {
   const { brand } = useBrand();
   const { items, total, remove } = useCart();
   const [parts, setParts] = useState(null);
+  const [choice, setChoice] = useState("now");
   const [failed, setFailed] = useState("");
   const [busy, setBusy] = useState(false);
   const bag = items.map((i) => ({ product_id: i.id, qty: i.qty }));
@@ -130,9 +131,9 @@ function PaymentStep({ f, done, back }) {
   const pay = async () => {
     setBusy(true);
     try {
-      if (parts.some((p) => p.method === "razorpay") && !(await loadRzp())) throw new Error("Could not load Razorpay");
-      const { orders, emails } = (await api.post("/orders", { ...f, items: bag })).data;
-      // Those paid by transfer or on confirmation are placed already; then each online payment in turn
+      if (choice === "now" && parts.some((p) => p.method === "razorpay") && !(await loadRzp())) throw new Error("Could not load Razorpay");
+      const { orders, emails } = (await api.post("/orders", { ...f, method: choice === "cod" ? "cod" : "", items: bag })).data;
+      // Cash-on-delivery and transfer orders are placed already; then each online payment in turn
       const placed = orders.filter((o) => o.payment !== "razorpay");
       const online = orders.filter((o) => o.payment === "razorpay");
       for (const o of online) {
@@ -150,23 +151,43 @@ function PaymentStep({ f, done, back }) {
   };
 
   const allOnline = parts?.every((p) => p.method === "razorpay");
+  const tab = "flex-1 rounded border p-4 text-left transition-colors";
   return (
     <div className="space-y-5" data-testid="step-payment">
       {failed && <p className="text-ao-alert" role="alert" data-testid="payment-failed">{failed}</p>}
-      {parts?.length > 1 && <p className="text-[17px] text-ao-ink-2" data-testid="payment-split">Your bag has items from {parts.length} sellers, so it becomes {parts.length} orders, each paid separately.</p>}
-      {parts?.map((p, i) => (
-        <div key={i} className="rounded border border-ao-line bg-ao-sunk p-5 flex gap-4" data-testid={`payment-${p.method}`}>
-          <CreditCard className="h-6 w-6 text-ao-accent shrink-0" />
-          <div className="min-w-0">
-            <p className="font-display text-[24px]">{HOW[p.method][0]}</p>
-            <p className="text-sm text-ao-muted mt-1">{HOW[p.method][1]}</p>
-            {parts.length > 1 && <p className="text-sm mt-2">{inr(p.total)} for {p.items.join(", ")}</p>}
-          </div>
+      <div className="flex flex-col sm:flex-row gap-3" role="group" aria-label="How would you like to pay?">
+        <button type="button" onClick={() => setChoice("now")} aria-pressed={choice === "now"} className={`${tab} ${choice === "now" ? "border-ao-accent bg-ao-sunk" : "border-ao-line"}`} data-testid="choose-now">
+          <span className="font-display text-[22px]">Pay online now</span>
+          <span className="block text-sm text-ao-muted mt-1">UPI, cards, net banking and wallets.</span>
+        </button>
+        <button type="button" onClick={() => setChoice("cod")} aria-pressed={choice === "cod"} className={`${tab} ${choice === "cod" ? "border-ao-accent bg-ao-sunk" : "border-ao-line"}`} data-testid="choose-cod">
+          <span className="font-display text-[22px]">Cash on delivery</span>
+          <span className="block text-sm text-ao-muted mt-1">Pay in cash when your order arrives.</span>
+        </button>
+      </div>
+      {choice === "cod" ? (
+        <div className="rounded border border-ao-line bg-ao-sunk p-5 flex gap-4" data-testid="payment-cod">
+          <Banknote className="h-6 w-6 text-ao-accent shrink-0" />
+          <div className="min-w-0"><p className="font-display text-[24px]">Cash on delivery</p><p className="text-sm text-ao-muted mt-1">Have {inr(total)} ready when your order reaches your door.</p></div>
         </div>
-      ))}
+      ) : (
+        <>
+          {parts?.length > 1 && <p className="text-[17px] text-ao-ink-2" data-testid="payment-split">Your bag has items from {parts.length} sellers, so it becomes {parts.length} orders, each paid separately.</p>}
+          {parts?.map((p, i) => (
+            <div key={i} className="rounded border border-ao-line bg-ao-sunk p-5 flex gap-4" data-testid={`payment-${p.method}`}>
+              <CreditCard className="h-6 w-6 text-ao-accent shrink-0" />
+              <div className="min-w-0">
+                <p className="font-display text-[24px]">{HOW[p.method][0]}</p>
+                <p className="text-sm text-ao-muted mt-1">{HOW[p.method][1]}</p>
+                {parts.length > 1 && <p className="text-sm mt-2">{inr(p.total)} for {p.items.join(", ")}</p>}
+              </div>
+            </div>
+          ))}
+        </>
+      )}
       <p className="flex items-center gap-2 text-[15px] text-ao-muted"><ShieldCheck className="h-4 w-4 shrink-0" /> <span className="min-w-0 break-words" data-testid="delivering-to">Delivering to {[f.name, f.phone, ...LINES.map(({ k }) => f[k].trim())].filter(Boolean).join(", ")}</span></p>
       <button disabled={busy || !parts} onClick={pay} className={gold} data-testid="pay-button">
-        {busy ? "Processing…" : allOnline ? `Pay ${inr(total)}` : `Place order · ${inr(total)}`} <Arrow />
+        {busy ? "Processing…" : choice === "now" && allOnline ? `Pay ${inr(total)}` : `Place order · ${inr(total)}`} <Arrow />
       </button>
       <button onClick={back} className={subtle} data-testid="payment-back-button">Back to delivery</button>
     </div>

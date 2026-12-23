@@ -403,6 +403,24 @@ describe("checkout", () => {
     expect(localStorage.getItem("ao_cart")).toBe("[]");
   });
 
+  test("the shopper can choose cash on delivery instead of paying online", async () => {
+    cart();
+    Object.assign(server.routes, {
+      "POST /payments/preview": [{ method: "razorpay", total: 2000, items: ["Vase"] }],
+      "POST /orders": { emails: true, orders: [{ payment: "cod", order_number: "AO-10", total: 2000, product_ids: ["p1"] }] },
+      "GET /track/AO-10": { public_status: "Order placed", steps: [{ status: "Order placed", at: "2026-12-19T05:30:00Z" }] },
+    });
+    const u = userEvent.setup();
+    renderAt(<Checkout />, { route: "/checkout" });
+    await fill(u);
+    await u.click(await screen.findByTestId("choose-cod"));
+    expect(screen.getByTestId("payment-cod")).toHaveTextContent("Cash on delivery");
+    expect(screen.getByTestId("pay-button")).toHaveTextContent("Place order");
+    await u.click(screen.getByTestId("pay-button"));
+    expect(await screen.findByTestId("order-number")).toHaveTextContent("AO-10");
+    expect(called("POST", "/orders")[0].body).toMatchObject({ method: "cod" });
+  });
+
   test("a cancelled order says so on the tracker", async () => {
     cart();
     Object.assign(server.routes, {

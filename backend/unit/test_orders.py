@@ -28,6 +28,16 @@ def test_pay_later_order(client, db, product):
     assert o["status"] == server.NEW_ORDER and o["unread_admin"] is True and o["timeline"][0]["status"] == server.NEW_ORDER
 
 
+def test_cash_on_delivery_is_the_shoppers_choice(client, db, admin, product):
+    r = place(client, method="cod")
+    assert r.json()["payment"] == "cod" and r.json()["total"] == 2000
+    o = run(db.orders.find_one({}))
+    assert o["payment_status"] == "cod" and o["status"] == server.NEW_ORDER and o["payment_method"] == "cod"
+    assert o["timeline"][0]["note"] == "Cash on delivery" and o["unread_admin"] is True
+    # The admin confirms the cash was collected on delivery
+    assert client.post(f"/api/orders/{o['id']}/paid", headers=admin).json()["payment_status"] == "paid"
+
+
 def test_sale_price_is_charged(client, db):
     make_product(db, sale_price=700)
     assert place(client).json()["total"] == 1400

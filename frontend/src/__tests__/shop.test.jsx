@@ -63,16 +63,26 @@ describe("the home page", () => {
     expect(await screen.findByTestId("home-hint")).toHaveTextContent("nothing is ticked for the home page yet");
   });
 
-  test("a Hot right now shelf leads the home page", async () => {
-    const HOT = product({ id: "h1", name: "Hot saree", is_hot: true });
+  test("a Hot right now shelf leads the home page, naming each piece's category", async () => {
+    const HOT = product({ id: "h1", name: "Hot saree", category_id: "banaras", is_hot: true });
     stock([VASE, HOT, BEST]);
     renderAt(<Store />, { route: "/store" });
     const row = await screen.findByTestId("home-hot");
     expect(within(row).getByText("Hot saree")).toBeInTheDocument();
     expect(within(row).getByRole("heading", { name: "Hot right now" })).toBeInTheDocument();
+    // The hot shelf names the original category and sub-category
+    expect(within(row).getByTestId("card-category")).toHaveTextContent("Handloom/Textiles › Sarees › Banaras");
     // An item that isn't ticked hot stays out of the shelf
     expect(within(row).queryByText("Best vase")).toBeNull();
     expect(screen.getByTestId("nav-hot")).toHaveAttribute("href", "/shop?section=hot");
+  });
+
+  test("the hot page names each piece's category and sub-category", async () => {
+    const HOT = product({ id: "h1", name: "Hot saree", category_id: "banaras", is_hot: true });
+    stock([HOT]);
+    renderAt(<Shop />, { route: "/shop?section=hot" });
+    expect(await screen.findByText("Hot saree")).toBeInTheDocument();
+    expect(screen.getByTestId("card-category")).toHaveTextContent("Handloom/Textiles › Sarees › Banaras");
   });
 
   test("a failed load says so, and older addresses open the shop page", async () => {

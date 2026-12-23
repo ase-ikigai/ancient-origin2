@@ -130,7 +130,7 @@ const trigger = "h-11 rounded-md bg-ao-raised border-ao-line text-[17px] text-ao
 // One page for whatever was chosen (a category, a state, new arrivals, or everything), named for it
 export default function Shop() {
   const [sp, setSp] = useSearchParams();
-  const { byId } = useCategories();
+  const { byId, label } = useCategories();
   const section = sp.get("section") || "all";
   const origin = sp.get("origin") || "";
   const sort = sp.get("sort") || "newest";
@@ -230,7 +230,7 @@ export default function Shop() {
           )}
           <div key={sp.toString()} className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-6" data-testid="product-grid">
             {items === null && !failed && <Fetching />}
-            {items?.map((p, i) => <Reveal key={p.id} i={i % 8}><ProductCard p={p} /></Reveal>)}
+            {items?.map((p, i) => <Reveal key={p.id} i={i % 8}><ProductCard p={p} categoryPath={section === "hot" ? label(p.category_id) : ""} /></Reveal>)}
           </div>
         </div>
       </section>
