@@ -34,7 +34,18 @@ export function Reviews({ product = "" }) {
   }, [product]);
 
   const admin = user?.role === "admin";
-  if (!list || (!list.length && !admin)) return null;
+  if (!list) return null;
+  if (!list.length && !admin) {
+    if (!product) return null;
+    return (
+      <section className="mx-auto max-w-[1320px] px-4 pt-14 sm:px-8 sm:pt-20" aria-labelledby="reviews-title" data-testid="reviews">
+        <Reveal className="text-center">
+          <h2 id="reviews-title" className="font-display text-[34px] leading-[1.1] text-ao-ink sm:text-[44px]">What our customers say</h2>
+          <p className="mx-auto mt-3 max-w-[60ch] text-[18px] text-ao-muted" data-testid="reviews-empty">No reviews yet. Every review here comes from a customer it was delivered to — so be the first once yours arrives.</p>
+        </Reveal>
+      </section>
+    );
+  }
   const sample = !list.length;
   const said = sample ? SAMPLES : list;
   const average = (said.reduce((sum, r) => sum + r.stars, 0) / said.length).toFixed(1);

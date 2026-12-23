@@ -181,16 +181,18 @@ function Home() {
   const onShop = () => nav("/shop");
   const best = (all || []).filter((p) => p.is_best);
   const deals = (all || []).filter((p) => p.is_deal);
+  const hot = (all || []).filter((p) => p.is_hot);
   return (
     <div className="boutique min-h-screen" data-testid="store-page">
       <BoutiqueHeader />
       <Opening key={mode} mode={mode} onShop={onShop} />
       {failed && <p className="mx-auto max-w-[1520px] px-4 sm:px-8 xl:px-12 pt-14 text-ao-muted" data-testid="store-error">Our best-sellers couldn't be loaded. Refresh the page to try again.</p>}
+      <Row title="Hot right now" note="The pieces flying off our shelves this season." section="hot" items={hot} />
       <Row title="Best-sellers" note="The pieces our customers love most." section="best" items={best} />
       <Row title="Special deals" note="Handpicked offers, while they last." section="deals" items={deals} />
-      {all && !best.length && !deals.length && user?.role === "admin" && (
+      {all && !best.length && !deals.length && !hot.length && user?.role === "admin" && (
         <p className="mx-auto max-w-[1520px] px-4 sm:px-8 xl:px-12 pt-14 text-[18px] text-ao-muted" data-testid="home-hint">
-          Only admins see this: nothing is ticked for the home page yet. Tick Best-seller or Special deal beside an item in your <Link to="/admin?view=inventory" className="link-gold">inventory</Link>.
+          Only admins see this: nothing is ticked for the home page yet. Tick Hot right now, Best-seller or Special deal beside an item in your <Link to="/admin?view=inventory" className="link-gold">inventory</Link>.
         </p>
       )}
       <ShortStories />

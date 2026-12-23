@@ -17,6 +17,7 @@ import { api } from "@/lib/api";
 const SECTIONS = [
   { k: "all", l: "Everything" },
   { k: "fresh", l: "New arrivals" },
+  { k: "hot", l: "Hot right now" },
   { k: "best", l: "Best-sellers" },
   { k: "deals", l: "Special deals" },
   { k: "clearance", l: "Clearance sale" },

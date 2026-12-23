@@ -507,6 +507,7 @@ class ProductIn(BaseModel):
     # Ticked by the owner to put it on the home page
     is_best: bool = False
     is_deal: bool = False
+    is_hot: bool = False  # the "Hot right now" shelf, on the home page and in the menu
     in_stock: bool = True
     payee_id: Optional[str] = None
 
@@ -532,6 +533,7 @@ class ProductPatch(BaseModel):
     is_new: Optional[bool] = None
     is_best: Optional[bool] = None
     is_deal: Optional[bool] = None
+    is_hot: Optional[bool] = None
     in_store: Optional[bool] = None  # False hides it from shoppers without deleting it
     in_stock: Optional[bool] = None
     payee_id: Optional[str] = None
@@ -670,8 +672,8 @@ async def list_products(section: str = "all", origin: str = "", sort: str = "new
     if section == "fresh":
         q["in_stock"] = True
         q["$or"] = [{"is_new": True}, {"created_at": {"$gte": fresh_cutoff()}}]
-    elif section in ("best", "deals"):
-        q["is_best" if section == "best" else "is_deal"] = True
+    elif section in ("best", "deals", "hot"):
+        q[{"best": "is_best", "deals": "is_deal", "hot": "is_hot"}[section]] = True
     elif section == "clearance":
         q["sale_price"] = {"$ne": None}
         q["in_stock"] = True
@@ -2357,6 +2359,9 @@ DEMO = [
     ("AO-1012", "Embossed Journal", "Leather Works", "Jodhpur", 1150, 690, "embossed-journal", "A tooled leather journal with a wrap tie and 200 pages of handmade cotton paper."),
 ]
 
+# A few of the samples lead the "Hot right now" shelf, so the owner can see how it looks.
+HOT_DEMO = {"AO-1001", "AO-1002", "AO-1003", "AO-1005", "AO-1006", "AO-1010"}
+
 
 # The short messages on each sample, all of them true of its description
 DEMO_HIGHLIGHTS = {
@@ -2380,7 +2385,7 @@ def demo_doc(row, i, ids):
     return {
         "id": str(uuid.uuid4()), "sku": sku, "name": name, "category_id": ids.get(path), "origin": origin, "state": ORIGIN_STATE.get(origin, ""),
         "price": price, "sale_price": None, "cost_price": cost, "description": desc, "highlights": DEMO_HIGHLIGHTS[sku],
-        "image_url": f"/demo/{img_name}.jpg", "is_new": i < 4, "in_stock": True, "status": "approved",
+        "image_url": f"/demo/{img_name}.jpg", "is_new": i < 4, "is_hot": sku in HOT_DEMO, "in_stock": True, "status": "approved",
         # Staggered so "newest first" keeps the mockup's order
         "created_at": (datetime.now(timezone.utc) - timedelta(minutes=i)).isoformat(),
         "created_by": "demo", "created_by_name": "Demo catalogue", "demo": True,
@@ -2400,6 +2405,13 @@ async def add_demo_items() -> int:
     if docs:
         await db.products.insert_many(docs)
     return len(docs)
+
+
+async def mark_demo_hot_once():
+    """Flag a few sample pieces for the Hot shelf, once, so items seeded before it existed show there too."""
+    if (await db.meta.update_one({"_id": "demo_hot_2026_12_23"}, {"$setOnInsert": {"at": now_iso()}}, upsert=True)).upserted_id is None:
+        return
+    await db.products.update_many({"demo": True, "sku": {"$in": list(HOT_DEMO)}}, {"$set": {"is_hot": True}})
 
 
 async def seed_demo_once():
@@ -2751,6 +2763,7 @@ async def seed():
     await split_ikat_once()
     await seed_demo_once()
     await describe_demo_items()
+    await mark_demo_hot_once()
     await shop_items_once()
     await owners_menu_once()
     await seed_knowledge_once()

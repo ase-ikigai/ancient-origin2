@@ -266,11 +266,12 @@ describe("inventory", () => {
     await user.upload(screen.getByTestId("photo-input"), new File(["x"], "diya.jpg", { type: "image/jpeg" }));
     expect(await screen.findByTestId("photo-0")).toBeInTheDocument();
     await user.click(screen.getByTestId("product-form-is_best"));
+    await user.click(screen.getByTestId("product-form-is_hot"));
     await user.click(screen.getByTestId("product-form-is-new"));
     expect(screen.getByTestId("product-form-is-new")).toHaveAttribute("aria-checked", "false");
     await user.click(screen.getByRole("switch", { name: "In stock" }));
     await user.click(screen.getByTestId("product-form-submit"));
-    await waitFor(() => expect(called("POST", "/portal/products")[0].body).toMatchObject({ sku: "00123", name: "Brass Diya", category_id: "earrings", origin: "Moradabad", state: "Uttar Pradesh", price: 1000, cost_price: 400, sale_price: null, images: ["/api/uploads/new.jpg"], is_new: false, is_best: true, is_deal: false, in_stock: false, payee_id: "owner" }));
+    await waitFor(() => expect(called("POST", "/portal/products")[0].body).toMatchObject({ sku: "00123", name: "Brass Diya", category_id: "earrings", origin: "Moradabad", state: "Uttar Pradesh", price: 1000, cost_price: 400, sale_price: null, images: ["/api/uploads/new.jpg"], is_new: false, is_best: true, is_deal: false, is_hot: true, in_stock: false, payee_id: "owner" }));
     await waitFor(() => expect(loc()).toBe("/admin?view=inventory"));
   });
 

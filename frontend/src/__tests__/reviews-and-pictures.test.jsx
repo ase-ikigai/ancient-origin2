@@ -43,6 +43,20 @@ describe("what customers say", () => {
     expect(screen.getByText("Review 7")).toBeInTheDocument();
   });
 
+  test("an item's page with none yet invites the first, honestly", async () => {
+    server.routes["GET /reviews"] = [];
+    renderAt(<Reviews product="p1" />);
+    expect(await screen.findByTestId("reviews-empty")).toHaveTextContent("comes from a customer it was delivered to");
+    SAMPLES.forEach((s) => expect(screen.queryByText(s.text)).toBeNull());
+  });
+
+  test("the home page with no reviews stays empty for shoppers", async () => {
+    server.routes["GET /reviews"] = [];
+    renderAt(<Reviews />);
+    await waitFor(() => expect(called("GET", "/reviews")).toHaveLength(1));
+    expect(screen.queryByTestId("reviews")).toBeNull();
+  });
+
   test("an item's page asks for its own, and doesn't name it again", async () => {
     server.routes["GET /reviews"] = [review(1)];
     renderAt(<Reviews product="p1" />);

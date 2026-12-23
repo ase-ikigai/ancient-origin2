@@ -63,6 +63,18 @@ describe("the home page", () => {
     expect(await screen.findByTestId("home-hint")).toHaveTextContent("nothing is ticked for the home page yet");
   });
 
+  test("a Hot right now shelf leads the home page", async () => {
+    const HOT = product({ id: "h1", name: "Hot saree", is_hot: true });
+    stock([VASE, HOT, BEST]);
+    renderAt(<Store />, { route: "/store" });
+    const row = await screen.findByTestId("home-hot");
+    expect(within(row).getByText("Hot saree")).toBeInTheDocument();
+    expect(within(row).getByRole("heading", { name: "Hot right now" })).toBeInTheDocument();
+    // An item that isn't ticked hot stays out of the shelf
+    expect(within(row).queryByText("Best vase")).toBeNull();
+    expect(screen.getByTestId("nav-hot")).toHaveAttribute("href", "/shop?section=hot");
+  });
+
   test("a failed load says so, and older addresses open the shop page", async () => {
     server.routes["GET /products"] = fail("down", 500);
     const { unmount } = renderAt(<Store />, { route: "/store" });

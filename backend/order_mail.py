@@ -12,7 +12,7 @@ SAYS = {
     "Order ready for dispatch": "Your order is ready for dispatch. It is standing by the door with its bags packed, so to speak, and it can hardly wait to meet you.",
     "Order sent for packing": "Your order has been sent for packing, which is the nearest a parcel ever comes to a day at the spa. Next stop: the road to you.",
     "Out for delivery": "Your order is out for delivery and on its way to you. Do listen for the doorbell, and feel free to practise your surprised face.",
-    "Delivered": "Ta-da! Your order has been delivered. Unwrap it slowly or all at once; we promise not to tell. We hope you love it, and if anything isn't quite right, reply to this email and we'll help.",
+    "Delivered": "Ta-da! Your order has been delivered. Unwrap it slowly or all at once; we promise not to tell. We hope you love it, and if anything isn't quite right, reply to this email and we'll help. When you have had a chance to enjoy it, we would love a quick star rating: sign in, open Orders, and tell us what you think.",
     "Cancelled": "Your order has been cancelled. If you didn't expect this, or have already paid, reply to this email and we'll help.",
     "Payment received": "Your payment has arrived, safe and sound. We have received it with thanks and a small, dignified dance.",
 }
