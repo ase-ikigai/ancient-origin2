@@ -1,7 +1,6 @@
 import { useRef, useState } from "react";
 import { toast } from "sonner";
-import { pictureOf } from "@/content/categoryPictures";
-import { usePictures } from "@/components/site/CategoryTiles";
+import { usePictures, useStarted } from "@/components/site/CategoryTiles";
 import { useCategories } from "@/context/CategoriesContext";
 import { api, errMsg, img } from "@/lib/api";
 import { shrink } from "@/lib/shrink";
@@ -14,6 +13,7 @@ export function CategoryPicture({ n, products, busy, save }) {
   const file = useRef(null);
   const [sending, setSending] = useState(false);
   const now = usePictures(products)(n);
+  const started = useStarted()(n);
   const ids = subtree(n.id);
   const choices = [...new Set(products.filter((p) => p.image_url && ids.includes(p.category_id)).map((p) => p.image_url))].slice(0, MOST);
   const off = busy || sending;
@@ -46,7 +46,7 @@ export function CategoryPicture({ n, products, busy, save }) {
           <input ref={file} type="file" accept="image/*" className="hidden" onChange={upload} aria-label="Picture file" data-testid="cat-picture-file" />
           <div className="mt-3 flex flex-wrap gap-2">
             <button type="button" disabled={off} onClick={() => file.current.click()} className="bq-ghost !h-9 !px-3.5 !text-[15px]" data-testid="cat-picture-upload">{sending ? "Uploading…" : "Upload a picture"}</button>
-            {n.image_url && <button type="button" disabled={off} onClick={() => save("")} className="bq-ghost !h-9 !px-3.5 !text-[15px]" data-testid="cat-picture-reset">{pictureOf(n.name) ? "Use the original" : "Take it off"}</button>}
+            {n.image_url && <button type="button" disabled={off} onClick={() => save("")} className="bq-ghost !h-9 !px-3.5 !text-[15px]" data-testid="cat-picture-reset">{started ? "Use the original" : "Take it off"}</button>}
           </div>
         </div>
       </div>

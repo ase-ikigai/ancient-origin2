@@ -1,4 +1,13 @@
+import { Link } from "react-router-dom";
 import { Reveal } from "@/components/site/Reveal";
+import { useCategories } from "@/context/CategoriesContext";
+
+// The way from the film to Blue Art Pottery, where the Godawan plate is the first piece
+function Support() {
+  const { flat } = useCategories();
+  const pottery = flat.find((c) => c.name.trim().toLowerCase() === "blue art pottery");
+  return <Link to={pottery ? `/shop?category=${pottery.id}` : "/shop"} className="bq-btn whitespace-nowrap max-sm:!px-4 max-[400px]:!text-[15px]" data-testid="godawan-sign">Want to support these birds? Click here!</Link>;
+}
 
 // A film the owner chose, played by YouTube. It is fetched only as someone scrolls near it, and from
 // the address that leaves no cookies until it is played.
@@ -20,6 +29,7 @@ export function GodawanTribute() {
           className="block aspect-video w-full rounded-[18px] border border-ao-line-strong bg-black"
         />
       </Reveal>
+      <Reveal className="mt-6 text-center"><Support /></Reveal>
     </section>
   );
 }

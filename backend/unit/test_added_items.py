@@ -1,6 +1,7 @@
 """The pieces that fill the menu (added_items.py): their scores, their pictures, and how they reach the shop."""
 import csv
 import re
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
 import added_items
@@ -53,7 +54,7 @@ def test_the_pieces_have_real_names_and_the_owners_categories():
     assert {tuple(path.split(" > ")) for _, _, path, _ in added_items.MORE} <= {tuple(p) for p in server.default_paths()}
     for code, name, _, _ in added_items.MORE:
         assert name.replace("’", "'") == SCORED[code]["product"].replace("’", "'")
-    assert len(added_items.PICTURED) == 100 and set(added_items.PICTURED) == {*TOP, "S01"}
+    assert len(added_items.PICTURED) == 101 and set(added_items.PICTURED) == {*TOP, "S01", added_items.PLATE}
 
 
 def test_every_piece_has_its_own_picture():
@@ -65,15 +66,16 @@ def test_every_piece_has_its_own_picture():
 
 
 def test_nothing_is_claimed_that_no_maker_has_confirmed():
-    said = " ".join(f"{name} {about}" for code, name, _, about in added_items.MORE)
-    assert not re.search(r"hand-?(made|woven|crafted)|pure|real zari|genuine|authentic|antique|best-?sell|₹|limited|rare", said, re.I)
+    said = " ".join(f"{name} {about}" for code, name, _, about in [*added_items.MORE, *added_items.ASKED])
+    # Nor that a sale helps the birds, until the owner has arranged it
+    assert not re.search(r"donat|proceeds|conserv|supports?\b|hand-?(made|woven|crafted)|pure|real zari|genuine|authentic|antique|best-?sell|₹|limited|rare", said, re.I)
 
 
 def test_they_reach_the_shop_each_in_its_category(client, db, admin):
     shop()
     run(server.add_items_once())
     drawn = {p["sku"]: p for p in client.get("/api/products").json()}
-    assert len(drawn) == 99 and all(p["image_url"] == f"/hot/{sku}.webp" and p["images"] == [p["image_url"]] and p["price"] is None for sku, p in drawn.items())
+    assert len(drawn) == 100 and all(p["image_url"] == f"/hot/{sku}.webp" and p["images"] == [p["image_url"]] and p["price"] is None for sku, p in drawn.items())
     names = {c["id"]: c for c in client.get("/api/categories").json()}
     for code, _, path, _ in added_items.MORE:
         c, kinds = names[drawn[code]["category_id"]], path.split(" > ")
@@ -121,10 +123,38 @@ def test_the_owners_photographs_and_prices_are_never_lost(client, db, admin):
     client.patch(f"/api/portal/products/{by['H12']['id']}", headers=admin, json={"images": ["/hot/H12.webp", "/api/uploads/lamp.jpg"]})
     client.patch(f"/api/portal/products/{by['H17']['id']}", headers=admin, json={"real": True})
     # Clearing the samples leaves whatever is the owner's, without the sample pictures
-    assert client.delete("/api/admin/added-items", headers=admin).json() == {"removed": len(added_items.MORE) - 3}
+    assert client.delete("/api/admin/added-items", headers=admin).json() == {"removed": len(added_items.MORE) - 2}
     now = {p["sku"]: p for p in client.get("/api/products").json()}
     assert now["H12"]["images"] == ["/api/uploads/lamp.jpg"]
     assert now["H16"]["price"] == 750 and now["H16"]["images"] == []
     assert now["S02"]["image_url"] == "/api/uploads/mine.jpg"
     assert now["S04"]["image_url"] == ""
-    assert client.post("/api/admin/added-items", headers=admin).json() == {"added": len(added_items.MORE) - 3}
+    assert client.post("/api/admin/added-items", headers=admin).json() == {"added": len(added_items.MORE) - 2}
+
+
+def test_the_godawan_plate_joins_the_live_shop_once(client, db, admin, monkeypatch):
+    """The live shop had been through every other step before the plate was drawn"""
+    shop()
+    run(server.add_items_once())
+    run(db.products.delete_many({"sku": {"$in": ["GODAWAN", "N05"]}}))  # N05: one the owner has deleted since
+    monkeypatch.setattr(server, "SALE_ENDS", datetime.now(timezone.utc) + timedelta(days=1))
+    run(server.godawan_plate_once())
+    pottery = next(c for c in client.get("/api/categories").json() if c["name"] == "Blue Art Pottery")
+    here = client.get("/api/products", params={"category": pottery["id"]}).json()
+    plate = here[0]  # first on its shelf, which the button on the home page opens
+    assert (plate["sku"], plate["price"], plate["sale_price"], plate["image_url"]) == ("GODAWAN", 1299, 779, "/hot/GODAWAN.webp")
+    assert plate["for_sale"] is False  # on trial, like every piece, until the owner marks it real
+    everything = {p["sku"]: p for p in client.get("/api/products").json()}
+    assert "N05" not in everything and everything["H12"]["price"] is None
+    # Taken out by the owner, it stays out
+    client.delete(f"/api/portal/products/{plate['id']}", headers=admin)
+    run(server.godawan_plate_once())
+    assert "GODAWAN" not in {p["sku"] for p in client.get("/api/products").json()}
+
+
+def test_after_the_sale_the_plate_comes_at_its_full_price(client, db, monkeypatch):
+    shop()
+    monkeypatch.setattr(server, "SALE_ENDS", datetime.now(timezone.utc) - timedelta(days=1))
+    run(server.godawan_plate_once())
+    plate = next(p for p in client.get("/api/products").json() if p["sku"] == "GODAWAN")
+    assert plate["price"] == 1299 and plate["sale_price"] is None

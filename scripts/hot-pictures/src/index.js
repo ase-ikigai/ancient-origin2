@@ -4,7 +4,9 @@ import wear from "./wear.js";
 import craft1 from "./craft1.js";
 import craft2 from "./craft2.js";
 import craft3 from "./craft3.js";
-const ALL = { ...cloth, ...wear, ...craft1, ...craft2, ...craft3 };
+import godawan from "./godawan.js";
+import kinds from "./kinds.js";
+const ALL = { ...cloth, ...wear, ...craft1, ...craft2, ...craft3, ...godawan, ...kinds };
 window.codes = Object.keys(ALL);
 window.go = async (k, n, px) => {
   const t = performance.now();
@@ -12,4 +14,14 @@ window.go = async (k, n, px) => {
   const a = performance.now();
   const u = await C.shoot(s, n, px);
   return [u, Math.round(a - t), Math.round(performance.now() - a)];
+};
+// The same picture small, for the menu
+window.small = async (u, px) => {
+  const im = new Image();
+  im.src = u;
+  await im.decode();
+  const [c, g] = C.canvas(px);
+  g.imageSmoothingQuality = "high";
+  g.drawImage(im, 0, 0, px, px);
+  return c.toDataURL("image/webp", 0.82);
 };

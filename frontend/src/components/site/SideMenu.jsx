@@ -6,6 +6,7 @@ import { Sheet, SheetContent, SheetDescription, SheetTitle } from "@/components/
 import { useAuth } from "@/context/AuthContext";
 import { ShadeSwitch } from "@/components/site/ShadeToggle";
 import { PayTo } from "@/components/site/PayTo";
+import { Thumb } from "@/components/site/CategoryTiles";
 import { useCategories } from "@/context/CategoriesContext";
 import { OrderSteps } from "@/components/site/OrderSteps";
 import { api, inr } from "@/lib/api";
@@ -39,9 +40,10 @@ function Branch({ node, level = 0, open, toggle, go }) {
   return (
     <li>
       <div className="flex items-center" style={{ paddingLeft: depth * 14 }}>
-        <button onClick={() => go(node.id)} className={`flex-1 min-w-0 text-left py-2 pr-2 truncate ${look(node, level)} hover:text-ao-accent`} data-testid={`menu-cat-${node.id}`}>
-          {node.name}
-          {node.total > 0 && <span className="ml-2 text-[16px] font-sans text-ao-faint tabular-nums">{node.total}</span>}
+        <button onClick={() => go(node.id)} className={`flex flex-1 min-w-0 items-center gap-2.5 text-left py-1.5 pr-2 ${look(node, level)} hover:text-ao-accent`} data-testid={`menu-cat-${node.id}`}>
+          {level > 0 && <Thumb of={node} />}
+          <span className="min-w-0 truncate">{node.name}</span>
+          {node.total > 0 && <span className="text-[16px] font-sans text-ao-faint tabular-nums">{node.total}</span>}
         </button>
         {has && (
           <button onClick={() => toggle(node.id)} aria-expanded={isOpen} aria-label={`${isOpen ? "Hide" : "Show"} ${node.name} types`} className="h-8 w-8 grid place-items-center rounded-full text-ao-muted hover:bg-ao-ink/5" data-testid={`menu-toggle-${node.id}`}>

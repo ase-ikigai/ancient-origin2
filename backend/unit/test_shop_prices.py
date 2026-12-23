@@ -17,7 +17,7 @@ def shop():
 
 
 def test_every_piece_shoppers_see_has_a_price_with_a_comparison_behind_it():
-    assert set(PRICES) == set(COMPARED) == set(added_items.BY_SCORE) and len(PRICES) == 99  # not S01, which is hidden
+    assert set(PRICES) == set(COMPARED) == {*added_items.BY_SCORE, added_items.PLATE} and len(PRICES) == 100  # not S01, which is hidden
     for code, r in COMPARED.items():
         low, high = int(r["others_low"]), int(r["others_high"])
         assert PRICES[code] == int(r["price_inr"]) and 0 < low <= high and r["compared_with"], code
@@ -46,7 +46,7 @@ def test_our_price_does_not_make_an_added_piece_the_owners(client, db, admin):
     run(server.first_prices_once())
     by = {p["sku"]: p for p in client.get("/api/products").json()}
     client.patch(f"/api/portal/products/{by['H16']['id']}", headers=admin, json={"price": 750})
-    assert client.delete("/api/admin/added-items", headers=admin).json() == {"removed": len(added_items.MORE) - 1}
+    assert client.delete("/api/admin/added-items", headers=admin).json() == {"removed": len(added_items.MORE)}
     assert "H16" in {p["sku"] for p in client.get("/api/products").json()}
 
 

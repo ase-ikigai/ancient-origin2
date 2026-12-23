@@ -2451,14 +2451,14 @@ ADDED_MARK = "hot_items_2026_12_23"  # as the live shop has it, from when they w
 OURS = ["research", "placeholder"]  # who added the pieces with codes: never one of the owner's own
 
 
-async def add_items() -> int:
+async def add_items(only: Optional[str] = None) -> int:
     # Every piece of ours with no picture gets the one drawn for it, never over a photograph of the owner's
     for code in added_items.PICTURED:
         await db.products.update_many({"sku": code, "created_by": {"$in": OURS}, "image_url": {"$in": ["", None]}}, {"$set": with_photos({"image_url": added_items.picture(code)})})
     here = set(await db.products.distinct("sku", {"placeholder": True}))
     docs, now = [], datetime.now(timezone.utc)
-    for code, name, path, about in added_items.MORE:
-        if code in here:
+    for code, name, path, about in [*added_items.MORE, *added_items.ASKED]:
+        if code in here or (only and code != only):
             continue
         category = await ensure_category(path.split(" > "))
         docs.append(with_photos({
@@ -2466,7 +2466,7 @@ async def add_items() -> int:
             "price": None, "sale_price": None, "cost_price": None, "description": about, "highlights": [], "image_url": added_items.picture(code), "video_url": "",
             "is_new": False, "is_best": False, "is_deal": False, "in_stock": True, "status": "approved",
             # Staggered so "newest first" puts the higher score first
-            "created_at": (now - timedelta(minutes=added_items.BY_SCORE.index(code))).isoformat(),
+            "created_at": (now - timedelta(minutes=added_items.BY_SCORE.index(code) if code in added_items.BY_SCORE else 0)).isoformat(),
             "created_by": "placeholder", "created_by_name": "Research", "placeholder": True,
         }))
     if docs:
@@ -2517,14 +2517,37 @@ def sale_over() -> bool:
 async def holiday_sale_once():
     if sale_over() or await db.meta.find_one({"_id": SALE_MARK}):
         return
-    cut = 0
-    # A piece the owner has already reduced keeps the owner's own sale price
-    for p in await db.products.find({**LIVE, "price": {"$gte": 2}, "sale_price": None}, {"_id": 0, "id": 1, "price": 1}).to_list(None):
-        now = float(p["price"] * 60 // 100)  # whole rupees, and never less than 40% off
-        cut += (await db.products.update_one({**p, "sale_price": None}, {"$set": {"sale_price": now, "holiday_sale": now}})).modified_count
+    cut = await reduce_for_sale(LIVE)
     # Marked last: a piece already reduced is passed over the second time
     await db.meta.update_one({"_id": SALE_MARK}, {"$setOnInsert": {"at": now_iso()}}, upsert=True)
     logger.info("holiday sale: %d pieces reduced", cut)
+
+
+async def reduce_for_sale(which: dict) -> int:
+    cut = 0
+    # A piece the owner has already reduced keeps the owner's own sale price
+    for p in await db.products.find({**which, "price": {"$gte": 2}, "sale_price": None}, {"_id": 0, "id": 1, "price": 1}).to_list(None):
+        now = float(p["price"] * 60 // 100)  # whole rupees, and never less than 40% off
+        cut += (await db.products.update_one({**p, "sale_price": None}, {"$set": {"sale_price": now, "holiday_sale": now}})).modified_count
+    return cut
+
+
+# The Godawan plate reached the live shop after everything above had run there. Once: if the owner takes it out,
+# it stays out
+PLATE_MARK = "godawan_plate_2026_12_23"
+
+
+async def godawan_plate_once():
+    if await db.meta.find_one({"_id": PLATE_MARK}):
+        return
+    added = await add_items(added_items.PLATE)
+    ours = {"sku": added_items.PLATE, "created_by": {"$in": OURS}}
+    await db.products.update_many({**ours, "price": None}, {"$set": {"price": float(shop_prices.PRICES[added_items.PLATE])}})
+    if not sale_over():  # the sale is on every piece
+        await reduce_for_sale({**LIVE, **ours})
+    # Marked last: the steps above can safely be done twice
+    await db.meta.update_one({"_id": PLATE_MARK}, {"$setOnInsert": {"at": now_iso()}}, upsert=True)
+    logger.info("godawan plate: %d added", added)
 
 
 async def end_holiday_sale():
@@ -2893,6 +2916,7 @@ async def seed():
     await forget_hot()
     await first_prices_once()
     await holiday_sale_once()
+    await godawan_plate_once()
     await seed_knowledge_once()
     await chat_mail_to_support_once()
     await rename_order_steps()

@@ -7,7 +7,7 @@ import { ProductCard } from "@/components/site/ProductCard";
 import { RequestPiece } from "@/components/site/RequestPiece";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { useCategories } from "@/context/CategoriesContext";
-import { breakable, Jharokha, PhotoCredits, usePictures } from "@/components/site/CategoryTiles";
+import { breakable, Jharokha, PhotoCredits, Thumb, usePictures } from "@/components/site/CategoryTiles";
 import { Photo } from "@/components/site/Photo";
 import { Reveal } from "@/components/site/Reveal";
 import { useTop } from "@/lib/useTop";
@@ -23,7 +23,7 @@ const SECTIONS = [
   { k: "out", l: "Out of stock" },
 ];
 
-const pill = "shrink-0 rounded-full border px-4 py-2 sm:px-3.5 sm:py-1.5 text-[17px]";
+const pill = "inline-flex items-center shrink-0 rounded-full border px-4 py-2 sm:px-3.5 sm:py-1.5 text-[17px]";
 // A row of them: on a phone one line that slides sideways to the edges of the screen, or they would fill it
 const pills = "flex gap-2 sm:flex-wrap max-sm:-mx-4 max-sm:overflow-x-auto max-sm:whitespace-nowrap max-sm:px-4 max-sm:pb-1 max-sm:[scrollbar-width:none]";
 
@@ -95,10 +95,13 @@ function Kinds({ id, pieces }) {
   const beside = byId[here.parent_id]?.children || [];
   if (beside.length < 2) return null;
   return (
-    <nav aria-label={`Kinds of ${byId[here.parent_id].name}`} className={`mt-7 ${pills}`} data-testid="kind-tabs">
+    <nav aria-label={`Kinds of ${byId[here.parent_id].name}`} data-testid="kind-tabs">
+      <div className={`mt-7 ${pills}`}>
       {beside.map((k) => (
-        <Link key={k.id} to={`/shop?category=${k.id}`} aria-current={k.id === id ? "page" : undefined} className={`${pill} ${k.id === id ? "border-ao-btn bg-ao-btn font-semibold text-ao-btn-ink" : "border-ao-line bg-ao-raised text-ao-ink-2 hover:border-ao-accent/60 hover:text-ao-ink"}`} data-testid={`kind-${k.id}`}>{k.name}</Link>
+        <Link key={k.id} to={`/shop?category=${k.id}`} aria-current={k.id === id ? "page" : undefined} className={`${pill} ${k.id === id ? "border-ao-btn bg-ao-btn font-semibold text-ao-btn-ink" : "border-ao-line bg-ao-raised text-ao-ink-2 hover:border-ao-accent/60 hover:text-ao-ink"}`} data-testid={`kind-${k.id}`}><Thumb of={k} className="-ml-2 mr-2 h-8 w-8 !rounded-full" />{k.name}</Link>
       ))}
+      </div>
+      <PhotoCredits of={beside} />
     </nav>
   );
 }

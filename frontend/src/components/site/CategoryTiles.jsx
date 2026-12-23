@@ -6,18 +6,32 @@ import { useCategories } from "@/context/CategoriesContext";
 import { pictureOf } from "@/content/categoryPictures";
 import { img } from "@/lib/api";
 
+// The picture a category started with, if it has one. The same name can stand under two headings
+export function useStarted() {
+  const { byId } = useCategories();
+  return (c) => pictureOf(c.name, byId[c.parent_id]?.name);
+}
+
+// Its picture, small, beside its name in a menu. One without a picture leaves no gap
+export function Thumb({ of, className = "h-10 w-10" }) {
+  const started = useStarted();
+  const src = of.image_url ? img(of.image_url) : started(of)?.small;
+  return src ? <img src={src} alt="" loading="lazy" decoding="async" className={`shrink-0 rounded-[9px] border border-ao-line bg-ao-well object-cover ${className}`} /> : null;
+}
+
 // The picture of a category: the one the owner chose, or the one it started with, or a piece on its
 // shelf. A kind with none of these borrows its heading's, unless that one has a photographer to name
 export function usePictures(pieces) {
   const { subtree, path } = useCategories();
+  const started = useStarted();
   return (c) => {
     if (c.image_url) return img(c.image_url);
-    const own = pictureOf(c.name);
+    const own = started(c);
     if (own) return own.src;
     const ids = subtree(c.id);
     const piece = pieces.find((p) => p.image_url && ids.includes(p.category_id));
     if (piece) return img(piece.image_url);
-    const above = path(c.id).slice(0, -1).reverse().map((n) => (n.image_url ? { src: img(n.image_url) } : pictureOf(n.name))).find(Boolean);
+    const above = path(c.id).slice(0, -1).reverse().map((n) => (n.image_url ? { src: img(n.image_url) } : started(n))).find(Boolean);
     return above && !above.by ? above.src : undefined;
   };
 }
@@ -36,7 +50,8 @@ export const breakable = (name) => name.split("/").map((part, i) => <Fragment ke
 
 // Who took the photographs in these categories' windows, which their licences ask to be named
 export function PhotoCredits({ of }) {
-  const credited = of.map((c) => ({ c, pic: !c.image_url && pictureOf(c.name) })).filter(({ pic }) => pic && pic.by);
+  const started = useStarted();
+  const credited = of.map((c) => ({ c, pic: !c.image_url && started(c) })).filter(({ pic }) => pic && pic.by);
   if (!credited.length) return null;
   return (
     <details className="mt-8 text-center text-[15px] text-ao-muted" data-testid="photo-credits">

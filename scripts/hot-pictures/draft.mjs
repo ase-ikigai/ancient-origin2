@@ -1,9 +1,10 @@
 // node draft.mjs <name> <samples> <px> <code...|prefix*>: draws the pieces, then one sheet of them all to
-// look over, out/<name>.png. A name of "-" makes no sheet. At 700 px and over each piece is saved for the shop.
+// look over, out/<name>.png. A name of "-" makes no sheet. At 100 samples and over each is saved for the shop.
 import { studio, save } from "./run.mjs";
 import fs from "node:fs";
 process.chdir(import.meta.dirname);
-const SHOP = "../../frontend/public/hot";
+// A code with a slash is a category's picture, and also needs a small one for the menu
+const SHOP = (c) => (c.includes("/") ? `../../frontend/public/categories/${c}` : `../../frontend/public/hot/${c}`);
 fs.mkdirSync("out", { recursive: true });
 const [name, n, px, ...want] = process.argv.slice(2);
 const { b, p } = await studio("src/index.js");
@@ -14,7 +15,10 @@ for (const c of list) {
   try {
     const [u, build, shoot] = await p.evaluate((c, n, px) => window.go(c, n, px), c, +n, +px);
     urls.push([c, u]);
-    if (+px >= 700) save(`${SHOP}/${c}.webp`, u);
+    if (+n >= 100) {
+      save(`${SHOP(c)}.webp`, u);
+      if (c.includes("/")) save(`${SHOP(c)}-s.webp`, await p.evaluate((u) => window.small(u, 112), u));
+    }
     console.log(c, build, shoot, Math.round((u.length * 0.75) / 1024) + "K");
   } catch (e) {
     console.log(c, "FAILED", String(e).slice(0, 300));

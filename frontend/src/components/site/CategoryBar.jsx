@@ -3,6 +3,7 @@ import { Link, useLocation } from "react-router-dom";
 import { AnimatePresence, motion } from "framer-motion";
 import { ChevronDown } from "lucide-react";
 import { GLIDE, SPRING } from "@/lib/motion";
+import { Thumb } from "@/components/site/CategoryTiles";
 import { arrange, useCategories } from "@/context/CategoriesContext";
 
 const shelf = (id) => `/shop?category=${id}`;
@@ -11,22 +12,22 @@ const shelf = (id) => `/shop?category=${id}`;
 const SHOWN = 6;
 const FITS = ["", "", "", "hidden min-[1180px]:block", "hidden min-[1280px]:block", "hidden min-[1400px]:block"];
 
-const sub = "block py-1 text-[17px] font-bold leading-snug text-ao-ink hover:text-ao-accent";
+const sub = "flex items-center gap-2.5 py-1 text-[17px] font-bold leading-snug text-ao-ink hover:text-ao-accent";
 
 // One part of a heading: sub headings with their sub-sub headings under them on a thread, in columns,
 // then the sub headings that have nothing under them
 function Part({ name, groups, single }) {
   return (
     <section className="mt-6 border-t border-ao-line/60 pt-5" data-testid={`panel-part-${name?.id || "rest"}`}>
-      {name && <Link to={shelf(name.id)} className="mb-4 inline-block font-display text-[21px] leading-tight text-ao-accent hover:underline underline-offset-4" data-testid={`panel-cat-${name.id}`}>{name.name}</Link>}
+      {name && <Link to={shelf(name.id)} className="mb-4 inline-flex items-center gap-3 font-display text-[21px] leading-tight text-ao-accent hover:underline underline-offset-4" data-testid={`panel-cat-${name.id}`}><Thumb of={name} className="h-12 w-12" />{name.name}</Link>}
       {groups.length > 0 && (
         <ul className="columns-2 md:columns-3 lg:columns-4 xl:columns-5 gap-x-8">
           {groups.map((k) => (
             <li key={k.id} className="mb-5 break-inside-avoid">
-              <Link to={shelf(k.id)} className={sub} data-testid={`panel-cat-${k.id}`}>{k.name}</Link>
+              <Link to={shelf(k.id)} className={sub} data-testid={`panel-cat-${k.id}`}><Thumb of={k} />{k.name}</Link>
               <ul className="mt-1 border-l border-ao-accent/40 pl-3">
                 {k.children.map((g) => (
-                  <li key={g.id}><Link to={shelf(g.id)} className="block py-[3px] text-[16px] leading-snug text-ao-muted hover:text-ao-accent" data-testid={`panel-cat-${g.id}`}>{g.name}</Link></li>
+                  <li key={g.id}><Link to={shelf(g.id)} className="flex items-center gap-2.5 py-[3px] text-[16px] leading-snug text-ao-muted hover:text-ao-accent" data-testid={`panel-cat-${g.id}`}><Thumb of={g} className="h-9 w-9" />{g.name}</Link></li>
                 ))}
               </ul>
             </li>
@@ -35,7 +36,7 @@ function Part({ name, groups, single }) {
       )}
       {single.length > 0 && (
         <ul className={`grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 gap-x-8 gap-y-1 ${groups.length ? "mt-5" : ""}`}>
-          {single.map((k) => <li key={k.id}><Link to={shelf(k.id)} className={sub} data-testid={`panel-cat-${k.id}`}>{k.name}</Link></li>)}
+          {single.map((k) => <li key={k.id}><Link to={shelf(k.id)} className={sub} data-testid={`panel-cat-${k.id}`}><Thumb of={k} />{k.name}</Link></li>)}
         </ul>
       )}
     </section>

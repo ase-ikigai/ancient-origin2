@@ -110,8 +110,14 @@ BY_SCORE = [
     "N35", "N23", "N19", "N21", "N38", "H29", "N30", "N39", "N09", "N02", "N07", "N22", "N11", "H30", "N16", "N31",
     "N08", "N18", "N10"]
 
+# The plate the owner asked for beside the home page's film about the Godawan, whose button leads to it (23 December
+# 2026). It wasn't chosen by score. Nothing here says that a sale helps the birds: that is for the owner to
+# arrange, with a named fund, and only then to be written in.
+PLATE = "GODAWAN"
+ASKED = [(PLATE, "Godawan blue pottery wall plate", "Blue Art Pottery", "A round wall plate in blue, turquoise and white. The Godawan, the great Indian bustard, walks through desert grass under a low sun.")]
+
 # Everything with a picture: these, and S01, which is hidden until its supply is verified
-PICTURED = [*BY_SCORE, *(row[0] for row in ITEMS if row[0] not in BY_SCORE)]
+PICTURED = [*BY_SCORE, PLATE, *(row[0] for row in ITEMS if row[0] not in BY_SCORE)]
 
 
 def picture(code: str) -> str:

@@ -5,7 +5,8 @@ import userEvent from "@testing-library/user-event";
 import * as motion from "framer-motion";
 import { renderAt, product, CATS } from "@/test-utils/render";
 import { ShortStories, STORIES } from "@/components/site/ShortStories";
-import { CategoryTiles, usePictures } from "@/components/site/CategoryTiles";
+import { CategoryTiles, Thumb, usePictures } from "@/components/site/CategoryTiles";
+import { GodawanTribute } from "@/components/site/GodawanTribute";
 import { DELIVERY } from "@/components/site/Postwoman";
 import { pictureOf } from "@/content/categoryPictures";
 import Store from "@/pages/Store";
@@ -73,6 +74,46 @@ describe("the short stories", () => {
   });
 });
 
+// Every title in the owner's menu under Handloom/Textiles (CATEGORY_TREE in backend/server.py), Sarees first
+const SAREES = `Timeless crafts
+Shaped by time
+Kanjeevaram > All Kanjeevaram, Pure Zari, Printed Kanjeevaram, Blockprint Kanjeevaram, Kanjeevaram Ikat, Kanjeevaram Organza, Kanjeevaram Shibori, Kanjeevaram Twil, Embroided Kanjeevaram, Kanjeevaram pattu pettu (no zari), Khadi Kanjeevaram
+Banaras > Banaras silk, Printed Banaras Silk, Crèpe Banaras, Banaras Tussar, Banaras Georgètte, Banaras Tussar Georgètte
+Tussar > Tussar Embroidery, Printed Tussar, Semi Tussar, Shibori Tussar
+Organza > Organza Silk, Organza Embroidery
+Ikat > Ikat silk
+Gadwal
+Eco-print
+Jamdani
+Mashru
+Mysore Silk > KSIC Mysore Silk, Mysore Silk, Printed Mysore Silk
+Patola Silk
+Patan Patola
+Chanderi Silk
+Chaniya Silk
+Printed Chiffon
+Cotton > Silk Cotton
+Bandhini
+Kota Silk
+Kalamkari Silk
+Kora
+Linen
+Munga Silk
+Paithani
+Crèpe > Printed Crèpe, Crèpe embroidery
+Georgètte > Georgètte embroidery, Printed Georgètte
+Printed Silk
+Raw Silk
+Satin Silk
+Semi Kota
+Soft Silk
+Rajasthani > Bagru, Dhabu, Modal, Maheshwari, Bandhini Gottapatti Border, Kota Duriya`;
+const REST = `Pavadai > Adult Pavadai, Kids Pavadai
+Dhoti > Silk Dhoti, Silk Dhoti & Vastram, Silk shirt material
+Dupatta > Bandhini Dupatta, Kanjeevaram Dupatta
+Salwar Material > All Salwar material, Banaras Silk Salwar Material, Bandhini Salwar Material, Chanderi Salwar Material, Cotton Salwar Material, Kota Salwar Material, Linen Salwar Material
+Blouse Material > Kanjeevaram Silk, Banaras Silk, Bandhini, Chanderi Silk, Ikat Silk, Mashru Silk, Raw Silk, Tussar Silk`;
+
 describe("the category windows", () => {
   const picture = (id) => screen.getByTestId(`tile-${id}`).querySelector("img")?.getAttribute("src");
 
@@ -114,6 +155,40 @@ describe("the category windows", () => {
     expect(of({ id: "c", name: "Kind c" })).toMatch(/own\.jpg$/);
   });
 
+  // The menu as the server sets it out: [name, what is under it]
+  const menu = [["Sarees", [...SAREES.split("\n").map((l) => l.split(" > ")).map(([n, kids]) => [n, kids ? kids.split(", ").map((k) => [k, []]) : []])]],
+    ...REST.split("\n").map((l) => l.split(" > ")).map(([n, kids]) => [n, kids.split(", ").map((k) => [k, []])])];
+
+  test("every title under Handloom/Textiles has a picture of its own, large and small", () => {
+    const seen = [];
+    const walk = (rows, under) => rows.forEach(([name, kids]) => {
+      const pic = pictureOf(name, under);
+      if (!pic?.small) throw new Error(`${under} > ${name} has no picture`);
+      expect([name, onDisk(pic.src), onDisk(pic.small)]).toEqual([name, true, true]);
+      seen.push(pic.src);
+      walk(kids, name);
+    });
+    walk(menu, "Handloom/Textiles");
+    expect(seen).toHaveLength(99);
+    expect(new Set(seen).size).toBe(seen.length);
+  });
+
+  test("a name that stands under two headings has a picture for each", async () => {
+    expect(pictureOf("Bandhini", "Sarees").src).toBe("/categories/textiles/bandhini.webp");
+    expect(pictureOf("Bandhini", "Blouse Material").src).toBe("/categories/textiles/blouse-material--bandhini.webp");
+    expect(pictureOf(" crèpe EMBROIDERY ").small).toBe("/categories/textiles/crepe-embroidery-s.webp");
+    expect(pictureOf("Kites")).toBeUndefined();
+  });
+
+  test("the small picture is the owner's own, or the one it started with, or not there", async () => {
+    server.routes["GET /categories"] = CATS;
+    renderAt(<><p data-testid="own"><Thumb of={{ name: "Linen", image_url: "/api/uploads/own.jpg" }} /></p><p data-testid="first"><Thumb of={{ name: "Linen" }} /></p><p data-testid="none"><Thumb of={{ name: "Kites" }} /></p></>);
+    const src = (id) => screen.getByTestId(id).querySelector("img")?.getAttribute("src");
+    expect(src("own")).toMatch(/own\.jpg$/);
+    expect(src("first")).toBe("/categories/textiles/linen-s.webp");
+    expect(screen.getByTestId("none")).toBeEmptyDOMElement();
+  });
+
   test("no credits without credited photographs, and nothing at all without categories", async () => {
     server.routes["GET /categories"] = [CATS.find((c) => c.id === "pottery")];
     const { unmount } = renderAt(<CategoryTiles pieces={[]} />);
@@ -125,6 +200,17 @@ describe("the category windows", () => {
     await waitFor(() => expect(server.calls.length).toBeGreaterThan(0));
     expect(screen.queryByTestId("category-tiles")).toBeNull();
   });
+});
+
+test("the button beneath the film opens Blue Art Pottery, or the shop while that isn't there", async () => {
+  server.routes["GET /categories"] = CATS;
+  const { unmount } = renderAt(<GodawanTribute />);
+  const button = screen.getByRole("link", { name: "Want to support these birds? Click here!" });
+  await waitFor(() => expect(button).toHaveAttribute("href", "/shop?category=pottery"));
+  unmount();
+  server.routes["GET /categories"] = [];
+  renderAt(<GodawanTribute />);
+  expect(screen.getByTestId("godawan-sign")).toHaveAttribute("href", "/shop");
 });
 
 test("the home page ends with the stories, then the Godawan film, then the category windows, then the footer", async () => {
