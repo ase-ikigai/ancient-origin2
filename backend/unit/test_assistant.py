@@ -152,8 +152,8 @@ def test_what_the_assistant_can_answer_is_not_sent_to_support(client, db, claude
 
 
 def test_the_workspace_has_the_phone_number_from_someones_latest_order(client, db, admin, shopper):
-    line = {"id": "m", "role": "customer", "text": "Hi", "at": "2026-12-22T10:00"}
-    chat = {"user_id": "asha", "name": "Asha", "messages": [line], "waiting": True, "unread": True, "updated_at": "2026-12-22T10:00"}
+    line = {"id": "m", "role": "customer", "text": "Hi", "at": server.now_iso()}
+    chat = {"user_id": "asha", "name": "Asha", "messages": [line], "waiting": True, "unread": True, "updated_at": server.now_iso()}
     run(db.chats.insert_many([{**chat, "id": "c1", "contact": {}}, {**chat, "id": "c2", "contact": {"phone": "98111 11111"}}, {**chat, "id": "c3", "user_id": None, "contact": {}}]))
     run(db.orders.insert_many([{"id": n, "order_number": n, "user_id": "asha", "created_at": n, "customer": {"phone": p}} for n, p in (("2", "90000 22222"), ("1", "90000 11111"))]))
     assert client.post("/api/requests", headers=shopper, json={"message": "A vase", "email": "asha.work@example.com", "phone": "98222 33333"}).status_code == 200
@@ -567,3 +567,49 @@ def test_later_holds_the_task_until_it_is_done(monkeypatch):
         await server.asyncio.sleep(0.01)
     run(go())
     assert done and not server._later
+
+
+# ---------- chats are deleted after a day ----------
+def test_a_chat_goes_a_day_after_its_last_message_unless_it_is_kept(client, db, admin, shopper):
+    hours = lambda n: server.ago(server.timedelta(hours=n))
+    for cid, at in (("fresh", hours(23)), ("old", hours(25)), ("kept", hours(900))):
+        guest_chat(db, cid, updated_at=at, created_at=hours(1000))
+    guest_chat(db, "begun", created_at=hours(30))  # nothing was ever added to it
+    # Kept while it was still there; anyone else is refused
+    assert client.post("/api/admin/support/chats/kept/keep", headers=shopper, json={"keep": True}).status_code == 403
+    assert client.post("/api/admin/support/chats/kept/keep", headers=admin, json={"keep": True}).json()["keep"] is True
+    assert client.post("/api/admin/support/chats/gone/keep", headers=admin, json={"keep": True}).status_code == 404
+    assert {c["id"] for c in client.get("/api/admin/support/chats", headers=admin).json()} == {"fresh", "kept"}
+    assert client.get("/api/support/chat/old").status_code == 404
+    # No longer kept, it goes as any other would
+    client.post("/api/admin/support/chats/kept/keep", headers=admin, json={"keep": False})
+    run(server.forget_old_chats())
+    assert run(db.chats.distinct("id")) == ["fresh"]
+
+
+def test_tidying_carries_on_when_one_round_fails(monkeypatch):
+    rounds = []
+
+    async def fails():
+        rounds.append("chats")
+        raise RuntimeError("no database")
+
+    async def works():
+        rounds.append("requests")
+
+    async def sleep(_):
+        if len(rounds) == 4:
+            raise server.asyncio.CancelledError
+    monkeypatch.setattr(server, "forget_old_chats", fails)
+    monkeypatch.setattr(server, "send_unsent_requests", works)
+    monkeypatch.setattr(server.asyncio, "sleep", sleep)
+    with pytest.raises(server.asyncio.CancelledError):
+        run(server.keep_tidy())
+    assert rounds == ["chats", "requests"] * 2
+
+
+def test_the_assistant_never_invents_a_price(db):
+    make_product(db, id="p", name="Brass lamp", price=None, category_id=None)
+    [item] = run(server.for_sale())
+    assert item["price"] is None
+    assert "Brass lamp | - | Jaipur | price on request | ask the support team" in server.assistant.shop_text("Shop", "", [], [item], False)

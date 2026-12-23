@@ -16,6 +16,8 @@ export default function SpecialRequests() {
   const [sp] = useSearchParams();
   const on = sp.get("form") === "custom" ? "custom" : "item";
   const [sent, setSent] = useState(0);
+  // Come from a piece in the shop, or from a page that sent them here with the item in mind
+  const product = (sp.get("product") || "").slice(0, 200);
   return (
     <div className="boutique min-h-screen flex flex-col" data-testid="special-requests">
       <BoutiqueHeader />
@@ -31,7 +33,7 @@ export default function SpecialRequests() {
             </Link>
           ))}
         </nav>
-        <div className="mt-10 max-w-[720px]"><RequestForm key={on} custom={on === "custom"} onSent={() => setSent((n) => n + 1)} /></div>
+        <div className="mt-10 max-w-[720px]"><RequestForm key={`${on}|${product}`} custom={on === "custom"} product={product} category={sp.get("category") || ""} onSent={() => setSent((n) => n + 1)} /></div>
         <MyRequests chosen={sp.get("request")} version={sent} />
       </main>
       <BoutiqueFooter />

@@ -177,7 +177,7 @@ def test_every_step_is_emailed_to_the_customer_and_the_orders_desk(client, db, a
     o = run(db.orders.find_one({}))
     assert [(m["to"], m["reply_to"]) for m in mails] == [("asha@example.com", DESK), (DESK, "asha@example.com")]
     assert {m["sender"] for m in mails} == {f"The Ancient Origins <{DESK}>"}
-    assert mails[0]["subject"] == f"Order {number}: Order placed" and mails[1]["subject"].endswith("(Asha)")
+    assert mails[0]["subject"] == f"Hooray, we have your order {number}!" and mails[1]["subject"] == f"Order {number}: Order placed (Asha)"
     assert "Namaste Asha" in mails[0]["text"] and "- Neel Vase x 2: ₹2,000" in mails[0]["text"] and "/store" not in mails[0]["text"]  # a guest has no Orders to sign in to
     assert "Sample Road" in mails[1]["text"] and f"https://shop.example/admin?view=orders&order={o['id']}" in mails[1]["text"]
     assert o["timeline"][0]["emailed"] == ["asha@example.com", DESK] and o["timeline"][0]["email_problem"] == ""
@@ -185,8 +185,10 @@ def test_every_step_is_emailed_to_the_customer_and_the_orders_desk(client, db, a
         mails.clear()
         body = {"status": status, "note": "Shelf 4", "tracking_number": "DT 123"}
         assert client.post(f"/api/orders/{o['id']}/updates", headers=admin, json=body).status_code == 200
-        assert [m["to"] for m in mails] == ["asha@example.com", DESK] and all(status in m["subject"] for m in mails)
+        assert [m["to"] for m in mails] == ["asha@example.com", DESK] and status in mails[1]["subject"]
+        assert mails[0]["subject"] == server.order_mail.SUBJECTS[status].format(n=number) and number in mails[0]["subject"]
         assert server.order_mail.SAYS[status] in mails[0]["text"]
+        assert ("With care,\nThe Ancient Origins" in mails[0]["text"]) == (status == "Cancelled")
         # The team's note stays with the team
         assert "Shelf 4" in mails[1]["text"] and "By Owner" in mails[1]["text"] and "Shelf 4" not in mails[0]["text"]
         assert ("Courier tracking number: DT 123" in mails[0]["text"]) == (status == "Out for delivery")
@@ -201,12 +203,12 @@ def test_the_whole_progress_is_inside_each_email(client, db, admin, product, mai
     mails.clear()
     client.post(f"/api/orders/{oid}/updates", headers=admin, json={"status": server.ORDER_STEPS[2]})
     text = mails[0]["text"]
-    assert "Your order's progress\n✓ Order placed, 5 Dec 2026\n✓ Order approved by manufacturing\n✓ Order ready for dispatch, " in text
+    assert "Your order's journey\n✓ Order placed, 5 Dec 2026\n✓ Order approved by manufacturing\n✓ Order ready for dispatch, " in text
     assert "(now)\n○ Order sent for packing\n○ Out for delivery\n○ Delivered\n" in text
     client.post(f"/api/orders/{oid}/updates", headers=admin, json={"status": "Delivered"})
     assert "✓ Delivered, " in mails[2]["text"] and "○" not in mails[2]["text"] and "(now)" not in mails[2]["text"]
     client.post(f"/api/orders/{oid}/updates", headers=admin, json={"status": "Cancelled"})
-    assert "progress" not in mails[4]["text"]
+    assert "journey" not in mails[4]["text"]
     assert server.order_mail.STEPS == server.ORDER_STEPS
 
 
@@ -216,8 +218,8 @@ def test_a_confirmed_payment_is_emailed(client, db, admin, product, mails):
     run(db.orders.update_one({}, {"$set": {"payment_status": "awaiting_transfer"}}))
     mails.clear()
     assert client.post(f"/api/orders/{o['id']}/paid", headers=admin).status_code == 200
-    assert [m["to"] for m in mails] == ["asha@example.com", DESK] and mails[0]["subject"].endswith("Payment received")
-    assert "We have received your payment" in mails[0]["text"] and "✓ Order placed" in mails[0]["text"] and "Payment: Paid" in mails[1]["text"]
+    assert [m["to"] for m in mails] == ["asha@example.com", DESK] and mails[1]["subject"].endswith("Payment received (Asha)")
+    assert "Your payment has arrived" in mails[0]["text"] and "We have received it" in mails[0]["text"] and "✓ Order placed" in mails[0]["text"] and "Payment: Paid" in mails[1]["text"]
 
 
 def test_the_address_is_kept_line_by_line(client, db, admin, product, mails):
@@ -443,7 +445,7 @@ def test_the_first_email_says_how_to_pay_when_payment_is_due():
     assert "haven't paid" not in server.order_mail.for_customer(o, "Delivered", shop, "")
     desk = server.order_mail.for_desk(o, server.tl("customer", "Asha", "Order placed"), "")
     assert "By the customer" in desk and "Waiting for the customer's payment, to Meera" in desk
-    assert set(server.order_mail.SAYS) == {*server.ORDER_STATUSES, "Payment received"}
+    assert set(server.order_mail.SAYS) == set(server.order_mail.SUBJECTS) == {*server.ORDER_STATUSES, "Payment received"}
 
 
 def test_older_orders_move_to_the_step_that_matches(client, db, order):
@@ -610,3 +612,27 @@ def test_the_design_is_discussed_by_its_owner_and_the_team_only(client, db, admi
     say(guest, {})
     monkeypatch.delenv("SMTP_HOST")
     run(held.pop())
+
+
+def test_a_request_whose_email_failed_is_sent_again(client, db, mails, monkeypatch):
+    monkeypatch.delenv("SMTP_HOST")
+    rid = client.post("/api/requests", json={**WHO, "message": "A brass lamp"}).json()["id"]
+    run(server.send_unsent_requests())  # still no mail server
+    monkeypatch.setenv("SMTP_HOST", "smtp.example.com")
+    run(server.send_unsent_requests())  # so new that it may still be on its way
+    assert mails == [] and run(db.requests.find_one({"id": rid}))["emailed"] is False
+    earlier = lambda **t: {"$set": {"at": server.ago(server.timedelta(**t))}}
+    run(db.requests.update_one({"id": rid}, earlier(hours=1)))
+    # One already answered, and one from long ago, are left alone
+    old = run(db.requests.find_one({"id": rid}, server.NO_ID))
+    run(db.requests.insert_many([{**old, "id": "answered", "done": True}, {**old, "id": "ancient", "at": server.ago(server.timedelta(days=9))}]))
+    run(server.send_unsent_requests())
+    run(server.send_unsent_requests())
+    assert [(m["to"], m["reply_to"], m["subject"]) for m in mails] == [(SUPPORT, "ravi@example.com", "Request: from the shop")]
+    assert "What they need\nA brass lamp\n" in mails[0]["text"] and run(db.requests.find_one({"id": rid}))["emailed"] is True
+
+
+def test_an_item_without_a_price_cannot_be_ordered(client, db, product):
+    run(db.products.update_one({"id": "p1"}, {"$set": {"price": None}}))
+    r = client.post("/api/orders", json={**ORDER, "items": [{"product_id": "p1", "qty": 1}]})
+    assert r.status_code == 400 and "has no price yet" in r.json()["detail"] and run(db.orders.count_documents({})) == 0

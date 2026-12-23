@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import { toast } from "sonner";
-import { ChevronDown, Pencil, Search, Trash2 } from "lucide-react";
+import { ChevronDown, ImageIcon, Pencil, Search, Trash2 } from "lucide-react";
 import { Switch } from "@/components/ui/switch";
 import { useCategories } from "@/context/CategoriesContext";
 import { useAdmins } from "@/components/admin/AdminAccounts";
@@ -9,7 +9,7 @@ import { DescriptionEditor } from "@/components/admin/DescriptionEditor";
 import { MAX_PHOTOS, PhotoPicker } from "@/components/admin/PhotoPicker";
 import { HighlightPicker, VideoPicker } from "@/components/admin/ShowOff";
 import { AddInline, useSuggestions } from "@/components/admin/Suggestions";
-import { api, errMsg, img, inr, place } from "@/lib/api";
+import { api, errMsg, img, inr, place, priceOf, priceText } from "@/lib/api";
 
 const field = "h-10 w-full rounded-md border border-ao-line bg-ao-sunk px-3 text-[16px] text-ao-ink placeholder:text-ao-faint outline-none focus:border-ao-accent/70";
 const label = "block text-[14px] text-ao-muted mb-1.5";
@@ -24,7 +24,7 @@ const HOME = [["is_best", "Best-seller"], ["is_deal", "Special deal"]];
 function FileUnder({ p, usual, onFile, className = "" }) {
   const [open, setOpen] = useState(false);
   const { label } = useCategories();
-  const now = label(p.category_id);
+  const now = label(p.category_id) || (p.category_id && hidden(p) ? "A saved category" : "");
   if (open) {
     return <CategoryPicker autoFocus value={p.category_id} usual={usual} onChange={(v) => { setOpen(false); onFile(p, v); }} onBlur={() => setOpen(false)} className={`${field} min-w-[180px]`} aria-label={`Put ${p.name} in a category`} data-testid={`file-pick-${p.id}`} />;
   }
@@ -36,20 +36,25 @@ function FileUnder({ p, usual, onFile, className = "" }) {
   );
 }
 
+const Thumb = ({ p, className }) => (p.image_url ? <img src={img(p.image_url)} alt="" className={`object-contain bg-ao-well ${className}`} /> : <span className={`grid place-items-center bg-ao-well text-ao-faint ${className}`} title="No photograph yet"><ImageIcon className="h-5 w-5" strokeWidth={1.4} aria-hidden /></span>);
+
 export function Inventory({ products, reload, edit }) {
   const [q, setQ] = useState("");
   const [cat, setCat] = useState("");
-  const [stock, setStock] = useState("");
+  const [stock, setStock] = useState("live");
   const { subtree, reload: reloadCategories } = useCategories();
   const { categories: usual } = useSuggestions();
   const live = products.filter((p) => !hidden(p));
   const demo = products.filter((p) => p.demo).length;
+  const demoLive = live.filter((p) => p.demo).length;
+  const away = products.length - live.length;
+  const unpriced = live.filter((p) => !priceOf(p)).length;
 
   const shown = useMemo(() => {
     const words = q.toLowerCase().split(/\s+/).filter(Boolean);
     return products.filter((p) =>
       (!cat || subtree(cat).includes(p.category_id)) &&
-      (!stock || (stock === "in" ? p.in_stock : !p.in_stock)) &&
+      (!stock || (stock === "hidden" ? hidden(p) : !hidden(p) && (stock === "live" || (stock === "unpriced" ? !priceOf(p) : stock === "in" ? p.in_stock : !p.in_stock)))) &&
       words.every((w) => [p.name, p.sku, p.origin, p.state, p.payee_name].join(" ").toLowerCase().includes(w)));
   }, [products, q, cat, stock, subtree]);
 
@@ -60,6 +65,11 @@ export function Inventory({ products, reload, edit }) {
     } catch (e) {
       toast.error(errMsg(e));
     }
+  };
+  // Its category comes back with it, if that had been taken out of the shop
+  const putBack = async (p) => {
+    await change(p, { in_store: true });
+    await reloadCategories();
   };
   const file = async (p, to) => {
     try {
@@ -82,7 +92,7 @@ export function Inventory({ products, reload, edit }) {
     }
   };
   const demoAction = async (add) => {
-    if (!add && !window.confirm(`Remove all ${demo} demo items from the store?`)) return;
+    if (!add && !window.confirm(`Delete all ${demo} demo items for good?`)) return;
     try {
       const { data } = add ? await api.post("/admin/demo") : await api.delete("/admin/demo");
       toast.success(add ? `Added ${data.added} demo items` : `Removed ${data.removed} demo items`);
@@ -97,15 +107,16 @@ export function Inventory({ products, reload, edit }) {
       <div className="flex flex-wrap items-end justify-between gap-4">
         <div>
           <h1 className="font-display text-[40px] leading-none">Inventory</h1>
-          <p className="text-[16px] text-ao-muted mt-3">{live.length} items in the store, {live.filter((p) => !p.in_stock).length} out of stock</p>
+          <p className="text-[16px] text-ao-muted mt-3">{live.length} items in the store, {live.filter((p) => !p.in_stock).length} out of stock{unpriced > 0 && `, ${unpriced} waiting for a price`}{away > 0 && `. ${away} hidden and saved`}</p>
+          {unpriced > 0 && <p className="mt-2 max-w-[70ch] text-[16px] text-ao-muted" data-testid="unpriced-note">Shoppers see "Price on request" on an item with no price, and can ask you for it. Add its price and photographs and it can be bought.</p>}
         </div>
         <button onClick={() => edit("new")} className="bq-btn" data-testid="add-product-button">Add an item</button>
       </div>
 
       {demo > 0 ? (
         <div className="mt-6 flex flex-wrap items-center gap-x-4 gap-y-2 rounded-md border border-dashed border-ao-line-strong px-4 py-3 text-[15px] text-ao-ink-2" data-testid="demo-banner">
-          <span className="flex-1 min-w-[220px]">{demo} demo items are showing in the store so you can see how it looks. Remove them before you launch.</span>
-          <button onClick={() => demoAction(false)} className="text-ao-accent underline underline-offset-4" data-testid="demo-remove">Remove demo items</button>
+          <span className="flex-1 min-w-[220px]">{demoLive ? `${demoLive} demo items are showing in the store so you can see how it looks. Remove them before you launch.` : `${demo} demo items are saved here, hidden from shoppers.`}</span>
+          <button onClick={() => demoAction(false)} className="text-ao-accent underline underline-offset-4" data-testid="demo-remove">Delete demo items</button>
         </div>
       ) : (
         <button onClick={() => demoAction(true)} className="mt-4 text-[15px] text-ao-faint hover:text-ao-accent underline underline-offset-4" data-testid="demo-add">Add demo items</button>
@@ -117,10 +128,13 @@ export function Inventory({ products, reload, edit }) {
           <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search name, SKU, region, state or admin" className={`${field} pl-9`} aria-label="Search inventory" data-testid="inventory-search" />
         </div>
         <CategoryPicker value={cat} onChange={setCat} empty="All categories" usual={usual} className={field} aria-label="Category" />
-        <select value={stock} onChange={(e) => setStock(e.target.value)} className={field} aria-label="Stock">
-          <option value="">Any stock</option>
+        <select value={stock} onChange={(e) => setStock(e.target.value)} className={field} aria-label="Show" data-testid="inventory-show">
+          <option value="live">In the store</option>
           <option value="in">In stock</option>
           <option value="out">Out of stock</option>
+          <option value="unpriced">Waiting for a price</option>
+          <option value="hidden">Hidden and saved</option>
+          <option value="">Everything</option>
         </select>
       </div>
 
@@ -140,11 +154,11 @@ export function Inventory({ products, reload, edit }) {
                   const m = margin(p);
                   return (
                     <tr key={p.id} className="border-b border-ao-line hover:bg-ao-ink/[0.025]" data-testid={`product-row-${p.id}`}>
-                      <td className="px-3 py-2.5"><img src={img(p.image_url)} alt="" className="h-14 w-14 min-w-14 object-contain bg-ao-well" /></td>
+                      <td className="px-3 py-2.5"><Thumb p={p} className="h-14 w-14 min-w-14" /></td>
                       <td className="px-3 py-2.5">
                         <button onClick={() => edit(p.id)} className="text-left hover:text-ao-accent">{p.name}</button>
                         {p.demo && <span className="ml-2 text-[13px] text-ao-faint">demo</span>}
-                        {hidden(p) && <span className="ml-2 text-[14px] text-ao-alert" data-testid={`hidden-${p.id}`}>Hidden from shoppers. <button onClick={() => change(p, { in_store: true })} className="underline underline-offset-4" data-testid={`put-in-store-${p.id}`}>Put in store</button></span>}
+                        {hidden(p) && <span className="ml-2 text-[14px] text-ao-alert" data-testid={`hidden-${p.id}`}>Hidden from shoppers. <button onClick={() => putBack(p)} className="underline underline-offset-4" data-testid={`put-in-store-${p.id}`}>Put in store</button></span>}
                         <p className="text-[14px] text-ao-faint">{place(p) || "No region"}</p>
                       </td>
                       <td className="px-3 py-2.5 text-ao-muted tabular-nums whitespace-nowrap">{p.sku || "–"}</td>
@@ -157,7 +171,7 @@ export function Inventory({ products, reload, edit }) {
                           </label>
                         ))}
                       </td>
-                      <td className="px-3 py-2.5 text-right tabular-nums">{p.sale_price ? <><span className="text-ao-accent">{inr(p.sale_price)}</span><br /><span className="text-[14px] text-ao-faint line-through">{inr(p.price)}</span></> : inr(p.price)}</td>
+                      <td className="px-3 py-2.5 text-right tabular-nums">{p.sale_price ? <><span className="text-ao-accent">{inr(p.sale_price)}</span><br /><span className="text-[14px] text-ao-faint line-through">{inr(p.price)}</span></> : p.price ? inr(p.price) : <button onClick={() => edit(p.id)} className="text-ao-accent underline underline-offset-4" data-testid={`add-price-${p.id}`}>Add a price</button>}</td>
                       <td className="px-3 py-2.5 text-right tabular-nums text-ao-muted">{p.cost_price != null ? inr(p.cost_price) : "–"}</td>
                       <td className={`px-3 py-2.5 text-right tabular-nums ${m != null && m < 20 ? "text-ao-alert" : "text-ao-muted"}`}>{m != null ? `${m}%` : "–"}</td>
                       <td className="px-3 py-2.5"><Switch checked={p.in_stock} onCheckedChange={(v) => change(p, { in_stock: v })} aria-label={`${p.name} in stock`} data-testid={`stock-toggle-${p.id}`} /></td>
@@ -174,15 +188,17 @@ export function Inventory({ products, reload, edit }) {
           <ul className="md:hidden mt-4">
             {shown.map((p) => (
               <li key={p.id} className="flex gap-4 border-b border-ao-line py-4">
-                <img src={img(p.image_url)} alt="" className="h-16 w-16 object-contain bg-ao-well" />
+                <Thumb p={p} className="h-16 w-16 shrink-0" />
                 <div className="flex-1 min-w-0">
                 <button onClick={() => edit(p.id)} className="block w-full text-left">
                   <p className="font-display text-[24px] leading-tight truncate">{p.name}</p>
                   {hidden(p) && <p className="text-[14px] text-ao-alert">Hidden from shoppers</p>}
+                  {!p.image_url && <p className="text-[14px] text-ao-muted">No photograph yet</p>}
                   {p.sku && <p className="text-[14px] text-ao-muted">{p.sku}</p>}
-                  <p className="text-[15px] text-ao-accent">{inr(p.sale_price || p.price)}{p.cost_price != null ? <span className="text-ao-muted">, cost {inr(p.cost_price)}</span> : null}</p>
+                  <p className="text-[15px] text-ao-accent">{priceText(priceOf(p))}{p.cost_price != null ? <span className="text-ao-muted">, cost {inr(p.cost_price)}</span> : null}</p>
                 </button>
                 <FileUnder p={p} usual={usual} onFile={file} className="mt-1 py-1 text-[15px]" />
+                {hidden(p) && <button onClick={() => putBack(p)} className="block py-1 text-[15px] text-ao-accent underline underline-offset-4" data-testid={`put-back-${p.id}`}>Put in store</button>}
                 </div>
                 <Switch checked={p.in_stock} onCheckedChange={(v) => change(p, { in_stock: v })} aria-label={`${p.name} in stock`} />
               </li>
@@ -195,7 +211,7 @@ export function Inventory({ products, reload, edit }) {
 }
 
 const EMPTY = { sku: "", name: "", category_id: "", origin: "", state: "", price: "", sale_price: "", cost_price: "", description: "", images: [], video_url: "", highlights: [], is_new: true, is_best: false, is_deal: false, in_stock: true, in_store: true, payee_id: "" };
-const blankIfNone = (p) => ({ sale_price: p.sale_price ?? "", cost_price: p.cost_price ?? "", category_id: p.category_id || "" });
+const blankIfNone = (p) => ({ price: p.price ?? "", sale_price: p.sale_price ?? "", cost_price: p.cost_price ?? "", category_id: p.category_id || "" });
 // Items from before they could have several photographs carry just the one
 const photosOf = (p) => (p.images?.length ? p.images : [p.image_url].filter(Boolean));
 // Only what the form edits is sent back, so nothing else about the item can be changed by saving it
@@ -258,6 +274,7 @@ export function ItemForm({ initial, done, category = "", stateId = "" }) {
 
   const save = async (e) => {
     e.preventDefault();
+    if (f.sale_price !== "" && !Number(f.price)) return toast.error("Give it a price before a sale price.");
     if (f.sale_price !== "" && Number(f.sale_price) >= Number(f.price)) return toast.error("The sale price has to be lower than the price.");
     setBusy(true);
     try {
@@ -266,9 +283,9 @@ export function ItemForm({ initial, done, category = "", stateId = "" }) {
       if (category_id !== (f.category_id || null)) reloadCategories();
       if (f.state && !states.includes(f.state)) await api.post("/admin/states", { name: f.state });
       const { in_store, ...rest } = editable(f);
-      const body = { ...rest, price: Number(f.price), sale_price: f.sale_price === "" ? null : Number(f.sale_price), cost_price: cost, category_id, payee_id: payee || null };
+      const body = { ...rest, price: f.price === "" ? null : Number(f.price), sale_price: f.sale_price === "" ? null : Number(f.sale_price), cost_price: cost, category_id, payee_id: payee || null };
       if (initial) {
-        await api.patch(`/portal/products/${initial.id}`, { ...body, in_store, clear_sale: body.sale_price === null, clear_cost: cost === null, clear_category: !category_id });
+        await api.patch(`/portal/products/${initial.id}`, { ...body, in_store, clear_price: body.price === null, clear_sale: body.sale_price === null, clear_cost: cost === null, clear_category: !category_id });
       } else {
         await api.post("/portal/products", body);
       }
@@ -292,6 +309,12 @@ export function ItemForm({ initial, done, category = "", stateId = "" }) {
   return (
     <form onSubmit={save} data-testid="product-form-dialog">
       <h1 className="font-display text-[40px] leading-none">{initial ? `Edit ${initial.name}` : "Add an item"}</h1>
+      {initial?.research && (
+        <div className="mt-6 rounded-md bg-ao-hilite px-4 py-3 text-[16px] text-ao-ink" data-testid="research-note">
+          <p className="font-bold">From your research: {initial.research.decision}, {initial.research.points} out of 100</p>
+          <p className="mt-1">{initial.research.check} Only admins see this.</p>
+        </div>
+      )}
       {Section({ title: "Product details", children: (
         <>
           <div><label className={label} htmlFor="sku">SKU or barcode</label><input id="sku" value={f.sku} onChange={ch("sku")} placeholder="AO-1013" className={field} /></div>
@@ -327,7 +350,7 @@ export function ItemForm({ initial, done, category = "", stateId = "" }) {
       ) })}
       {Section({ title: "Pricing", children: (
         <>
-          <div><label className={label} htmlFor="price">Price (₹)</label><input id="price" required type="number" min="1" step="any" value={f.price} onChange={ch("price")} className={field} data-testid="product-form-price" /></div>
+          <div><label className={label} htmlFor="price">Price (₹), empty for "Price on request"</label><input id="price" type="number" min="1" step="any" value={f.price} onChange={ch("price")} className={field} data-testid="product-form-price" /></div>
           <div><label className={label} htmlFor="sale">Sale price (₹), optional</label><input id="sale" type="number" min="1" step="any" value={f.sale_price} onChange={ch("sale_price")} className={field} data-testid="product-form-sale-price" /></div>
           <div><label className={label} htmlFor="cost">Cost to source (₹), only you see this</label><input id="cost" type="number" min="0" step="any" value={f.cost_price} onChange={ch("cost_price")} className={field} data-testid="product-form-cost" /></div>
           <p className="sm:col-span-3 text-[15px] text-ao-muted -mt-1" aria-live="polite">

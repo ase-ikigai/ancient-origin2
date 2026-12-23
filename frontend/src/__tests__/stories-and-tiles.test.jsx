@@ -5,7 +5,7 @@ import userEvent from "@testing-library/user-event";
 import * as motion from "framer-motion";
 import { renderAt, product, CATS } from "@/test-utils/render";
 import { ShortStories, STORIES } from "@/components/site/ShortStories";
-import { CategoryTiles } from "@/components/site/CategoryTiles";
+import { CategoryTiles, usePictures } from "@/components/site/CategoryTiles";
 import { DELIVERY } from "@/components/site/Postwoman";
 import { pictureOf } from "@/content/categoryPictures";
 import Store from "@/pages/Store";
@@ -101,6 +101,17 @@ describe("the category windows", () => {
     const pics = names.map((n) => pictureOf(n).src);
     expect(new Set(pics).size).toBe(16);
     pics.forEach((src) => expect(onDisk(src)).toBe(true));
+  });
+
+  test("a kind without a picture borrows its heading's, but not one whose photographer must be named", async () => {
+    const kind = (id, parent_id, over) => ({ id, name: `Kind ${id}`, parent_id, position: 0, count: 0, ...over });
+    server.routes["GET /categories"] = [kind("s", null, { name: "Sarees" }), kind("a", "s"), kind("m", null, { name: "Meenakari" }), kind("b", "m"), kind("o", null, { image_url: "/api/uploads/own.jpg" }), kind("c", "o")];
+    let of;
+    const Probe = () => { of = usePictures([]); return null; };
+    renderAt(<Probe />);
+    await waitFor(() => expect(of({ id: "a", name: "Kind a" })).toBe("/demo/banarasi-silk-saree.jpg"));
+    expect(of({ id: "b", name: "Kind b" })).toBeUndefined();
+    expect(of({ id: "c", name: "Kind c" })).toMatch(/own\.jpg$/);
   });
 
   test("no credits without credited photographs, and nothing at all without categories", async () => {

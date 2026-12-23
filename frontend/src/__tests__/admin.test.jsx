@@ -171,8 +171,14 @@ describe("inventory", () => {
     backend();
     const user = userEvent.setup();
     open("/admin?view=inventory");
-    expect(await screen.findByText("3 items in the store, 1 out of stock")).toBeInTheDocument();
+    expect(await screen.findByText(/^3 items in the store, 1 out of stock\. \d hidden and saved$/)).toBeInTheDocument();
     const table = screen.getAllByRole("table")[0];
+    // The hidden ones are out of the way until they are asked for
+    expect(within(table).queryByTestId("hidden-rej")).toBeNull();
+    await user.selectOptions(screen.getByTestId("inventory-show"), "hidden");
+    expect(within(table).getByTestId("hidden-rej")).toBeInTheDocument();
+    expect(within(table).queryByTestId("product-row-p1")).toBeNull();
+    await user.selectOptions(screen.getByTestId("inventory-show"), "");
     expect(within(table).getAllByText("40%")).toHaveLength(1);
     expect(within(table).getByText("8%")).toBeInTheDocument();
     // …as do the hidden ones, marked as such
@@ -185,9 +191,9 @@ describe("inventory", () => {
     await user.selectOptions(screen.getByLabelText("Category"), "jewel");
     expect(within(screen.getAllByRole("table")[0]).getByText("Peacock Cuff")).toBeInTheDocument();
     await user.selectOptions(screen.getByLabelText("Category"), "");
-    await user.selectOptions(screen.getByLabelText("Stock"), "out");
+    await user.selectOptions(screen.getByLabelText("Show"), "out");
     expect(within(screen.getAllByRole("table")[0]).getAllByRole("row")).toHaveLength(2);
-    await user.selectOptions(screen.getByLabelText("Stock"), "in");
+    await user.selectOptions(screen.getByLabelText("Show"), "in");
     await user.type(screen.getByTestId("inventory-search"), "nothing like this");
     expect(screen.getByText(/Nothing matches/)).toBeInTheDocument();
   });
@@ -230,7 +236,7 @@ describe("inventory", () => {
   test("phone cards open the editor", async () => {
     backend();
     open("/admin?view=inventory");
-    await screen.findByText("3 items in the store, 1 out of stock");
+    await screen.findByText(/^3 items in the store, 1 out of stock/);
     const cards = screen.getAllByText("Peacock Cuff");
     fireEvent.click(cards[cards.length - 1]);
     expect(loc()).toBe("/admin?view=inventory&item=p2");
@@ -359,6 +365,7 @@ describe("the item form's newer parts", () => {
     backend({ "PATCH /portal/products/*": {} });
     const user = userEvent.setup();
     open("/admin?view=inventory");
+    await user.selectOptions(await screen.findByTestId("inventory-show"), "");
     expect(await screen.findByTestId("hidden-rej")).toHaveTextContent("Hidden from shoppers");
     await user.click(screen.getByTestId("put-in-store-rej"));
     await waitFor(() => expect(called("PATCH", "/portal/products/rej")[0].body).toEqual({ in_store: true }));
@@ -933,5 +940,61 @@ describe("choosing categories and states instead of starting with them all", () 
     await user.type(screen.getByTestId("new-category-name"), "Terracotta{Enter}");
     await waitFor(() => expect(called("POST", "/admin/categories")[0].body).toEqual({ name: "Terracotta", parent_id: null }));
     await waitFor(() => expect(screen.queryByTestId("new-category-box")).toBeNull());
+  });
+});
+
+describe("items waiting for a price, and what was taken out of the shop", () => {
+  const research = { decision: "Trial", points: 74, check: "Verify handweaving before charging a premium." };
+  const waiting = product({ id: "w", name: "Jamdani", price: null, image_url: "", images: [], origin: "", research });
+  const away = product({ id: "away", name: "Banarasi", status: "rejected", category_id: "old", demo: true });
+
+  test("say so in the list, and can be bought once they have one", async () => {
+    backend({ "GET /portal/products": [waiting, away], "PATCH /portal/products/*": {} });
+    const user = userEvent.setup();
+    open("/admin?view=inventory");
+    expect(await screen.findByText("1 items in the store, 0 out of stock, 1 waiting for a price. 1 hidden and saved")).toBeInTheDocument();
+    expect(screen.getByTestId("unpriced-note")).toHaveTextContent("Price on request");
+    expect(screen.getByTestId("demo-banner")).toHaveTextContent("1 demo items are saved here, hidden from shoppers.");
+    await user.selectOptions(screen.getByTestId("inventory-show"), "unpriced");
+    await user.click(screen.getByTestId("add-price-w"));
+    expect(await screen.findByTestId("research-note")).toHaveTextContent("Trial, 74 out of 100Verify handweaving before charging a premium. Only admins see this.");
+    await user.type(screen.getByTestId("product-form-sale-price"), "900");
+    await user.click(screen.getByTestId("product-form-submit"));
+    expect(called("PATCH", "/portal/products/w")).toHaveLength(0); // a sale price needs a price
+    await user.clear(screen.getByTestId("product-form-sale-price"));
+    await user.click(screen.getByTestId("product-form-submit"));
+    await waitFor(() => expect(called("PATCH", "/portal/products/w")[0].body).toMatchObject({ price: null, clear_price: true }));
+  });
+
+  test("a saved item is put back from the list on a phone, and its category with it", async () => {
+    backend({ "GET /portal/products": [away], "PATCH /portal/products/*": {} });
+    const user = userEvent.setup();
+    open("/admin?view=inventory");
+    await user.selectOptions(await screen.findByTestId("inventory-show"), "hidden");
+    expect(screen.getAllByTestId("file-away")[0]).toHaveTextContent("A saved category");
+    const before = called("GET", "/categories").length;
+    await user.click(screen.getByTestId("put-back-away"));
+    await waitFor(() => expect(called("PATCH", "/portal/products/away")[0].body).toEqual({ in_store: true }));
+    await waitFor(() => expect(called("GET", "/categories").length).toBeGreaterThan(before));
+  });
+
+  test("saved categories go back whole or one at a time", async () => {
+    const top = { id: "old", name: "Bidriware", parent_id: null, path: ["Bidriware"], items: 0 };
+    let saved = [top, { id: "bowls", name: "Bowls", parent_id: "old", path: ["Bidriware", "Bowls"], items: 1 }, { id: "big", name: "Big", parent_id: "bowls", path: ["Bidriware", "Bowls", "Big"], items: 0 }, { ...top, id: "toys", name: "Toys", path: ["Toys"], items: 2 }];
+    backend({ "GET /admin/categories/saved": () => saved, "POST /admin/categories/saved/big/restore": fail("down", 500), "POST /admin/categories/saved/old/restore": () => { saved = saved.slice(3); return top; } });
+    const user = userEvent.setup();
+    open("/admin?view=categories");
+    const list = await screen.findByTestId("saved-list");
+    expect(list).toHaveTextContent("Bidriware2 inside, 1 itemPut all backToys2 itemsPut back");
+    await user.click(screen.getByTestId("saved-toggle-old"));
+    expect(list).toHaveTextContent("Bowls › Big");
+    await user.click(screen.getByTestId("saved-back-big"));
+    await waitFor(() => expect(screen.getByTestId("saved-back-old")).toBeEnabled());
+    expect(list).toHaveTextContent("Bowls › Big");
+    await user.click(screen.getByTestId("saved-toggle-old"));
+    expect(list).not.toHaveTextContent("Bowls › Big");
+    await user.click(screen.getByTestId("saved-back-old"));
+    await waitFor(() => expect(screen.queryByTestId("saved-back-old")).toBeNull());
+    expect(screen.getByTestId("saved-back-toys")).toBeInTheDocument();
   });
 });

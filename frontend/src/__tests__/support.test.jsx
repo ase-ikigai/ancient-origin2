@@ -215,7 +215,7 @@ describe("the owner's side", () => {
     expect(screen.getByTestId("request-reply-r1")).toHaveValue("We have one");
     server.routes["POST /admin/support/requests/r1/reply"] = ({ body }) => { list = list.map((r) => (r.id === "r1" ? { ...r, done: true, replies: [{ id: "a1", at, text: body.text }] } : r)); return {}; };
     await u.click(screen.getByTestId("request-send-r1"));
-    await waitFor(() => expect(screen.getByTestId("request-r1")).toHaveTextContent(/Your team replied, .*We have one/));
+    await waitFor(() => expect(screen.getByTestId("request-r1")).toHaveTextContent(/Support.*We have one/));
     expect(screen.getByTestId("request-reply-r1")).toHaveValue("");
     window.confirm.mockReturnValueOnce(false);
     await u.click(screen.getByTestId("request-delete-r1"));
@@ -407,7 +407,7 @@ test("a custom order shows its pictures and both sides, and is answered with a s
   const { unmount } = renderAt(<AfterSignIn><AdminPortal /></AfterSignIn>, { route: "/admin?view=support&tab=requests" });
   const u = userEvent.setup();
   const card = await screen.findByTestId("request-d1");
-  expect(card).toHaveTextContent(/Custom made.*Owner replied, .*Like this\?.*Customer wrote, .*Bigger/);
+  expect(card).toHaveTextContent(/Custom made.*SupportOwner, .*Like this\?.*Customer.*Bigger/);
   expect(card.querySelectorAll("img")).toHaveLength(2);
   await u.type(screen.getByTestId("request-reply-d1"), "And this?");
   await u.upload(screen.getByTestId("answer-d1-photos"), new File(["x"], "s.jpg", { type: "image/jpeg" }));
@@ -417,5 +417,32 @@ test("a custom order shows its pictures and both sides, and is answered with a s
   unmount();
   renderAt(<AfterSignIn><AdminPortal /></AfterSignIn>, { route: "/admin?view=support&chat=d1" });
   expect(await screen.findByTestId("conversation-d1")).toHaveTextContent("Custom order");
-  expect(screen.getByTestId("conversation-d1")).toHaveTextContent(/Customer, .*Bigger/);
+  expect(screen.getByTestId("conversation-d1")).toHaveTextContent(/Customer.*Bigger/);
+});
+
+test("who is talking is plain to see, and a chat is kept only if the owner says so", async () => {
+  const at = "2026-12-22T05:30:00Z";
+  const said = (role, text, over) => ({ id: role, role, text, at, ...over });
+  const chat = { id: "c1", name: "Ravi", contact: {}, waiting: false, unread: false, summary: "", updated_at: at, messages: [said("customer", "A lamp?"), said("assistant", "I'll ask"), said("owner", "We have one", { by: "Meera" })] };
+  signIn("admin");
+  Object.assign(server.routes, { "GET /admin/support/requests": [], "GET /admin/support/chats": [chat], "POST /admin/support/chats/c1/keep": ({ body }) => ({ ...chat, keep: body.keep }) });
+  const u = userEvent.setup();
+  renderAt(<AfterSignIn><AdminPortal /></AfterSignIn>, { route: "/admin?view=support" });
+  expect(await screen.findByTestId("support-life")).toHaveTextContent("deleted one day after their last message");
+  await u.click(await screen.findByTestId("support-row-c1"));
+  const labels = ["customer", "assistant", "owner"].map((r) => screen.getByTestId(`speaker-${r}`));
+  expect(labels.map((l) => l.textContent)).toEqual(["Customer", "Assistant", "Support"]);
+  expect(new Set(labels.map((l) => l.className)).size).toBe(3);
+  expect(screen.getByText(/^Meera, /)).toBeInTheDocument();
+  expect(screen.getByTestId("support-until-c1")).toHaveTextContent(/deleted on 23 Dec/);
+  await u.click(screen.getByRole("switch", { name: "Keep chat" }));
+  await waitFor(() => expect(screen.getByTestId("support-until-c1")).toHaveTextContent("stays until you delete it"));
+  expect(called("POST", "/admin/support/chats/c1/keep")[0].body).toEqual({ keep: true });
+  await u.click(screen.getByText("Back to all customers"));
+  expect(screen.getByTestId("support-kept-c1")).toHaveTextContent("Kept");
+  await u.click(screen.getByTestId("support-row-c1"));
+  server.routes["POST /admin/support/chats/c1/keep"] = fail("down", 500);
+  await u.click(screen.getByTestId("support-keep-c1"));
+  await waitFor(() => expect(called("POST", "/admin/support/chats/c1/keep")).toHaveLength(2));
+  expect(screen.getByTestId("support-until-c1")).toHaveTextContent("stays until you delete it");
 });

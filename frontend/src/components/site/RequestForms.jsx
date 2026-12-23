@@ -61,11 +61,11 @@ function Sent({ message, user, again }) {
 // Both request forms. `custom` is for something made to the shopper's own design: it asks for the
 // design, pictures and a budget, and that they're ready for a minimum quantity and an advance.
 // Everyone leaves a mobile number and an email address, so the team can reach them; the reply itself
-// comes to their notifications.
-export function RequestForm({ custom = false, category = "", state = "", onSent = () => {} }) {
+// comes to their notifications. `product` is a piece they came from, already filled in.
+export function RequestForm({ custom = false, category = "", state = "", product = "", onSent = () => {} }) {
   const { user } = useAuth();
   const { byId } = useCategories();
-  const blank = { product: "", quantity: "1", category, custom: "", needed_by: "", budget: "", photos: [], advance: false, discuss: false, email: null, phone: "" };
+  const blank = { product, quantity: "1", category, custom: "", needed_by: "", budget: "", photos: [], advance: false, discuss: false, email: null, phone: "" };
   const [f, setF] = useState(blank);
   const [sent, setSent] = useState("");
   const [busy, setBusy] = useState(false);
@@ -97,7 +97,7 @@ export function RequestForm({ custom = false, category = "", state = "", onSent 
     }
   };
 
-  if (sent) return <Sent message={sent} user={user} again={() => { setF({ ...blank, email: f.email, phone: f.phone }); setSent(""); }} />;
+  if (sent) return <Sent message={sent} user={user} again={() => { setF({ ...blank, product: "", email: f.email, phone: f.phone }); setSent(""); }} />;
   const hint = "mt-2 text-[16px] text-ao-muted";
   const tick = "flex cursor-pointer items-start gap-3 text-[17px] leading-relaxed text-ao-ink";
   const box = "mt-1 h-5 w-5 shrink-0 accent-[rgb(var(--ao-accent))]";

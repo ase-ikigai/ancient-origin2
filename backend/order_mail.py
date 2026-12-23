@@ -1,17 +1,30 @@
-"""What the emails about an order say: one to the customer and one to the orders desk, at every step."""
+"""What the emails about an order say: one to the customer and one to the orders desk, at every step.
+The customer's are light-hearted, in full and proper words with no slang, and the order number, what to
+pay and how to track it are always stated plainly. A cancelled order is no time for jokes. The desk's are
+plain."""
 from datetime import datetime, timedelta, timezone
 
 IST = timezone(timedelta(hours=5, minutes=30))
 
 SAYS = {
-    "Order placed": "Thank you for your order. We have received it, and will write to you at every step.",
-    "Order approved by manufacturing": "Your order has been approved by our manufacturing team.",
-    "Order ready for dispatch": "Your order is ready for dispatch.",
-    "Order sent for packing": "Your order has been sent for packing.",
-    "Out for delivery": "Your order is out for delivery.",
-    "Delivered": "Your order has been delivered. We hope you love it.",
+    "Order placed": "Hooray! Your order is safely with us, and there are smiles all round. We'll write to you at every step, so that waiting for the parcel is half the fun.",
+    "Order approved by manufacturing": "Good news travels fast: our manufacturing team has looked over your order and given it a cheerful nod of approval.",
+    "Order ready for dispatch": "Your order is ready for dispatch. It is standing by the door with its bags packed, so to speak, and it can hardly wait to meet you.",
+    "Order sent for packing": "Your order has been sent for packing, which is the nearest a parcel ever comes to a day at the spa. Next stop: the road to you.",
+    "Out for delivery": "Your order is out for delivery and on its way to you. Do listen for the doorbell, and feel free to practise your surprised face.",
+    "Delivered": "Ta-da! Your order has been delivered. Unwrap it slowly or all at once; we promise not to tell. We hope you love it, and if anything isn't quite right, reply to this email and we'll help.",
     "Cancelled": "Your order has been cancelled. If you didn't expect this, or have already paid, reply to this email and we'll help.",
-    "Payment received": "We have received your payment. Thank you.",
+    "Payment received": "Your payment has arrived, safe and sound. We have received it with thanks and a small, dignified dance.",
+}
+SUBJECTS = {
+    "Order placed": "Hooray, we have your order {n}!",
+    "Order approved by manufacturing": "Order {n} has won a nod of approval",
+    "Order ready for dispatch": "Order {n} is ready and raring to travel",
+    "Order sent for packing": "Order {n} is off to be packed",
+    "Out for delivery": "Knock, knock! Order {n} is out for delivery",
+    "Delivered": "Ta-da! Order {n} has been delivered",
+    "Cancelled": "Order {n} has been cancelled",
+    "Payment received": "Thank you! Your payment for order {n} is here",
 }
 STEPS = list(SAYS)[:6]  # from placed to delivered
 PAYMENT = {"paid": "Paid", "awaiting_transfer": "Waiting for the customer's payment", "pay_later": "Payment on confirmation"}
@@ -29,6 +42,10 @@ def subject(o: dict, status: str) -> str:
     return f"Order {o['order_number']}: {status}"
 
 
+def customer_subject(o: dict, status: str) -> str:
+    return SUBJECTS[status].format(n=o["order_number"])
+
+
 def courier(o: dict, status: str) -> list:
     return [f"Courier tracking number: {o['tracking_number']}"] if status == "Out for delivery" and o.get("tracking_number") else []
 
@@ -42,12 +59,12 @@ def progress(o: dict, status: str) -> list:
     days = {e["status"]: datetime.fromisoformat(e["at"]).astimezone(IST).strftime("%d %b %Y").lstrip("0") for e in o.get("timeline", [])}
     at = STEPS.index(now)
     done = lambda n, s: f"✓ {s}" + (f", {days[s]}" if s in days else "") + (" (now)" if n == at and s != STEPS[-1] else "")
-    return ["Your order's progress\n" + "\n".join(done(n, s) if n <= at else f"○ {s}" for n, s in enumerate(STEPS))]
+    return ["Your order's journey\n" + "\n".join(done(n, s) if n <= at else f"○ {s}" for n, s in enumerate(STEPS))]
 
 
 def how_to_pay(o: dict, pay: dict) -> str:
     rows = [("UPI ID", "upi_id"), ("Name", "account_name"), ("Account number", "account_number"), ("IFSC", "ifsc"), ("Bank", "bank_name")]
-    return "\n".join([f"If you haven't paid yet, send {money(o['total'])} to:", *(f"{label}: {pay[k]}" for label, k in rows if pay.get(k)), f"Reference: {o['order_number']}"])
+    return "\n".join([f"One small thing: if you haven't paid yet, please send {money(o['total'])} to:", *(f"{label}: {pay[k]}" for label, k in rows if pay.get(k)), f"Reference: {o['order_number']}"])
 
 
 def for_customer(o: dict, status: str, brand: dict, site: str, pay: dict = None) -> str:
@@ -56,8 +73,8 @@ def for_customer(o: dict, status: str, brand: dict, site: str, pay: dict = None)
         f"Namaste {o['customer']['name']},", SAYS[status], *courier(o, status), *progress(o, status),
         *([how_to_pay(o, pay)] if pay else []),
         f"Order {o['order_number']}\n{lines(o)}",
-        *([f"To follow your order, sign in and open Orders in the menu:\n{site}/store"] if site and o.get("user_id") else []),
-        "\n".join(filter(None, [brand["name"], brand["phone"]])),
+        *([f"Curious where it is? Sign in and open Orders in the menu:\n{site}/store"] if site and o.get("user_id") else []),
+        "\n".join(filter(None, ["With care," if status == "Cancelled" else "With a smile,", brand["name"], brand["phone"]])),
     ]) + "\n"
 
 

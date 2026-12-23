@@ -13,22 +13,26 @@ import { RichText } from "@/components/site/RichText";
 import { Off, ProductCard, ShippingNote } from "@/components/site/ProductCard";
 import { useBrand } from "@/context/BrandContext";
 import { useCart } from "@/context/CartContext";
-import { api, inr, off, place } from "@/lib/api";
+import { api, askFor, inr, off, place, priceOf, priceText } from "@/lib/api";
 import { useCategories } from "@/context/CategoriesContext";
 
-// Care follows what the piece is made of, read from its place in the tree (most specific rule first)
+// Care follows what the piece is made of, read from its name and then its place in the tree (the first
+// rule that fits). How a piece was made is for its description to say: not all of them are made by hand.
 const CARE = [
-  [/jewel|bangle|earring|necklace|bracelet/i, "Handcrafted", "Keep dry and store in the pouch. Polish gently with a soft cloth."],
-  [/pottery|ceramic/i, "Hand-painted", "Wipe gently with a soft cloth. Not for the dishwasher or microwave."],
-  [/metal|bidri|brass|meenakari/i, "Hand-cast", "Wipe with a dry cloth. Polish with tamarind or lemon to restore the shine."],
-  [/leather/i, "Hand-tooled", "Keep away from water. Condition with leather balm twice a year."],
-  [/wood|lacquer|toy|channapatna/i, "Hand-carved", "Dust with a soft dry cloth. Keep away from damp and direct heat."],
-  [/stone|marble/i, "Hand-carved", "Wipe with a damp cloth. Avoid acids and harsh cleaners."],
-  [/perfum|agarbathi/i, "Hand-rolled", "Store sealed, away from heat and sunlight."],
-  [/saree|silk|kanjeevaram|banaras|paithani/i, "Handwoven", "Dry clean only. Store folded in muslin, away from direct sun."],
-  [/textile|linen|cotton|d[eé]cor|razai|dupatta|salwar|blouse|dhoti|pavadai|lehenga|jacket/i, "Handmade", "Wash cold and separately, by hand. Dry in shade."],
+  [/jewel|bangle|earring|necklace|bracelet/i, "Keep dry and store in the pouch. Polish gently with a soft cloth."],
+  [/pottery|ceramic/i, "Wipe gently with a soft cloth. Not for the dishwasher or microwave."],
+  [/meenakari/i, "Wipe with a soft dry cloth. Don't scrub or polish the coloured part."],
+  [/metal|bidri|brass/i, "Wipe with a dry cloth. Polish with tamarind or lemon to restore the shine."],
+  [/leather/i, "Keep away from water. Condition with leather balm twice a year."],
+  [/wood|lacquer|toy|channapatna/i, "Dust with a soft dry cloth. Keep away from damp and direct heat."],
+  [/stone|marble/i, "Wipe with a damp cloth. Avoid acids and harsh cleaners."],
+  [/perfum|agarbathi/i, "Store sealed, away from heat and sunlight."],
+  [/bead|sequin|embroider|appliqu|mirror/i, "Dry clean, or wipe only the mark with a damp cloth. Store flat, away from direct sun."],
+  [/silk|zari|brocade|kanjeevaram|banaras|paithani/i, "Dry clean only. Store folded in muslin, away from direct sun."],
+  [/textile|linen|cotton|d[eé]cor|razai|dupatta|salwar|blouse|dhoti|pavadai|lehenga|jacket/i, "Wash cold and separately, by hand. Dry in shade."],
+  [/saree/i, "Dry clean only. Store folded in muslin, away from direct sun."],
 ];
-const careFor = (text) => CARE.find(([re]) => re.test(text)) || [null, "Handmade", "Handle with care and keep away from damp."];
+const careFor = (text) => (CARE.find(([re]) => re.test(text)) || [null, "Handle with care and keep away from damp."])[1];
 
 // Each item is a page of its own, begun afresh
 export default function ProductDetail() {
@@ -72,7 +76,8 @@ function Piece({ id }) {
   }, [p?.id, p?.category_id]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const trail = p?.category_id ? path(p.category_id) : [];
-  const care = careFor([...trail.map((n) => n.name), p?.name || ""].reverse().join(" "));
+  const care = careFor([p?.name || "", ...trail.map((n) => n.name).reverse()].join(" "));
+  const priced = Boolean(p && priceOf(p));
 
   const addToBag = () => {
     add(p, qty, { open: false });
@@ -111,16 +116,18 @@ function Piece({ id }) {
               <Gallery key={p.id} p={p} />
             </motion.div>
             <div className="md:pt-2 max-w-[620px]">
-              <p className="text-[17px] text-ao-accent">{[place(p), trail.length ? trail[trail.length - 1].name : null].filter(Boolean).join(", ") || "Handmade in India"}</p>
+              <p className="text-[17px] text-ao-accent">{[place(p), trail.length ? trail[trail.length - 1].name : null].filter(Boolean).join(", ")}</p>
               <h1 className="font-display text-[40px] sm:text-[48px] leading-[1.05] text-ao-ink mt-2" data-testid="product-name">{p.name}</h1>
               <div className="flex flex-wrap items-center gap-3 mt-4">
-                {p.sale_price && <span className="text-[19px] text-ao-faint line-through">{inr(p.price)}</span>}
-                <span className="text-[30px] font-extrabold leading-none text-ao-ink" data-testid="product-price">{inr(p.sale_price || p.price)}</span>
-                {p.sale_price && off(p) > 0 && <Off p={p} />}
+                {priced && p.sale_price && <span className="text-[19px] text-ao-faint line-through">{inr(p.price)}</span>}
+                <span className="text-[30px] font-extrabold leading-none text-ao-ink" data-testid="product-price">{priceText(priceOf(p))}</span>
+                {priced && p.sale_price && off(p) > 0 && <Off p={p} />}
               </div>
 
+              {!priced && <p className="mt-3 text-[17px] leading-relaxed text-ao-muted" data-testid="on-request">We're still settling the price and the finer details of this piece. Ask for it, and our team will write back to you.</p>}
+
               <div className="mt-7">
-                {p.in_stock && (
+                {priced && p.in_stock && (
                   <div>
                     <p className="mb-2 text-[17px] text-ao-ink">Quantity</p>
                     <Stepper qty={qty} setQty={setQty} />
@@ -129,7 +136,9 @@ function Piece({ id }) {
                 <div className="mt-6">
                   {brand.shipping_note && <ShippingNote>{brand.shipping_note}</ShippingNote>}
                   <div className="flex gap-3">
-                    {p.in_stock ? (
+                    {!priced && p.in_stock ? (
+                      <Link to={askFor(p)} className="bq-btn flex-1 !h-[62px] !rounded-none !text-[19px]" data-testid="ask-for-piece">Ask for this piece</Link>
+                    ) : p.in_stock ? (
                       <button onClick={addToBag} className="bq-btn flex-1 !h-[62px] !rounded-none !text-[19px] overflow-hidden" data-testid="add-to-cart-button">
                         <AnimatePresence mode="wait" initial={false}>
                           <motion.span key={String(added)} initial={{ y: 16, opacity: 0 }} animate={{ y: 0, opacity: 1 }} exit={{ y: -16, opacity: 0 }} transition={{ duration: 0.2 }} className="inline-flex items-center gap-2">
@@ -153,11 +162,8 @@ function Piece({ id }) {
               <RichText text={p.description} className="text-[18px] text-ao-ink-2 leading-[1.8] mt-8" testid="product-description" />
 
               <div className="border-y border-ao-line py-5 mt-8">
-                <p className="text-[17px] font-semibold text-ao-ink">Material &amp; care</p>
-                <p className="text-[17px] text-ao-muted leading-[1.8] mt-2">
-                  {care[1]}{p.origin ? ` in ${p.origin}` : ""}. Small irregularities are the mark of the hand that made it.<br />
-                  {care[2]}
-                </p>
+                <p className="text-[17px] font-semibold text-ao-ink">Care</p>
+                <p className="text-[17px] text-ao-muted leading-[1.8] mt-2" data-testid="product-care">{care}</p>
               </div>
             </div>
           </div>

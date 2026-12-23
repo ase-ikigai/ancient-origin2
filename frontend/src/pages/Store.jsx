@@ -45,7 +45,7 @@ function HeroWords({ onShop, still, center = false, glow = false }) {
         <span className="block font-serif-it text-ao-accent">{line.slice(cut).trim()}</span>
       </motion.h1>
       <motion.p {...reveal(still, 0.9)} className={`hidden sm:block text-[19px] lg:text-[20px] leading-[1.7] text-ao-ink-2 mt-6 max-w-[34ch] ${center ? "mx-auto" : ""} ${shadow}`}>
-        Sarees, jewellery and pieces for the home, straight from the towns that made them famous.
+        Sarees, handicrafts and jackets, straight from the towns that made them famous.
       </motion.p>
       <motion.div {...reveal(still, 1.05)}>
         <button onClick={onShop} className="bq-btn mt-8" data-testid="explore-store-button">Shop the collection</button>

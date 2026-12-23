@@ -1,15 +1,33 @@
 import { useCallback, useEffect, useState } from "react";
 import { toast } from "sonner";
-import { Pencil, Trash2 } from "lucide-react";
+import { Bot, Headphones, Pencil, Trash2, UserRound } from "lucide-react";
 import { api, errMsg } from "@/lib/api";
 import { threads } from "@/lib/threads";
 import { PhotoField, Photos } from "@/components/site/RequestPhotos";
+import { Switch } from "@/components/ui/switch";
 import { useAdmins } from "@/components/admin/AdminAccounts";
 
 const field = "w-full rounded-md border border-ao-line bg-ao-sunk px-3 text-[16px] text-ao-ink placeholder:text-ao-faint outline-none focus:border-ao-accent/70";
 const label = "block text-[14px] text-ao-muted mb-1.5";
 const when = (at) => new Date(at).toLocaleString("en-IN", { day: "numeric", month: "short", hour: "numeric", minute: "2-digit" });
-const NAMES = { customer: "Customer", owner: "Your team", assistant: "Assistant" };
+// Who is talking, told apart at a glance: each has a colour, a picture and a word. The colours are the
+// same in every theme, with dark words on a light label, so they never blend into the page.
+const SIDES = {
+  customer: { name: "Customer", Icon: UserRound, chip: "border-[#B7791F] bg-[#FFDF8A] text-[#3B2600]", edge: "border-[#E0A526]" },
+  assistant: { name: "Assistant", Icon: Bot, chip: "border-[#6B54C6] bg-[#DDD5FA] text-[#2B1B66]", edge: "border-[#8E78E0]" },
+  owner: { name: "Support", Icon: Headphones, chip: "border-[#2F7D4F] bg-[#BFEBCF] text-[#0C3B20]", edge: "border-[#3FA468]" },
+};
+
+function Speaker({ role, by, at }) {
+  const { name, Icon, chip } = SIDES[role];
+  return (
+    <p className="flex flex-wrap items-center gap-x-2.5 gap-y-1 text-[14px] text-ao-muted">
+      <span className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-[14px] font-bold ${chip}`} data-testid={`speaker-${role}`}><Icon className="h-3.5 w-3.5" strokeWidth={2.2} aria-hidden />{name}</span>
+      <span>{by && `${by}, `}{when(at)}</span>
+    </p>
+  );
+}
+const DAY = 24 * 60 * 60 * 1000; // as on the server: how long a chat that isn't kept lasts
 const BEFORE = "This guest asked before notifications were added, so answer them by email or phone.";
 
 // Every chat and item request, looked up again every 25 seconds while the workspace is on screen.
@@ -104,8 +122,9 @@ function Requests({ requests, reload }) {
           <Photos list={r.photos} />
           {!r.emailed && <p className="mt-2 text-[15px] text-ao-alert">This one couldn't be emailed to your support address.</p>}
           {r.replies?.map((x) => (
-            <div key={x.id} className={`mt-3 border-l-2 pl-3 ${x.role === "customer" ? "border-ao-line-strong" : "border-ao-accent"}`}>
-              <p className="whitespace-pre-line break-words"><span className="block text-[14px] text-ao-muted">{x.role === "customer" ? "Customer wrote" : `${x.by || "Your team"} replied`}, {when(x.at)}</span>{x.text}</p>
+            <div key={x.id} className={`mt-3 border-l-4 pl-3 ${SIDES[x.role || "owner"].edge}`}>
+              <Speaker role={x.role || "owner"} by={x.by} at={x.at} />
+              <p className="mt-1 whitespace-pre-line break-words">{x.text}</p>
               <Photos list={x.photos} />
             </div>
           ))}
@@ -131,6 +150,10 @@ function Conversation({ item, reload, replace, removed }) {
     const r = await act(() => (chat ? api.post(`${url}/done`) : api.patch(url, { done: true })), "Marked as answered");
     if (r) chat ? replace(r) : reload();
   };
+  const keep = async (on) => {
+    const r = await act(() => api.post(`${url}/keep`, { keep: on }), on ? "This chat will be kept" : "This chat will be deleted a day after its last message");
+    if (r) replace(r);
+  };
   const remove = async () => {
     if (!window.confirm(`Delete this ${chat ? "chat" : "request"}? The customer won't be able to see it any more either.`)) return;
     if (await act(() => api.delete(url), chat ? "Chat deleted" : "Request deleted")) {
@@ -144,10 +167,16 @@ function Conversation({ item, reload, replace, removed }) {
       {chat && item.summary && <div className="mt-3 rounded-md bg-ao-hilite px-4 py-3 text-[16px] whitespace-pre-line" data-testid="support-summary"><p className="font-bold">Summary</p>{item.summary}</div>}
       <ol className="mt-4 space-y-4">
         {item.messages.map((m) => (
-          <li key={m.id} className="text-[16px]"><p className="text-[14px] text-ao-muted">{m.by || NAMES[m.role]}, {when(m.at)}</p><p className="whitespace-pre-line break-words">{m.text}</p><Photos list={m.photos} /></li>
+          <li key={m.id} className={`border-l-4 pl-3.5 text-[16px] ${SIDES[m.role].edge}`}><Speaker role={m.role} by={m.by} at={m.at} /><p className="mt-1 whitespace-pre-line break-words">{m.text}</p><Photos list={m.photos} /></li>
         ))}
       </ol>
       {!item.canReply && <p className="mt-3 text-[15px] text-ao-muted">{BEFORE}</p>}
+      {chat && (
+        <div className="mt-4">
+          <label className="inline-flex cursor-pointer items-center gap-3 text-[16px]"><Switch checked={Boolean(item.keep)} onCheckedChange={keep} data-testid={`support-keep-${item.id}`} /> Keep chat</label>
+          <p className="mt-1 text-[15px] text-ao-muted" data-testid={`support-until-${item.id}`}>{item.keep ? "This chat stays until you delete it." : `This chat is deleted on ${when(new Date(new Date(item.at).getTime() + DAY))}, unless someone writes in it again or you keep it.`}</p>
+        </div>
+      )}
       <p className="mt-3 flex gap-5 text-[15px]">
         {item.waiting && <button onClick={done} className="text-ao-accent underline underline-offset-4" data-testid={`support-done-${item.id}`}>Mark as answered</button>}
         <button onClick={remove} className="text-ao-muted hover:text-ao-alert" data-testid={`support-delete-${item.id}`}>Delete</button>
@@ -216,13 +245,15 @@ function Customers({ chats, requests, replace, reload, selected, go }) {
   if (thread) return <Thread key={thread.key} thread={thread} selected={selected} replace={replace} reload={reload} show={(id) => go("support", id ? { chat: id } : {})} />;
   if (!all.length) return <p className="text-ao-muted">No chats yet. When a customer writes on the shop, it appears here.</p>;
   return (
+    <>
+    <p className="mb-4 max-w-[70ch] text-[16px] text-ao-muted" data-testid="support-life">Chats are deleted one day after their last message. Open one and turn on "Keep chat" to keep it. Special requests are never deleted by themselves.</p>
     <ul data-testid="support-list">
       {all.map((t) => {
         const top = t.items.find((i) => i.waiting) || t.items[0];
         return (
           <li key={t.key} className="border-b border-ao-line">
             <button onClick={() => go("support", { chat: top.id })} className="w-full text-left py-3.5 hover:bg-ao-ink/[0.03]" data-testid={`support-row-${top.id}`}>
-              <span className="flex gap-3 text-[16px]"><span className={`flex-1 truncate ${t.unread ? "font-bold" : ""}`}>{whoIs(t.name, t.contact)}{t.items.length > 1 && <span className="font-normal text-ao-muted"> ({t.items.length} conversations)</span>}</span>{t.waiting && <span className="text-ao-alert">Waiting for you</span>}<span className="text-ao-muted">{when(t.at)}</span></span>
+              <span className="flex gap-3 text-[16px]"><span className={`flex-1 truncate ${t.unread ? "font-bold" : ""}`}>{whoIs(t.name, t.contact)}{t.items.length > 1 && <span className="font-normal text-ao-muted"> ({t.items.length} conversations)</span>}</span>{t.items.some((i) => i.keep) && <span className="text-ao-muted" data-testid={`support-kept-${top.id}`}>Kept</span>}{t.waiting && <span className="text-ao-alert">Waiting for you</span>}<span className="text-ao-muted">{when(t.at)}</span></span>
               <span className="block mt-0.5 text-[15px] truncate">{[t.name && t.contact.email, (t.name || t.contact.email) && t.contact.phone, t.account ? "Has an account" : "Guest"].filter(Boolean).join(", ")}</span>
               <span className="block mt-0.5 text-[15px] text-ao-muted truncate">{(top.waiting && top.summary) || top.messages[top.messages.length - 1].text}</span>
             </button>
@@ -230,6 +261,7 @@ function Customers({ chats, requests, replace, reload, selected, go }) {
         );
       })}
     </ul>
+    </>
   );
 }
 

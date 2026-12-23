@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Link, useLocation } from "react-router-dom";
 import { MessageCircle, Send, X } from "lucide-react";
-import { api, errMsg, img, inr } from "@/lib/api";
+import { api, errMsg, img, priceText } from "@/lib/api";
 import { useBrand } from "@/context/BrandContext";
 import { CHAT_KEY as KEY, FORGET, LOOK, RESUME, turn } from "@/lib/notices";
 
@@ -22,7 +22,7 @@ function Message({ m, close }) {
               <li key={i.id}>
                 <Link to={`/saree/${i.id}`} onClick={close} className="flex items-center gap-3 rounded-md border border-ao-line bg-ao-raised p-2 hover:border-ao-accent" data-testid={`chat-item-${i.id}`}>
                   <span className="h-12 w-12 shrink-0 rounded bg-ao-well overflow-hidden">{i.image_url && <img src={img(i.image_url)} alt="" className="h-full w-full object-contain" />}</span>
-                  <span className="min-w-0 flex-1 text-[16px]"><span className="block truncate">{i.name}</span><span className="text-ao-muted">{inr(i.price)}</span></span>
+                  <span className="min-w-0 flex-1 text-[16px]"><span className="block truncate">{i.name}</span><span className="text-ao-muted">{priceText(i.price)}</span></span>
                 </Link>
               </li>
             ))}

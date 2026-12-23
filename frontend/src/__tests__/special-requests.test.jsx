@@ -135,3 +135,19 @@ test("large photos are made smaller, and unreadable ones left for the server to 
 });
 
 test("dates are the shopper's own", () => expect(today(new Date(2026, 0, 5))).toBe("2026-01-05"));
+
+test("come from a piece in the shop, it is already filled in, once", async () => {
+  server.routes["POST /requests"] = { ok: true, id: "r1", message: "Sent to our team." };
+  server.routes["POST /requests/mine"] = [];
+  const u = userEvent.setup();
+  page("?product=White+Jamdani&category=jamdani");
+  expect(await screen.findByTestId("request-product")).toHaveValue("White Jamdani");
+  await waitFor(() => expect(screen.getByTestId("request-item")).toHaveValue("jamdani"));
+  await u.type(screen.getByLabelText("Mobile number"), "98765 43210");
+  await u.type(screen.getByLabelText("Email address"), "ravi@example.com");
+  await u.click(screen.getByTestId("request-send"));
+  expect(await screen.findByTestId("request-sent")).toBeInTheDocument();
+  expect(called("POST", "/requests")[0].body).toMatchObject({ product: "White Jamdani", category: "jamdani" });
+  await u.click(screen.getByTestId("request-again"));
+  expect(screen.getByTestId("request-product")).toHaveValue("");
+});

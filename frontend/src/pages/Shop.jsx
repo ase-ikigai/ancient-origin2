@@ -7,7 +7,7 @@ import { ProductCard } from "@/components/site/ProductCard";
 import { RequestPiece } from "@/components/site/RequestPiece";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { useCategories } from "@/context/CategoriesContext";
-import { breakable, Jharokha, usePictures } from "@/components/site/CategoryTiles";
+import { breakable, Jharokha, PhotoCredits, usePictures } from "@/components/site/CategoryTiles";
 import { Photo } from "@/components/site/Photo";
 import { Reveal } from "@/components/site/Reveal";
 import { useTop } from "@/lib/useTop";
@@ -86,6 +86,7 @@ function Kinds({ id, pieces }) {
             );
           })}
         </ul>
+        <PhotoCredits of={here.children} />
       </nav>
     );
   const beside = byId[here.parent_id]?.children || [];

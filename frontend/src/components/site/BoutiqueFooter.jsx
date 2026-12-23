@@ -29,7 +29,7 @@ export function BoutiqueFooter() {
       <div className="mx-auto max-w-[1520px] px-4 sm:px-8 xl:px-12 py-14 grid grid-cols-2 lg:grid-cols-[1.7fr_1fr_1fr_1fr] gap-x-8 gap-y-10">
         <div className="col-span-2 lg:col-span-1">
           <Logo />
-          <p className="mt-6 max-w-[36ch] text-[17px] leading-[1.7] text-ao-muted">Sarees, jewellery and pieces for the home, straight from the towns that made them famous.</p>
+          <p className="mt-6 max-w-[36ch] text-[17px] leading-[1.7] text-ao-muted">Sarees, handicrafts and jackets, straight from the towns that made them famous.</p>
           <ContactLines className="mt-4 text-[17px] text-ao-ink-2" />
         </div>
         <Column title="Shop">

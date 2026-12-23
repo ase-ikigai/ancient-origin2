@@ -138,6 +138,47 @@ function Detail({ n, done, select, reveal, products, reloadProducts, go }) {
   );
 }
 
+// Categories taken out of the shop but kept. Each branch goes back whole, or one kind of it at a time.
+function Saved({ saved, putBack, busy }) {
+  const [open, setOpen] = useState(null);
+  const ids = new Set(saved.map((c) => c.id));
+  const tops = saved.filter((c) => !ids.has(c.parent_id));
+  const under = (id) => saved.filter((c) => c.parent_id === id).flatMap((c) => [c, ...under(c.id)]);
+  if (!tops.length) return null;
+  const back = (c, what) => <button disabled={busy} onClick={() => putBack(c)} className="shrink-0 py-1 text-[15px] text-ao-accent underline underline-offset-4 disabled:opacity-50" aria-label={`Put ${c.name} back in the shop`} data-testid={`saved-back-${c.id}`}>{what}</button>;
+  return (
+    <section className="mt-10" aria-labelledby="saved-title" data-testid="saved-categories">
+      <h2 id="saved-title" className="font-display text-[26px]">Saved categories</h2>
+      <p className="mt-1 max-w-[64ch] text-[16px] text-ao-muted">These are out of the shop, and nothing in them is lost. Putting one back brings everything inside it. Its items stay hidden until you put them back too, in Inventory under "Hidden and saved".</p>
+      <ul className="mt-4 rounded-md border border-ao-line px-3" data-testid="saved-list">
+        {tops.map((c) => {
+          const kinds = under(c.id);
+          const items = [c, ...kinds].reduce((n, x) => n + x.items, 0);
+          const shown = open === c.id;
+          return (
+            <li key={c.id} className="border-b border-ao-line py-2.5 last:border-0">
+              <div className="flex items-center gap-2 text-[16px]">
+                {kinds.length > 0 ? (
+                  <button onClick={() => setOpen(shown ? null : c.id)} aria-expanded={shown} aria-label={`${shown ? "Collapse" : "Expand"} saved ${c.name}`} className="grid h-9 w-8 shrink-0 place-items-center text-ao-muted" data-testid={`saved-toggle-${c.id}`}>
+                    <ChevronRight className={`h-4 w-4 transition-transform duration-200 ${shown ? "rotate-90" : ""}`} />
+                  </button>
+                ) : <span className="w-8 shrink-0" />}
+                <span className="min-w-0 flex-1">{c.name}<span className="ml-2 text-[14px] text-ao-muted">{[kinds.length && `${kinds.length} inside`, items && `${items} ${items === 1 ? "item" : "items"}`].filter(Boolean).join(", ")}</span></span>
+                {back(c, kinds.length ? "Put all back" : "Put back")}
+              </div>
+              {shown && (
+                <ul className="ao-arrive pb-1 pl-10">
+                  {kinds.map((k) => <li key={k.id} className="flex items-center gap-3 py-0.5 text-[15px] text-ao-ink-2"><span className="min-w-0 flex-1">{k.path.slice(c.path.length).join(" › ")}</span>{back(k, "Put back")}</li>)}
+                </ul>
+              )}
+            </li>
+          );
+        })}
+      </ul>
+    </section>
+  );
+}
+
 export function CategoryEditor({ products = [], reloadProducts, go, selected = null }) {
   const { roots, byId, flat, path, label, loaded, reload } = useCategories();
   const { categories: usual } = useSuggestions();
@@ -146,6 +187,9 @@ export function CategoryEditor({ products = [], reloadProducts, go, selected = n
   const [open, setOpen] = useState(() => new Set(selected ? path(selected).map((x) => x.id) : []));
   const [top, setTop] = useState("");
   const [busy, setBusy] = useState(false);
+  const [saved, setSaved] = useState([]);
+  const loadSaved = () => api.get("/admin/categories/saved").then((r) => setSaved(r.data)).catch(() => {});
+  useEffect(() => { loadSaved(); }, []);
   const toggle = (id) => setOpen((s) => { const x = new Set(s); x.has(id) ? x.delete(id) : x.add(id); return x; });
   // Open every ancestor so a moved or new node is in view
   const reveal = (id) => id && setOpen((s) => new Set([...s, ...path(id).map((x) => x.id)]));
@@ -162,6 +206,20 @@ export function CategoryEditor({ products = [], reloadProducts, go, selected = n
     toast.success(`Added ${data.name}`);
     await reload();
     setSel(data.id);
+  };
+
+  const putBack = async (c) => {
+    setBusy(true);
+    try {
+      const { data } = await api.post(`/admin/categories/saved/${c.id}/restore`);
+      toast.success(`${data.name} is back in the shop`);
+    } catch (err) {
+      toast.error(errMsg(err));
+    } finally {
+      // Looked up again either way: another admin may have put it back first
+      await Promise.all([reload(), loadSaved()]);
+      setBusy(false);
+    }
   };
 
   const addTop = async (e) => {
@@ -199,6 +257,7 @@ export function CategoryEditor({ products = [], reloadProducts, go, selected = n
               {roots.map((n) => <Node key={n.id} n={n} depth={0} sel={sel} setSel={setSel} open={open} toggle={toggle} />)}
             </ul>
           )}
+          <Saved saved={saved} putBack={putBack} busy={busy} />
         </div>
         <AnimatePresence mode="wait">
           {node ? (

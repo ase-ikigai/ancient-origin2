@@ -6,16 +6,19 @@ import { useCategories } from "@/context/CategoriesContext";
 import { pictureOf } from "@/content/categoryPictures";
 import { img } from "@/lib/api";
 
-// The picture of a category: the one the owner chose, or the one it started with, or a piece on its shelf
+// The picture of a category: the one the owner chose, or the one it started with, or a piece on its
+// shelf. A kind with none of these borrows its heading's, unless that one has a photographer to name
 export function usePictures(pieces) {
-  const { subtree } = useCategories();
+  const { subtree, path } = useCategories();
   return (c) => {
     if (c.image_url) return img(c.image_url);
     const own = pictureOf(c.name);
     if (own) return own.src;
     const ids = subtree(c.id);
     const piece = pieces.find((p) => p.image_url && ids.includes(p.category_id));
-    return piece && img(piece.image_url);
+    if (piece) return img(piece.image_url);
+    const above = path(c.id).slice(0, -1).reverse().map((n) => (n.image_url ? { src: img(n.image_url) } : pictureOf(n.name))).find(Boolean);
+    return above && !above.by ? above.src : undefined;
   };
 }
 
@@ -31,13 +34,28 @@ export const Jharokha = () => (
 // A name like Handloom/Textiles may go onto a second line after its slash
 export const breakable = (name) => name.split("/").map((part, i) => <Fragment key={part}>{i > 0 && <>/<wbr /></>}{part}</Fragment>);
 
+// Who took the photographs in these categories' windows, which their licences ask to be named
+export function PhotoCredits({ of }) {
+  const credited = of.map((c) => ({ c, pic: !c.image_url && pictureOf(c.name) })).filter(({ pic }) => pic && pic.by);
+  if (!credited.length) return null;
+  return (
+    <details className="mt-8 text-center text-[15px] text-ao-muted" data-testid="photo-credits">
+      <summary className="inline-block cursor-pointer underline underline-offset-4">Photo credits</summary>
+      <p className="mx-auto mt-3 max-w-[90ch] leading-relaxed">
+        {credited.map(({ c, pic }, i) => (
+          <span key={c.id}>{i > 0 && "; "}{c.name}: <a href={pic.from} target="_blank" rel="noreferrer" className="underline underline-offset-2">{pic.by}</a>, <a href={pic.licence.url} target="_blank" rel="noreferrer" className="underline underline-offset-2">{pic.licence.name}</a></span>
+        ))}. All cropped to fit.
+      </p>
+    </details>
+  );
+}
+
 // The top categories as boxes shaped like a jharokha, a palace window, each looking onto its own craft.
 // The owner can add and rename categories: one without a picture shows only its name.
 export function CategoryTiles({ pieces }) {
   const { roots } = useCategories();
   const pictureFor = usePictures(pieces);
   if (!roots.length) return null;
-  const credited = roots.map((c) => ({ c, pic: !c.image_url && pictureOf(c.name) })).filter(({ pic }) => pic && pic.by);
   return (
     <section className="mx-auto max-w-[1320px] px-4 pt-14 sm:px-8 sm:pt-20" aria-labelledby="tiles-title" data-testid="category-tiles">
       <Jharokha />
@@ -45,7 +63,7 @@ export function CategoryTiles({ pieces }) {
         <h2 id="tiles-title" className="font-display text-[34px] leading-[1.1] text-ao-ink sm:text-[44px]">Shop by craft</h2>
         <p className="mt-2 text-[18px] text-ao-muted">Choose a window and step inside.</p>
       </Reveal>
-      <ul className="mt-8 grid grid-cols-2 gap-x-3 gap-y-6 sm:grid-cols-3 sm:gap-x-7 sm:gap-y-9 lg:grid-cols-4">
+      <ul className={`mt-8 grid grid-cols-2 gap-x-3 gap-y-6 sm:grid-cols-3 sm:gap-x-7 sm:gap-y-9 ${roots.length > 3 ? "lg:grid-cols-4" : "mx-auto max-w-[960px]"}`}>
         {roots.map((c, i) => {
           const src = pictureFor(c);
           return (
@@ -64,16 +82,7 @@ export function CategoryTiles({ pieces }) {
           );
         })}
       </ul>
-      {credited.length > 0 && (
-        <details className="mt-8 text-center text-[15px] text-ao-muted" data-testid="photo-credits">
-          <summary className="inline-block cursor-pointer underline underline-offset-4">Photo credits</summary>
-          <p className="mx-auto mt-3 max-w-[90ch] leading-relaxed">
-            {credited.map(({ c, pic }, i) => (
-              <span key={c.id}>{i > 0 && "; "}{c.name}: <a href={pic.from} target="_blank" rel="noreferrer" className="underline underline-offset-2">{pic.by}</a>, <a href={pic.licence.url} target="_blank" rel="noreferrer" className="underline underline-offset-2">{pic.licence.name}</a></span>
-            ))}. All cropped to fit.
-          </p>
-        </details>
-      )}
+      <PhotoCredits of={roots} />
     </section>
   );
 }

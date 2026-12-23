@@ -133,7 +133,8 @@ describe("the shop page", () => {
     const bowl = screen.getByTestId("saree-card-link-b").closest("article");
     expect(within(bowl).getAllByText("Sold out")).toHaveLength(2);
     expect(within(bowl).getByTestId("quick-add-b")).toBeDisabled();
-    expect(within(bowl).getByText("Handmade in India")).toBeInTheDocument();
+    // Nothing is claimed about where or how it was made when the owner hasn't said
+    expect(bowl.querySelector(".bq-place")).toBeNull();
     expect(within(bowl).queryByTestId("saree-card-highlights")).toBeNull();
     expect(within(bowl).queryByTestId("percent-off")).toBeNull();
   });
@@ -323,10 +324,10 @@ describe("Product page", () => {
     server.routes["GET /products/t"] = product({ id: "t", name: "Tee", category_id: null, origin: "", description: "" });
     const third = at("t");
     expect(await screen.findByTestId("product-name")).toHaveTextContent("Tee");
-    expect(screen.getByText("Handmade in India")).toBeInTheDocument();
+    expect(screen.getByTestId("product-care")).toHaveTextContent(/^Handle with care and keep away from damp\.$/);
     expect(screen.getByText(/Handle with care/)).toBeInTheDocument();
     third.unmount();
-    for (const [name, care] of [["Brass lamp", /tamarind/], ["Tooled leather bag", /leather balm/], ["Carved wooden box", /Dust with a soft dry cloth/], ["Marble coaster", /harsh cleaners/], ["Sandal agarbathi", /Store sealed/], ["Cotton dupatta", /Wash cold/]]) {
+    for (const [name, care] of [["Brass lamp", /tamarind/], ["Tooled leather bag", /leather balm/], ["Carved wooden box", /Dust with a soft dry cloth/], ["Marble coaster", /harsh cleaners/], ["Sandal agarbathi", /Store sealed/], ["Cotton dupatta", /Wash cold/], ["Meenakari-style steel thali", /coloured part/], ["Sequin-embroidered georgette", /wipe only the mark/], ["White cotton saree", /Wash cold/], ["Printed crêpe saree", /Dry clean only/]]) {
       server.routes["GET /products/m"] = product({ id: "m", name, category_id: null });
       const r = at("m");
       expect(await screen.findByText(care)).toBeInTheDocument();
@@ -683,4 +684,36 @@ describe("shop header and side menu", () => {
     expect(await screen.findByText("Owner workspace")).toHaveAttribute("href", "/admin");
   });
 
+});
+
+describe("a piece whose price isn't settled", () => {
+  const JAMDANI = product({ id: "j", name: "White cotton Jamdani", category_id: "jamdani", price: null, image_url: "", images: [] });
+  const ask = "/special-requests?product=White+cotton+Jamdani&category=jamdani";
+
+  test("is asked for from its card, never added to the bag", async () => {
+    stock([JAMDANI, { ...JAMDANI, id: "gone", in_stock: false }]);
+    renderAt(<Shop />, { route: "/shop" });
+    const card = (await screen.findByTestId("saree-card-link-j")).closest("article");
+    expect(within(card).getByTestId("saree-card-price")).toHaveTextContent(/^Price on request$/);
+    expect(within(card).getByTestId("no-photo")).toHaveTextContent("Photo coming soon");
+    expect(within(card).getByTestId("ask-j")).toHaveAttribute("href", ask);
+    expect(within(card).queryByTestId("quick-add-j")).toBeNull();
+    expect(screen.getByTestId("quick-add-gone")).toBeDisabled();
+  });
+
+  test("says so on its own page, with no quantity to choose", async () => {
+    Object.assign(server.routes, { "GET /categories": CATS, "GET /products": [], "GET /products/j": JAMDANI });
+    renderAt(<ProductDetail />, { route: "/saree/j", path: "/saree/:id" });
+    expect(await screen.findByTestId("product-price")).toHaveTextContent("Price on request");
+    expect(screen.getByTestId("on-request")).toHaveTextContent("our team will write back to you");
+    expect(screen.getByTestId("ask-for-piece")).toHaveAttribute("href", ask);
+    expect(screen.queryByTestId("add-to-cart-button")).toBeNull();
+    expect(screen.queryByText("Quantity")).toBeNull();
+  });
+});
+
+test("the kinds' windows name whoever took their photographs", async () => {
+  Object.assign(server.routes, { "GET /categories": [{ id: "hand", name: "Handicrafts", parent_id: null, position: 0, count: 0 }, { id: "toys", name: "Toys and games", parent_id: "hand", position: 0, count: 0 }], "GET /products": [], "GET /origins": [] });
+  renderAt(<Shop />, { route: "/shop?category=hand" });
+  expect(await screen.findByTestId("photo-credits")).toHaveTextContent("Toys and games: Adityamadhav83, CC BY-SA 3.0");
 });

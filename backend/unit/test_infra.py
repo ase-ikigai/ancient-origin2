@@ -12,13 +12,16 @@ def test_seed_backfills_old_products_and_wipes_once(db):
     add_user(db, "old-admin", "admin")
     make_product(db, id="legacy", status=None, origin=" mysore ", created_at=None)
     run(server.seed())
-    # The one-time reset empties a fresh store; the demo catalogue then fills it
+    # The one-time reset empties a fresh store. The demo catalogue is there, but hidden
     assert run(db.users.count_documents({"role": "admin"})) == 0
     assert run(db.products.count_documents({"id": "legacy"})) == 0
     assert run(db.products.count_documents({"demo": True})) == len(server.DEMO)
-    # Every category and state is there to begin with, each once, whether or not anything is in it
-    assert set(run(server.category_paths())) == {" > ".join(p) for p in server.default_paths()}
-    assert run(db.categories.count_documents({})) == len(server.default_paths())
+    assert run(db.products.count_documents({"demo": True, **server.LIVE})) == 0
+    # The researched categories and every state are there to begin with, each once, whether or not anything
+    # is in it. The categories from before are saved
+    assert set(run(server.category_paths())) == {" > ".join(p) for p in server.shop_items.paths()}
+    assert run(db.categories.count_documents({})) == len(server.shop_items.paths())
+    assert run(db.saved_categories.count_documents({})) == len(server.default_paths())
     assert sorted(st["name"] for st in run(db.states.find({}).to_list(99))) == sorted(server.STATES)
 
     make_product(db, id="legacy", status="odd", origin=" mysore ", created_at="")

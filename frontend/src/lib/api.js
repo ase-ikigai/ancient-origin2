@@ -43,6 +43,11 @@ export const img = (u) => (u && u.startsWith("/api") ? BACKEND + u : u);
 export const place = (p) => [...new Set([p.origin, p.state].filter(Boolean))].join(", ");
 
 export const inr = (n) => "₹" + Number(n || 0).toLocaleString("en-IN");
+// What a piece sells for. The owner can show one before its price is settled; it can be asked for, not bought
+export const priceOf = (p) => (p.price ? p.sale_price || p.price : null);
+export const priceText = (n) => (n ? inr(n) : "Price on request");
+// The request form, already filled in with the piece
+export const askFor = (p) => `/special-requests?${new URLSearchParams({ product: p.name, ...(p.category_id && { category: p.category_id }) })}`;
 export const fmtDate = (s) => new Date(s).toLocaleString("en-IN", { dateStyle: "medium", timeStyle: "short" });
 
 export function errMsg(e) {

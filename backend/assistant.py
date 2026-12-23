@@ -106,7 +106,7 @@ def shop_text(name: str, contact: str, knowledge: List[dict], items: List[dict],
     lines += [f"Q: {k['question']}\nA: {k['answer']}" for k in knowledge]
     lines += ["", "Pieces in the shop (number, name, category, made in, price, availability)" + (
         ". This is only the part of the collection that matches the customer's words, so don't say the shop lacks something; suggest the search box too." if partial else "")]
-    lines += [f"{i['n']}. {i['name']} | {i['category'] or '-'} | {i['origin'] or '-'} | Rs {i['price']:g} | {'in stock' if i['in_stock'] else 'sold out'}" for i in items]
+    lines += [f"{i['n']}. {i['name']} | {i['category'] or '-'} | {i['origin'] or '-'} | {f"Rs {i['price']:g}" if i['price'] else 'price on request'} | {('in stock' if i['price'] else 'ask the support team') if i['in_stock'] else 'sold out'}" for i in items]
     return "\n".join(lines if items else lines + ["(nothing yet)"])
 
 

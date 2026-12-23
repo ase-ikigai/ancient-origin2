@@ -28,13 +28,16 @@ Forgot-password emails (any SMTP provider; for Gmail use an App Password):
 
 Order emails: whenever an order reaches a new step, the customer (at the address they registered with, and the one typed at the checkout if it's different) and `ORDERS_EMAIL` (`orders@theancientorigins.com` unless set) are each emailed, using the same SMTP settings. They come from `ORDERS_EMAIL`, so the SMTP service must be allowed to send as that address. The order's history in the workspace shows who was emailed, or why nobody was.
 
-Requests: a category or state with nothing in stock offers to take a request, and the Special requests page takes those and custom orders. Both forms need a mobile number and an email address. Each is emailed to `SUPPORT_EMAIL` (`support@theancientorigins.com` unless set), and replying to that email answers the shopper. Every request, with who asked, is also listed under Customer chat > Special requests, which says if the email couldn't be sent.
+What the shop sells: `backend/shop_items.py` holds the categories and the 26 items chosen from the owner's research (the whole list and the rules are in `.claude/skills/shop_items`). They were put in once, by `shop_items_once()`. Everything that was in the shop before is saved: items in Inventory under "Hidden and saved", categories at the foot of Categories. An item without a price shows "Price on request" and can be asked for, not bought.
+
+Requests: a category or state with nothing in stock offers to take a request, and the Special requests page takes those and custom orders. Both forms need a mobile number and an email address. Each is emailed to `SUPPORT_EMAIL` (`support@theancientorigins.com` unless set), and replying to that email answers the shopper. Every request, with who asked, is also listed under Customer chat > Special requests, which says if the email couldn't be sent. One that couldn't be sent is tried again every ten minutes for a week.
 
 Customer chat (Customer chat in the admin workspace):
 
 - AI answers need an API key. The main admin pastes one under Customer chat > Settings: either a free Google Gemini key from [Google AI Studio](https://aistudio.google.com/apikey), or a Claude key (`sk-ant-…`), which is paid. The shop tells them apart by itself. `GEMINI_API_KEY` or `ANTHROPIC_API_KEY` on the server takes precedence. Without a key, the chat still answers from its saved questions and the items on sale.
 - On Gemini's free plan Google may keep and review what it is sent and use it to improve its products, so email addresses, phone numbers and the names on accounts are removed first. When one free model's allowance runs out, the next answers. With billing turned on for the Google project, Google doesn't use the content that way.
 - Questions the assistant can't answer are emailed to `SUPPORT_EMAIL` with the customer's contact details; a guest is asked for an email address and a phone number first. They use the same SMTP settings, and `FRONTEND_URL` for the link to the chat.
+- A chat is deleted a day after its last message (`CHAT_LIFE` in `backend/server.py`), unless "Keep chat" is on for it. Special requests are not.
 - A pasted key is encrypted with `JWT_SECRET`, as are payment details; if that changes, enter them again.
 
 Without these, the Google button says sign-in isn't set up yet, and reset emails are skipped (a warning is logged).

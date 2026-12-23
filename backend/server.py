@@ -22,6 +22,7 @@ from typing import Annotated, List, Literal, Optional
 
 import assistant
 import order_mail
+import shop_items
 import bcrypt
 import httpx
 import razorpay
@@ -468,8 +469,9 @@ async def update_brand(body: BrandPatch, _=Depends(main_admin_only)):
 
 
 # ---------- products ----------
-# Owner-only fields: what an item cost to source, and which admin is paid for it. Never sent to shoppers.
-PRIVATE = {"_id": 0, "cost_price": 0, "payee_id": 0}
+# Owner-only fields: what an item cost to source, which admin is paid for it, and what to check before
+# selling it. Never sent to shoppers.
+PRIVATE = {"_id": 0, "cost_price": 0, "payee_id": 0, "research": 0}
 
 
 # The first photograph is the one cards, bags and orders show; image_url always repeats it
@@ -493,7 +495,7 @@ class ProductIn(BaseModel):
     origin: str = ""
     state: str = ""
     category_id: Optional[str] = None
-    price: float = Field(gt=0)
+    price: Optional[float] = Field(None, gt=0)  # none: the shop says "Price on request", and it can't be bought
     sale_price: Optional[float] = Field(None, gt=0)
     cost_price: Optional[float] = Field(None, ge=0)
     sku: str = Field("", max_length=40)
@@ -517,6 +519,7 @@ class ProductPatch(BaseModel):
     category_id: Optional[str] = None
     clear_category: Optional[bool] = None
     price: Optional[float] = None
+    clear_price: Optional[bool] = None
     sale_price: Optional[float] = None
     clear_sale: Optional[bool] = None
     cost_price: Optional[float] = None
@@ -532,6 +535,11 @@ class ProductPatch(BaseModel):
     in_store: Optional[bool] = None  # False hides it from shoppers without deleting it
     in_stock: Optional[bool] = None
     payee_id: Optional[str] = None
+
+
+def price_of(p: dict) -> Optional[float]:
+    """What an item sells for today. None if the owner hasn't given it a price yet."""
+    return p.get("price") and (p.get("sale_price") or p["price"])
 
 
 def fresh_cutoff():
@@ -619,9 +627,41 @@ async def shelf_ids(cid: str) -> List[str]:
     return await subtree_ids(up["id"] if up and c["name"].lower() == f"all {up['name']}".lower() else cid)
 
 
-async def check_category(cid: Optional[str]):
-    if cid and not await db.categories.find_one({"id": cid}):
+async def check_category(cid: Optional[str], put_back: bool = False, strict: bool = True) -> Optional[str]:
+    """The category to file under. `put_back` returns a saved one to the shop first. With `strict` off,
+    one that is gone for good leaves the item in no category instead of being refused."""
+    if not cid or await db.categories.find_one({"id": cid}, {"_id": 1}):
+        return cid
+    if saved := await db.saved_categories.find_one({"id": cid}, NO_ID):
+        return (await restore_category(saved))["id"] if put_back else cid
+    if strict:
         raise HTTPException(422, "That category no longer exists. Choose another.")
+    return None
+
+
+# Categories taken out of the shop but kept, with their places, pictures and everything filed under them
+# (db.saved_categories). The owner can put any of them back.
+def same_name(name: str, parent: Optional[str]) -> dict:
+    return {"parent_id": parent, "name": {"$regex": f"^{re.escape(name)}$", "$options": "i"}}
+
+
+async def restore_category(c: dict) -> dict:
+    """Puts a saved category back in the shop, with whatever it sits inside. If one of the same name is
+    already in that place, the saved one becomes part of it."""
+    parent = c.get("parent_id")
+    if parent and (up := await db.saved_categories.find_one({"id": parent}, NO_ID)):
+        parent = (await restore_category(up))["id"]
+    elif parent and not await db.categories.find_one({"id": parent}, {"_id": 1}):
+        parent = None  # what it sat inside was deleted for good
+    here = await db.categories.find_one(same_name(c["name"], parent), NO_ID)
+    if here:
+        await db.products.update_many({"category_id": c["id"]}, {"$set": {"category_id": here["id"]}})
+        await db.saved_categories.update_many({"parent_id": c["id"]}, {"$set": {"parent_id": here["id"]}})
+    else:
+        here = {**c, "parent_id": parent, "position": await next_position(parent)}
+        await db.categories.insert_one(dict(here))
+    await db.saved_categories.delete_one({"id": c["id"]})
+    return here
 
 
 @api.get("/products")
@@ -645,11 +685,10 @@ async def list_products(section: str = "all", origin: str = "", sort: str = "new
         found = await find_state(state)
         q["state"] = found["name"] if found else tidy(state)
     items = await db.products.find(q, PRIVATE).to_list(1000)
-    eff = lambda p: p.get("sale_price") or p.get("price") or 0
-    if sort == "price_desc":
-        items.sort(key=eff, reverse=True)
-    elif sort == "price_asc":
-        items.sort(key=eff)
+    if sort in ("price_desc", "price_asc"):
+        # Whatever has no price yet comes last, whichever way round
+        sign = -1 if sort == "price_desc" else 1
+        items.sort(key=lambda p: (not price_of(p), sign * (price_of(p) or 0)))
     else:
         items.sort(key=lambda p: p.get("created_at") or "", reverse=True)
     return items
@@ -754,13 +793,15 @@ async def portal_products(_=Depends(admin_only)):
 
 @api.post("/portal/products")
 async def create_product(body: ProductIn, user=Depends(admin_only)):
+    if body.sale_price and not body.price:
+        raise HTTPException(422, "Give it a price before a sale price.")
     doc = with_photos(body.model_dump())
     doc["payee_id"] = doc["payee_id"] or user["id"]
     await check_payee(doc["payee_id"], await admins_by_id())
     doc["sku"] = doc["sku"].strip()
     doc["origin"] = clean_origin(doc["origin"])
     doc["state"] = await clean_state(doc["state"])
-    await check_category(doc["category_id"])
+    await check_category(doc["category_id"], put_back=True)
     doc.update({"id": str(uuid.uuid4()), "created_at": now_iso(), "created_by": user["id"], "created_by_name": user["name"], "status": "approved"})
     await db.products.insert_one(doc)
     doc.pop("_id", None)
@@ -789,6 +830,10 @@ async def update_product(pid: str, body: ProductPatch, user=Depends(admin_only))
         data["status"] = "approved" if data.pop("in_store") else "rejected"
     if data.pop("clear_sale", None):
         data["sale_price"] = None
+    if data.pop("clear_price", None):
+        data["price"] = data["sale_price"] = None
+    if data.get("sale_price") and not data.get("price", p.get("price")):
+        raise HTTPException(422, "Give it a price before a sale price.")
     if data.pop("clear_cost", None):
         data["cost_price"] = None
     if data.pop("clear_category", None):
@@ -797,8 +842,12 @@ async def update_product(pid: str, body: ProductPatch, user=Depends(admin_only))
         raise HTTPException(400, "Cost can't be negative")
     if "sku" in data:
         data["sku"] = data["sku"].strip()[:40]
-    if data.get("category_id"):
-        await check_category(data["category_id"])
+    # An item in the shop needs its category there too, so one that was taken out and saved comes back.
+    # A hidden item can stay filed under a saved category without bringing it back
+    shown = data.get("status", p.get("status")) not in ("pending", "rejected")
+    if data.get("category_id") or ("category_id" not in data and data.get("status") == "approved" and p.get("category_id")):
+        cid = await check_category(data.get("category_id") or p["category_id"], put_back=shown, strict="category_id" in data)
+        data["category_id"] = cid
     if "origin" in data:
         data["origin"] = clean_origin(data["origin"])
     if "state" in data:
@@ -846,7 +895,9 @@ async def ensure_category(path: List[str]) -> dict:
     """The category at this path, adding whichever levels of it aren't there yet."""
     parent, node = None, None
     for name in path:
-        node = await db.categories.find_one({"parent_id": parent, "name": {"$regex": f"^{re.escape(name)}$", "$options": "i"}}, NO_ID)
+        node = await db.categories.find_one(same_name(name, parent), NO_ID)
+        if not node and (saved := await db.saved_categories.find_one(same_name(name, parent), NO_ID)):
+            node = await restore_category(saved)
         if not node:
             node = {"id": str(uuid.uuid4()), "name": name, "parent_id": parent, "position": await next_position(parent), "created_at": now_iso()}
             await db.categories.insert_one(dict(node))
@@ -857,7 +908,7 @@ async def ensure_category(path: List[str]) -> dict:
 @api.get("/admin/suggestions")
 async def suggestions(_=Depends(admin_only)):
     """The usual categories (each as its path from the top) and states, for the owner to pick from."""
-    return {"categories": default_paths(), "states": STATES}
+    return {"categories": shop_items.paths(), "states": STATES}
 
 
 class SuggestedIn(BaseModel):
@@ -866,9 +917,40 @@ class SuggestedIn(BaseModel):
 
 @api.post("/admin/categories/suggested")
 async def add_suggested_category(body: SuggestedIn, _=Depends(admin_only)):
-    if body.path not in default_paths():
+    if body.path not in shop_items.paths():
         raise HTTPException(422, "Choose a category from the suggestions, or type your own.")
     return await ensure_category(body.path)
+
+
+@api.get("/admin/categories/saved")
+async def saved_categories(_=Depends(admin_only)):
+    """The categories out of the shop, each with its path and how many items are kept under it alone."""
+    saved = await db.saved_categories.find({}, NO_ID).sort("position", 1).to_list(5000)
+    names = {c["id"]: c for c in [*await db.categories.find({}, NO_ID).to_list(5000), *saved]}
+    items = [p["category_id"] async for p in db.products.find({"category_id": {"$in": [c["id"] for c in saved]}}, {"_id": 0, "category_id": 1})]
+
+    def path(c):
+        out = []
+        while c:
+            out.append(c["name"])
+            c = names.get(c.get("parent_id"))
+        return out[::-1]
+    return [{"id": c["id"], "name": c["name"], "parent_id": c.get("parent_id"), "path": path(c), "items": items.count(c["id"])} for c in saved]
+
+
+@api.post("/admin/categories/saved/{cid}/restore")
+async def put_category_back(cid: str, _=Depends(admin_only)):
+    """Back into the shop with everything under it. The items stay hidden until they are put back too."""
+    c = await db.saved_categories.find_one({"id": cid}, NO_ID)
+    if not c:
+        raise HTTPException(404, "That category isn't among the saved ones any more.")
+    top = await restore_category(c)
+
+    async def rest(old: str, new: str):
+        for k in await db.saved_categories.find({"parent_id": {"$in": [old, new]}}, NO_ID).sort("position", 1).to_list(5000):
+            await rest(k["id"], (await restore_category(k))["id"])
+    await rest(cid, top["id"])
+    return top
 
 
 @api.post("/admin/categories")
@@ -876,8 +958,10 @@ async def create_category(body: CategoryIn, _=Depends(admin_only)):
     name = " ".join(body.name.split())
     if body.parent_id:
         await check_category(body.parent_id)
-    if await db.categories.find_one({"parent_id": body.parent_id, "name": {"$regex": f"^{re.escape(name)}$", "$options": "i"}}):
+    if await db.categories.find_one(same_name(name, body.parent_id)):
         raise HTTPException(409, f"{name} is already there")
+    if saved := await db.saved_categories.find_one(same_name(name, body.parent_id), NO_ID):
+        return await restore_category(saved)
     doc = {"id": str(uuid.uuid4()), "name": name, "parent_id": body.parent_id, "position": await next_position(body.parent_id), "created_at": now_iso()}
     await db.categories.insert_one(doc)
     doc.pop("_id", None)
@@ -1153,7 +1237,9 @@ async def split_cart(cart: List[CartItem]) -> List[dict]:
         p = await db.products.find_one({"id": it.product_id, **LIVE}, NO_ID)
         if not p or not p.get("in_stock"):
             raise HTTPException(400, f"Item unavailable: {p['name'] if p else it.product_id}")
-        price = p.get("sale_price") or p["price"]
+        price = price_of(p)
+        if not price:
+            raise HTTPException(400, f"{p['name']} has no price yet. Ask us for it under Special requests.")
         payee = payee_of(p, people)
         g = groups.setdefault(payee, {"payee_id": payee, "payee_name": people[payee]["name"] if payee else None, "items": [], "total": 0})
         g["items"].append({"product_id": p["id"], "name": p["name"], "price": price, "qty": it.qty, "image_url": p.get("image_url", ""), "origin": p.get("origin", "")})
@@ -1170,7 +1256,7 @@ async def double_check(g: dict):
     people = await admins_by_id()
     for i in g["items"]:
         p = await db.products.find_one({"id": i["product_id"], **LIVE}, NO_ID)
-        if not p or payee_of(p, people) != g["payee_id"] or (p.get("sale_price") or p["price"]) != i["price"]:
+        if not p or payee_of(p, people) != g["payee_id"] or price_of(p) != i["price"]:
             raise HTTPException(409, f"{i['name']} has just been changed by the store, so nothing was charged. Please check your bag and try again.")
     now = await pay_route(g["payee_id"])
     if (now["method"], now.get("key_id")) != (g["route"]["method"], g["route"].get("key_id")):
@@ -1213,7 +1299,7 @@ async def email_step(oid: str, entry: dict):
                 people.remove(addr)
     if mail_ready():
         text = order_mail.for_customer(o, entry["status"], b, site, pay)
-        for addr, subj, text, reply in (*((a, subject, text, desk) for a in people),
+        for addr, subj, text, reply in (*((a, order_mail.customer_subject(o, entry["status"]), text, desk) for a in people),
                                         (desk, f"{subject} ({o['customer']['name']})", order_mail.for_desk(o, entry, site), people[0] if people else "")):
             try:
                 await asyncio.to_thread(send_mail, addr, subj, text, reply, sender)
@@ -1338,28 +1424,44 @@ async def place_request(body: RequestIn, request: Request, user=Depends(optional
     await count_message(client_ip(request), REQUEST_LIMITS, "request:")
     rid = str(uuid.uuid4())
     await keep_photos(body.photos, rid)
-    b = await get_brand()
     shelf = next((path for path, cid in (await category_paths()).items() if cid == body.category), "")
     state = (await find_state(body.state) or {}).get("name", "")
-    base = os.environ.get("FRONTEND_URL", "").strip().rstrip("/")
-    text = "\n\n".join(filter(None, [
-        f"A shopper on {b['name']} would like something made to their own design." if made else f"A shopper on {b['name']} is looking for something that isn't available.", f"What they need\n{wants}",
-        body.photos and "Photos\n" + "\n".join(base + u for u in body.photos),
-        "\n".join(filter(None, [shelf and f"Category: {shelf}", state and f"State: {state}"])),
-        "From\n" + "\n".join(filter(None, [name, f"Email: {email}", f"Mobile: {body.phone}"])),
-        "Answer them in your workspace, under Customer chat > Special requests. Your reply appears in their notifications on the shop." + (f"\n{base}/admin?view=support&tab=requests" if base else "")])) + "\n"
     doc = {"id": rid, "kind": body.kind, "at": now_iso(), "message": wants, "photos": body.photos, "product": product, "needed_by": body.needed_by.isoformat() if body.needed_by else "", "budget": body.budget, "quantity": body.quantity, "bulk": bulk, "custom": custom, "name": name, "email": email, "phone": body.phone,
            "user_id": (user or {}).get("id"), "category": shelf, "state": state, "done": False, "emailed": False, "replies": []}
     await db.requests.insert_one(dict(doc))
+    await email_request(doc)
+    # The id is a long random secret. A guest's browser keeps it, to be shown the reply
+    return {"ok": True, "id": doc["id"], "message": assistant.SENT}
+
+
+async def email_request(r: dict):
+    """Sends a special request to the support team, straight away. One that can't be sent is marked as not
+    emailed in the workspace, and tried again (see send_unsent_requests)."""
+    b, base, made = await get_brand(), os.environ.get("FRONTEND_URL", "").strip().rstrip("/"), r.get("kind") == "custom"
+    text = "\n\n".join(filter(None, [
+        f"A shopper on {b['name']} would like something made to their own design." if made else f"A shopper on {b['name']} has placed a special request.", f"What they need\n{r['message']}",
+        r.get("photos") and "Photos\n" + "\n".join(base + u for u in r["photos"]),
+        "\n".join(filter(None, [r["category"] and f"Category: {r['category']}", r["state"] and f"State: {r['state']}"])),
+        "From\n" + "\n".join(filter(None, [r["name"], f"Email: {r['email']}", f"Mobile: {r['phone']}"])),
+        "Answer them in your workspace, under Customer chat > Special requests. Your reply appears in their notifications on the shop." + (f"\n{base}/admin?view=support&tab=requests" if base else "")])) + "\n"
+    subject = ("Custom order: " if made else "Bulk request: " if r.get("bulk") else "Request: ") + (r["category"].split(" > ")[-1] or r["state"] or "from the shop")
     try:
         if not mail_ready():
             raise RuntimeError("SMTP_HOST is not set")
-        await asyncio.to_thread(send_mail, support_desk(), ("Custom order: " if made else "Bulk request: " if bulk else "Request: ") + (shelf.split(" > ")[-1] or state or "from the shop"), text, email, formataddr((b["name"], support_desk())))
-        await db.requests.update_one({"id": doc["id"]}, {"$set": {"emailed": True}})
+        await asyncio.to_thread(send_mail, support_desk(), subject, text, r["email"], formataddr((b["name"], support_desk())))
     except Exception:  # the team still finds it in the workspace, marked as not emailed
         logger.exception("could not email a shopper's request")
-    # The id is a long random secret. A guest's browser keeps it, to be shown the reply
-    return {"ok": True, "id": doc["id"], "message": assistant.SENT}
+        return
+    await db.requests.update_one({"id": r["id"]}, {"$set": {"emailed": True}})
+
+
+async def send_unsent_requests():
+    """Another try for requests of the last week whose email didn't go. Any from the last few minutes may
+    still be on its way, and ones already answered need no email."""
+    if not mail_ready():
+        return
+    async for r in db.requests.find({"emailed": False, "done": False, "at": {"$gt": ago(timedelta(days=7)), "$lt": ago(timedelta(minutes=5))}}, NO_ID).sort("at", 1):
+        await email_request(r)
 
 
 class MyRequestsIn(BaseModel):
@@ -1779,6 +1881,7 @@ OWNER_WAIT = 5 * 60                    # how long an owner who's already in a ch
 OWNER_TALKING = timedelta(minutes=10)  # after the owner writes, the assistant leaves the conversation to them
 CHAT_LIMITS = (30, 600)                # messages an hour from one address, and a day from everyone
 CATALOGUE_MAX = 500
+CHAT_LIFE = timedelta(days=1)          # a chat is deleted this long after its last message, unless the owner keeps it
 _later = set()
 
 
@@ -1829,7 +1932,7 @@ async def for_sale() -> List[dict]:
     names = {cid: path for path, cid in (await category_paths()).items()}
     found = await db.products.find(dict(LIVE), {"_id": 0, "id": 1, "name": 1, "category_id": 1, "origin": 1, "price": 1, "sale_price": 1, "in_stock": 1, "image_url": 1}).sort("id", 1).to_list(10000)
     return [{"n": n, "id": p["id"], "name": p["name"], "category": names.get(p.get("category_id"), ""), "origin": p.get("origin") or "",
-             "price": p.get("sale_price") or p["price"], "in_stock": p.get("in_stock", True), "image_url": p.get("image_url") or ""} for n, p in enumerate(found, 1)]
+             "price": price_of(p), "in_stock": p.get("in_stock", True), "image_url": p.get("image_url") or ""} for n, p in enumerate(found, 1)]
 
 
 def find_contact(text: str) -> dict:
@@ -2038,7 +2141,30 @@ async def leave_contact(cid: str, body: ContactIn, request: Request, user=Depend
 
 @api.get("/admin/support/chats")
 async def list_chats(_=Depends(admin_only)):
+    await forget_old_chats()
     return await with_contacts(await db.chats.find({"messages.0": {"$exists": True}}, NO_ID).sort([("waiting", -1), ("updated_at", -1)]).to_list(300))
+
+
+async def forget_old_chats():
+    """Deletes every chat that nobody has written in for a day, answered or not, except those kept."""
+    old = {"$lt": ago(CHAT_LIFE)}
+    gone = await db.chats.delete_many({"keep": {"$ne": True}, "$or": [{"updated_at": old}, {"updated_at": {"$exists": False}, "created_at": old}]})
+    if gone.deleted_count:
+        logger.info("deleted %d chats more than a day old", gone.deleted_count)
+
+
+TIDY_EVERY = 10 * 60
+
+
+async def keep_tidy():
+    """Runs for as long as the server does: old chats go, and requests whose email failed are sent again."""
+    while True:
+        for job in (forget_old_chats, send_unsent_requests):
+            try:
+                await job()
+            except Exception:  # the database may be away for a moment; the next round does it
+                logger.exception("%s didn't finish", job.__name__)
+        await asyncio.sleep(TIDY_EVERY)
 
 
 async def change_chat(cid: str, change: dict) -> dict:
@@ -2088,6 +2214,16 @@ async def mark_chat_read(cid: str, _=Depends(admin_only)):
 @api.post("/admin/support/chats/{cid}/done")
 async def finish_chat(cid: str, _=Depends(admin_only)):
     return await change_chat(cid, {"$set": {"waiting": False, "emailed": False, "unread": False}})
+
+
+class KeepIn(BaseModel):
+    keep: bool
+
+
+@api.post("/admin/support/chats/{cid}/keep")
+async def keep_chat(cid: str, body: KeepIn, _=Depends(admin_only)):
+    """A kept chat stays until someone deletes it, or stops keeping it."""
+    return await change_chat(cid, {"$set": {"keep": body.keep}})
 
 
 @api.delete("/admin/support/chats/{cid}")
@@ -2510,6 +2646,43 @@ async def split_ikat_once():
     await db.meta.update_one({"_id": IKAT_MARK}, {"$setOnInsert": {"at": now_iso()}}, upsert=True)
 
 
+# On 23 December 2026 the owner had the shop reduced to what their research chose (shop_items.py). Once:
+# every item then in the shop is hidden and every category moves to the saved ones, so all of it can be
+# put back, and the chosen categories and items take their place.
+SHOP_ITEMS_MARK = "shop_items_2026_12_23"
+
+
+def fixed_id(what: str) -> str:
+    """The same id every time, so that starting again after a failure adds nothing twice."""
+    return str(uuid.uuid5(uuid.NAMESPACE_URL, f"ancient-origins/shop-items/{what}"))
+
+
+async def shop_items_once():
+    if await db.meta.find_one({"_id": SHOP_ITEMS_MARK}):
+        return
+    ids = {" > ".join(p): fixed_id(" > ".join(p)) for p in shop_items.paths()}
+    chosen = {fixed_id(r[0]) for r in shop_items.ITEMS}
+    hidden = await db.products.update_many({"id": {"$nin": list(chosen)}, **LIVE}, {"$set": {"status": "rejected"}})
+    old = await db.categories.find({"id": {"$nin": list(ids.values())}}, NO_ID).to_list(5000)
+    for c in old:  # kept before it is taken out, so nothing is ever in neither place
+        await db.saved_categories.update_one({"id": c["id"]}, {"$set": c}, upsert=True)
+    await db.categories.delete_many({"id": {"$in": [c["id"] for c in old]}})
+    for n, path in enumerate(shop_items.paths()):
+        cid = ids[" > ".join(path)]
+        await db.categories.update_one({"id": cid}, {"$setOnInsert": {"name": path[-1], "parent_id": ids.get(path[0]) if path[1:] else None, "position": n, "created_at": now_iso()}}, upsert=True)
+    now = datetime.now(timezone.utc)
+    for n, (code, name, path, decision, points, check, about) in enumerate(shop_items.ITEMS):
+        await db.products.update_one({"id": fixed_id(code)}, {"$setOnInsert": {
+            "sku": code, "name": name, "category_id": ids[path], "origin": "", "state": "", "price": None, "sale_price": None, "cost_price": None,
+            "description": about, "highlights": [], "image_url": "", "images": [], "video_url": "", "is_new": False, "is_best": False, "is_deal": False, "in_stock": True,
+            "status": "pending" if decision == shop_items.HOLD else "approved", "research": {"decision": decision, "points": points, "check": check},
+            # Staggered so "newest first" keeps the order of the research
+            "created_at": (now - timedelta(minutes=n)).isoformat(), "created_by": "research", "created_by_name": "Research"}}, upsert=True)
+    # Marked last: every step above can safely be done twice
+    await db.meta.update_one({"_id": SHOP_ITEMS_MARK}, {"$setOnInsert": {"at": now_iso()}}, upsert=True)
+    logger.info("shop items: %d items hidden, %d categories saved, %d items added", hidden.modified_count, len(old), len(shop_items.ITEMS))
+
+
 # ---------- first run ----------
 # The demo catalogue and the env-seeded accounts are gone. This runs once, flagged in db.meta,
 # so the store empties itself on the next restart and never refills behind the owner's back.
@@ -2563,6 +2736,7 @@ async def seed():
     await split_ikat_once()
     await seed_demo_once()
     await describe_demo_items()
+    await shop_items_once()
     await seed_knowledge_once()
     await chat_mail_to_support_once()
     await rename_order_steps()
@@ -2630,6 +2804,7 @@ async def startup():
     # minute. Held briefly so a healthy database finishes first and the unique indexes are in
     # place before the first request, then handed to the background either way.
     app.state.seed_task = asyncio.create_task(seed_with_retry())
+    app.state.tidy_task = asyncio.create_task(keep_tidy())
     done, _ = await asyncio.wait({app.state.seed_task}, timeout=15)
     if not done:
         logger.warning("database slow to answer; serving now and finishing setup in the background")
@@ -2637,6 +2812,7 @@ async def startup():
 
 @app.on_event("shutdown")
 async def shutdown():
+    app.state.tidy_task.cancel()
     client.close()
 
 

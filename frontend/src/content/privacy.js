@@ -86,12 +86,12 @@ Where possible, We apply shorter retention periods and/or reduce identifiability
 -- User Accounts: retained for the duration of Your Account relationship plus up to 24 months after account closure to handle any post-termination issues or resolve disputes.
 - Customer Support Data
 -- Support tickets and correspondence: up to 24 months from the date of ticket closure to resolve follow-up enquiries, track service quality, and defend against potential legal claims.
--- Chat transcripts: up to 24 months for quality assurance and staff training purposes.
+-- Chat transcripts: deleted 1 day after the last message, unless We keep a chat to finish helping You or to resolve a dispute, in which case up to 24 months.
 - Usage Data
 -- Website analytics data (cookies, IP addresses, device identifiers): up to 24 months from the date of collection, which allows us to analyse trends while respecting privacy principles.
 -- Server logs (IP addresses, access times): up to 24 months for security monitoring and troubleshooting purposes.
 - AI Interaction Data
--- Conversations with Our AI features: up to 24 months from the date of the interaction, to answer follow-up requests, maintain the quality of the features, and defend against potential legal claims.
+-- Conversations with Our AI features: kept as part of the chat transcript, and deleted with it.
 Usage Data is retained in accordance with the retention periods described above, and may be retained longer only where necessary for security, fraud prevention, or legal compliance.
 We may retain Personal Data beyond the periods stated above for different reasons:
 - Legal obligation: We are required by law to retain specific data (e.g., financial records for tax authorities).

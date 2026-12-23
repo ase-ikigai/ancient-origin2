@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { ChevronLeft, ChevronRight, Play } from "lucide-react";
+import { NoPhoto } from "@/components/site/Photo";
 import { img } from "@/lib/api";
 import { PIECE } from "@/lib/motion";
 
@@ -13,7 +14,7 @@ export function Gallery({ p }) {
   const [at, setAt] = useState(0);
   const many = all.length > 1;
   const step = (by) => setAt((n) => (n + by + all.length) % all.length);
-  if (!all.length) return <div className="grid aspect-square place-items-center rounded-[22px] bg-ao-well text-ao-muted" data-testid="no-photo">Photo coming soon</div>;
+  if (!all.length) return <NoPhoto className="rounded-[22px]" />;
   const now = all[at];
   return (
     <div data-testid="gallery">
