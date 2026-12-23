@@ -289,7 +289,7 @@ describe("the owner's side", () => {
     await waitFor(() => expect(screen.queryByTestId("support-done-old")).toBeNull());
     await u.click(screen.getByTestId("support-delete-old"));
     await waitFor(() => expect(screen.queryByTestId("conversation-old")).toBeNull());
-    expect(screen.getByTestId("conversation-c2")).toBeInTheDocument();
+    expect(await screen.findByTestId("conversation-c2")).toBeInTheDocument();
   });
 
   test("a waiting chat that can't be closed or deleted stays", async () => {
