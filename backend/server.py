@@ -2168,9 +2168,10 @@ TIDY_EVERY = 10 * 60
 
 
 async def keep_tidy():
-    """Runs for as long as the server does: old chats go, and requests whose email failed are sent again."""
+    """Runs for as long as the server does: the holiday sale ends on time, old chats go, and
+    requests whose email failed are sent again."""
     while True:
-        for job in (forget_old_chats, send_unsent_requests):
+        for job in (end_holiday_sale, forget_old_chats, send_unsent_requests):
             try:
                 await job()
             except Exception:  # the database may be away for a moment; the next round does it
@@ -2590,6 +2591,38 @@ async def first_prices_once():
     logger.info("first prices: %d pieces priced", given)
 
 
+# The holiday sale the owner asked for (23 December 2026): 40% off every piece until the end of 6 January, India
+# time, when the full prices come back by themselves. The home page's banners (HolidayBanners.jsx) end with it.
+SALE_MARK = "holiday_sale_2026_12_23"
+SALE_ENDS = datetime.fromisoformat("2027-01-07T00:00:00+05:30")
+
+
+def sale_over() -> bool:
+    return datetime.now(timezone.utc) >= SALE_ENDS
+
+
+async def holiday_sale_once():
+    if sale_over() or await db.meta.find_one({"_id": SALE_MARK}):
+        return
+    cut = 0
+    # A piece the owner has already reduced keeps the owner's own sale price
+    for p in await db.products.find({**LIVE, "price": {"$gte": 2}, "sale_price": None}, {"_id": 0, "id": 1, "price": 1}).to_list(None):
+        now = float(p["price"] * 60 // 100)  # whole rupees, and never less than 40% off
+        cut += (await db.products.update_one({**p, "sale_price": None}, {"$set": {"sale_price": now, "holiday_sale": now}})).modified_count
+    # Marked last: a piece already reduced is passed over the second time
+    await db.meta.update_one({"_id": SALE_MARK}, {"$setOnInsert": {"at": now_iso()}}, upsert=True)
+    logger.info("holiday sale: %d pieces reduced", cut)
+
+
+async def end_holiday_sale():
+    """Once it is over, every piece goes back to its full price. A sale price the owner has set since stays."""
+    if not sale_over():
+        return
+    for p in await db.products.find({"holiday_sale": {"$exists": True}}, {"_id": 0, "id": 1, "holiday_sale": 1}).to_list(None):
+        await db.products.update_one({**p, "sale_price": p["holiday_sale"]}, {"$set": {"sale_price": None}})
+        await db.products.update_one({"id": p["id"]}, {"$unset": {"holiday_sale": ""}})
+
+
 @api.post("/admin/hot-placeholders")
 async def hot_placeholders_add(_=Depends(admin_only)):
     return {"added": await add_hot_items()}
@@ -2950,6 +2983,7 @@ async def seed():
     await hot_all_scored_once()
     await hot_forty_percent_once()
     await first_prices_once()
+    await holiday_sale_once()
     await seed_knowledge_once()
     await chat_mail_to_support_once()
     await rename_order_steps()

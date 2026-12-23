@@ -70,6 +70,7 @@ A pair of lamps counts as one unit. Confirm KSIC supply before ordering S01. Whe
 ## Before an item can be bought
 
 1. **Price.** The owner asked for a price on every piece (23 December 2026). The first ones are in `backend/shop_prices.py`, and `prices.csv` beside this file gives what other sellers ask for similar pieces, with each comparison. They are **not** based on what the owner pays, which isn't known, so check each against its cost and delivery: the checkout adds no delivery charge. `first_prices_once()` gave them out once, only where the owner had set none, and the owner's own price always wins. For a new piece, find what others ask, suggest a price and say what it rests on. With no price a piece says "Price on request" and offers to take a request. S01 has none: KSIC sets it.
+   **The holiday sale** the owner asked for takes 40% off every piece until the end of 6 January 2027. `holiday_sale_once()` set each `sale_price`, and `end_holiday_sale()` takes them off again by itself, so the prices here are what shoppers pay from 7 January. They must really be charged then: a full price that nobody is ever asked is a false discount, so don't extend the sale without end or raise a price to cut it.
    **A piece with a price that is in stock can be ordered at once**, cash on delivery included. One that can't be supplied should be marked out of stock.
 2. **Photographs.** Only the owner's own, or ones they have the right to use. Never a seller's from `source_url`.
 3. **Stock, origin and fibre**, checked with the maker, with the `buying_note` done.

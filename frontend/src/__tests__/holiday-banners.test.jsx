@@ -101,6 +101,11 @@ test("a sale is only spoken of when prices really are reduced", async () => {
   expect(saleLine([full, cut(40), cut(25)])).toBe("Up to 40% off");
   expect(saleLine([cut(40), cut(25)])).toBe("Up to 40% off");
   expect(saleLine([cut(40), cut(40)])).toBe("40% off everything");
+  // The holiday prices end with the season, and shoppers are told when
+  const ours = cut(40, { holiday_sale: 600 });
+  expect(saleLine([ours, ours])).toBe("40% off everything until 6 January");
+  expect(saleLine([ours, full])).toBe("Up to 40% off until 6 January");
+  expect(saleLine([ours, cut(40)])).toBe("40% off everything");
   const { unmount } = renderAt(<HolidayBanners pieces={[full]} />);
   await wait(0);
   expect(screen.getByTestId("holiday-offer")).toHaveTextContent(/^Holiday specials$/);
