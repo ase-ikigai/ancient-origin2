@@ -23,23 +23,29 @@ export function Feather({ x, y, angle, length }) {
   );
 }
 
-// Drawn on its own in the holiday pictures too (scripts/holiday-pictures), with its tail fully open
-export function Peacock({ feathers = FEATHERS }) {
+// Drawn on its own in the holiday pictures too (scripts/holiday-pictures), with its tail fully open, and in
+// Prema's film (PremaFilm.jsx), which moves the parts named here. `face` is drawn over the eye
+export function Peacock({ feathers = FEATHERS, face = null }) {
   return (
     <g className="pd-peep">
       <g className="pd-fan">{feathers.map(([a, l]) => <Feather key={`${a}-${l}`} {...FAN} angle={a} length={l} />)}</g>
-      <path d="M226 404V426M226 426l-8 5M226 426l9 5M246 402V426M246 426l-8 5M246 426l9 5" stroke="#C98A2B" strokeWidth="3.4" strokeLinecap="round" fill="none" />
+      <g stroke="#C98A2B" strokeWidth="3.4" strokeLinecap="round" fill="none">
+        <path className="pd-leg" d="M226 404V426M226 426l-8 5M226 426l9 5" /><path className="pd-leg" d="M246 402V426M246 426l-8 5M246 426l9 5" />
+      </g>
       {/* Body and neck in one line, a long S up to the head */}
-      <path d="M190 368C190 330 212 316 226 296C240 276 228 252 229 226C230 203 244 190 262 190C281 190 292 204 290 221C288 238 275 243 270 258C264 278 281 304 281 340C281 384 254 408 228 408C204 408 190 392 190 368Z" fill="url(#pd-neck)" />
+      <path className="pd-body" d="M190 368C190 330 212 316 226 296C240 276 228 252 229 226C230 203 244 190 262 190C281 190 292 204 290 221C288 238 275 243 270 258C264 278 281 304 281 340C281 384 254 408 228 408C204 408 190 392 190 368Z" fill="url(#pd-neck)" />
       <path d="M196 372C204 346 228 342 240 354C250 366 240 394 216 398C202 396 194 386 196 372Z" fill="#0F7F86" opacity=".75" />
       <path d="M206 366Q220 354 234 364M204 378Q218 368 234 378M208 389Q219 381 230 387" stroke="#7FE0CF" strokeWidth="2" strokeLinecap="round" fill="none" opacity=".8" />
-      <g className="pd-crest" stroke="#1B2F8F" strokeWidth="2" strokeLinecap="round" fill="#17A398">
-        {[[-15, 158], [-7, 150], [2, 147], [11, 150]].map(([dx, y]) => <g key={dx}><path d={`M258 192Q${258 + dx * 0.5} 172 ${258 + dx} ${y}`} fill="none" /><circle cx={258 + dx} cy={y - 3} r="4.4" stroke="#E2A93B" strokeWidth="1.6" /></g>)}
+      <g className="pd-head">
+        <g className="pd-crest" stroke="#1B2F8F" strokeWidth="2" strokeLinecap="round" fill="#17A398">
+          {[[-15, 158], [-7, 150], [2, 147], [11, 150]].map(([dx, y]) => <g key={dx}><path d={`M258 192Q${258 + dx * 0.5} 172 ${258 + dx} ${y}`} fill="none" /><circle cx={258 + dx} cy={y - 3} r="4.4" stroke="#E2A93B" strokeWidth="1.6" /></g>)}
+        </g>
+        <path d="M287 207Q304 210 312 220Q300 225 286 222Z" fill="#E2A93B" />
+        <path d="M288 216Q300 217 311 220" stroke="#A86F1C" strokeWidth="1.3" fill="none" strokeLinecap="round" />
+        <path d="M255 205Q268 194 283 204Q270 201 255 205ZM256 221Q269 230 282 220Q269 224 256 221Z" fill="#FFFFFF" stroke="#FFFFFF" strokeWidth="2" strokeLinejoin="round" />
+        <g className="pd-eye"><circle cx="270" cy="212" r="6.4" fill="#FFFFFF" /><circle cx="272" cy="212" r="4.2" fill="#14143A" /><circle cx="273.6" cy="210.4" r="1.4" fill="#FFFFFF" /></g>
+        {face}
       </g>
-      <path d="M287 207Q304 210 312 220Q300 225 286 222Z" fill="#E2A93B" />
-      <path d="M288 216Q300 217 311 220" stroke="#A86F1C" strokeWidth="1.3" fill="none" strokeLinecap="round" />
-      <path d="M255 205Q268 194 283 204Q270 201 255 205ZM256 221Q269 230 282 220Q269 224 256 221Z" fill="#FFFFFF" stroke="#FFFFFF" strokeWidth="2" strokeLinejoin="round" />
-      <g className="pd-eye"><circle cx="270" cy="212" r="6.4" fill="#FFFFFF" /><circle cx="272" cy="212" r="4.2" fill="#14143A" /><circle cx="273.6" cy="210.4" r="1.4" fill="#FFFFFF" /></g>
     </g>
   );
 }

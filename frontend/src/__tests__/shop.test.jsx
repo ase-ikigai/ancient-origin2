@@ -26,6 +26,67 @@ function stock(list = [VASE, SAREE, GONE]) {
   });
 }
 
+describe("the shop, category by category", () => {
+  const piece = (id, name, category_id) => product({ id, name, category_id });
+  const ALL = [piece("a", "Vase", "pottery"), piece("b", "Jhumkas", "earrings"), piece("c", "Banaras saree", "banaras"), piece("d", "Mug", "pottery"), piece("i", "Second Banaras", "banaras"), piece("e", "Stray", null), piece("f", "Plain saree", "sarees"), piece("g", "Stole", "tex"), piece("h", "Jamdani saree", "jamdani")];
+  const names = (within_) => within(within_).getAllByTestId("saree-card").map((c) => within(c).getByRole("img").alt);
+
+  test("everything is under its category, then its sub-category, in the menu's order", async () => {
+    stock(ALL);
+    renderAt(<Shop />, { route: "/shop" });
+    const tex = await screen.findByTestId("shelf-tex");
+    expect(screen.getAllByRole("heading", { level: 2 }).map((h) => h.textContent).slice(0, 4)).toEqual(["Handloom/Textiles", "Jewellery", "Blue Art Pottery", "More from the shop"]);
+    expect(within(within(tex).getByRole("heading", { level: 2 })).getByRole("link")).toHaveAttribute("href", "/shop?category=tex");
+    expect(tex).toHaveTextContent("5 pieces");
+    // Its sub-categories, each a link, and what is filed in the category itself last
+    expect(within(tex).getAllByRole("heading", { level: 3 }).map((h) => h.textContent)).toEqual(["Sarees", "More in Handloom/Textiles"]);
+    const sarees = screen.getByTestId("kind-of-sarees");
+    expect(within(within(sarees).getByRole("heading")).getByRole("link")).toHaveAttribute("href", "/shop?category=sarees");
+    expect(names(sarees)).toEqual(["Plain saree", "Banaras saree", "Second Banaras", "Jamdani saree"]);
+    // A card names only what its heading doesn't
+    expect(within(sarees).getAllByTestId("card-category").map((c) => c.textContent)).toEqual(["Banaras", "Banaras", "Jamdani"]);
+    expect(names(screen.getByTestId("kind-of-more-tex"))).toEqual(["Stole"]);
+    // One piece in a sub-category, a category with no sub-categories, one with nothing, and a piece under none
+    expect(screen.getByTestId("shelf-jewel")).toHaveTextContent("1 piece");
+    expect(names(screen.getByTestId("kind-of-earrings"))).toEqual(["Jhumkas"]);
+    const pottery = screen.getByTestId("shelf-pottery");
+    expect(names(pottery)).toEqual(["Vase", "Mug"]);
+    expect(within(pottery).queryAllByRole("heading", { level: 3 })).toEqual([]);
+    expect(screen.queryByTestId("shelf-wood")).toBeNull();
+    expect(names(screen.getByTestId("shelf-more"))).toEqual(["Stray"]);
+    // The server isn't asked for an order it doesn't know
+    expect(server.calls.filter((c) => c.url === "/products").map((c) => c.params.sort)).toEqual(["newest"]);
+    expect(screen.queryByTestId("product-grid")).toBeNull();
+  });
+
+  test("a category's own page is set out by what is in it, and the last level simply lists its pieces", async () => {
+    stock(ALL);
+    const { unmount } = renderAt(<Shop />, { route: "/shop?category=sarees" });
+    expect(await screen.findByTestId("kind-of-banaras")).toBeInTheDocument();
+    expect(within(screen.getByTestId("arranged")).getAllByRole("heading", { level: 2 }).map((h) => h.textContent)).toEqual(["Banaras", "Jamdani", "More in Sarees"]);
+    expect(screen.queryByTestId("card-category")).toBeNull();
+    unmount();
+    renderAt(<Shop />, { route: "/shop?category=banaras" });
+    await waitFor(() => expect(names(screen.getByTestId("arranged"))).toEqual(["Banaras saree", "Second Banaras"]));
+    expect(screen.queryByTestId("kept")).toBeNull();
+  });
+
+  test("another order is one plain list, each piece naming its whole category, and a shelf since taken away opens everything", async () => {
+    stock(ALL);
+    const { unmount } = renderAt(<Shop />, { route: "/shop?sort=price_asc" });
+    expect(await screen.findByText("Banaras saree")).toBeInTheDocument();
+    expect(screen.queryByTestId("arranged")).toBeNull();
+    expect(names(screen.getByTestId("product-grid"))).toHaveLength(9);
+    expect(screen.getAllByTestId("card-category")[2]).toHaveTextContent("Handloom/Textiles › Sarees › Banaras");
+    unmount();
+    renderAt(<Shop />, { route: "/shop?section=hot" });
+    expect(await screen.findByTestId("shelf-tex")).toBeInTheDocument();
+    expect(screen.getByTestId("shop-title")).toHaveTextContent("Everything in the shop");
+    expect(server.calls.filter((c) => c.url === "/products").pop().params.section).toBe("all");
+    expect(screen.getByTestId("shop-page")).not.toHaveTextContent(/\bhot\b/i);
+  });
+});
+
 describe("the home page", () => {
   const BEST = product({ id: "b1", name: "Best vase", is_best: true });
   const DEAL = product({ id: "d1", name: "Deal cuff", is_deal: true });
@@ -61,74 +122,6 @@ describe("the home page", () => {
     signIn("admin");
     renderAt(<Store />, { route: "/store" });
     expect(await screen.findByTestId("home-hint")).toHaveTextContent("nothing is ticked for the home page yet");
-  });
-
-  test("a Hot right now shelf leads the home page, naming each piece's category", async () => {
-    const HOT = product({ id: "h1", name: "Hot saree", category_id: "banaras", is_hot: true });
-    stock([VASE, HOT, BEST]);
-    renderAt(<Store />, { route: "/store" });
-    const row = await screen.findByTestId("home-hot");
-    expect(within(row).getByText("Hot saree")).toBeInTheDocument();
-    expect(within(row).getByRole("heading", { name: "Hot right now" })).toBeInTheDocument();
-    // The hot shelf names the original category and sub-category
-    expect(within(row).getByTestId("card-category")).toHaveTextContent("Handloom/Textiles › Sarees › Banaras");
-    expect(within(row).getByTestId("card-category")).toHaveAttribute("href", "/shop?category=banaras");
-    // An item that isn't ticked hot stays out of the shelf
-    expect(within(row).queryByText("Best vase")).toBeNull();
-    expect(screen.getByTestId("nav-hot")).toHaveAttribute("href", "/shop?section=hot");
-  });
-
-  test("the hot page names each piece's category and sub-category", async () => {
-    const HOT = product({ id: "h1", name: "Hot saree", category_id: "banaras", is_hot: true });
-    stock([HOT]);
-    renderAt(<Shop />, { route: "/shop?section=hot" });
-    expect(await screen.findByText("Hot saree")).toBeInTheDocument();
-    expect(screen.getByTestId("card-category")).toHaveTextContent("Handloom/Textiles › Sarees › Banaras");
-  });
-
-  test("the hot page puts the picks under their categories, in the menu's order, each linked to the rest of it", async () => {
-    const hot = (id, name, category_id) => product({ id, name, category_id, is_hot: true });
-    stock([hot("h1", "Hot vase", "pottery"), hot("h2", "Hot jhumkas", "earrings"), hot("h3", "Hot saree", "banaras"), hot("h4", "Hot mug", "pottery"), hot("h5", "Hot stray", null)]);
-    renderAt(<Shop />, { route: "/shop?section=hot" });
-    const pottery = await screen.findByTestId("hot-pottery");
-    expect(screen.getAllByRole("heading", { level: 2 }).map((h) => h.textContent).slice(0, 4)).toEqual(["Handloom/Textiles", "Jewellery", "Blue Art Pottery", "More of our picks"]);
-    expect(within(pottery).getAllByTestId("saree-card")).toHaveLength(2);
-    expect(within(within(pottery).getByRole("heading", { name: "Blue Art Pottery" })).getByRole("link")).toHaveAttribute("href", "/shop?category=pottery");
-    expect(screen.getByTestId("hot-all-tex")).toHaveAttribute("href", "/shop?category=tex");
-    expect(screen.getByTestId("hot-all-tex")).toHaveTextContent("See all 1");
-    // A heading with no picks has no row, and a piece under no category comes last with no link to one
-    expect(screen.queryByTestId("hot-wood")).toBeNull();
-    expect(within(screen.getByTestId("hot-more")).getByText("Hot stray")).toBeInTheDocument();
-    expect(within(screen.getByTestId("hot-more")).queryByTestId("card-category")).toBeNull();
-    // Every one of them has its small fire
-    expect(screen.getAllByTestId("fire")).toHaveLength(5);
-    // One category's picks alone, without counting what isn't among them
-    expect(screen.getByTestId("subcategory-pottery").textContent.trim()).toBe("Blue Art Pottery");
-    await userEvent.click(screen.getByTestId("subcategory-pottery"));
-    await waitFor(() => expect(screen.queryByText("Hot saree")).toBeNull());
-    expect(screen.queryByTestId("hot-pottery")).toBeNull();
-    expect(screen.getByText("Hot mug")).toBeInTheDocument();
-  });
-
-  test("the hot page offers no way in to a category with nothing hot in it", async () => {
-    stock([product({ id: "h1", name: "Hot saree", category_id: "banaras", is_hot: true })]);
-    renderAt(<Shop />, { route: "/shop?section=hot" });
-    expect(await screen.findByTestId("subcategory-tex")).toBeInTheDocument();
-    expect(screen.queryByTestId("subcategory-pottery")).toBeNull(); // though it has pieces
-  });
-
-  test("the Hot shelf keeps its own order, after what the owner ticked, and no picture is labelled", async () => {
-    const hot = (id, name, more) => product({ id, name, is_hot: true, is_best: false, ...more });
-    stock([hot("h2", "Second pick", { hot_rank: 1, image_url: "/hot/S03.webp" }), hot("h1", "First pick", { hot_rank: 0, image_url: "/hot/S02.webp" }), hot("own", "The owner's own", { image_url: "/api/uploads/a.jpg" })]);
-    const { unmount } = renderAt(<Store />, { route: "/store" });
-    const row = await screen.findByTestId("home-hot");
-    expect(within(row).getAllByTestId("saree-card").map((c) => within(c).getByRole("img").alt)).toEqual(["The owner's own", "First pick", "Second pick"]);
-    expect(within(row).queryByText(/sample/i)).toBeNull();
-    // Nothing on it is said to be selling fast: it is what the owner has picked
-    expect(row).toHaveTextContent("Our top picks from across the shop");
-    unmount();
-    renderAt(<Shop />, { route: "/shop?section=hot" });
-    expect(await screen.findByText("Our picks first")).toBeInTheDocument();
   });
 
   test("a failed load says so, and older addresses open the shop page", async () => {
@@ -223,7 +216,7 @@ describe("the shop page", () => {
     fireEvent.click(await screen.findByRole("option", { name: "Everything" }));
     await waitFor(() => expect(heading()).toHaveTextContent("From Banaras"));
     fireEvent.click(screen.getByTestId("sort-select"));
-    fireEvent.click(await screen.findByRole("option", { name: "Newest first" }));
+    fireEvent.click(await screen.findByRole("option", { name: "By category" }));
     fireEvent.click(screen.getByTestId("origin-select"));
     fireEvent.click(await screen.findByRole("option", { name: "All regions" }));
     await waitFor(() => expect(loc()).toBe("/shop"));
@@ -334,16 +327,6 @@ describe("Product page", () => {
     expect(photo.style.transform).toBe("");
     expect(photo.className).toContain("object-contain");
     expect(screen.queryByLabelText("Next photo")).toBeNull();
-  });
-
-  test("a hot piece has its small fire by the photograph, and any other piece has none", async () => {
-    Object.assign(server.routes, { "GET /categories": CATS, "GET /products": [product({ id: "p9", name: "Cool mug" })], "GET /products/p1": product({ is_hot: true, video_url: "/v.mp4" }) });
-    at();
-    const gallery = await screen.findByTestId("gallery");
-    expect(within(gallery).getByTestId("fire")).toHaveTextContent("Hot");
-    expect(within(await screen.findByTestId("saree-card")).queryByTestId("fire")).toBeNull();
-    fireEvent.click(screen.getByLabelText("Play the video")); // nothing lies over the video
-    expect(within(gallery).queryByTestId("fire")).toBeNull();
   });
 
   test("several photos can be stepped through or picked, and the description keeps its headings", async () => {

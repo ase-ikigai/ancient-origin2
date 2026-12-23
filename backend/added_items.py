@@ -1,35 +1,24 @@
-"""The "Hot right now" shelf, and the pieces that were added to the shop for it.
+"""The pieces that were added to the shop beside the owner's first choice (shop_items.py), and every picture.
 
 Everything in the shop has been researched and scored in the same way: buying evidence 50, search interest 20,
 craft fit 15 and ease of stocking 15. The codes S, H and J are on the owner's list (products.csv in
 .claude/skills/shop_items). The codes N, which fill the headings that list says little or nothing about, were
-scored afterwards (added.csv beside it). Hot are the best 40% of each menu heading, whatever their
-score: two of five, four of ten. The first of each heading come first, then the second of each,
-and so on, or the shelf would open with five sarees in a row. Each stays in its own category too, and the Hot
-page groups them by heading.
+scored afterwards (added.csv beside it). For part of 23 December 2026 the best of them made up a "Hot right
+now" shelf, which the owner has had taken away: everything is now shown by category and sub-category.
 
-Every piece has a picture drawn by scripts/hot-pictures: frontend/public/hot/<code>.webp. A photograph the
-owner adds takes its place. As in shop_items.py, nothing here says how, where or by whom a piece was made,
-and the prices are in shop_prices.py."""
-from collections import Counter
-
-from shop_items import MENU
+Every piece has a picture drawn by scripts/hot-pictures: frontend/public/hot/<code>.webp, an address the live
+shop's items, bags and orders already hold, so it stays. A photograph the owner adds takes its place. As in
+shop_items.py, nothing here says how, where or by whom a piece was made, and the prices are in shop_prices.py."""
+from shop_items import ITEMS
 
 PICTURES = "/hot/"  # a picture whose address starts with this was drawn, and gives way to a photograph
-SHARE = 0.4  # of each heading is hot: those with the most points, to the nearest whole piece
 
 HOME = "Home Décor/Linen"
 JACKETS = "Handcrafted Jackets"
 LEHENGAS = "Lehengas > Rajasthani Lehengas"
 TOYS = "Handicraft Toys"
 
-# Those already in the shop: given a picture, and marked as hot if among the best of their heading
-IN_SHOP = ["S02", "S03", "S04", "S05", "H01", "S06", "S07", "S08", "S09", "H02", "H03", "H04", "H05", "H06",
-           "J01", "J02", "J03", "J04", "S10", "S11", "H07", "H08", "J05", "S12", "S13"]
-# Only given a picture: it is hidden until its supply is verified
-PICTURE_ONLY = ["S01"]
-
-# The rest: code, name, category, description
+# Code, name, category, description
 MORE = [
     # ---- from the research
     ("H09", "Foldable wooden chess set with 32 pieces", f"{TOYS} > Board Games", "A chess board that folds shut to hold all 32 of its wooden pieces."),
@@ -110,8 +99,8 @@ MORE = [
 ]
 
 
-# Everything above but PICTURE_ONLY, by score. On a tie the better buying grade goes first, then the higher count.
-# test_hot_items.py holds this to the two files of scores
+# Everything in the shop, by score. On a tie the better buying grade goes first, then the higher count.
+# test_added_items.py holds this to the two files of scores
 BY_SCORE = [
     "N33", "S02", "S04", "S03", "N34", "S05", "N05", "N03", "H01", "S06", "S07", "S08", "H02", "J01", "J03", "H03",
     "J02", "H04", "N04", "H06", "H05", "S09", "J04", "N13", "S10", "S11", "N17", "N14", "N43", "H07", "S12", "N27",
@@ -121,22 +110,9 @@ BY_SCORE = [
     "N35", "N23", "N19", "N21", "N38", "H29", "N30", "N39", "N09", "N02", "N07", "N22", "N11", "H30", "N16", "N31",
     "N08", "N18", "N10"]
 
-
-def in_turn() -> list:
-    """Every code, its place in its own heading and whether that makes it hot, in the order they are shown"""
-    paths = {**MENU, **{code: path for code, _, path, _ in MORE}}
-    heading = {code: paths[code].split(" > ")[0] for code in BY_SCORE}
-    size, seen, turns = Counter(heading.values()), Counter(), []
-    for code in BY_SCORE:
-        seen[heading[code]] += 1
-        turns.append((code, seen[heading[code]], seen[heading[code]] <= round(size[heading[code]] * SHARE)))
-    return sorted(turns, key=lambda t: t[1])
-
-
-ORDER = [code for code, _, _ in in_turn()]
-RANK = {code: n for n, code in enumerate(code for code, _, is_hot in in_turn() if is_hot)}
+# Everything with a picture: these, and S01, which is hidden until its supply is verified
+PICTURED = [*BY_SCORE, *(row[0] for row in ITEMS if row[0] not in BY_SCORE)]
 
 
 def picture(code: str) -> str:
     return f"{PICTURES}{code}.webp"
-

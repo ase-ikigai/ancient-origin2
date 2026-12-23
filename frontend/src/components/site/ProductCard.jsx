@@ -1,7 +1,6 @@
 import { Link } from "react-router-dom";
 import { useCart } from "@/context/CartContext";
 import { useBrand } from "@/context/BrandContext";
-import { Fire } from "@/components/site/Fire";
 import { HeartButton } from "@/components/site/HeartButton";
 import { NoPhoto, Photo } from "@/components/site/Photo";
 import { askFor, img, inr, off, place, priceOf, priceText } from "@/lib/api";
@@ -10,7 +9,7 @@ import { carry } from "@/lib/motion";
 // One outlined card for each item: its photograph edge to edge, its name, where it's from, the
 // owner's messages about it ("Plastic free"), its price with what's taken off, and a wide button.
 // One whose price isn't settled yet has "Ask for this piece" instead, which opens the request form.
-// Given a `categoryPath`, as on the Hot shelf, it names its category and links to it.
+// Given a `categoryPath`, as in the shop, it names its category and links to it.
 // It lifts and leans towards the mouse, with light moving over it like glass. Pressing it hands the
 // item to its own page, which can then open at once, its photograph growing out of this one.
 export function ProductCard({ p, categoryPath = "" }) {
@@ -27,7 +26,6 @@ export function ProductCard({ p, categoryPath = "" }) {
         </Link>
         <HeartButton p={p} className="absolute top-2.5 right-2.5 h-9 w-9 bg-ao-page/80 backdrop-blur hover:bg-ao-page" />
         <div className="absolute top-2.5 left-2.5 right-14 flex flex-wrap items-center gap-1.5 pointer-events-none">
-          {p.is_hot && <Fire id={p.id} />}
           {!p.in_stock && <Tag cls="bg-ao-page text-ao-ink">Sold out</Tag>}
           {p.is_best && <Tag cls="bg-ao-pop-fill text-ao-pop-ink">Best-seller</Tag>}
           {p.is_new && p.in_stock && <Tag cls="bg-ao-btn text-ao-btn-ink">New</Tag>}

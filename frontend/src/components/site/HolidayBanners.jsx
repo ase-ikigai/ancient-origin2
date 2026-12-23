@@ -16,7 +16,7 @@ export const STAY = 7000; // milliseconds each is shown
 export const BANNERS = [
   { k: "sleigh", title: "Prema is on her way", line: "With a sleigh full of sarees, toys and blue pottery, and an elephant who insisted on the antlers.", button: "See what's on board", tone: "#132B5E", alt: "Prema the peacock in a Santa hat, riding a red sleigh of presents past the full moon. A painted elephant wearing antlers pulls it over a sleeping town." },
   { k: "tree", title: "Deck the halls, desi style", line: "Torans, lanterns and brass for a home that's ready for company.", button: "Dress your home", shelf: "Home Décor/Linen", tone: "#134648", alt: "Prema the peacock in a Santa hat and scarf, carrying a red bauble to a snowy fir tree hung with jhumkas." },
-  { k: "gifts", title: "Gifts with a story inside", line: "Pick one for each person on your list, and one for yourself. We won't tell.", button: "Find a gift", to: "/shop?section=hot", tone: "#7D0F3C", alt: "Prema the peacock with a big red bow, under a golden palace arch hung with marigolds, among presents wrapped in block prints." },
+  { k: "gifts", title: "Gifts with a story inside", line: "Pick one for each person on your list, and one for yourself. We won't tell.", button: "Find a gift", tone: "#7D0F3C", alt: "Prema the peacock with a big red bow, under a golden palace arch hung with marigolds, among presents wrapped in block prints." },
   { k: "newyear", title: "Ring it in with colour", line: "Sarees and drapes that are ready to dance until midnight.", button: "Dress for the party", shelf: "Sarees", tone: "#371761", alt: "Prema the peacock in a party hat, blowing a party horn by a lake palace as fireworks and sky lanterns light up the night." },
   { k: "chai", title: "Quilts, chai, repeat", line: "For cold evenings with nowhere to be. The laddoos are Prema's, but she might share.", button: "Get cosy", shelf: "Home Décor/Linen", tone: "#642A1A", alt: "Prema the peacock in earmuffs and a striped scarf by a snowy window, with a stack of quilts, a lantern, laddoos and a steaming cup of chai." },
 ];
@@ -55,9 +55,9 @@ export function HolidayBanners({ pieces }) {
     const by = e.changedTouches[0].clientX - from.current;
     if (Math.abs(by) > 45) go(at + (by < 0 ? 1 : -1));
   };
-  const link = ({ to, shelf }) => {
+  const link = ({ shelf }) => {
     const found = shelf && flat.find((c) => c.name === shelf);
-    return to || (found ? `/shop?category=${found.id}` : "/shop");
+    return found ? `/shop?category=${found.id}` : "/shop";
   };
   const sale = saleLine(pieces);
   const round = "grid h-11 w-11 place-items-center rounded-full text-white transition-colors hover:bg-black/50";

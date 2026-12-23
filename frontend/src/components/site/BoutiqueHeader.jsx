@@ -14,7 +14,6 @@ import { HeaderSearch } from "@/components/site/HeaderSearch";
 
 const LINKS = [
   { to: "/store", label: "Home", id: "nav-store", match: (l) => l.pathname === "/store" },
-  { to: "/shop?section=hot", label: "Hot", id: "nav-hot", match: (l) => l.search.includes("section=hot") },
   { to: "/shop?section=fresh", label: "New arrivals", id: "nav-fresh", match: (l) => l.search.includes("section=fresh") },
 ];
 const LAST = { to: "/special-requests", label: "Special requests", id: "nav-requests", match: (l) => l.pathname === "/special-requests" };

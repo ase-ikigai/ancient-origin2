@@ -27,7 +27,7 @@ describe("the short stories", () => {
     expect(screen.getByTestId("story-chapters")).toHaveAttribute("href", "/intro");
   });
 
-  test.each([["prema", "meet-prema"], ["pottery", "pottery-scene"], ["sujani", "sujani-scene"], ["drawer", "hero-scene"], ["handwork", "handwork-art"], ["makers", "makers-scene"]])("%s plays in a box over the page, and closes", async (k, shown) => {
+  test.each([["prema", "prema-film"], ["pottery", "pottery-scene"], ["sujani", "sujani-scene"], ["drawer", "hero-scene"], ["handwork", "handwork-art"], ["makers", "makers-scene"]])("%s plays in a box over the page, and closes", async (k, shown) => {
     const u = userEvent.setup();
     renderAt(<ShortStories />);
     await u.click(screen.getByTestId(`story-${k}`));
@@ -47,7 +47,7 @@ describe("the short stories", () => {
     await u.keyboard("{Escape}");
     await waitFor(() => expect(screen.queryByTestId("theatre")).toBeNull());
     await u.click(screen.getByTestId("story-prema"));
-    expect(screen.getByTestId("prema-again")).toBeInTheDocument();
+    expect(screen.getByTestId("film-play")).toBeInTheDocument();
     expect(screen.queryByTestId("theatre-again")).toBeNull();
   });
 

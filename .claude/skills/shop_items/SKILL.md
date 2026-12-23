@@ -5,7 +5,7 @@ description: What The Ancient Origins sells and why - the owner's research of 90
 
 # Shop items
 
-The owner's rule (23 December 2026): **only the researched items are in the shop, filed in the owner's own menu. Every other item is removed but kept**, so that it can come back. The one exception, asked for the same day, is the pieces added for the Hot shelf (below). The menu is the owner's list of 16 headings (`CATEGORY_TREE` in `backend/server.py`): the research's three headings replaced it for an hour and the owner asked for theirs back, so never rearrange, merge or shorten the menu unless asked.
+The owner's rule (23 December 2026): **only the researched items are in the shop, filed in the owner's own menu. Every other item is removed but kept**, so that it can come back. The one exception, asked for the same day, is the pieces added to fill the menu (below). The menu is the owner's list of 16 headings (`CATEGORY_TREE` in `backend/server.py`): the research's three headings replaced it for an hour and the owner asked for theirs back, so never rearrange, merge or shorten the menu unless asked.
 
 ## The data
 
@@ -29,7 +29,7 @@ What is in the shop is set out in `backend/shop_items.py`. A test (`backend/unit
 | Start | 5 | Yes: S02, S03, S04, S05, H01 |
 | Trial | 20 | Yes: S06 to S13, H02 to H08, J01 to J05 |
 | Verify supply | 1 | S01 (KSIC) is in Inventory but hidden, until its supply and KSIC code are verified |
-| Sample, By order, Enquiry | 64 | No, apart from the 27 added with the Hot shelf. A menu category with nothing in it offers to take a request |
+| Sample, By order, Enquiry | 64 | No, apart from the 27 added since. A menu category with nothing in it offers to take a request |
 
 For buying stock, by score: 75 and over first, 70 to 74 only within the category limits below, 60 to 69 as pre-orders or samples, and under 60 not at first. The decision in the list says what is shown in the shop.
 
@@ -41,19 +41,16 @@ The menu keeps the order of the owner's list. Items go by rank, highest first: s
 - **Handicrafts:** Textile décor, Brass and metal, Meenakari, Wooden utility, Pottery, Wooden décor, Toys and games, Stone and marble
 - **Jackets:** Festive kotis, Cropped jackets, Quilted jackets, Printed layers, Men’s jackets, Embroidered layers, Kantha and patchwork, Winter jackets
 
-## The Hot shelf
+## No Hot shelf
 
-"Hot right now" holds **the best 40% of each heading by score**, out of everything in the shop, to the nearest whole piece (two of five or six, four of ten, five of twelve): 39 pieces under all 16 headings, set out in `backend/hot_items.py`. The owner's rules: score everything before choosing (leaving something out because nobody had researched it isn't fair), real names, never "Wooden handicrafts 1", and each piece connected to its own category. The Hot page groups them by heading, with a link to the rest of each, and every hot piece has a small fire on its picture.
+The owner had "Hot right now" taken away on 23 December 2026: the page, the menu link, the home page's row, the fires on the pictures and the tick in Inventory. Don't bring back a shelf of picks unless they ask. The shop is **arranged by category, then sub-category**, in the order of the menu (`ByCategory` in `frontend/src/pages/Shop.jsx`); a category's own page is set out by its sub-categories, and "Newest first" or a price order gives one plain list.
 
-- **50 are on the owner's list** (`products.csv`), scored there.
-- **47 have codes N01 to N47** and fill the headings that list has little or nothing for. They were researched and scored afterwards, by the same weights, in `added.csv` beside this file. Its counts are what search results showed for other sellers' listings in December 2026; the pages themselves were mostly not opened.
-- **No fixed score decides it.** The owner's rule is 40% of each category, whatever the points, so a hot Bidri vase has 45 and a saree with 73 isn't hot. Look at the points, not the fire, when deciding what to buy. On a tie, the better buying grade goes first, then the higher count.
+- Nine headings have no sub-categories in the owner's list, and none of the ten jackets fits Afreen, Sujani or Patchwork, so those pieces are under their heading alone. Ask before adding a sub-category.
+- **All 99 pieces on sale stay**: 25 from the research's first choice, 27 more from `products.csv`, and 47 with codes N01 to N47 that fill the headings that list has little or nothing for (`backend/added_items.py`). The N ones were researched and scored afterwards, by the same weights, in `added.csv` beside this file. Its counts are what search results showed for other sellers' listings in December 2026; the pages themselves were mostly not opened.
 - **A close score needs a close match.** Grade ratings of a similar product (plastic boxes, a set of three) as a related style, one grade down, as the owner's research does.
-- The points are `buy_grade` x 10 + `trend_grade` x 4 + `fit_grade` x 3 + `ease_grade` x 3. Buying: 4 for 500 or more buyers or ratings of a close match, 3 for 100, 2 for fewer, 1 for none; a related style is marked down. `test_hot_items.py` holds both files, the ranking and the shelf together.
-- A new score changes nothing that is live by itself: `BY_SCORE` has to follow, and a function that runs once, like `hot_forty_percent_once()`.
-- **Every piece has a picture**, drawn by `scripts/hot-pictures`, S01 and the ones that aren't hot included. The owner had the "Sample picture" labels taken off, so don't put them back. The first photograph the owner uploads takes a drawing's place.
-- An admin can take away the pieces added for the shelf, and every drawn picture, with `DELETE /api/admin/hot-placeholders`, and put them back with `POST`. Anything the owner has priced or photographed stays.
-- "Hot" says what the owner has picked. Don't say that these are selling fast.
+- The points are `buy_grade` x 10 + `trend_grade` x 4 + `fit_grade` x 3 + `ease_grade` x 3. Buying: 4 for 500 or more buyers or ratings of a close match, 3 for 100, 2 for fewer, 1 for none; a related style is marked down. `test_added_items.py` holds the files and the order together.
+- **Every piece has a picture**, drawn by `scripts/hot-pictures`, S01 included. They stay at `/hot/<code>.webp`, because the live shop's items, bags and orders hold that address. The owner had the "Sample picture" labels taken off, so don't put them back. The first photograph the owner uploads takes a drawing's place.
+- An admin can take away the added pieces, and every drawn picture, with `DELETE /api/admin/added-items`, and put them back with `POST`. Anything the owner has priced or photographed stays.
 
 ## The first order
 

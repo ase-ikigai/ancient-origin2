@@ -348,7 +348,7 @@ describe("the story", () => {
     expect(screen.getByTestId("discover-origins")).toHaveTextContent("Discover the origins");
     expect(screen.getByTestId("discover-origins")).toHaveAttribute("href", "/intro?from=story");
     expect(screen.queryByText("What we do")).toBeNull();
-    expect(screen.getByTestId("meet-prema")).toHaveTextContent("Meet our brand ambassador, Prema!");
+    expect(screen.getByTestId("meet-prema")).toHaveTextContent("The story of Prema the Peacock");
     expect(screen.queryByTestId("journey-map")).toBeNull(); // it follows the opening story instead
     expect(screen.getByTestId("origin-mysore")).toHaveAttribute("href", "/shop?origin=Mysore");
     unmount();

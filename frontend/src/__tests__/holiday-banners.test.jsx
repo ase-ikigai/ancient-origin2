@@ -88,7 +88,7 @@ test("each button opens its own shelf, or the whole shop if there is no such she
   const opens = (k) => within(screen.getByTestId(`holiday-${k}`)).getByRole("link", { hidden: true }).getAttribute("href");
   expect(opens("sleigh")).toBe("/shop");
   expect(opens("tree")).toBe("/shop?category=home");
-  expect(opens("gifts")).toBe("/shop?section=hot");
+  expect(opens("gifts")).toBe("/shop");
   expect(opens("newyear")).toBe("/shop?category=sarees");
 });
 

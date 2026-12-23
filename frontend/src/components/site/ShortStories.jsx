@@ -10,7 +10,7 @@ import { MakersScene } from "@/components/site/MakersScene";
 import { Photo } from "@/components/site/Photo";
 import { Delivery, PostwomanFace } from "@/components/site/Postwoman";
 import { PotteryScene } from "@/components/site/PotteryScene";
-import { MeetPrema } from "@/components/site/Prema";
+import { PremaFilm } from "@/components/site/PremaFilm";
 import { SujaniScene } from "@/components/site/SujaniScene";
 
 const scene = "mx-auto h-auto w-full max-w-[820px]";
@@ -21,7 +21,7 @@ const scene = "mx-auto h-auto w-full max-w-[820px]";
 // heading and their own way to play again. The pictures in public/stories are frames of the stories.
 export const STORIES = [
   { k: "chapters", title: "The dance of creation", note: "Three chapters", to: "/intro" },
-  { k: "prema", title: "Why a peacock?", note: "Prema tries on a saree", own: true, Tale: () => <div className="[&>section]:!py-10"><MeetPrema /></div> },
+  { k: "prema", title: "The story of Prema the Peacock", note: "Models needed: a film", own: true, Tale: () => <div className="mx-auto w-full max-w-[min(1160px,calc((92svh_-_260px)*16/9))] px-3 py-5 max-sm:pt-16 sm:px-6"><PremaFilm /></div> },
   { k: "post", title: "Prema brings the post", note: "Three letters and a red box", Tale: () => <PostwomanFace className="mx-auto h-auto w-full max-w-[420px] rounded-[20px] bg-[#FBE3BD]" /> },
   { k: "pottery", title: "The blue potter", note: "A Jaipur vase, painted and fired", Tale: () => <PotteryScene className={scene} /> },
   { k: "sujani", title: "The sujani jacket", note: "Stitched from patches", Tale: () => <SujaniScene className={scene} /> },

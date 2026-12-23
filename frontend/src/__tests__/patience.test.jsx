@@ -87,7 +87,7 @@ describe("a shelf seen before", () => {
     unmount();
     server.routes["GET /products"] = () => new Promise(() => {});
     renderAt(<Shop />, { route: "/shop" });
-    expect(screen.getAllByTestId("saree-card")).toHaveLength(2);
+    expect(await screen.findAllByTestId("saree-card")).toHaveLength(2); // as soon as the categories are there
     expect(screen.queryByTestId("fetching")).toBeNull();
   });
 

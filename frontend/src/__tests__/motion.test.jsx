@@ -5,7 +5,6 @@ import { Glass } from "@/components/site/Glass";
 import { GlideRouter } from "@/components/site/GlideRouter";
 import { JourneyMap } from "@/components/site/JourneyMap";
 import { Photo } from "@/components/site/Photo";
-import { MeetPrema } from "@/components/site/Prema";
 import { ProductCard } from "@/components/site/ProductCard";
 import { Reveal } from "@/components/site/Reveal";
 import ProductDetail from "@/pages/ProductDetail";
@@ -173,50 +172,6 @@ test("what is scrolled to rises into place, unless less motion is preferred", ()
   mockStill.now = true;
   render(<Reveal data-testid="r">Hello</Reveal>);
   expect(screen.getByTestId("r").style.opacity).not.toBe("0");
-});
-
-describe("Prema", () => {
-  const act_ = () => screen.getByTestId("prema-stage").dataset.act;
-
-  const pass = (ms) => act(async () => jest.advanceTimersByTime(ms));
-
-  test("at the office she says why a peacock, then twirls into her saree and has the last word, and does it again when asked", async () => {
-    jest.useFakeTimers();
-    window.IntersectionObserver = Seen;
-    render(<MeetPrema />);
-    expect(screen.getByRole("heading")).toHaveTextContent("Meet our brand ambassador, Prema!");
-    const atWork = screen.getByRole("img", { name: /at the office in a dark suit, a white shirt and glasses/ });
-    expect(atWork).not.toHaveClass("is-dressed");
-    expect(screen.getByTestId("office")).not.toHaveClass("is-gone");
-    await pass(300);
-    expect([...screen.getByTestId("prema-says").children].map((l) => l.textContent)).toEqual(["Why a peacock, you might ask?", "But why not!"]);
-    expect(screen.getByTestId("prema")).toHaveClass("is-talking");
-    await pass(4700);
-    expect(act_()).toBe("2");
-    expect(await screen.findByText("Think I can't wear sarees?")).toBeInTheDocument();
-    await pass(2400);
-    expect(act_()).toBe("3");
-    const dressed = screen.getByRole("img", { name: /saree.*lipstick.*bindi.*jhumkas/ });
-    expect(dressed).toHaveClass("is-dressed");
-    expect(dressed).not.toHaveClass("is-talking");
-    expect(within(dressed).getByTestId("bindi")).toBeInTheDocument();
-    expect(screen.getByTestId("office")).toHaveClass("is-gone");
-    await pass(2400);
-    expect(act_()).toBe("4");
-    expect(await screen.findByText("Think again!")).toBeInTheDocument();
-    fireEvent.click(screen.getByText("Watch her again"));
-    expect(act_()).toBe("0");
-    expect(screen.getByTestId("prema").dataset.dressed).toBe("false");
-    expect(screen.getByTestId("office")).not.toHaveClass("is-gone");
-  });
-
-  test("with less motion she is dressed already", () => {
-    mockStill.now = true;
-    render(<MeetPrema />);
-    expect(act_()).toBe("0"); // off the screen, waiting
-    fireEvent.click(screen.getByTestId("prema-again"));
-    expect(act_()).toBe("4");
-  });
 });
 
 describe("the journey of a piece", () => {

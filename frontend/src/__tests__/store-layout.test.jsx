@@ -30,7 +30,7 @@ describe("the header", () => {
     expect(screen.getByRole("button", { name: "Sign in / Register" })).toBe(screen.getByTestId("nav-signin"));
     expect(screen.getByTestId("nav-store")).toHaveAttribute("aria-current", "page");
     expect(screen.getByTestId("nav-fresh")).not.toHaveAttribute("aria-current");
-    expect(screen.getByTestId("nav-hot")).toHaveAttribute("href", "/shop?section=hot");
+    expect(screen.queryByText("Hot")).toBeNull();
     // Special requests ends the row
     expect([...screen.getByTestId("category-bar").querySelectorAll("a, button")].pop()).toBe(screen.getByTestId("nav-requests"));
     expect(screen.getByTestId("top-bar")).toHaveTextContent("Handmade across India, delivered worldwide");

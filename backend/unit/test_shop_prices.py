@@ -3,7 +3,7 @@ import csv
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
-import hot_items
+import added_items
 import server
 from conftest import make_product, run
 from shop_prices import PRICES
@@ -12,12 +12,12 @@ COMPARED = {r["product_id"]: r for r in csv.DictReader((Path(__file__).resolve()
 
 
 def shop():
-    for step in (server.seed_categories_once, server.shop_items_once, server.owners_menu_once, server.hot_items_once):
+    for step in (server.seed_categories_once, server.shop_items_once, server.owners_menu_once, server.add_items_once):
         run(step())
 
 
 def test_every_piece_shoppers_see_has_a_price_with_a_comparison_behind_it():
-    assert set(PRICES) == set(COMPARED) == set(hot_items.BY_SCORE) and len(PRICES) == 99  # not S01, which is hidden
+    assert set(PRICES) == set(COMPARED) == set(added_items.BY_SCORE) and len(PRICES) == 99  # not S01, which is hidden
     for code, r in COMPARED.items():
         low, high = int(r["others_low"]), int(r["others_high"])
         assert PRICES[code] == int(r["price_inr"]) and 0 < low <= high and r["compared_with"], code
@@ -46,7 +46,7 @@ def test_our_price_does_not_make_an_added_piece_the_owners(client, db, admin):
     run(server.first_prices_once())
     by = {p["sku"]: p for p in client.get("/api/products").json()}
     client.patch(f"/api/portal/products/{by['H16']['id']}", headers=admin, json={"price": 750})
-    assert client.delete("/api/admin/hot-placeholders", headers=admin).json() == {"removed": len(hot_items.MORE) - 1}
+    assert client.delete("/api/admin/added-items", headers=admin).json() == {"removed": len(added_items.MORE) - 1}
     assert "H16" in {p["sku"] for p in client.get("/api/products").json()}
 
 

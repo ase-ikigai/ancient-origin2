@@ -141,25 +141,10 @@ def test_the_home_page_shows_what_the_owner_ticks(client, db, admin):
     make_product(db, id="c", name="Hidden", is_best=True, status="rejected")
     client.patch("/api/portal/products/a", headers=admin, json={"is_best": True})
     client.patch("/api/portal/products/b", headers=admin, json={"is_deal": True})
-    client.patch("/api/portal/products/b", headers=admin, json={"is_hot": True})
     assert names(client.get("/api/products", params={"section": "best"})) == ["Vase"]
     assert names(client.get("/api/products", params={"section": "deals"})) == ["Cuff"]
-    assert names(client.get("/api/products", params={"section": "hot"})) == ["Cuff"]
     client.patch("/api/portal/products/a", headers=admin, json={"is_best": False})
     assert names(client.get("/api/products", params={"section": "best"})) == []
-
-
-def test_demo_items_lead_the_hot_shelf(client, db, admin):
-    run(server.add_demo_items())
-    assert "Banarasi Silk Saree" in names(client.get("/api/products", params={"section": "hot"}))
-    # Items seeded before the Hot shelf existed are flagged once, by the one-time migration
-    run(db.products.update_many({"demo": True}, {"$set": {"is_hot": False}}))
-    run(server.mark_demo_hot_once())
-    assert "Banarasi Silk Saree" in names(client.get("/api/products", params={"section": "hot"}))
-    # A second run changes nothing, so a manually un-flagged item stays off the shelf
-    run(db.products.update_many({"demo": True}, {"$set": {"is_hot": False}}))
-    run(server.mark_demo_hot_once())
-    assert names(client.get("/api/products", params={"section": "hot"})) == []
 
 
 # ---------- uploads ----------

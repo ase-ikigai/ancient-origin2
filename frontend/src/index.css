@@ -876,20 +876,6 @@ body {
     60% { transform: scale(1.05, 0.95); }
 }
 .ao-flame { transform-box: fill-box; transform-origin: 50% 100%; animation: flicker 1.8s ease-in-out infinite; }
-/* The small fire on what is hot (Fire.jsx). Only fires on the screen move: the browser rests the others */
-.ao-fire { content-visibility: auto; }
-.ao-fire path { transform-box: fill-box; transform-origin: 50% 100%; animation: fire-sway 1.7s var(--ao-ease) var(--begun, 0s) infinite; }
-.ao-fire .ao-fire-2 { animation-duration: 1.3s; animation-direction: reverse; }
-.ao-fire .ao-fire-3 { animation-duration: 0.95s; }
-.ao-spark { opacity: 0; animation: fire-spark 2.4s ease-out var(--begun, 0s) infinite; }
-.ao-spark-2 { animation-duration: 3.1s; }
-@keyframes fire-sway {
-    0%, 100% { transform: none; }
-    25% { transform: scale(0.94, 1.07) skewX(3deg); }
-    50% { transform: scale(1.04, 0.95) skewX(-2deg); }
-    75% { transform: scale(0.97, 1.04) skewX(-4deg); }
-}
-@keyframes fire-spark { 0%, 35% { opacity: 0; transform: none; } 50% { opacity: 1; } 100% { opacity: 0; transform: translateY(-8px) scale(0.4); } }
 @keyframes bob { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(3px); } }
 .ao-bob { animation: bob 3.4s ease-in-out infinite; }
 @keyframes float-spin { 0%, 100% { transform: translateY(0) rotate(var(--r, 0deg)); } 50% { transform: translateY(-14px) rotate(calc(var(--r, 0deg) + 8deg)); } }
@@ -921,7 +907,7 @@ body {
 .pd-words { font-family: var(--ao-font-head); font-weight: 700; font-size: 25px; fill: #8E1B30; }
 
 @media (prefers-reduced-motion: reduce) {
-    [class^="pd-"], [class^="pr-"], [class^="pp-"], .pr-on { animation: none !important; }
+    [class^="pd-"], [class^="pp-"] { animation: none !important; }
     .ao-backdrop::before, .ao-backdrop::after, .ao-snow, .ao-flame, .ao-bob, .ao-toy { animation: none; }
     .ao-burst { animation: none; opacity: 0.9; }
 }
@@ -1309,60 +1295,19 @@ textarea.field { height: auto; min-height: 112px; padding: 16px 20px; }
 @keyframes ao-nudge { 0%, 60%, 100% { transform: none; } 80% { transform: translateY(6px); } }
 .ao-nudge { animation: ao-nudge 2.4s var(--ao-ease) infinite; }
 
-/* ---------- Prema tries on a saree (Prema.jsx) ---------- */
-.pr-arch {
-    /* its gold rims are drawn over the office too, by ::after */
-    border-radius: 999px 999px 28px 28px;
-    background: radial-gradient(circle at 50% 38%, #FFF6E4, #FBDDB0 62%, #F3C488);
-    border: 2px solid #D9A24A;
-    box-shadow: inset 0 0 0 9px #FFF1D8, inset 0 0 0 11px rgb(217 162 74 / 0.7), 0 34px 60px -34px rgb(0 0 0 / 0.55);
-}
-.pr-arch::after { content: ""; position: absolute; inset: 0; border-radius: inherit; box-shadow: inset 0 0 0 9px #FFF1D8, inset 0 0 0 11px rgb(217 162 74 / 0.7); }
-.pr-bubble {
-    position: relative;
-    z-index: 2;
-    margin-top: 6px;
-    padding: 12px 22px;
-    border-radius: 24px;
-    background: #FFFFFF;
-    color: #5B1230;
-    font-weight: 700;
-    font-size: clamp(18px, 4.6vw, 22px);
-    line-height: 1.25;
-    box-shadow: 0 14px 30px -14px rgb(91 18 48 / 0.55);
-}
-.pr-bubble::after { content: ""; position: absolute; left: calc(50% - 9px); bottom: -8px; width: 18px; height: 18px; border-radius: 0 0 5px 0; background: inherit; transform: rotate(45deg); }
-@keyframes pr-twirl { 0% { transform: none; } 22% { transform: scaleX(0.05); } 44% { transform: scaleX(-1); } 66% { transform: scaleX(0.05); } 100% { transform: none; } }
-@keyframes pr-talk { 0%, 100% { transform: none; } 50% { transform: translateY(5px); } }
-@keyframes pr-fan-out { from { transform: scale(0.94) rotate(-1.5deg); } to { transform: scale(1) rotate(1.5deg); } }
-@keyframes pr-nod { 0%, 100% { transform: rotate(-2.5deg); } 50% { transform: rotate(2.5deg); } }
-@keyframes pr-spark { 0% { opacity: 0; scale: 0.2; } 40% { opacity: 1; scale: 1; } 100% { opacity: 0; scale: 0.4; } }
-.pr-figure { transform-origin: 240px 400px; }
-.is-dressed .pr-figure { animation: pr-twirl 1.15s var(--ao-ease); }
-.pr-fan { transform-origin: 240px 350px; animation: pr-fan-out 4.5s ease-in-out infinite alternate; }
-.pr-head { transform-origin: 240px 260px; animation: pr-nod 5s ease-in-out infinite; }
-.pr-crest { transform-origin: 240px 104px; animation: pd-sway 2.2s ease-in-out infinite alternate; }
-.pr-eye { transform-box: fill-box; transform-origin: center; animation: pd-blink 6s linear infinite; }
-.pr-swing { animation: pd-sway 1.7s ease-in-out infinite alternate; }
-.is-talking .pr-jaw { animation: pr-talk 0.24s ease-in-out infinite; }
-/* The office, and the suit she wears there, both of which go as she turns edge-on */
-.pr-office { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 1; transition: opacity 0.7s var(--ao-ease); }
-.pr-office.is-gone { opacity: 0; }
-.pr-suit { transition: opacity 0.1s linear 0.25s; }
-.is-dressed .pr-suit { opacity: 0; }
-.pr-steam { animation: pd-sway 2.4s ease-in-out infinite alternate; transform-box: fill-box; transform-origin: 50% 100%; }
-/* Each layer is put on out of sight, as she is edge-on (a quarter of the way round), then the jewels
-   and the make-up land one by one */
-.pr-on { opacity: 0; transform-box: fill-box; transform-origin: center; }
-.is-dressed .pr-on { opacity: 1; transform: none; transition: opacity 0.12s linear calc(0.25s + var(--after)), transform 0.6s var(--ao-glide) calc(0.25s + var(--after)); }
-.pr-fall { transform: scaleY(0.4); transform-origin: 50% 0; }
-.pr-drape { transform: translateY(-14px); }
-.pr-pop { transform: scale(0.5); }
-.is-dressed .pr-pop { transition-timing-function: linear, cubic-bezier(0.34, 1.56, 0.64, 1); }
-.pr-plain { transition: opacity 0.1s linear 0.25s; }
-.is-dressed .pr-plain { opacity: 0; }
-.pr-sparks path { opacity: 0; transform-box: fill-box; transform-origin: center; }
-.is-dressed .pr-sparks path { animation: pr-spark 1.3s ease-out calc(0.2s + var(--i) * 0.13s) 2; }
+/* ---------- The story of Prema the Peacock (PremaFilm.jsx) ----------
+   lib/premaFilm.js moves everything by the film's own clock, so what the peacock does by itself on the
+   privacy page rests here, and turns about the point it is given. */
+.pf [class^="pd-"] { animation: none; transform-origin: 0 0; }
+.pf-title { font-family: var(--ao-font-head); font-weight: 700; }
+.pf-sign, .pf-note { font-family: var(--ao-font-body); font-weight: 800; }
+.pf-number { letter-spacing: 0.02em; }
+.pf-bar { appearance: none; background: transparent; cursor: pointer; }
+.pf-bar::-webkit-slider-runnable-track { height: 6px; border-radius: 6px; background: linear-gradient(90deg, #FFE39A var(--done, 0%), rgb(255 255 255 / 0.28) var(--done, 0%)); }
+.pf-bar::-moz-range-track { height: 6px; border-radius: 6px; background: linear-gradient(90deg, #FFE39A var(--done, 0%), rgb(255 255 255 / 0.28) var(--done, 0%)); }
+.pf-bar::-webkit-slider-thumb { appearance: none; width: 20px; height: 20px; margin-top: -7px; border-radius: 50%; background: #FFF8EA; }
+.pf-bar::-moz-range-thumb { width: 20px; height: 20px; border: 0; border-radius: 50%; background: #FFF8EA; }
+.pf-bar:focus-visible { outline: 3px solid #FFE39A; outline-offset: 2px; border-radius: 8px; }
 
 /* ---------- Prema brings the post (Postwoman.jsx) ----------
    4.7 seconds: she walks in, posts three letters, one comes out to you, and the scene clears. */
@@ -1428,7 +1373,7 @@ textarea.field { height: auto; min-height: 112px; padding: 16px 20px; }
 }
 
 @media (prefers-reduced-motion: reduce) {
-    .App, .ao-arrive, .ao-panel, .ao-nudge, .App > .boutique > *, .st-theatre, .ao-fire path, .ao-spark { animation: none !important; }
-    .ao-photo, .pr-on, .is-dressed .pr-on, .pr-suit, .pr-office { transition: none; }
+    .App, .ao-arrive, .ao-panel, .ao-nudge, .App > .boutique > *, .st-theatre { animation: none !important; }
+    .ao-photo { transition: none; }
     ::view-transition-group(*), ::view-transition-old(*), ::view-transition-new(*) { animation: none !important; }
 }

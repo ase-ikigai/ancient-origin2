@@ -2,7 +2,7 @@ import { Link } from "react-router-dom";
 import { ArrowRight, Play } from "lucide-react";
 import { BoutiqueHeader } from "@/components/site/BoutiqueHeader";
 import { BoutiqueFooter } from "@/components/site/BoutiqueFooter";
-import { MeetPrema } from "@/components/site/Prema";
+import { PremaStory } from "@/components/site/PremaFilm";
 import { Photo } from "@/components/site/Photo";
 import { Reveal } from "@/components/site/Reveal";
 
@@ -67,7 +67,7 @@ export default function Landing() {
       <BoutiqueHeader />
       <Founders />
       <div className="zari-divider mx-auto max-w-4xl" />
-      <MeetPrema />
+      <PremaStory />
       <div className="zari-divider mx-auto max-w-4xl" />
       <Origins />
       <section className="mx-auto max-w-6xl px-6 py-20 text-center">

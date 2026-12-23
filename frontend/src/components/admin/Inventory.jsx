@@ -17,7 +17,7 @@ const margin = (p) => (p.cost_price != null && p.price ? Math.round(((p.sale_pri
 
 const hidden = (p) => p.status === "pending" || p.status === "rejected";
 // The two rows of the home page an item can be ticked for
-const HOME = [["is_hot", "Hot right now"], ["is_best", "Best-seller"], ["is_deal", "Special deal"]];
+const HOME = [["is_best", "Best-seller"], ["is_deal", "Special deal"]];
 
 // The category an item is in; pressing it chooses another, without opening the item. The long list is
 // only drawn for the item being filed, not for every row.
@@ -188,7 +188,7 @@ export function Inventory({ products, reload, edit }) {
   );
 }
 
-const EMPTY = { sku: "", name: "", category_id: "", origin: "", state: "", price: "", sale_price: "", cost_price: "", description: "", images: [], video_url: "", highlights: [], is_new: true, is_best: false, is_deal: false, is_hot: false, in_stock: true, in_store: true, payee_id: "" };
+const EMPTY = { sku: "", name: "", category_id: "", origin: "", state: "", price: "", sale_price: "", cost_price: "", description: "", images: [], video_url: "", highlights: [], is_new: true, is_best: false, is_deal: false, in_stock: true, in_store: true, payee_id: "" };
 const blankIfNone = (p) => ({ price: p.price ?? "", sale_price: p.sale_price ?? "", cost_price: p.cost_price ?? "", category_id: p.category_id || "" });
 // Items from before they could have several photographs carry just the one
 const photosOf = (p) => (p.images?.length ? p.images : [p.image_url].filter(Boolean));

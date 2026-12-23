@@ -1,0 +1,129 @@
+"""The pieces that fill the menu (added_items.py): their scores, their pictures, and how they reach the shop."""
+import csv
+import re
+from pathlib import Path
+
+import added_items
+import server
+import shop_items
+from conftest import make_product, run
+
+ROOT = Path(__file__).resolve().parents[2]
+PICTURES = ROOT / "frontend" / "public" / "hot"
+SCORES = ROOT / ".claude/skills/shop_items"
+RESEARCH = {r["product_id"]: r for r in csv.DictReader((SCORES / "products.csv").open(encoding="utf-8"))}
+ADDED = {r["product_id"]: r for r in csv.DictReader((SCORES / "added.csv").open(encoding="utf-8"))}
+SCORED = {**RESEARCH, **ADDED}
+
+
+def shop():
+    """The shop as it was before these: the researched items in the owner's menu"""
+    for step in (server.seed_categories_once, server.shop_items_once, server.owners_menu_once):
+        run(step())
+
+
+TOP = {code: path.split(" > ")[0] for code, path in [*shop_items.MENU.items(), *((m[0], m[2]) for m in added_items.MORE)] if code != "S01"}
+
+
+def test_everything_in_the_shop_is_scored_by_the_same_weights():
+    assert set(TOP) <= set(SCORED) and set(ADDED) == {m[0] for m in added_items.MORE if m[0][0] == "N"} and len(ADDED) == 47
+    for code, r in SCORED.items():
+        assert int(r["points"]) == sum(int(r[g]) * w for g, w in (("buy_grade", 10), ("trend_grade", 4), ("fit_grade", 3), ("ease_grade", 3))), code
+        assert all(1 <= int(r[g]) <= 5 for g in ("buy_grade", "trend_grade", "fit_grade", "ease_grade"))
+    names = {code: name for code, name, _, _ in added_items.MORE}
+    for code, r in ADDED.items():
+        n, buy = int(r["count"]), int(r["buy_grade"])
+        assert r["product"] == names[code] and r["heading"] == TOP[code] and r["source_url"].startswith("https://")
+        # The grade follows from the count. One of a related style, or not confirmed, can only be marked down
+        earned = 4 if n >= 500 else 3 if n >= 100 else 2 if n else 1
+        assert buy == earned or (buy < earned and (r["match"] != "Close match")), code
+
+
+def test_every_heading_has_pieces_and_the_best_score_comes_first():
+    tops = {e if isinstance(e, str) else e[0] for e in server.CATEGORY_TREE}
+    assert set(TOP.values()) == tops and len(TOP) == 99
+    best = lambda code: tuple(-int(SCORED[code][k]) for k in ("points", "buy_grade", "count"))
+    assert sorted(added_items.BY_SCORE) == sorted(TOP) and added_items.BY_SCORE == sorted(added_items.BY_SCORE, key=best)
+
+
+def test_the_pieces_have_real_names_and_the_owners_categories():
+    names = [name for _, name, _, _ in added_items.MORE]
+    assert len(set(names)) == len(names) and not [n for n in names if re.search(r"\d$", n)]
+    # Every category is one of the owner's: nothing new is added to the menu
+    assert {tuple(path.split(" > ")) for _, _, path, _ in added_items.MORE} <= {tuple(p) for p in server.default_paths()}
+    for code, name, _, _ in added_items.MORE:
+        assert name.replace("’", "'") == SCORED[code]["product"].replace("’", "'")
+    assert len(added_items.PICTURED) == 100 and set(added_items.PICTURED) == {*TOP, "S01"}
+
+
+def test_every_piece_has_its_own_picture():
+    for code in added_items.PICTURED:
+        data = (PICTURES / f"{code}.webp").read_bytes()
+        assert data[:4] == b"RIFF" and data[8:12] == b"WEBP" and len(data) > 10_000, f"{code} is blank"
+    pictures = [f.read_bytes() for f in PICTURES.glob("*.webp")]
+    assert len(set(pictures)) == len(pictures) == len(added_items.PICTURED)
+
+
+def test_nothing_is_claimed_that_no_maker_has_confirmed():
+    said = " ".join(f"{name} {about}" for code, name, _, about in added_items.MORE)
+    assert not re.search(r"hand-?(made|woven|crafted)|pure|real zari|genuine|authentic|antique|best-?sell|₹|limited|rare", said, re.I)
+
+
+def test_they_reach_the_shop_each_in_its_category(client, db, admin):
+    shop()
+    run(server.add_items_once())
+    drawn = {p["sku"]: p for p in client.get("/api/products").json()}
+    assert len(drawn) == 99 and all(p["image_url"] == f"/hot/{sku}.webp" and p["images"] == [p["image_url"]] and p["price"] is None for sku, p in drawn.items())
+    names = {c["id"]: c for c in client.get("/api/categories").json()}
+    for code, _, path, _ in added_items.MORE:
+        c, kinds = names[drawn[code]["category_id"]], path.split(" > ")
+        assert c["name"] == kinds[-1] and (names[c["parent_id"]]["name"] if c["parent_id"] else None) == (kinds[-2] if kinds[1:] else None)
+    # Even the one saree that is hidden has its picture ready
+    assert run(db.products.find_one({"sku": "S01"}))["image_url"] == "/hot/S01.webp" and "S01" not in drawn
+    # A piece that only fills the menu is no new arrival, until the owner ticks it as one
+    fresh = lambda: {p["sku"] for p in client.get("/api/products", params={"section": "fresh"}).json()}
+    assert "S02" in fresh() and "N17" not in fresh()
+    client.patch(f"/api/portal/products/{drawn['N17']['id']}", headers=admin, json={"is_new": True})
+    assert "N17" in fresh() and "N14" not in fresh()
+    # Again changes nothing
+    run(server.add_items_once())
+    assert run(server.add_items()) == 0
+
+
+def test_nothing_is_hot_any_more_and_nothing_is_lost(client, db, admin):
+    """The live shop had 39 hot pieces, some of the owner's own among them perhaps"""
+    shop()
+    run(server.add_items_once())
+    run(db.products.update_many({"sku": {"$regex": "^N"}}, {"$set": {"is_hot": True, "hot_rank": 3, "created_by_name": "Hot picks"}}))
+    make_product(db, id="mine", sku="MINE", name="My own", is_hot=False, created_by_name="Owner")
+    before = client.get("/api/products").json()
+    for _ in range(2):  # at every start
+        run(server.forget_hot())
+    after = client.get("/api/products").json()
+    gone = ("is_hot", "hot_rank", "created_by_name")
+    assert [{k: v for k, v in p.items() if k not in gone} for p in before] == [{k: v for k, v in p.items() if k not in gone} for p in after]
+    assert not [p for p in after if "is_hot" in p or "hot_rank" in p] and {p["created_by_name"] for p in after} == {"Research", "Owner"}
+    # An older admin page that still sends the tick changes nothing
+    client.patch("/api/portal/products/mine", headers=admin, json={"is_hot": True, "name": "Mine"})
+    mine = next(p for p in client.get("/api/products").json() if p["id"] == "mine")
+    assert mine["name"] == "Mine" and "is_hot" not in mine
+
+
+def test_the_owners_photographs_and_prices_are_never_lost(client, db, admin):
+    shop()
+    mine = server.fixed_id("S02")
+    client.patch(f"/api/portal/products/{mine}", headers=admin, json={"images": ["/api/uploads/mine.jpg"]})
+    run(db.products.delete_one({"id": server.fixed_id("S03")}))  # one the owner deleted stays away
+    run(server.add_items_once())
+    by = {p["sku"]: p for p in client.get("/api/products").json()}
+    assert by["S02"]["image_url"] == "/api/uploads/mine.jpg" and "S03" not in by
+    client.patch(f"/api/portal/products/{by['H16']['id']}", headers=admin, json={"price": 750})
+    client.patch(f"/api/portal/products/{by['H12']['id']}", headers=admin, json={"images": ["/hot/H12.webp", "/api/uploads/lamp.jpg"]})
+    # Clearing the samples leaves whatever is the owner's, without the sample pictures
+    assert client.delete("/api/admin/added-items", headers=admin).json() == {"removed": len(added_items.MORE) - 2}
+    now = {p["sku"]: p for p in client.get("/api/products").json()}
+    assert now["H12"]["images"] == ["/api/uploads/lamp.jpg"]
+    assert now["H16"]["price"] == 750 and now["H16"]["images"] == []
+    assert now["S02"]["image_url"] == "/api/uploads/mine.jpg"
+    assert now["S04"]["image_url"] == ""
+    assert client.post("/api/admin/added-items", headers=admin).json() == {"added": len(added_items.MORE) - 2}

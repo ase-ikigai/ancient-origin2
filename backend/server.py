@@ -20,8 +20,8 @@ from email.utils import formataddr
 from datetime import date, datetime, timezone, timedelta
 from typing import Annotated, List, Literal, Optional
 
+import added_items
 import assistant
-import hot_items
 import order_mail
 import shop_items
 import shop_prices
@@ -510,7 +510,6 @@ class ProductIn(BaseModel):
     # Ticked by the owner to put it on the home page
     is_best: bool = False
     is_deal: bool = False
-    is_hot: bool = False  # the "Hot right now" shelf, on the home page and in the menu
     in_stock: bool = True
     payee_id: Optional[str] = None
 
@@ -536,7 +535,6 @@ class ProductPatch(BaseModel):
     is_new: Optional[bool] = None
     is_best: Optional[bool] = None
     is_deal: Optional[bool] = None
-    is_hot: Optional[bool] = None
     in_store: Optional[bool] = None  # False hides it from shoppers without deleting it
     in_stock: Optional[bool] = None
     payee_id: Optional[str] = None
@@ -674,10 +672,10 @@ async def list_products(section: str = "all", origin: str = "", sort: str = "new
     q = dict(LIVE)
     if section == "fresh":
         q["in_stock"] = True
-        # A piece added only to fill the Hot shelf is no new arrival, unless the owner ticks it as one
+        # A piece added only to fill the menu is no new arrival, unless the owner ticks it as one
         q["$or"] = [{"is_new": True}, {"created_at": {"$gte": fresh_cutoff()}, "placeholder": {"$ne": True}}]
-    elif section in ("best", "deals", "hot"):
-        q[{"best": "is_best", "deals": "is_deal", "hot": "is_hot"}[section]] = True
+    elif section in ("best", "deals"):
+        q[{"best": "is_best", "deals": "is_deal"}[section]] = True
     elif section == "clearance":
         q["sale_price"] = {"$ne": None}
         q["in_stock"] = True
@@ -697,8 +695,6 @@ async def list_products(section: str = "all", origin: str = "", sort: str = "new
         items.sort(key=lambda p: (not price_of(p), sign * (price_of(p) or 0)))
     else:
         items.sort(key=lambda p: p.get("created_at") or "", reverse=True)
-        if section == "hot":  # what the owner ticked themselves, then the shelf in its own order (hot_items.py)
-            items.sort(key=lambda p: p.get("hot_rank", -1))
     return items
 
 
@@ -2369,10 +2365,6 @@ DEMO = [
     ("AO-1012", "Embossed Journal", "Leather Works", "Jodhpur", 1150, 690, "embossed-journal", "A tooled leather journal with a wrap tie and 200 pages of handmade cotton paper."),
 ]
 
-# A few of the samples lead the "Hot right now" shelf, so the owner can see how it looks.
-HOT_DEMO = {"AO-1001", "AO-1002", "AO-1003", "AO-1005", "AO-1006", "AO-1010"}
-
-
 # The short messages on each sample, all of them true of its description
 DEMO_HIGHLIGHTS = {
     "AO-1001": ["Handwoven", "Katan silk", "Blouse piece included"], "AO-1002": ["Handmade", "Oxidised silver", "Ready to gift"],
@@ -2395,7 +2387,7 @@ def demo_doc(row, i, ids):
     return {
         "id": str(uuid.uuid4()), "sku": sku, "name": name, "category_id": ids.get(path), "origin": origin, "state": ORIGIN_STATE.get(origin, ""),
         "price": price, "sale_price": None, "cost_price": cost, "description": desc, "highlights": DEMO_HIGHLIGHTS[sku],
-        "image_url": f"/demo/{img_name}.jpg", "is_new": i < 4, "is_hot": sku in HOT_DEMO, "in_stock": True, "status": "approved",
+        "image_url": f"/demo/{img_name}.jpg", "is_new": i < 4, "in_stock": True, "status": "approved",
         # Staggered so "newest first" keeps the mockup's order
         "created_at": (datetime.now(timezone.utc) - timedelta(minutes=i)).isoformat(),
         "created_by": "demo", "created_by_name": "Demo catalogue", "demo": True,
@@ -2417,13 +2409,6 @@ async def add_demo_items() -> int:
     return len(docs)
 
 
-async def mark_demo_hot_once():
-    """Flag a few sample pieces for the Hot shelf, once, so items seeded before it existed show there too."""
-    if (await db.meta.update_one({"_id": "demo_hot_2026_12_23"}, {"$setOnInsert": {"at": now_iso()}}, upsert=True)).upserted_id is None:
-        return
-    await db.products.update_many({"demo": True, "sku": {"$in": list(HOT_DEMO)}}, {"$set": {"is_hot": True}})
-
-
 async def seed_demo_once():
     res = await db.meta.update_one({"_id": DEMO_MARK}, {"$setOnInsert": {"at": now_iso()}}, upsert=True)
     if res.upserted_id is not None:
@@ -2442,138 +2427,49 @@ async def demo_remove(_=Depends(admin_only)):
     return {"removed": res.deleted_count}
 
 
-# ---------- the hot shelf ----------
-# The best 40% of each heading, by score (hot_items.py), each with a drawn picture until there is a photograph. The rest of what is set out there is in the shop and not hot. Those
-# from the research that are in the shop are only marked and given the picture; the rest are added with
-# placeholder: True.
-HOT_MARK = "hot_items_2026_12_23"
+# ---------- the pieces added since ----------
+# What fills the menu beside the owner's first choice (added_items.py), with placeholder: True, and a drawn
+# picture for every piece until there is a photograph.
+ADDED_MARK = "hot_items_2026_12_23"  # as the live shop has it, from when they were added for a shelf since taken away
 OURS = ["research", "placeholder"]  # who added the pieces with codes: never one of the owner's own
 
 
-def hot_mark(code: str) -> dict:
-    return {"is_hot": True, "hot_rank": hot_items.RANK[code]} if code in hot_items.RANK else {"is_hot": False}
-
-
-async def add_pictures():
-    """Every piece of ours with no picture gets the one drawn for it, never over a photograph of the owner's."""
-    for code in [*hot_items.ORDER, *hot_items.PICTURE_ONLY]:
-        await db.products.update_many({"sku": code, "created_by": {"$in": OURS}, "image_url": {"$in": ["", None]}}, {"$set": with_photos({"image_url": hot_items.picture(code)})})
-
-
-async def add_hot_items() -> int:
-    for code in hot_items.IN_SHOP:
-        if code in hot_items.RANK:
-            await db.products.update_one({"id": fixed_id(code)}, {"$set": hot_mark(code)})
-    await add_pictures()
+async def add_items() -> int:
+    # Every piece of ours with no picture gets the one drawn for it, never over a photograph of the owner's
+    for code in added_items.PICTURED:
+        await db.products.update_many({"sku": code, "created_by": {"$in": OURS}, "image_url": {"$in": ["", None]}}, {"$set": with_photos({"image_url": added_items.picture(code)})})
     here = set(await db.products.distinct("sku", {"placeholder": True}))
     docs, now = [], datetime.now(timezone.utc)
-    for code, name, path, about in hot_items.MORE:
+    for code, name, path, about in added_items.MORE:
         if code in here:
             continue
         category = await ensure_category(path.split(" > "))
         docs.append(with_photos({
             "id": str(uuid.uuid4()), "sku": code, "name": name, "category_id": category["id"], "origin": "", "state": "",
-            "price": None, "sale_price": None, "cost_price": None, "description": about, "highlights": [], "image_url": hot_items.picture(code), "video_url": "",
-            "is_new": False, "is_best": False, "is_deal": False, **hot_mark(code), "in_stock": True, "status": "approved",
-            "created_at": (now - timedelta(minutes=hot_items.ORDER.index(code))).isoformat(),
-            "created_by": "placeholder", "created_by_name": "Hot picks", "placeholder": True,
+            "price": None, "sale_price": None, "cost_price": None, "description": about, "highlights": [], "image_url": added_items.picture(code), "video_url": "",
+            "is_new": False, "is_best": False, "is_deal": False, "in_stock": True, "status": "approved",
+            # Staggered so "newest first" puts the higher score first
+            "created_at": (now - timedelta(minutes=added_items.BY_SCORE.index(code))).isoformat(),
+            "created_by": "placeholder", "created_by_name": "Research", "placeholder": True,
         }))
     if docs:
         await db.products.insert_many(docs)
     return len(docs)
 
 
-async def hot_items_once():
-    """The first Hot shelf was 92 pieces named after their category, "Wooden handicrafts 1", all with the same
-    picture of a camera. Once: those give way to these. One the owner has worked on stays."""
-    if await db.meta.find_one({"_id": HOT_MARK}):
+async def add_items_once():
+    if await db.meta.find_one({"_id": ADDED_MARK}):
         return
-    old = await db.products.find({"placeholder": True, "image_url": "/hot-placeholder.svg", "price": None}, {"_id": 0, "id": 1, "name": 1, "description": 1}).to_list(1000)
-    untouched = [p["id"] for p in old if p.get("description") == f"A {p['name'].lower()} piece, hot this season. Our own photographs are on the way."]
-    await db.products.delete_many({"id": {"$in": untouched}})
-    added = await add_hot_items()
-    # Marked last: every step above can safely be done twice
-    await db.meta.update_one({"_id": HOT_MARK}, {"$setOnInsert": {"at": now_iso()}}, upsert=True)
-    logger.info("hot shelf: %d unnamed pieces gone, %d named ones added", len(untouched), added)
+    added = await add_items()
+    # Marked last: the step above can safely be done twice
+    await db.meta.update_one({"_id": ADDED_MARK}, {"$setOnInsert": {"at": now_iso()}}, upsert=True)
+    logger.info("added items: %d pieces", added)
 
 
-# The owner then asked for the top five of each heading, each connected to its category. Once: the rest stay
-# in the shop but come off the shelf, whatever has no picture is given its own, and a piece of the shelf's
-# whose category is gone (deleting one leaves its pieces under none) is filed where it belongs.
-TOP_FIVE_MARK = "hot_top_five_2026_12_23"
-
-
-async def hot_top_five_once():
-    if await db.meta.find_one({"_id": TOP_FIVE_MARK}):
-        return
-    await add_pictures()
-    paths = {**shop_items.MENU, **{code: path for code, _, path, _ in hot_items.MORE}}
-    menu = await db.categories.distinct("id")
-    for code in hot_items.ORDER:
-        ours = {"sku": code, "created_by": {"$in": OURS}}
-        if code in hot_items.RANK:
-            # Only one still on the shelf: what the owner has unticked stays off
-            await db.products.update_many({**ours, "is_hot": True}, {"$set": hot_mark(code)})
-        else:  # without its rank, so that one the owner ticks again leads, as their own picks do
-            await db.products.update_many(ours, {"$set": {"is_hot": False}, "$unset": {"hot_rank": ""}})
-        if await db.products.find_one({**ours, **LIVE, "category_id": {"$nin": menu}}, {"_id": 0, "id": 1}):
-            home = await ensure_category(paths[code].split(" > "))
-            await db.products.update_many({**ours, **LIVE, "category_id": {"$nin": menu}}, {"$set": {"category_id": home["id"]}})
-    # Marked last: every step above can safely be done twice
-    await db.meta.update_one({"_id": TOP_FIVE_MARK}, {"$setOnInsert": {"at": now_iso()}}, upsert=True)
-    logger.info("hot shelf: only the best of each heading")
-
-
-# The owner then said that only what is on their list is hot. Once: anything else comes off the shelf, and
-# stays in the shop. What they tick themselves afterwards is theirs to decide.
-LISTED_MARK = "hot_from_the_list_2026_12_23"
-
-
-async def hot_from_the_list_once():
-    if await db.meta.find_one({"_id": LISTED_MARK}):
-        return
-    listed = {"sku": {"$in": list(hot_items.RANK)}, "created_by": {"$in": OURS}}
-    off = await db.products.update_many({"is_hot": True, "$nor": [listed]}, {"$set": {"is_hot": False}, "$unset": {"hot_rank": ""}})
-    for code in hot_items.RANK:
-        await db.products.update_many({"sku": code, "created_by": {"$in": OURS}, "is_hot": True}, {"$set": hot_mark(code)})
-    # Marked last: every step above can safely be done twice
-    await db.meta.update_one({"_id": LISTED_MARK}, {"$setOnInsert": {"at": now_iso()}}, upsert=True)
-    logger.info("hot shelf: %d pieces that aren't on the owner's list taken off", off.modified_count)
-
-
-# The owner then asked why the rest had no score. All of it has been researched and scored since, so once:
-# whatever is now in the top five of its heading joins the shelf, and the shelf takes its new order.
-SCORED_MARK = "hot_all_scored_2026_12_23"
-
-
-async def hot_all_scored_once():
-    if await db.meta.find_one({"_id": SCORED_MARK}):
-        return
-    for code in hot_items.RANK:
-        # Those scored now join. What was scored before and isn't hot was unticked by the owner, and stays off
-        still = {} if code[0] == "N" else {"is_hot": True}
-        await db.products.update_many({"sku": code, "created_by": {"$in": OURS}, **still}, {"$set": hot_mark(code)})
-    # Marked last: every step above can safely be done twice
-    await db.meta.update_one({"_id": SCORED_MARK}, {"$setOnInsert": {"at": now_iso()}}, upsert=True)
-    logger.info("hot shelf: chosen again, now that everything has a score")
-
-
-# Most headings have only five items, so with five of each nearly everything was hot. The owner's rule since:
-# the best 40% of each, whatever their score. Once: the rest come off. What the owner ticked themselves has no
-# rank, and stays.
-SHARE_MARK = "hot_forty_percent_2026_12_23"
-
-
-async def hot_forty_percent_once():
-    if await db.meta.find_one({"_id": SHARE_MARK}):
-        return
-    ours = {"created_by": {"$in": OURS}, "is_hot": True, "hot_rank": {"$exists": True}}
-    off = await db.products.update_many({**ours, "sku": {"$nin": list(hot_items.RANK)}}, {"$set": {"is_hot": False}, "$unset": {"hot_rank": ""}})
-    for code in hot_items.RANK:
-        await db.products.update_many({**ours, "sku": code}, {"$set": hot_mark(code)})
-    # Marked last: every step above can safely be done twice
-    await db.meta.update_one({"_id": SHARE_MARK}, {"$setOnInsert": {"at": now_iso()}}, upsert=True)
-    logger.info("hot shelf: %d pieces outside the best 40%% taken off", off.modified_count)
+# The owner had the "Hot right now" shelf taken away on 23 December 2026. Every piece stays, in its category.
+async def forget_hot():
+    await db.products.update_many({"$or": [{"is_hot": {"$exists": True}}, {"hot_rank": {"$exists": True}}]}, {"$unset": {"is_hot": "", "hot_rank": ""}})
+    await db.products.update_many({"created_by_name": "Hot picks"}, {"$set": {"created_by_name": "Research"}})
 
 
 # The owner asked for a price on everything (23 December 2026). Once: whatever they haven't priced takes ours
@@ -2623,23 +2519,23 @@ async def end_holiday_sale():
         await db.products.update_one({"id": p["id"]}, {"$unset": {"holiday_sale": ""}})
 
 
-@api.post("/admin/hot-placeholders")
-async def hot_placeholders_add(_=Depends(admin_only)):
-    return {"added": await add_hot_items()}
+@api.post("/admin/added-items")
+async def added_items_add(_=Depends(admin_only)):
+    return {"added": await add_items()}
 
 
-@api.delete("/admin/hot-placeholders")
-async def hot_placeholders_remove(_=Depends(admin_only)):
-    """Takes away the pieces added for the shelf, and the drawn pictures. A piece the owner has priced or photographed is theirs, and stays."""
+@api.delete("/admin/added-items")
+async def added_items_remove(_=Depends(admin_only)):
+    """Takes away the pieces that were added, and the drawn pictures. A piece the owner has priced or photographed is theirs, and stays."""
     removed = 0
-    sampled = {"images": {"$regex": f"^{hot_items.PICTURES}"}}
+    sampled = {"images": {"$regex": f"^{added_items.PICTURES}"}}
     priced = lambda p: p.get("price") not in (None, shop_prices.PRICES.get(p.get("sku")))  # by the owner, not by us
     for p in await db.products.find(sampled, {"_id": 0, "id": 1, "sku": 1, "images": 1, "price": 1, "placeholder": 1}).to_list(1000):
-        own = [u for u in p["images"] if not u.startswith(hot_items.PICTURES)]
+        own = [u for u in p["images"] if not u.startswith(added_items.PICTURES)]
         if p.get("placeholder") and not own and not priced(p):
             removed += (await db.products.delete_one({"id": p["id"]})).deleted_count
         else:
-            await db.products.update_one({"id": p["id"]}, {"$set": {**with_photos({"images": own}), **({} if own else {"is_hot": False})}})
+            await db.products.update_one({"id": p["id"]}, {"$set": with_photos({"images": own})})
     return {"removed": removed}
 
 
@@ -2974,14 +2870,10 @@ async def seed():
     await split_ikat_once()
     await seed_demo_once()
     await describe_demo_items()
-    await mark_demo_hot_once()
     await shop_items_once()
     await owners_menu_once()
-    await hot_items_once()
-    await hot_top_five_once()
-    await hot_from_the_list_once()
-    await hot_all_scored_once()
-    await hot_forty_percent_once()
+    await add_items_once()
+    await forget_hot()
     await first_prices_once()
     await holiday_sale_once()
     await seed_knowledge_once()
