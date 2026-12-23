@@ -84,14 +84,14 @@ def test_it_refuses_to_run_without_its_settings(tmp_path, missing):
     assert run.returncode != 0 and said == "" and looked == 0
 
 
-def test_a_push_is_tested_and_then_only_looked_at():
+def test_a_push_is_only_tested_and_looked_at():
     from test_deploy_script import goes_on
     text = (ROOT / ".github/workflows/deploy.yml").read_text()
     jobs = yaml.safe_load(text)["jobs"]
     assert list(jobs) == ["test", "live", "live-2", "live-3"]
     # The server fetches the version itself: nothing here holds a key to it or waits for another push
     assert "secrets" not in text and "concurrency" not in text
-    assert jobs["live"]["needs"] == "test" and jobs["live"]["if"] == "github.event_name == 'push'"
+    assert "needs" not in jobs["live"] and jobs["live"]["if"] == "github.event_name == 'push'"
     for before, job in (("live", "live-2"), ("live-2", "live-3")):
         cond = jobs[job]["if"].replace("outputs.seen", "outputs.reached")
         assert jobs[job]["needs"] == before and f"needs.{before}.result" in cond

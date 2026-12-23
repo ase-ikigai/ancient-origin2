@@ -5,3 +5,5 @@ build
 *.env
 .cache
 coverage
+src/__tests__
+src/test-utils

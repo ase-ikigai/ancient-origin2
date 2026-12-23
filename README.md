@@ -44,7 +44,7 @@ Without these, the Google button says sign-in isn't set up yet, and reset emails
 
 ## Tests
 
-Unit tests run before every deploy, and the deploy stops unless every test passes with at least 95% coverage.
+Every test must pass with at least 95% coverage before a push. Deploys don't wait for the tests on GitHub, which run alongside and only report.
 
 ```bash
 pip install -r backend/unit/requirements.txt      # once

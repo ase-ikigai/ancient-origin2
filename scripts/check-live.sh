@@ -8,7 +8,7 @@
 # (LAST_MACHINE=true) is that a failure: then the site may really be down.
 #
 # Needs SITE_URL and GITHUB_SHA. The wait is TRIES x DELAY seconds: long enough for the server to
-# notice (two minutes) and to try a build three times.
+# notice and to try a build three times.
 set -uo pipefail
 : "${SITE_URL:?}" "${GITHUB_SHA:?}"
 TRIES="${TRIES:-80}"

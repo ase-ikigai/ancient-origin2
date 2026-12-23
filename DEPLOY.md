@@ -33,11 +33,14 @@ docker image prune -f        # old images are kept otherwise and fill the disk
 
 Every push to `main` deploys itself:
 
-1. GitHub runs the tests (`.github/workflows/deploy.yml`).
-2. The server asks GitHub every two minutes for the newest commit on `main` and, once its tests have
-   passed, builds it and puts it live (`scripts/server-update.sh`).
-3. GitHub watches the public site until it shows that version (`scripts/check-live.sh`), and the run
-   fails if it hasn't after 20 minutes. The site stays on its previous version until a build succeeds.
+1. The server asks GitHub every 20 seconds for the newest commit on `main`, builds it, checks that its
+   backend starts and puts it live (`scripts/server-update.sh`). The site stays on its previous version
+   until that works.
+2. At the same time GitHub runs the tests (`.github/workflows/deploy.yml`) and watches the public site
+   until it shows that version (`scripts/check-live.sh`), failing if it hasn't after 20 minutes.
+
+The tests don't hold a deploy up, so a version with a failing test can go live: a red run on GitHub
+means that what is live needs mending. Run `scripts/test-report.sh` before pushing.
 
 GitHub never connects to the server for this, because about one in five of its machines can't reach
 it. Such a machine can't open the site either, so the watching moves to another one, up to three.
@@ -51,8 +54,7 @@ touch /opt/ancient-origin/.deployed/off            # pause it; delete the file t
 ```
 
 A version that can't be built is tried three times, then left until something newer is pushed.
-To try the same one again, delete `.deployed/failed`. It reads the test result from GitHub's public
-API, so if the repository is made private, only deploying by hand goes on working.
+To try the same one again, delete `.deployed/failed`.
 
 ### Deploying by hand
 

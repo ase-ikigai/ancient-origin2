@@ -1,6 +1,7 @@
 __pycache__/
 *.pyc
 tests/
+unit/
 .pytest_cache/
 .env
 .env.*

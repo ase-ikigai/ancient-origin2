@@ -1,8 +1,9 @@
-# Tests every push to main. The server does the rest: every two minutes it asks GitHub for the newest
-# commit whose tests passed here, builds it and puts it live (scripts/server-update.sh), so GitHub's
-# machines never have to reach it. A version that fails a test, or has under 95% coverage, is never
-# deployed. Afterwards this looks at the site to see that the version arrived. Pull requests run the
-# tests only. If the server ever stops updating itself: deploy-by-hand.yml. See DEPLOY.md.
+# The server deploys every push to main by itself: every 20 seconds it asks GitHub for the newest commit,
+# builds it and puts it live (scripts/server-update.sh), so GitHub's machines never have to reach it.
+# Nothing here holds that up. The owner asked for the quickest deploy, so the tests run at the same time
+# and only report: a red run means that what is live has a failing test. The other job looks at the site
+# to see that the version arrived. Pull requests run the tests only. If the server ever stops updating
+# itself: deploy-by-hand.yml. See DEPLOY.md.
 name: Deploy
 
 on:
@@ -43,15 +44,6 @@ jobs:
           npm ci --legacy-peer-deps
           CI=true npx craco test --watchAll=false --coverage --silent
 
-      # As frontend/Dockerfile builds it, so a build that can't work never gets to the server
-      - name: Frontend build
-        working-directory: frontend
-        env:
-          CI: "false"
-          DISABLE_EMERGENT_OVERLAY: "true"
-          GENERATE_SOURCEMAP: "false"
-        run: npm run build
-
       # The coverage report, shown on the run's summary page
       - name: Coverage report
         if: always()
@@ -88,7 +80,6 @@ jobs:
   # the next starts only if the one before saw nothing at all.
   live:
     name: is it live
-    needs: test
     if: github.event_name == 'push'
     uses: ./.github/workflows/check-live.yml
     with:

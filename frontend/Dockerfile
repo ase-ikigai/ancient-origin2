@@ -19,7 +19,8 @@ COPY package.json package-lock.json ./
 RUN npm ci --legacy-peer-deps --no-audit --no-fund --fetch-retries 5
 
 COPY . .
-RUN npm run build
+# What webpack worked out last time is kept between builds, so only what changed is built again
+RUN --mount=type=cache,target=/app/node_modules/.cache npm run build
 
 # ---- serve it ----
 FROM nginx:1.27-alpine

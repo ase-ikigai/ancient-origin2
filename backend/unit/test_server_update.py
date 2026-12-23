@@ -1,8 +1,6 @@
-"""scripts/server-update.sh, which keeps the server on the newest tested version. Git is real here, with
-a folder standing in for GitHub; docker, curl, flock and systemctl are stood in for."""
-import json
+"""scripts/server-update.sh, which keeps the server on the newest version. Git is real here, with a folder
+standing in for GitHub; docker, flock and systemctl are stood in for."""
 import os
-import re
 import shutil
 import subprocess
 from pathlib import Path
@@ -30,18 +28,12 @@ class Server:
         git(self.github, "init", "-q", "-b", "main")
         self.first = self.push("one")
         git(tmp, "clone", "-q", str(self.github), str(self.site))
-        self.tests("success")
-        self.tool("docker", '[ "$2" != build ] || [ ! -e "$(dirname "$0")/broken" ]')
+        self.tool("docker", '[ ! -e "$(dirname "$0")/broken-$2" ]')
         self.tool("flock", '[ ! -e "$(dirname "$0")/busy" ]')
-        self.tool("curl", 'cat "$(dirname "$0")/answer"')
 
     def tool(self, name, then=""):
         (self.tools / name).write_text(FAKE.format(name=name, log=self.log) + then + "\n")
         (self.tools / name).chmod(0o755)
-
-    def tests(self, conclusion):
-        runs = [{"name": "Unit tests", "status": "completed" if conclusion else "in_progress", "conclusion": conclusion}]
-        (self.tools / "answer").write_text(json.dumps({"total_count": 1, "check_runs": runs}, indent=2))
 
     def push(self, text):
         (self.github / "page").write_text(text)
@@ -67,27 +59,18 @@ def vps(tmp_path):
     return Server(tmp_path)
 
 
-def test_a_tested_version_goes_live_once(vps):
+def test_a_new_version_goes_live_once_without_waiting_for_tests(vps):
     new = vps.push("two")
     run = vps.look()
     assert run.returncode == 0, run.stderr
     assert vps.live == new and (vps.site / "page").read_text() == "two"
-    assert vps.did.index("docker compose build") < vps.did.index("docker compose up -d")
-    assert f"/commits/{new}/check-runs" in "".join(vps.did)
-    # Nothing new: it neither builds nor uses up GitHub's hourly allowance
+    # Built, then the backend is seen to start, then live; tidying up doesn't hold it back
+    starts = 'docker compose run --rm --no-deps -T backend python -c import server'
+    order = [vps.did.index(d) for d in ("docker compose build", starts, "docker compose up -d", "docker builder prune -f --filter until=48h")]
+    assert order == sorted(order) and vps.did[1] == "docker compose build"
+    # Nothing new: it doesn't build again
     assert vps.look().returncode == 0
     assert vps.did == ["flock -n 9"]
-
-
-@pytest.mark.parametrize("conclusion", [None, "failure", "cancelled"])
-def test_nothing_goes_live_unless_its_tests_passed(vps, conclusion):
-    vps.push("two")
-    vps.tests(conclusion)
-    assert vps.look().returncode == 0
-    assert vps.live is None and not any("compose" in d for d in vps.did) and (vps.site / "page").read_text() == "one"
-    vps.tests("success")
-    vps.look()
-    assert vps.live
 
 
 def test_it_waits_for_a_deploy_under_way_and_can_be_turned_off(vps):
@@ -99,14 +82,15 @@ def test_it_waits_for_a_deploy_under_way_and_can_be_turned_off(vps):
     assert vps.look().returncode == 0 and vps.did == [] and vps.live is None
 
 
-def test_a_version_that_cannot_be_built_is_left_after_three_tries(vps):
+@pytest.mark.parametrize("step", ["build", "run"])
+def test_a_version_that_cannot_be_built_or_started_is_left_after_three_tries(vps, step):
     vps.push("two")
-    (vps.tools / "broken").touch()
+    (vps.tools / f"broken-{step}").touch()
     for _ in range(3):
         assert vps.look().returncode == 1
         assert "docker compose build" in vps.did and "docker compose up -d" not in vps.did
     assert vps.look().returncode == 0 and not any("compose" in d for d in vps.did) and vps.live is None
-    (vps.tools / "broken").unlink()
+    (vps.tools / f"broken-{step}").unlink()
     fixed = vps.push("three")
     assert vps.look().returncode == 0 and vps.live == fixed and not (vps.site / ".deployed/failed").exists()
 
@@ -127,28 +111,31 @@ def test_commits_made_on_the_server_stop_it_instead_of_looping(vps):
 
 
 def test_github_not_answering_changes_nothing(vps):
-    vps.push("two")
-    vps.tool("curl", "exit 22")
-    assert vps.look().returncode == 1 and vps.live is None
     shutil.rmtree(vps.github)
     assert vps.look().returncode != 0 and vps.live is None
 
 
-def test_it_is_set_to_look_every_two_minutes(vps, tmp_path):
+def test_it_is_set_to_look_every_20_seconds(vps, tmp_path):
     units = tmp_path / "units"
     units.mkdir()
     vps.tool("systemctl")
     vps.tool("id", "echo 0")
     assert vps.look("install", UNIT_DIR=str(units)).returncode == 0
-    assert vps.did[-2:] == ["systemctl daemon-reload", "systemctl enable --now ancient-origin-update.timer"]
+    assert vps.did[-3:] == ["systemctl daemon-reload", "systemctl enable ancient-origin-update.timer", "systemctl restart ancient-origin-update.timer"]
     assert f"{vps.site.resolve()}/scripts/server-update.sh" in (units / "ancient-origin-update.service").read_text()
-    assert "OnCalendar=*:0/2" in (units / "ancient-origin-update.timer").read_text()
+    timer = units / "ancient-origin-update.timer"
+    assert "OnCalendar=*:*:0/20\n" in timer.read_text()
+    # A server still on the old, slower timer changes over by itself, once
+    timer.write_text("[Timer]\nOnCalendar=*:0/2\n")
+    vps.look(UNIT_DIR=str(units))
+    assert "OnCalendar=*:*:0/20\n" in timer.read_text() and "systemctl restart ancient-origin-update.timer" in vps.did
+    vps.look(UNIT_DIR=str(units))
+    assert not any("systemctl" in d for d in vps.did)
     vps.tool("id", "echo 1000")
     assert vps.look("install", UNIT_DIR=str(units)).returncode == 1 and not any("systemctl" in d for d in vps.did)
 
 
-def test_it_asks_about_the_job_that_runs_the_tests():
-    from urllib.parse import unquote
-    name = yaml.safe_load((ROOT / ".github/workflows/deploy.yml").read_text())["jobs"]["test"]["name"]
-    assert unquote(re.search(r"CHECK='(.+?)'", SCRIPT.read_text())[1]) == name
+def test_nothing_on_github_holds_a_deploy_up():
+    jobs = yaml.safe_load((ROOT / ".github/workflows/deploy.yml").read_text())["jobs"]
+    assert "needs" not in jobs["live"] and "check-runs" not in SCRIPT.read_text()
     assert "./.deployed:/app/.deployed:ro" in yaml.safe_load((ROOT / "docker-compose.yaml").read_text())["services"]["backend"]["volumes"]
