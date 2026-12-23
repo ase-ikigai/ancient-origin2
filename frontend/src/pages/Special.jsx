@@ -42,7 +42,7 @@ export default function Special() {
           <motion.div {...rise(0.25)} className="space-y-7 text-[18px] sm:text-[19px] leading-[1.75] text-ao-ink-2" data-testid="special-story">
             <p>
               <span className="float-left font-display text-[64px] leading-[0.78] text-ao-accent mr-3 mt-1.5">A</span>
-              bout four months ago, an idea sparked in my Dad's mind that gave birth to this app &mdash; <span className="font-serif-it text-ao-accent-soft">&ldquo;What if, and only if, we could sell Indian traditions to people all over the world, and not limit it only to the common people?&rdquo;</span>
+              bout four months ago, an idea sparked in my Dad's mind that gave birth to this website &mdash; <span className="font-serif-it text-ao-accent-soft">&ldquo;What if, and only if, we could sell Indian traditions to people all over the world, and not limit it only to the common people?&rdquo;</span>
             </p>
             <p>
               It looked like just another random thought &mdash; the kind most people get at 4pm every day. But not this time. We immediately got to work. And after months of hard work, an app came to life that is not just an app, but a tradition, a lifestyle, <strong className="font-semibold text-ao-ink">an emotion</strong>.

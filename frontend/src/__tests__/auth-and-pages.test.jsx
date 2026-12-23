@@ -315,7 +315,7 @@ describe("the story", () => {
     expect(screen.getByText("The Ancient Origins - Just another company?!").tagName).toBe("H1");
     const paras = [...screen.getByTestId("who-we-are-text").children].map((p) => p.textContent);
     expect(paras).toEqual([
-      "About 4 months ago, in my dad’s mind sparked an idea that gave birth to this app - “What if, and only if, we could sell Indian traditions to people all over the world, and not only limit it to the common people?” It looked like just another random thought that most people get at 4pm every day. But not this time. We immediately got to work. And after 4 months of hard work came to life an app that was not only a website - a tradition, a lifestyle, an emotion.",
+      "About 4 months ago, in my dad’s mind sparked an idea that gave birth to this website - “What if, and only if, we could sell Indian traditions to people all over the world, and not only limit it to the common people?” It looked like just another random thought that most people get at 4pm every day. But not this time. We immediately got to work. And after 4 months of hard work came to life an app that was not only a website - a tradition, a lifestyle, an emotion.",
       "The sound of handicrafters somewhere in India, The Ancient Origins brings sarees, blue pottery, earrings, woodwork, leather, handmade textiles and even a chess board right to your doorstep! So, why are you waiting any further? Get ready to immerse yourself into a world that you’ve never seen before, including you, everyday shoppers!",
       "- Chiku, editor.",
     ]);
@@ -349,7 +349,7 @@ describe("the story", () => {
     expect(screen.getByTestId("discover-origins")).toHaveAttribute("href", "/intro?from=story");
     expect(screen.queryByText("What we do")).toBeNull();
     expect(screen.getByTestId("meet-prema")).toHaveTextContent("Meet our brand ambassador, Prema!");
-    expect(screen.getByTestId("journey-map")).toBeInTheDocument();
+    expect(screen.queryByTestId("journey-map")).toBeNull(); // it follows the opening story instead
     expect(screen.getByTestId("origin-mysore")).toHaveAttribute("href", "/shop?origin=Mysore");
     unmount();
     renderAt(<PreLanding />, { route: "/intro?from=story" });
