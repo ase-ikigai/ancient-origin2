@@ -2441,7 +2441,7 @@ async def demo_remove(_=Depends(admin_only)):
 
 
 # ---------- the hot shelf ----------
-# The top five of each heading on the owner's list (hot_items.py), each with a drawn picture until there is a
+# The five of each heading with the most points (hot_items.py), each with a drawn picture until there is a
 # photograph. The rest of what is set out there is in the shop and not hot. Those
 # from the research that are in the shop are only marked and given the picture; the rest are added with
 # placeholder: True.
@@ -2538,6 +2538,23 @@ async def hot_from_the_list_once():
     # Marked last: every step above can safely be done twice
     await db.meta.update_one({"_id": LISTED_MARK}, {"$setOnInsert": {"at": now_iso()}}, upsert=True)
     logger.info("hot shelf: %d pieces that aren't on the owner's list taken off", off.modified_count)
+
+
+# The owner then asked why the rest had no score. All of it has been researched and scored since, so once:
+# whatever is now in the top five of its heading joins the shelf, and the shelf takes its new order.
+SCORED_MARK = "hot_all_scored_2026_12_23"
+
+
+async def hot_all_scored_once():
+    if await db.meta.find_one({"_id": SCORED_MARK}):
+        return
+    for code in hot_items.RANK:
+        # Those scored now join. What was scored before and isn't hot was unticked by the owner, and stays off
+        still = {} if code[0] == "N" else {"is_hot": True}
+        await db.products.update_many({"sku": code, "created_by": {"$in": OURS}, **still}, {"$set": hot_mark(code)})
+    # Marked last: every step above can safely be done twice
+    await db.meta.update_one({"_id": SCORED_MARK}, {"$setOnInsert": {"at": now_iso()}}, upsert=True)
+    logger.info("hot shelf: chosen again, now that everything has a score")
 
 
 @api.post("/admin/hot-placeholders")
@@ -2896,6 +2913,7 @@ async def seed():
     await hot_items_once()
     await hot_top_five_once()
     await hot_from_the_list_once()
+    await hot_all_scored_once()
     await seed_knowledge_once()
     await chat_mail_to_support_once()
     await rename_order_steps()

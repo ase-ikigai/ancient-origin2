@@ -29,7 +29,7 @@ What is in the shop is set out in `backend/shop_items.py`. A test (`backend/unit
 | Start | 5 | Yes: S02, S03, S04, S05, H01 |
 | Trial | 20 | Yes: S06 to S13, H02 to H08, J01 to J05 |
 | Verify supply | 1 | S01 (KSIC) is in Inventory but hidden, until its supply and KSIC code are verified |
-| Sample, By order, Enquiry | 64 | No, apart from the 27 added for the Hot shelf. A menu category with nothing in it offers to take a request |
+| Sample, By order, Enquiry | 64 | No, apart from the 27 added with the Hot shelf. A menu category with nothing in it offers to take a request |
 
 For buying stock, by score: 75 and over first, 70 to 74 only within the category limits below, 60 to 69 as pre-orders or samples, and under 60 not at first. The decision in the list says what is shown in the shop.
 
@@ -43,11 +43,14 @@ The menu keeps the order of the owner's list. Items go by rank, highest first: s
 
 ## The Hot shelf
 
-"Hot right now" holds **only what is on the owner's list** (the 90 researched designs): under each heading, the five with the most points, or as many as the list has there. That is 35 pieces under 11 of the 16 headings, set out in `backend/hot_items.py`. The owner's rules: real names, never "Wooden handicrafts 1", and each piece connected to its own category. The Hot page groups them by heading, with a link to the rest of each, and every hot piece has a small fire on its picture.
+"Hot right now" holds **the five of each heading with the most points**, out of everything in the shop: 77 pieces under all 16 headings, set out in `backend/hot_items.py`. The owner's rules: score everything before choosing (leaving something out because nobody had researched it isn't fair), real names, never "Wooden handicrafts 1", and each piece connected to its own category. The Hot page groups them by heading, with a link to the rest of each, and every hot piece has a small fire on its picture.
 
-- **Bidriware, Other Wood handicrafts, Lehengas, Jewellery and Leather Works have nothing hot**: the list has nothing for them. Don't fill them with anything that isn't on it.
-- **97 pieces were set out for the shelf, 50 of them from the research.** 23 of those were in the shop already. The other 27 (Sample and By order) are there only because of this shelf: being on it is no reason to buy one.
-- **47 are typical pieces**, with codes N01 to N47, for headings the research has too few items for, or none. They are in the shop and never hot: no research stands behind them, so don't say it does.
+- **50 are on the owner's list** (`products.csv`), scored there.
+- **47 have codes N01 to N47** and fill the headings that list has little or nothing for. They were researched and scored afterwards, by the same weights, in `added.csv` beside this file. Its counts are what search results showed for other sellers' listings in December 2026; the pages themselves were mostly not opened.
+- **No buyers, no fire:** N08, N10 and N18 are never hot, because nobody was found buying anything like them. Look again before changing that.
+- **Many headings have only five items**, so there being hot takes little: Bidriware's three have 45 points. Look at the points, not the fire, when deciding what to buy.
+- The points are `buy_grade` x 10 + `trend_grade` x 4 + `fit_grade` x 3 + `ease_grade` x 3. Buying: 4 for 500 or more buyers or ratings of a close match, 3 for 100, 2 for fewer, 1 for none; a related style is marked down. `test_hot_items.py` holds both files, the ranking and the shelf together.
+- A new score changes nothing that is live by itself: `BY_SCORE` has to follow, and a function that runs once, like `hot_all_scored_once()`.
 - **Every piece has a picture**, drawn by `scripts/hot-pictures`, S01 and the ones that aren't hot included. The owner had the "Sample picture" labels taken off, so don't put them back. The first photograph the owner uploads takes a drawing's place: a piece needs one before it is given a price.
 - An admin can take away the pieces added for the shelf, and every drawn picture, with `DELETE /api/admin/hot-placeholders`, and put them back with `POST`. Anything the owner has priced or photographed stays.
 - "Hot" says what the owner has picked. Don't say that these are selling fast.

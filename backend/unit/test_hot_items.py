@@ -11,7 +11,11 @@ from conftest import make_product, run
 
 ROOT = Path(__file__).resolve().parents[2]
 PICTURES = ROOT / "frontend" / "public" / "hot"
-RESEARCH = {r["product_id"]: r for r in csv.DictReader((ROOT / ".claude/skills/shop_items/products.csv").open())}
+SCORES = ROOT / ".claude/skills/shop_items"
+RESEARCH = {r["product_id"]: r for r in csv.DictReader((SCORES / "products.csv").open(encoding="utf-8"))}
+ADDED = {r["product_id"]: r for r in csv.DictReader((SCORES / "added.csv").open(encoding="utf-8"))}
+SCORED = {**RESEARCH, **ADDED}
+NOT_HOT = {"N08", "N10", "N18", "N38", "N39"}  # of those scored afterwards
 
 
 def hot(client, **more):
@@ -32,37 +36,47 @@ def headings():
     return Counter(TOP[c] for c in hot_items.RANK)
 
 
-def test_only_what_is_on_the_owners_list_is_hot_five_a_heading_at_most():
+def test_everything_in_the_shop_is_scored_by_the_same_weights():
+    assert set(TOP) <= set(SCORED) and set(ADDED) == {m[0] for m in hot_items.MORE if m[0][0] == "N"} and len(ADDED) == 47
+    for code, r in SCORED.items():
+        assert int(r["points"]) == sum(int(r[g]) * w for g, w in (("buy_grade", 10), ("trend_grade", 4), ("fit_grade", 3), ("ease_grade", 3))), code
+        assert all(1 <= int(r[g]) <= 5 for g in ("buy_grade", "trend_grade", "fit_grade", "ease_grade"))
+    names = {code: name for code, name, _, _ in hot_items.MORE}
+    for code, r in ADDED.items():
+        n, buy = int(r["count"]), int(r["buy_grade"])
+        assert r["product"] == names[code] and r["heading"] == TOP[code] and r["source_url"].startswith("https://")
+        # The grade follows from the count. One of a related style, or not confirmed, can only be marked down
+        earned = 4 if n >= 500 else 3 if n >= 100 else 2 if n else 1
+        assert buy == earned or (buy < earned and (r["match"] != "Close match")), code
+    assert hot_items.NO_BUYERS == {code for code, r in ADDED.items() if r["buy_grade"] == "1"}
+
+
+def test_the_five_with_the_most_points_in_each_heading_are_hot():
     tops = {e if isinstance(e, str) else e[0] for e in server.CATEGORY_TREE}
-    assert set(TOP.values()) == tops  # the shop has something under every heading
-    assert set(hot_items.RANK) <= set(RESEARCH)
-    # As many as the list has there, up to five
-    there = Counter(TOP[c] for c in hot_items.ORDER if c in RESEARCH)
-    assert headings() == {heading: min(n, 5) for heading, n in there.items()}
+    assert set(TOP.values()) == tops == set(headings())  # something hot under every heading of the menu
+    points = lambda code: int(SCORED[code]["points"])
+    assert sorted(hot_items.BY_SCORE) == sorted(TOP) and hot_items.BY_SCORE == sorted(hot_items.BY_SCORE, key=lambda c: (-points(c), c in ADDED))
+    codes = list(hot_items.RANK)
+    assert len(codes) == 77 and {c for c in TOP if c in ADDED and c not in codes} == NOT_HOT
+    for heading in tops:
+        on = [c for c in codes if TOP[c] == heading]
+        off = [c for c in TOP if TOP[c] == heading and c not in codes and c not in hot_items.NO_BUYERS]
+        assert [points(c) for c in on] == sorted(map(points, on), reverse=True)
+        # Nothing is left off unless five others scored as high or higher
+        assert not off or (len(on) == 5 and max(map(points, off)) <= min(map(points, on)))
+    # The two rows on the home page are eight different crafts, the highest score first
+    assert codes[0] == "S02" and len({TOP[c] for c in codes[:8]}) == 8
+    # The KSIC saree waits for its supply to be verified
+    assert not set(hot_items.PICTURE_ONLY) & set(codes)
+
+
+def test_the_pieces_have_real_names_and_the_owners_categories():
     names = [name for _, name, _, _ in hot_items.MORE]
     assert len(set(names)) == len(names) and not [n for n in names if re.search(r"\d$", n)]
     # Every category is one of the owner's: nothing new is added to the menu
     assert {tuple(path.split(" > ")) for _, _, path, _ in hot_items.MORE} <= {tuple(p) for p in server.default_paths()}
-
-
-def test_the_research_leads_and_every_heading_takes_its_turn():
-    codes = list(hot_items.RANK)
-    researched = [c for c in codes if c in RESEARCH]
-    assert codes == researched and len(codes) == 35
-    top = TOP
-    # The two rows on the home page are eight different crafts, and within each the most popular leads
-    assert codes[0] == "S02" and len({top[c] for c in codes[:8]}) == 8
-    for heading in set(top.values()):
-        points = [int(RESEARCH[c]["points"]) for c in researched if top[c] == heading]
-        assert points == sorted(points, reverse=True)
-        # Nothing left off a heading's five scored higher than what is on it
-        off = [int(RESEARCH[c]["points"]) for c in hot_items.ORDER if top[c] == heading and c in RESEARCH and c not in codes]
-        assert not off or max(off) <= min(points)
     for code, name, _, _ in hot_items.MORE:
-        if code in RESEARCH:
-            assert name.replace("’", "'") == RESEARCH[code]["product"].replace("’", "'")
-    # The KSIC saree waits for its supply to be verified
-    assert "S01" not in codes and not (set(hot_items.PICTURE_ONLY) & set(codes))
+        assert name.replace("’", "'") == SCORED[code]["product"].replace("’", "'")
     assert {*hot_items.IN_SHOP, *hot_items.PICTURE_ONLY} <= {i[0] for i in shop_items.ITEMS}
 
 
@@ -83,8 +97,8 @@ def test_the_shelf_reaches_the_shop(client, db, admin):
     shop()
     run(server.hot_items_once())
     shelf = hot(client)
-    assert len(shelf) == len(hot_items.RANK) == 35
-    assert [p["sku"] for p in shelf] == list(hot_items.RANK)  # the most popular of the research first
+    assert len(shelf) == len(hot_items.RANK) == 77
+    assert [p["sku"] for p in shelf] == list(hot_items.RANK)  # the highest score of each heading first
     assert all(p["image_url"] == f"/hot/{p['sku']}.webp" and p["images"] == [p["image_url"]] and p["category_id"] and p["price"] is None for p in shelf)
     assert hot(client, sort="price_asc")[0]["price"] is None
     # The rest are in the shop too, each with its picture, and aren't hot
@@ -98,10 +112,10 @@ def test_the_shelf_reaches_the_shop(client, db, admin):
     fresh = lambda: {p["sku"] for p in client.get("/api/products", params={"section": "fresh"}).json()}
     assert "S02" in fresh() and "N07" not in fresh()
     client.patch(f"/api/portal/products/{drawn['N07']['id']}", headers=admin, json={"is_new": True})
-    assert "N07" in fresh() and not drawn["N07"]["is_hot"]
+    assert "N07" in fresh() and "N08" not in fresh()
     # Again changes nothing
     run(server.hot_items_once())
-    assert run(server.add_hot_items()) == 0 and len(hot(client)) == 35
+    assert run(server.add_hot_items()) == 0 and len(hot(client)) == 77
 
 
 def test_the_unnamed_pieces_give_way_but_not_what_the_owner_worked_on(client, db):
@@ -158,16 +172,16 @@ def test_the_shelf_of_97_becomes_the_top_five_of_each(client, db, admin):
     assert kinds[by["H08"]["category_id"]] == "Wooden handicrafts" and all(p["category_id"] in kinds for p in by.values())
     # Those taken off are still in the shop, and one the owner ticks again leads
     everything = {p["id"]: p for p in client.get("/api/products").json()}
-    belt = next(p for p in everything.values() if p["sku"] == "N44")
-    client.patch(f"/api/portal/products/{belt['id']}", headers=admin, json={"is_hot": True})
-    assert "N44" in [p["sku"] for p in hot(client)[:2]]
+    bag = next(p for p in everything.values() if p["sku"] == "N39")
+    client.patch(f"/api/portal/products/{bag['id']}", headers=admin, json={"is_hot": True})
+    assert "N39" in [p["sku"] for p in hot(client)[:2]]
     # It happens once: the owner's changes after it stay
     run(server.hot_top_five_once())
-    assert "N44" in [p["sku"] for p in hot(client)]
+    assert "N39" in [p["sku"] for p in hot(client)]
 
 
-def test_what_is_not_on_the_owners_list_comes_off_the_shelf_once(client, db, admin):
-    """The live shop had the top five of every heading, 45 of them typical pieces with no research behind them"""
+def test_what_is_not_chosen_comes_off_the_shelf_once(client, db, admin):
+    """The live shop had pieces on it that nothing had chosen"""
     shop()
     run(server.hot_items_once())
     run(db.products.update_many({"sku": {"$regex": "^N"}}, {"$set": {"is_hot": True, "hot_rank": 60}}))
@@ -176,8 +190,25 @@ def test_what_is_not_on_the_owners_list_comes_off_the_shelf_once(client, db, adm
     run(server.hot_from_the_list_once())
     assert [p["sku"] for p in hot(client)] == [c for c in hot_items.RANK if c != "H13"] and "mine" not in {p["id"] for p in hot(client)}
     everything = {p["sku"]: p for p in client.get("/api/products").json() if p["id"] != "mine"}
-    assert len(everything) == 99 and "hot_rank" not in everything["N07"]  # still in the shop
+    assert len(everything) == 99 and "hot_rank" not in everything["N39"]  # still in the shop
     # It happens once: what the owner ticks afterwards stays
-    client.patch(f"/api/portal/products/{everything['N07']['id']}", headers=admin, json={"is_hot": True})
+    client.patch(f"/api/portal/products/{everything['N39']['id']}", headers=admin, json={"is_hot": True})
     run(server.hot_from_the_list_once())
-    assert hot(client)[0]["sku"] == "N07"
+    assert hot(client)[0]["sku"] == "N39"
+
+
+def test_what_was_scored_since_joins_the_shelf_once(client, db, admin):
+    """The live shop had 35 hot pieces, none of them from those scored afterwards"""
+    shop()
+    run(server.hot_items_once())
+    run(db.products.update_many({"sku": {"$regex": "^N"}}, {"$set": {"is_hot": False}, "$unset": {"hot_rank": ""}}))
+    run(db.products.update_many({"is_hot": True}, {"$set": {"hot_rank": 5}}))
+    run(db.products.update_one({"sku": "H13"}, {"$set": {"is_hot": False}}))  # one the owner has unticked
+    make_product(db, id="mine", sku="N33", name="My own jhumkas", created_by="owner")  # the same code by chance
+    run(server.hot_all_scored_once())
+    shelf = hot(client)
+    assert [p["sku"] for p in shelf] == [c for c in hot_items.RANK if c != "H13"] and "mine" not in {p["id"] for p in shelf}
+    # It happens once: what the owner unticks afterwards stays off
+    client.patch(f"/api/portal/products/{shelf[1]['id']}", headers=admin, json={"is_hot": False})
+    run(server.hot_all_scored_once())
+    assert len(hot(client)) == len(shelf) - 1

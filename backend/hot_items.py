@@ -1,12 +1,12 @@
 """The "Hot right now" shelf, and the pieces that were added to the shop for it.
 
-Only what is on the owner's list is hot (the 90 designs they researched: codes S, H and J, see
-shop_items.py): the five of each menu heading with the most points, or as many as the list has there. The
-most popular of each heading come first, then the second of each, and so on, or the shelf would open with
-five sarees in a row. Each stays in its own category too, and the Hot page groups them by heading.
-
-The codes N aren't on the list. They fill the headings it says little or nothing about, with the kind of
-piece each craft is known for, and are in the shop but never hot.
+Everything in the shop has been researched and scored in the same way: buying evidence 50, search interest 20,
+craft fit 15 and ease of stocking 15. The codes S, H and J are on the owner's list (products.csv in
+.claude/skills/shop_items). The codes N, which fill the headings that list says little or nothing about, were
+scored afterwards (added.csv beside it). Hot are the five of each menu heading with the most points, except
+those for which no buyers were found anywhere. The first of each heading come first, then the second of each,
+and so on, or the shelf would open with five sarees in a row. Each stays in its own category too, and the Hot
+page groups them by heading.
 
 Every piece has a picture drawn by scripts/hot-pictures: frontend/public/hot/<code>.webp. A photograph the
 owner adds takes its place. As in shop_items.py, nothing here says how, where or by whom a piece was made,
@@ -21,7 +21,7 @@ JACKETS = "Handcrafted Jackets"
 LEHENGAS = "Lehengas > Rajasthani Lehengas"
 TOYS = "Handicraft Toys"
 
-# Those already in the shop: given a picture, and marked as hot if in the top five. In the research's order
+# Those already in the shop: given a picture, and marked as hot if in the top five
 IN_SHOP = ["S02", "S03", "S04", "S05", "H01", "S06", "S07", "S08", "S09", "H02", "H03", "H04", "H05", "H06",
            "J01", "J02", "J03", "J04", "S10", "S11", "H07", "H08", "J05"]
 # These are only given a picture. S01 is hidden until its supply is verified
@@ -108,18 +108,32 @@ MORE = [
 ]
 
 
+# Everything above but PICTURE_ONLY, by score. On a tie the owner's list goes first. test_hot_items.py holds this
+# to the two files of scores
+BY_SCORE = [
+    "S02", "N33", "S03", "S04", "S05", "N34", "H01", "N05", "N03", "S06", "S07", "S08", "J01", "H02", "J02", "H03",
+    "J03", "H04", "H05", "H06", "S09", "N04", "J04", "N13", "S10", "S11", "H07", "N17", "N14", "N27", "J05", "H08",
+    "N01", "N41", "N06", "J06", "J07", "H09", "H10", "H11", "H12", "N44", "N46", "N36", "H13", "H14", "H15", "H16",
+    "J08", "H17", "H18", "N32", "N12", "J09", "J10", "H19", "H20", "H21", "H22", "N43", "N42", "N20", "N30", "N26",
+    "H23", "H24", "N15", "N29", "N28", "H25", "N45", "H26", "N40", "N37", "H27", "H28", "N24", "N25", "N47", "N35",
+    "N23", "H29", "N19", "N21", "N38", "N39", "N09", "N02", "N07", "N22", "N11", "H30", "N16", "N31", "N08", "N18",
+    "N10"]
+NO_BUYERS = {"N08", "N10", "N18"}  # nobody was found buying anything like them, so they are never hot
+
+
 def in_turn() -> list:
     """Every code with its place in its own heading, in the order they are shown"""
+    paths = {**MENU, **{code: path for code, _, path, _ in MORE}}
     seen, turns = {}, []
-    for code, path in [*((c, MENU[c]) for c in IN_SHOP), *((m[0], m[2]) for m in MORE)]:
-        heading = path.split(" > ")[0]
+    for code in BY_SCORE:
+        heading = paths[code].split(" > ")[0]
         seen[heading] = seen.get(heading, 0) + 1
-        turns.append((code[0] == "N", seen[heading], code))
-    return [(code, place) for _, place, code in sorted(turns, key=lambda t: t[:2])]
+        turns.append((code, seen[heading]))
+    return sorted(turns, key=lambda t: t[1])
 
 
 ORDER = [code for code, _ in in_turn()]
-RANK = {code: n for n, code in enumerate(code for code, place in in_turn() if place <= TOP and code[0] != "N")}
+RANK = {code: n for n, code in enumerate(code for code, place in in_turn() if place <= TOP and code not in NO_BUYERS)}
 
 
 def picture(code: str) -> str:
