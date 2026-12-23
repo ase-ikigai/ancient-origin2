@@ -43,14 +43,14 @@ The menu keeps the order of the owner's list. Items go by rank, highest first: s
 
 ## The Hot shelf
 
-"Hot right now" holds **the five of each heading with the most points**, out of everything in the shop: 77 pieces under all 16 headings, set out in `backend/hot_items.py`. The owner's rules: score everything before choosing (leaving something out because nobody had researched it isn't fair), real names, never "Wooden handicrafts 1", and each piece connected to its own category. The Hot page groups them by heading, with a link to the rest of each, and every hot piece has a small fire on its picture.
+"Hot right now" holds **the best 40% of each heading by score**, out of everything in the shop, to the nearest whole piece (two of five or six, four of ten, five of twelve): 39 pieces under all 16 headings, set out in `backend/hot_items.py`. The owner's rules: score everything before choosing (leaving something out because nobody had researched it isn't fair), real names, never "Wooden handicrafts 1", and each piece connected to its own category. The Hot page groups them by heading, with a link to the rest of each, and every hot piece has a small fire on its picture.
 
 - **50 are on the owner's list** (`products.csv`), scored there.
 - **47 have codes N01 to N47** and fill the headings that list has little or nothing for. They were researched and scored afterwards, by the same weights, in `added.csv` beside this file. Its counts are what search results showed for other sellers' listings in December 2026; the pages themselves were mostly not opened.
-- **No buyers, no fire:** N08, N10 and N18 are never hot, because nobody was found buying anything like them. Look again before changing that.
-- **Many headings have only five items**, so there being hot takes little: Bidriware's three have 45 points. Look at the points, not the fire, when deciding what to buy.
+- **No fixed score decides it.** The owner's rule is 40% of each category, whatever the points, so a hot Bidri vase has 45 and a saree with 73 isn't hot. Look at the points, not the fire, when deciding what to buy. On a tie, the better buying grade goes first, then the higher count.
+- **A close score needs a close match.** Grade ratings of a similar product (plastic boxes, a set of three) as a related style, one grade down, as the owner's research does.
 - The points are `buy_grade` x 10 + `trend_grade` x 4 + `fit_grade` x 3 + `ease_grade` x 3. Buying: 4 for 500 or more buyers or ratings of a close match, 3 for 100, 2 for fewer, 1 for none; a related style is marked down. `test_hot_items.py` holds both files, the ranking and the shelf together.
-- A new score changes nothing that is live by itself: `BY_SCORE` has to follow, and a function that runs once, like `hot_all_scored_once()`.
+- A new score changes nothing that is live by itself: `BY_SCORE` has to follow, and a function that runs once, like `hot_forty_percent_once()`.
 - **Every piece has a picture**, drawn by `scripts/hot-pictures`, S01 and the ones that aren't hot included. The owner had the "Sample picture" labels taken off, so don't put them back. The first photograph the owner uploads takes a drawing's place: a piece needs one before it is given a price.
 - An admin can take away the pieces added for the shelf, and every drawn picture, with `DELETE /api/admin/hot-placeholders`, and put them back with `POST`. Anything the owner has priced or photographed stays.
 - "Hot" says what the owner has picked. Don't say that these are selling fast.
