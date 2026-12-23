@@ -22,12 +22,12 @@ describe("the short stories", () => {
     renderAt(<ShortStories />);
     const row = screen.getByTestId("stories-row");
     expect(within(row).getAllByRole("listitem")).toHaveLength(STORIES.length);
-    expect(STORIES.map((s) => s.k)).toEqual(["chapters", "journey", "prema", "post", "pottery", "sujani", "workshop", "drawer", "handwork", "makers"]);
+    expect(STORIES.map((s) => s.k)).toEqual(["chapters", "prema", "post", "pottery", "sujani", "drawer", "handwork", "makers"]);
     STORIES.forEach((s) => expect(onDisk(`/stories/${s.k}.jpg`)).toBe(true));
     expect(screen.getByTestId("story-chapters")).toHaveAttribute("href", "/intro");
   });
 
-  test.each([["journey", "journey-map"], ["prema", "meet-prema"], ["pottery", "pottery-scene"], ["sujani", "sujani-scene"], ["workshop", "workshop-scene"], ["drawer", "hero-scene"], ["handwork", "handwork-art"], ["makers", "makers-scene"]])("%s plays in a box over the page, and closes", async (k, shown) => {
+  test.each([["prema", "meet-prema"], ["pottery", "pottery-scene"], ["sujani", "sujani-scene"], ["drawer", "hero-scene"], ["handwork", "handwork-art"], ["makers", "makers-scene"]])("%s plays in a box over the page, and closes", async (k, shown) => {
     const u = userEvent.setup();
     renderAt(<ShortStories />);
     await u.click(screen.getByTestId(`story-${k}`));
@@ -116,11 +116,13 @@ describe("the category windows", () => {
   });
 });
 
-test("the home page ends with the stories, then the category windows, then the footer", async () => {
+test("the home page ends with the stories, then the Godawan film, then the category windows, then the footer", async () => {
   server.routes["GET /categories"] = CATS;
   server.routes["GET /products"] = [];
   renderAt(<Store />, { route: "/store" });
   await screen.findByTestId("category-tiles");
-  const order = ["store-hero", "short-stories", "category-tiles", "site-footer"].map((id) => screen.getByTestId(id));
+  const order = ["store-hero", "short-stories", "godawan", "category-tiles", "site-footer"].map((id) => screen.getByTestId(id));
   for (let i = 1; i < order.length; i++) expect(order[i - 1].compareDocumentPosition(order[i]) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  expect(screen.getByRole("heading", { name: "A tribute to the Godawan" })).toBeInTheDocument();
+  expect(screen.getByTitle(/great Indian bustard/)).toHaveAttribute("src", "https://www.youtube-nocookie.com/embed/LrwwRPqEl5Y");
 });

@@ -6,28 +6,25 @@ import { Dialog, DialogClose, DialogDescription, DialogOverlay, DialogPortal, Di
 import * as DialogPrimitive from "@radix-ui/react-dialog";
 import { HandworkArt } from "@/components/site/HandworkArt";
 import { HeroScene } from "@/components/site/HeroScene";
-import { JourneyMap } from "@/components/site/JourneyMap";
 import { MakersScene } from "@/components/site/MakersScene";
 import { Photo } from "@/components/site/Photo";
 import { Delivery, PostwomanFace } from "@/components/site/Postwoman";
 import { PotteryScene } from "@/components/site/PotteryScene";
 import { MeetPrema } from "@/components/site/Prema";
 import { SujaniScene } from "@/components/site/SujaniScene";
-import { WorkshopScene } from "@/components/site/WorkshopScene";
 
 const scene = "mx-auto h-auto w-full max-w-[820px]";
 
-// Every short story made for the shop, whichever page or theme it belongs to. A story with an address
+// The short stories made for the shop, whichever page or theme they belong to. The owner left out the
+// block printer and the journey map, which are still told in their theme and after the chapters. A story with an address
 // (`to`) is told on its own page. The others play in a box over the page; `own` ones bring their own
 // heading and their own way to play again. The pictures in public/stories are frames of the stories.
 export const STORIES = [
   { k: "chapters", title: "The dance of creation", note: "Three chapters", to: "/intro" },
-  { k: "journey", title: "One piece's journey", note: "From the loom to your door", own: true, Tale: () => <JourneyMap className="!py-10" /> },
   { k: "prema", title: "Why a peacock?", note: "Prema tries on a saree", own: true, Tale: () => <div className="[&>section]:!py-10"><MeetPrema /></div> },
   { k: "post", title: "Prema brings the post", note: "Three letters and a red box", Tale: () => <PostwomanFace className="mx-auto h-auto w-full max-w-[420px] rounded-[20px] bg-[#FBE3BD]" /> },
   { k: "pottery", title: "The blue potter", note: "A Jaipur vase, painted and fired", Tale: () => <PotteryScene className={scene} /> },
   { k: "sujani", title: "The sujani jacket", note: "Stitched from patches", Tale: () => <SujaniScene className={scene} /> },
-  { k: "workshop", title: "The block printer", note: "A saree, stamp by stamp", Tale: () => <WorkshopScene className={scene} /> },
   { k: "drawer", title: "The jewellery drawer", note: "Jhumkas, bangles and marigolds", Tale: () => <HeroScene className={scene} /> },
   { k: "handwork", title: "Hands at work", note: "Four crafts round one table", Tale: () => <div className="relative mx-auto aspect-[3/2] w-full max-w-[820px] overflow-hidden [&_svg]:!w-[49%]"><HandworkArt /></div> },
   { k: "makers", title: "Three makers", note: "A tailor, a carpenter, a painter", Tale: () => <MakersScene className="mx-auto w-full max-w-[1000px]" /> },
