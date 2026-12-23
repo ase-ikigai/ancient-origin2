@@ -46,6 +46,7 @@ def test_every_heading_has_pieces_and_the_best_score_comes_first():
     tops = {e if isinstance(e, str) else e[0] for e in server.CATEGORY_TREE}
     assert set(TOP.values()) == tops and len(TOP) == 99
     best = lambda code: tuple(-int(SCORED[code][k]) for k in ("points", "buy_grade", "count"))
+    assert added_items.POINTS == {code: int(SCORED[code]["points"]) for code in TOP}
     assert sorted(added_items.BY_SCORE) == sorted(TOP) and added_items.BY_SCORE == sorted(added_items.BY_SCORE, key=best)
 
 
@@ -180,3 +181,36 @@ def test_the_owners_prices_for_the_plate_outlast_the_holiday_sale(client, db, ad
     # A piece they have priced is theirs, and isn't cleared away with the samples
     client.delete("/api/admin/added-items", headers=admin)
     assert plate()["price"] == 2500
+
+
+def test_the_top_menu_goes_by_what_sells_and_then_by_score(client, db, admin):
+    shop()
+    run(server.add_items_once())
+    def ranked():
+        cats = client.get("/api/categories").json()
+        assert all(("rank" in c) == (c["parent_id"] is None) and "points" not in c and "sold" not in c for c in cats)
+        return [c["name"] for c in sorted((c for c in cats if "rank" in c), key=lambda c: c["rank"])]
+    # Nothing has been sold: the three best scores of each decide
+    names = ranked()
+    assert names[:5] == ["Handloom/Textiles", "Perfumery and Agarbathi", "Metalcrafts", "Handcrafted Jackets", "Home Décor/Linen"] and names[-1] == "Bidriware"
+    # A sale puts a heading first, whatever its score. One not paid for, or cancelled, doesn't count
+    sku = {p["sku"]: p["id"] for p in client.get("/api/products").json()}
+    def order(n, code, qty, **kw):
+        run(db.orders.insert_one({"id": n, "public_status": "Delivered", "payment_status": "paid", "items": [{"product_id": sku[code], "qty": qty}], **kw}))
+    order("1", "N07", 1)
+    order("2", "N23", 3)
+    order("3", "N33", 9, public_status="Cancelled")
+    order("4", "N33", 9, payment_status="pending")
+    assert ranked()[:3] == ["Blue Art Pottery", "Bidriware", "Handloom/Textiles"]
+    # An admin's own order comes before either, with whatever they left out behind it
+    url = "/api/admin/top-menu"
+    menu = client.get(url, headers=admin).json()
+    top = {c["name"]: c for c in menu["places"]}
+    assert not menu["own"] and [c["name"] for c in menu["places"]] == ranked()
+    assert (top["Blue Art Pottery"]["sold"], top["Bidriware"]["score"], top["Handloom/Textiles"]["pieces"]) == (3, 45, 85)
+    now = client.put(url, headers=admin, json={"order": [top[n]["id"] for n in ("Lehengas", "Jewellery", "Lehengas")] + ["gone"]}).json()
+    assert now["own"] and ranked()[:3] == ["Lehengas", "Jewellery", "Blue Art Pottery"] and len(ranked()) == 16
+    # One with nothing in it goes last, unless the admin says otherwise
+    client.post("/api/admin/categories", headers=admin, json={"name": "Terracotta"})
+    assert not client.put(url, headers=admin, json={"order": []}).json()["own"] and ranked()[0] == "Blue Art Pottery" and ranked()[-1] == "Terracotta"
+    assert client.get(url).status_code == 401 and client.put(url, json={"order": []}).status_code == 401

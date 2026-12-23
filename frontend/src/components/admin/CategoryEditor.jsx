@@ -6,6 +6,7 @@ import { useCategories } from "@/context/CategoriesContext";
 import { CategoryPicture } from "@/components/admin/CategoryPicture";
 import { CategoryPicker } from "@/components/admin/CategoryPicker";
 import { ItemChecklist } from "@/components/admin/ItemChecklist";
+import { TopMenuOrder } from "@/components/admin/TopMenuOrder";
 import { SuggestionPicker, useSuggestions } from "@/components/admin/Suggestions";
 import { api, errMsg } from "@/lib/api";
 
@@ -257,6 +258,7 @@ export function CategoryEditor({ products = [], reloadProducts, go, selected = n
               {roots.map((n) => <Node key={n.id} n={n} depth={0} sel={sel} setSel={setSel} open={open} toggle={toggle} />)}
             </ul>
           )}
+          <TopMenuOrder />
           <Saved saved={saved} putBack={putBack} busy={busy} />
         </div>
         <AnimatePresence mode="wait">

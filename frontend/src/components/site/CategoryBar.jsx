@@ -9,7 +9,7 @@ import { arrange, useCategories } from "@/context/CategoriesContext";
 const shelf = (id) => `/shop?category=${id}`;
 
 // How many fit beside the page links before the row would run off the bar: fewer on a laptop
-const SHOWN = 6;
+export const SHOWN = 6;
 const FITS = ["", "", "", "hidden min-[1180px]:block", "hidden min-[1280px]:block", "hidden min-[1400px]:block"];
 
 const sub = "flex items-center gap-2.5 py-1 text-[17px] font-bold leading-snug text-ao-ink hover:text-ao-accent";
@@ -43,8 +43,9 @@ function Part({ name, groups, single }) {
   );
 }
 
-// The top-level categories in a row under the header, those with pieces in them first. The rest are
-// one press away, in the menu that `onAll` opens. `lead` is the page links that start the row, and
+// As many top-level categories as fit in a row under the header: in the order an admin gives them
+// (Admin > Categories), or else those that sell and score best first; the server says which (`rank`). All of
+// them are one press away in the menu that `onAll` opens. `lead` is the page links that start the row, and
 // `tail` the one that ends it.
 // Pointing at one (or tapping it) opens a
 // panel of everything inside it: the heading, its sub headings, and under each its sub-sub headings.
@@ -85,7 +86,7 @@ export function CategoryBar({ lead = null, tail = null, onAll }) {
     buttons.current[id]?.focus();
   };
 
-  const shown = [...roots.filter((r) => r.total > 0), ...roots.filter((r) => !r.total)].slice(0, SHOWN);
+  const shown = [...roots].sort((a, b) => a.rank - b.rank).slice(0, SHOWN);
   const node = open && byId[open];
   return (
     <div

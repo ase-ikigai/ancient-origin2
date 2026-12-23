@@ -20,6 +20,13 @@ test("shows every top-level category in a row", async () => {
   expect(screen.queryByTestId("category-panel")).toBeNull();
 });
 
+test("they come in the order the server gives", async () => {
+  const rank = { tex: 2, jewel: 3, pottery: 0, wood: 1 };
+  bar("/store", CATS.map((c) => (c.id in rank ? { ...c, rank: rank[c.id] } : c)));
+  const row = await screen.findByRole("navigation", { name: "Categories" });
+  expect(within(row).getAllByRole("button").map((b) => b.textContent)).toEqual(["Blue Art Pottery", "Wooden handicrafts", "Handloom/Textiles", "Jewellery"]);
+});
+
 test("a click opens the panel, grouping types under their subcategory, and a pick goes to that shelf", async () => {
   const u = userEvent.setup();
   bar();

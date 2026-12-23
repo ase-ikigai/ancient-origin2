@@ -67,8 +67,8 @@ describe("the header", () => {
     }
   });
 
-  test("the category row starts with those that have pieces and stops before it overflows", async () => {
-    server.routes["GET /categories"] = Array.from({ length: 9 }, (_, i) => ({ id: `c${i}`, name: `Cat ${i}`, parent_id: null, position: i, count: i === 8 ? 2 : 0 }));
+  test("the category row follows the server's order and stops before it overflows", async () => {
+    server.routes["GET /categories"] = Array.from({ length: 9 }, (_, i) => ({ id: `c${i}`, name: `Cat ${i}`, parent_id: null, position: i, count: 0, rank: i === 8 ? 0 : i + 1 }));
     renderAt(<CategoryBar />);
     const row = await screen.findByRole("navigation", { name: "Categories" });
     expect(within(row).getAllByRole("button").map((b) => b.textContent)).toEqual(["Cat 8", "Cat 0", "Cat 1", "Cat 2", "Cat 3", "Cat 4"]);

@@ -41,6 +41,10 @@ The menu keeps the order of the owner's list. Items go by rank, highest first: s
 - **Handicrafts:** Textile décor, Brass and metal, Meenakari, Wooden utility, Pottery, Wooden décor, Toys and games, Stone and marble
 - **Jackets:** Festive kotis, Cropped jackets, Quilted jackets, Printed layers, Men’s jackets, Embroidered layers, Kantha and patchwork, Winter jackets
 
+## The top menu
+
+The header has room for five or six headings. The owner's rule (24 December 2026): **an admin's own order, set in Admin > Categories under "Order in the top menu", comes first; until there is one, what has sold most, then what scores best** (each heading's three best pieces). Never pick them any other way. `menu_places()` in `backend/server.py` does it. "All categories" and the shop keep the order of the owner's list.
+
 ## No Hot shelf
 
 The owner had "Hot right now" taken away on 23 December 2026: the page, the menu link, the home page's row, the fires on the pictures and the tick in Inventory. Don't bring back a shelf of picks unless they ask. The shop is **arranged by category, then sub-category**, in the order of the menu, or by state if the shopper chooses that (`ByCategory` in `frontend/src/pages/Shop.jsx`); a category's own page is set out by its sub-categories, and "Newest first" or a price order gives one plain list.

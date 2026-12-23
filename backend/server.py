@@ -17,6 +17,7 @@ import secrets
 import smtplib
 from email.message import EmailMessage
 from email.utils import formataddr
+from collections import Counter
 from datetime import date, datetime, timezone, timedelta
 from typing import Annotated, List, Literal, Optional
 
@@ -896,10 +897,64 @@ class MoveIn(BaseModel):
 async def list_categories():
     """The whole tree, flat and in order, with how many live pieces sit on each node itself."""
     cats = await db.categories.find({}, NO_ID).sort([("parent_id", 1), ("position", 1)]).to_list(5000)
-    counts = {}
-    async for p in db.products.find({**LIVE, "category_id": {"$ne": None}}, {"_id": 0, "category_id": 1}):
-        counts[p["category_id"]] = counts.get(p["category_id"], 0) + 1
-    return [{**c, "count": counts.get(c["id"], 0)} for c in cats]
+    counts = Counter()
+    places = {c["id"]: n for n, c in enumerate(await menu_places(cats, counts))}
+    return [{**c, "count": counts[c["id"]], **({"rank": places[c["id"]]} if c["id"] in places else {})} for c in cats]
+
+
+# The header has room for only a few top-level categories. They go in the order an admin gives them in
+# Admin > Categories; until one does, those that sell and score best come first (the owner's rule, 24 December 2026)
+TOP_MENU_ID = "top_menu"
+
+
+async def units_sold() -> Counter:
+    """How many of each item customers have ordered, leaving out orders unpaid or cancelled."""
+    sold = Counter()
+    async for o in db.orders.find({**PAID_FILTER, "public_status": {"$ne": "Cancelled"}}, {"_id": 0, "items.product_id": 1, "items.qty": 1}):
+        for i in o.get("items", []):
+            sold[i["product_id"]] += i["qty"]
+    return sold
+
+
+async def menu_places(cats: List[dict], counts: Counter) -> List[dict]:
+    """The top-level categories in the order the header shows them, each with what it has sold and how it scores
+    (out of 100, by its three best pieces). Fills `counts` with how many pieces each category holds itself."""
+    parent, sold = {c["id"]: c["parent_id"] for c in cats}, await units_sold()
+    pieces, units, points = Counter(), Counter(), {}
+    async for p in db.products.find({**LIVE, "category_id": {"$ne": None}}, {"_id": 0, "id": 1, "category_id": 1, "sku": 1, "created_by": 1}):
+        top = p["category_id"]
+        counts[top] += 1
+        while parent.get(top):
+            top = parent[top]
+        pieces[top] += 1
+        units[top] += sold[p["id"]]
+        if p.get("created_by") in OURS:
+            points.setdefault(top, []).append(added_items.POINTS.get(p.get("sku"), 0))
+    tops = [{"id": c["id"], "name": c["name"], "position": c["position"], "pieces": pieces[c["id"]], "sold": units[c["id"]],
+             "score": round(sum(sorted(points.get(c["id"], []))[-3:]) / 3)} for c in cats if not c["parent_id"]]
+    tops.sort(key=lambda c: (not c["pieces"], -c["sold"], -c["score"], c["position"]))
+    own = {cid: n for n, cid in enumerate((await db.meta.find_one({"_id": TOP_MENU_ID}) or {}).get("order", []))}
+    # One added since the admin set the order follows theirs
+    return sorted(tops, key=lambda c: own.get(c["id"], len(own)))
+
+
+class TopMenuIn(BaseModel):
+    order: Annotated[List[str], Field(max_length=500)]  # none: back to what sells and scores best
+
+
+@api.get("/admin/top-menu")
+async def top_menu(_=Depends(admin_only)):
+    cats = await db.categories.find({}, NO_ID).to_list(5000)
+    return {"own": bool(await db.meta.find_one({"_id": TOP_MENU_ID})), "places": await menu_places(cats, Counter())}
+
+
+@api.put("/admin/top-menu")
+async def set_top_menu(body: TopMenuIn, admin=Depends(admin_only)):
+    if body.order:
+        await db.meta.update_one({"_id": TOP_MENU_ID}, {"$set": {"order": list(dict.fromkeys(body.order))}}, upsert=True)
+    else:
+        await db.meta.delete_one({"_id": TOP_MENU_ID})
+    return await top_menu(admin)
 
 
 async def next_position(parent_id):

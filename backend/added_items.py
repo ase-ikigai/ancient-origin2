@@ -100,16 +100,20 @@ MORE = [
 ]
 
 
-# Everything in the shop, by score. On a tie the better buying grade goes first, then the higher count.
+# Everything in the shop with its score out of 100, best first. On a tie the better buying grade goes first, then the higher count.
 # test_added_items.py holds this to the two files of scores
-BY_SCORE = [
-    "N33", "S02", "S04", "S03", "N34", "S05", "N05", "N03", "H01", "S06", "S07", "S08", "H02", "J01", "J03", "H03",
-    "J02", "H04", "N04", "H06", "H05", "S09", "J04", "N13", "S10", "S11", "N17", "N14", "N43", "H07", "S12", "N27",
-    "H08", "N01", "S13", "J05", "N41", "N06", "H09", "H10", "H11", "N44", "J06", "J07", "H12", "H13", "H14", "H15",
-    "H16", "N32", "H17", "J08", "H18", "N12", "H22", "N42", "H19", "J09", "J10", "H20", "N20", "H21", "N26", "H23",
-    "N15", "H24", "N29", "N28", "N46", "N36", "N45", "H25", "H26", "N40", "N37", "H27", "N24", "H28", "N25", "N47",
-    "N35", "N23", "N19", "N21", "N38", "H29", "N30", "N39", "N09", "N02", "N07", "N22", "N11", "H30", "N16", "N31",
-    "N08", "N18", "N10"]
+POINTS = {
+    "N33": 79, "S02": 79, "S04": 77, "S03": 77, "N34": 76, "S05": 76, "N05": 75, "N03": 75, "H01": 75, "S06": 74, "S07": 73, "S08": 73,
+    "H02": 72, "J01": 72, "J03": 72, "H03": 72, "J02": 72, "H04": 72, "N04": 72, "H06": 72, "H05": 72, "S09": 72, "J04": 71, "N13": 71,
+    "S10": 70, "S11": 69, "N17": 68, "N14": 68, "N43": 68, "H07": 68, "S12": 67, "N27": 66, "H08": 65, "N01": 65, "S13": 65, "J05": 65,
+    "N41": 65, "N06": 65, "H09": 62, "H10": 62, "H11": 62, "N44": 62, "J06": 62, "J07": 62, "H12": 62, "H13": 61, "H14": 61, "H15": 61,
+    "H16": 61, "N32": 59, "H17": 59, "J08": 59, "H18": 59, "N12": 59, "H22": 58, "N42": 58, "H19": 58, "J09": 58, "J10": 58, "H20": 58,
+    "N20": 58, "H21": 58, "N26": 56, "H23": 55, "N15": 55, "H24": 55, "N29": 53, "N28": 53, "N46": 52, "N36": 52, "N45": 52, "H25": 52,
+    "H26": 51, "N40": 51, "N37": 51, "H27": 49, "N24": 49, "H28": 49, "N25": 49, "N47": 49, "N35": 49, "N23": 49, "N19": 48, "N21": 48,
+    "N38": 48, "H29": 48, "N30": 46, "N39": 45, "N09": 45, "N02": 45, "N07": 45, "N22": 45, "N11": 45, "H30": 42, "N16": 42, "N31": 42,
+    "N08": 38, "N18": 38, "N10": 35,
+}
+BY_SCORE = list(POINTS)
 
 # The plate the owner asked for beside the home page's film about the Godawan, whose button leads to it (23 December
 # 2026). It wasn't chosen by score. Nothing here says that a sale helps the birds: that is for the owner to

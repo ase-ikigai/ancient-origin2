@@ -773,6 +773,32 @@ describe("categories", () => {
     expect(loc()).toBe("/admin?view=categories&cat=pottery");
   });
 
+  test("an admin gives the top menu its order, and can go back to sales and score", async () => {
+    const place = (id, name, more) => ({ id, name, pieces: 5, sold: 0, score: 0, ...more });
+    const auto = [place("tex", "Handloom/Textiles", { score: 78 }), place("jewel", "Jewellery", { pieces: 1, sold: 2 }), place("pottery", "Blue Art Pottery")];
+    let order = [];
+    const now = () => ({ own: order.length > 0, places: order.length ? order.map((id) => auto.find((c) => c.id === id)) : auto });
+    const put = (req) => { order = req.body.order; return now(); };
+    editor({ "GET /admin/top-menu": now, "PUT /admin/top-menu": put });
+    const user = userEvent.setup();
+    const list = await screen.findByTestId("top-menu-list");
+    expect(list).toHaveTextContent("5 pieces, 0 sold, scores 78 out of 100");
+    expect(list).toHaveTextContent("1 piece, 2 sold");
+    expect(screen.getByTestId("top-menu-by")).toHaveTextContent("Ordered by sales, then score.");
+    await user.selectOptions(screen.getByTestId("place-pottery"), "1");
+    expect(called("PUT", "/admin/top-menu")[0].body).toEqual({ order: ["pottery", "tex", "jewel"] });
+    await waitFor(() => expect(within(list).getAllByRole("listitem")[0]).toHaveTextContent("Blue Art Pottery"));
+    expect(screen.getByTestId("top-menu-by")).toHaveTextContent("This is your own order.");
+    server.routes["PUT /admin/top-menu"] = fail("Try later", 500);
+    await user.selectOptions(screen.getByTestId("place-jewel"), "1");
+    await waitFor(() => expect(called("PUT", "/admin/top-menu")).toHaveLength(2));
+    await waitFor(() => expect(screen.getByTestId("place-jewel")).toBeEnabled());
+    expect(within(list).getAllByRole("listitem")[0]).toHaveTextContent("Blue Art Pottery");
+    server.routes["PUT /admin/top-menu"] = put;
+    await user.click(screen.getByTestId("top-menu-auto"));
+    await waitFor(() => expect(within(list).getAllByRole("listitem")[0]).toHaveTextContent("Handloom/Textiles"));
+  });
+
   test("an empty tree invites the first category", async () => {
     editor({ "GET /categories": [] });
     expect(await screen.findByText(/No categories yet/)).toBeInTheDocument();
