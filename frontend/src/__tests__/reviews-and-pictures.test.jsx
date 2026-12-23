@@ -29,7 +29,8 @@ describe("what customers say", () => {
     expect(screen.queryByTestId("reviews")).toBeNull();
     unmount();
     renderAt(<AfterSignIn><Reviews product="p1" /></AfterSignIn>);
-    expect(await screen.findByTestId("reviews-empty")).toBeInTheDocument();
+    await waitFor(() => expect(called("GET", "/reviews")).toHaveLength(2));
+    expect(screen.queryByTestId("reviews")).toBeNull();
     expect(screen.queryByText(/sample/i)).toBeNull();
   });
 
@@ -42,12 +43,6 @@ describe("what customers say", () => {
     expect(screen.queryByText("Review 7")).toBeNull();
     await userEvent.click(screen.getByTestId("reviews-all"));
     expect(screen.getByText("Review 7")).toBeInTheDocument();
-  });
-
-  test("an item's page with none yet invites the first, honestly", async () => {
-    server.routes["GET /reviews"] = [];
-    renderAt(<Reviews product="p1" />);
-    expect(await screen.findByTestId("reviews-empty")).toHaveTextContent("comes from a customer it was delivered to");
   });
 
   test("the home page with no reviews stays empty for shoppers", async () => {

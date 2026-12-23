@@ -86,7 +86,7 @@ function Categories({ go, close, show }) {
   );
 }
 
-// Shop by where a piece comes from: every state on the owner's list, with how many pieces it has. One
+// Shop by the state a craft is known for: every state on the owner's list, with how many pieces it has. One
 // with none still opens, and offers to take a request.
 function States({ close }) {
   const [list, setList] = useState(null);
@@ -99,7 +99,8 @@ function States({ close }) {
   if (!list.length) return <p className="text-[17px] text-ao-muted">No states yet.</p>;
   return (
     <div>
-      <p className="text-[17px] text-ao-muted mb-3">Pieces from each state, made where the craft was born.</p>
+      <p className="text-[17px] text-ao-muted mb-3">Pieces by the state each craft is known for.</p>
+      <Link to="/shop?sort=state" onClick={close} className="mb-3 block rounded-md border border-ao-line px-3 py-2 text-center text-[17px] hover:border-ao-accent/60" data-testid="menu-all-states">See the whole shop by state</Link>
       <ul data-testid="menu-states">
         {list.map((s) => (
           <li key={s.name}>

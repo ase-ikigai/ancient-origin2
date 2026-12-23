@@ -11,7 +11,7 @@ import { HighlightPicker, VideoPicker } from "@/components/admin/ShowOff";
 import { TrialOrReal } from "@/components/site/TrialOrReal";
 import { useReal } from "@/context/RealContext";
 import { AddInline, useSuggestions } from "@/components/admin/Suggestions";
-import { api, errMsg, img, inr, place, priceOf, priceText } from "@/lib/api";
+import { api, errMsg, img, inr, place, priceOf } from "@/lib/api";
 
 const field = "h-10 w-full rounded-md border border-ao-line bg-ao-sunk px-3 text-[16px] text-ao-ink placeholder:text-ao-faint outline-none focus:border-ao-accent/70";
 const label = "block text-[14px] text-ao-muted mb-1.5";
@@ -39,7 +39,7 @@ function FileUnder({ p, usual, onFile, className = "" }) {
 }
 
 // What "Show" can narrow the store's items to
-const SHOW = { live: () => true, real: (p) => p.real, trial: (p) => !p.real, in: (p) => p.in_stock, out: (p) => !p.in_stock, unpriced: (p) => !priceOf(p) };
+const SHOW = { live: () => true, real: (p) => p.real, trial: (p) => !p.real, in: (p) => p.in_stock, out: (p) => !p.in_stock };
 
 const Thumb = ({ p, className }) => (p.image_url ? <img src={img(p.image_url)} alt="" className={`object-contain bg-ao-well ${className}`} /> : <span className={`grid place-items-center bg-ao-well text-ao-faint ${className}`} title="No photograph yet"><ImageIcon className="h-5 w-5" strokeWidth={1.4} aria-hidden /></span>);
 
@@ -52,7 +52,6 @@ export function Inventory({ products, reload, edit }) {
   const { categories: usual } = useSuggestions();
   const live = products.filter((p) => !hidden(p));
   const away = products.length - live.length;
-  const unpriced = live.filter((p) => !priceOf(p)).length;
   const real = live.filter((p) => p.real).length;
 
   const shown = useMemo(() => {
@@ -106,9 +105,8 @@ export function Inventory({ products, reload, edit }) {
       <div className="flex flex-wrap items-end justify-between gap-4">
         <div>
           <h1 className="font-display text-[40px] leading-none">Inventory</h1>
-          <p className="text-[16px] text-ao-muted mt-3">{live.length} items in the store, {live.filter((p) => !p.in_stock).length} out of stock{unpriced > 0 && `, ${unpriced} waiting for a price`}{away > 0 && `. ${away} hidden and saved`}</p>
+          <p className="text-[16px] text-ao-muted mt-3">{live.length} items in the store, {live.filter((p) => !p.in_stock).length} out of stock{away > 0 && `. ${away} hidden and saved`}</p>
           {live.length > 0 && <p className="mt-1 text-[16px] text-ao-muted" data-testid="real-count">{real} real, {live.length - real} trial. Customers can only buy the real ones, and don't see this mark.</p>}
-          {unpriced > 0 && <p className="mt-2 max-w-[70ch] text-[16px] text-ao-muted" data-testid="unpriced-note">Shoppers see "Price on request" on an item with no price, and can ask you for it. Add its price and photographs and it can be bought.</p>}
         </div>
         <button onClick={() => edit("new")} className="bq-btn" data-testid="add-product-button">Add an item</button>
       </div>
@@ -125,7 +123,6 @@ export function Inventory({ products, reload, edit }) {
           <option value="trial">Trial products</option>
           <option value="in">In stock</option>
           <option value="out">Out of stock</option>
-          <option value="unpriced">Waiting for a price</option>
           <option value="hidden">Hidden and saved</option>
           <option value="">Everything</option>
         </select>
@@ -188,7 +185,7 @@ export function Inventory({ products, reload, edit }) {
                   {hidden(p) && <p className="text-[14px] text-ao-alert">Hidden from shoppers</p>}
                   {!p.image_url && <p className="text-[14px] text-ao-muted">No photograph yet</p>}
                   {p.sku && <p className="text-[14px] text-ao-muted">{p.sku}</p>}
-                  <p className="text-[15px] text-ao-accent">{priceText(priceOf(p))}{p.cost_price != null ? <span className="text-ao-muted">, cost {inr(p.cost_price)}</span> : null}</p>
+                  <p className="text-[15px] text-ao-accent">{p.price ? inr(priceOf(p)) : "No price yet"}{p.cost_price != null ? <span className="text-ao-muted">, cost {inr(p.cost_price)}</span> : null}</p>
                 </button>
                 <FileUnder p={p} usual={usual} onFile={file} className="mt-1 py-1 text-[15px]" />
                 <div className="mt-1"><TrialOrReal real={Boolean(p.real)} of={p.name} onChange={(v) => markReal(p, v)} data-testid={`real-phone-${p.id}`} /></div>
@@ -269,7 +266,7 @@ export function ItemForm({ initial, done, category = "", stateId = "" }) {
 
   const save = async (e) => {
     e.preventDefault();
-    if (f.sale_price !== "" && !Number(f.price)) return toast.error("Give it a price before a sale price.");
+    if (!Number(f.price)) return toast.error("Give it a price. Everything in the shop has one.");
     if (f.sale_price !== "" && Number(f.sale_price) >= Number(f.price)) return toast.error("The sale price has to be lower than the price.");
     setBusy(true);
     try {
@@ -278,9 +275,9 @@ export function ItemForm({ initial, done, category = "", stateId = "" }) {
       if (category_id !== (f.category_id || null)) reloadCategories();
       if (f.state && !states.includes(f.state)) await api.post("/admin/states", { name: f.state });
       const { in_store, ...rest } = editable(f);
-      const body = { ...rest, price: f.price === "" ? null : Number(f.price), sale_price: f.sale_price === "" ? null : Number(f.sale_price), cost_price: cost, category_id, payee_id: payee || null };
+      const body = { ...rest, price: Number(f.price), sale_price: f.sale_price === "" ? null : Number(f.sale_price), cost_price: cost, category_id, payee_id: payee || null };
       if (initial) {
-        await api.patch(`/portal/products/${initial.id}`, { ...body, in_store, clear_price: body.price === null, clear_sale: body.sale_price === null, clear_cost: cost === null, clear_category: !category_id });
+        await api.patch(`/portal/products/${initial.id}`, { ...body, in_store, clear_sale: body.sale_price === null, clear_cost: cost === null, clear_category: !category_id });
       } else {
         await api.post("/portal/products", body);
       }
@@ -307,7 +304,7 @@ export function ItemForm({ initial, done, category = "", stateId = "" }) {
       <h1 className="font-display text-[40px] leading-none">{initial ? `Edit ${initial.name}` : "Add an item"}</h1>
       {initial?.research && (
         <div className="mt-6 rounded-md bg-ao-hilite px-4 py-3 text-[16px] text-ao-ink" data-testid="research-note">
-          <p className="font-bold">From your research: {initial.research.decision}, {initial.research.points} out of 100</p>
+          <p className="font-bold">{initial.research.points ? `From your research: ${initial.research.decision}, ${initial.research.points} out of 100` : "Before you sell this"}</p>
           <p className="mt-1">{initial.research.check} Only admins see this.</p>
         </div>
       )}
@@ -346,7 +343,7 @@ export function ItemForm({ initial, done, category = "", stateId = "" }) {
       ) })}
       {Section({ title: "Pricing", children: (
         <>
-          <div><label className={label} htmlFor="price">Price (₹), empty for "Price on request"</label><input id="price" type="number" min="1" step="any" value={f.price} onChange={ch("price")} className={field} data-testid="product-form-price" /></div>
+          <div><label className={label} htmlFor="price">Price (₹)</label><input id="price" type="number" min="1" step="any" value={f.price} onChange={ch("price")} className={field} data-testid="product-form-price" /></div>
           <div><label className={label} htmlFor="sale">Sale price (₹), optional</label><input id="sale" type="number" min="1" step="any" value={f.sale_price} onChange={ch("sale_price")} className={field} data-testid="product-form-sale-price" /></div>
           <div><label className={label} htmlFor="cost">Cost to source (₹), only you see this</label><input id="cost" type="number" min="0" step="any" value={f.cost_price} onChange={ch("cost_price")} className={field} data-testid="product-form-cost" /></div>
           <p className="sm:col-span-3 text-[15px] text-ao-muted -mt-1" aria-live="polite">

@@ -48,7 +48,7 @@ function BagStep({ next }) {
       {items.map((i) => (
         <div key={i.id} className="flex items-center gap-4 border-b border-ao-hilite pb-4">
           <img src={img(i.image_url)} alt="" className="h-20 w-16 object-contain" />
-          <div className="flex-1 min-w-0"><p className="font-display text-[24px] truncate">{i.name}</p><p className="text-sm text-ao-muted">{i.origin}</p></div>
+          <div className="flex-1 min-w-0"><p className="font-display text-[24px] leading-tight">{i.name}</p><p className="text-sm text-ao-muted">{i.origin}</p></div>
           <div className="flex items-center gap-2">
             <button onClick={() => setQty(i.id, i.qty - 1)} className="p-1 border border-ao-accent/30 rounded-full" data-testid={`bag-dec-${i.id}`}><Minus className="h-3 w-3" /></button>
             <span className="w-5 text-center text-sm">{i.qty}</span>
@@ -226,7 +226,7 @@ function Summary() {
       <p className="eyebrow">Order summary</p>
       <div className="mt-5 space-y-3">
         {items.map((i) => (
-          <div key={i.id} className="flex justify-between gap-3 text-sm"><span className="truncate">{i.name} × {i.qty}</span><span className="text-ao-accent-soft">{inr(i.price * i.qty)}</span></div>
+          <div key={i.id} className="flex justify-between gap-3 text-sm"><span className="min-w-0">{i.name} × {i.qty}</span><span className="text-ao-accent-soft">{inr(i.price * i.qty)}</span></div>
         ))}
       </div>
       <div className="zari-divider my-6" />

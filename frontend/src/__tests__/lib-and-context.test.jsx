@@ -11,7 +11,7 @@ describe("lib/api", () => {
     expect(inr()).toBe("₹0");
     expect(place({ origin: "Jaipur", state: "Rajasthan" })).toBe("Jaipur, Rajasthan");
     expect(place({ origin: "Kerala", state: "Kerala" })).toBe("Kerala");
-    expect(place({ origin: "", state: "Goa" })).toBe("Goa");
+    expect(place({ origin: "", state: "Goa" })).toBe("Craft of Goa"); // where the piece itself was made isn't known
     expect(place({})).toBe("");
     expect(fmtDate("2026-12-21T10:00:00Z")).toMatch(/2026/);
     expect(img("/api/uploads/a.jpg")).toBe("/api/uploads/a.jpg");

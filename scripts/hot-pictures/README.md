@@ -1,8 +1,10 @@
 # The shop's drawn pictures
 
-Every picture in `frontend/public/hot/` is drawn here, from scratch, as a small 3D scene. None is a photograph, or copied from anyone's. There is one for every piece in the shop, named after its code in `backend/added_items.py`.
+Every picture in `frontend/public/hot/` is drawn here, from scratch, as a small 3D scene. None is a photograph, or copied from anyone's. There is one for every piece in the shop, named after its code in `backend/added_items.py` or `backend/textile_items.py`.
 
 So are those in `frontend/public/categories/textiles/`, but for four real photographs (kanjeevaram, banaras, banaras-silk, tussar): one for each title under Handloom/Textiles in the menu, with a small copy (`-s`) for the menu itself. `kinds.txt` lists them, and `frontend/src/content/categoryPictures.js` says which title has which.
+
+**The whole product shows in every picture**, as the owner asked on 23 December 2026: nothing cut off at an edge. A saree hangs over a rail with its pleats, border and pallu all in view (`whole` in `shapes.js`); a piece that reached an edge has more room given in `ROOM` in `index.js`. Only the menu's pictures, which show a kind of cloth, may be close-ups.
 
 They are only for the time before the photoshoot. Upload a real photograph in Admin > Inventory and it takes the drawing's place.
 
@@ -18,6 +20,6 @@ node draft.mjs - 100 640 textiles/linen # the same for a title in the menu
 ./all.sh                               # every picture that isn't there yet
 ```
 
-The scenes are in `src/`: `cloth.js` for sarees, `wear.js` for jackets and lehengas, `craft1.js` to `craft3.js` for the rest, `godawan.js` for the plate with the bustard, and `kinds.js` for the menu's titles, whose cloth is hung, folded or rolled by `shapes.js`. `core.js` has the light, the materials and the shapes, and `motifs.js` the patterns.
+The scenes are in `src/`: `cloth.js` for sarees, `wear.js` for jackets and lehengas, `craft1.js` to `craft3.js` for the rest, `godawan.js` for the plate with the bustard, `kinds.js` for the menu's titles, whose cloth is hung, folded or rolled by `shapes.js`, and `pieces.js` for T01 to T73, which show the cloth of a title as a whole piece. `core.js` has the light, the materials and the shapes, and `motifs.js` the patterns.
 
 `three` and `three-gpu-pathtracer` stay at the versions in `package.json`: newer ones no longer draw this way.

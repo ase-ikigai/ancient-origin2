@@ -89,6 +89,57 @@ export const over = (k, bg, { seed = 1, wide = 3.3, long = 3.75, tass, ripple = 
   return C.scene(put(group(kids), { ry: 0.14, x: shift, z: 0.75 }), { bg, table: false, from: [0, 1.5, 10], look: [0, 1.62, 0.75], fov: 25, key });
 };
 
+// The whole piece, nothing cut off: over a rail that ends inside the picture, a saree's six yards gathered in
+// pleats down to the hem with its pallu hanging beside them; a dupatta or a dhoti (`single`) as one length.
+// `end(g, w, y)` draws the pallu's own panel; without one the border is woven twice.
+export const whole = (k, bg, { seed = 1, end, single, tass, wide = 2.3, long = 4.2, key = 9.5, rail = "sheesham", skins } = {}) => {
+  const top = 4.72;
+  // `n` pleats, `wide` at the rail and `foot` at the hem, showing the cloth from `u0` to `u1` across
+  const fall = ({ x: cx, wide, foot, long, n, deep, R, back = 0.5, u0 = 0, u1 = 1, per = 410, sd }) => {
+    const arc = PI * R,
+      L = back + arc + long;
+    return (u, v) => {
+      const s = v * L,
+        drop = max(0, s - back - arc),
+        d = drop / long,
+        grow = 0.35 + 0.65 * smooth(0, 0.8, d);
+      const f = (u + (fbm(u * 3, d * 0.7, sd) - 0.47) * 0.16) * n * TAU;
+      const amp = deep * grow * (0.75 + 0.5 * noise(u * n, d * 0.8, sd + 4));
+      const x = cx + (u - 0.5) * mix(wide, foot, d ** 1.2) + sin(f * 2) * amp * 0.17 + sin(f) * amp * 0.25;
+      const z = cos(f) * amp + (fbm(u * 4, d * 3, sd + 8) - 0.47) * 0.16 * grow;
+      const V = min(1, ((L - s) * per) / 2048),
+        U = mix(u0, u1, u);
+      if (s < back) return [x, top - back + s, -R - 0.03 + z * 0.3, U, V];
+      if (s < back + arc) {
+        const a = (s - back) / R;
+        return [x, top + sin(a) * (R + z * 0.25), -cos(a) * R + z * 0.35 * v, U, V];
+      }
+      return [x, top - drop + cos(f) * amp * 0.1 * d, R + mix(deep * 0.35, deep, grow) + z, U, V];
+    };
+  };
+  const twice = k.edge && k.eh ? (g, w, y) => (g.save(), g.translate(0, y - k.eh * 1.05), k.edge(g, w, k.eh), g.restore()) : undefined;
+  const [mainC, endC] = skins || [skin(k, { seed }), skin(k, { seed, foot: end || twice })];
+  const m = material(mainC, k),
+    m2 = material(endC, k);
+  const kids = [put(rod(0.075, single ? wide + 1.3 : 4.5, wood(rail, { rx: 1, ry: 4 })), { rz: PI / 2, y: top })];
+  for (const s of [-1, 1]) kids.push(put(mesh(new THREE.SphereGeometry(0.13, 48, 32), wood(rail)), { x: (s * (single ? wide + 1.3 : 4.5)) / 2, y: top }));
+  let at;
+  if (single) {
+    at = fall({ x: 0, wide, foot: wide * 1.04, long, n: 3, deep: 0.1, R: 0.1, u1: 0.62, sd: seed });
+    kids.push(mesh(sheet(560, 420, at), end ? m2 : m));
+  } else {
+    kids.push(mesh(sheet(900, 380, fall({ x: -0.62, wide: 2.1, foot: 3.0, long, n: 7.5, deep: 0.17, R: 0.1, sd: seed })), m));
+    at = fall({ x: 1.27, wide: 1.2, foot: 1.36, long: long * 0.83, n: 2.6, deep: 0.075, R: 0.12, back: 0.4, u0: 0.03, u1: 0.4, sd: seed + 11 });
+    kids.push(mesh(sheet(360, 380, at), m2));
+  }
+  if (tass)
+    for (let i = 0; i <= 18; i++) {
+      const [x, y, z] = at(0.008 + (i / 18) * 0.984, 1);
+      kids.push(tassel(x, y + 0.03, z, 0.26, tass, tass));
+    }
+  return C.scene(put(group(kids), { ry: 0.1, z: 0.6 }), { bg, table: false, from: [0, 2.6, 10.6], look: [0, 2.52, 0.6], fov: 30, key });
+};
+
 // One folded length: the layers show along its front edge
 export function folded(k, { w = 2.9, d = 1.9, t = 0.4, n = 4, seed = 1, sides = true, at = {} } = {}) {
   const r = t / n / 2,

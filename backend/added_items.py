@@ -10,6 +10,7 @@ Every piece has a picture drawn by scripts/hot-pictures: frontend/public/hot/<co
 shop's items, bags and orders already hold, so it stays. A photograph the owner adds takes its place. As in
 shop_items.py, nothing here says how, where or by whom a piece was made, and the prices are in shop_prices.py."""
 from shop_items import ITEMS
+from textile_items import PIECES as TEXTILES
 
 PICTURES = "/hot/"  # a picture whose address starts with this was drawn, and gives way to a photograph
 
@@ -116,8 +117,8 @@ BY_SCORE = [
 PLATE = "GODAWAN"
 ASKED = [(PLATE, "Godawan blue pottery wall plate", "Blue Art Pottery", "A round wall plate in blue, turquoise and white. The Godawan, the great Indian bustard, walks through desert grass under a low sun.")]
 
-# Everything with a picture: these, and S01, which is hidden until its supply is verified
-PICTURED = [*BY_SCORE, PLATE, *(row[0] for row in ITEMS if row[0] not in BY_SCORE)]
+# Everything with a picture: these, the textiles (textile_items.py), and S01, which is hidden until its supply is verified
+PICTURED = [*BY_SCORE, PLATE, *TEXTILES, *(row[0] for row in ITEMS if row[0] not in BY_SCORE)]
 
 
 def picture(code: str) -> str:

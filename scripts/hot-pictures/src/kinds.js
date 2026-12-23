@@ -2,8 +2,25 @@
 // (frontend/src/content/categoryPictures.js). Each is drawn from what its cloth is known for.
 import * as C from "./core.js";
 import * as M from "./motifs.js";
-import { hang, over, pile, swirl, bolt, heap, three, pavadai, folded, reel, button, shuttle } from "./shapes.js";
+import * as S from "./shapes.js";
+const { folded, reel, button, shuttle } = S;
 const { TAU, PI, sin, cos, abs, floor, max, min, mix, fbm, noise, rng, GOLD, SILVER, put, group } = C;
+// Each way of showing a cloth, and the other way it is shown when it is a piece for sale (`one`, at the foot)
+let forSale = false;
+const either = (usual, other) => (...a) => (forSale ? other : usual)(...a);
+const last = (ks) => ks[ks.length - 1];
+// A piece for sale is always whole in its picture: a saree over a rail, material folded
+const room = (s, by = 1.1) => ((s.cam.fov *= by), s.cam.updateProjectionMatrix(), s);
+const whole = (k, bg, { seed, end, tass, wide }) => S.whole(k, bg, wide < 3 ? { seed, tass, single: true, wide: 2.4, long: 3.9 } : { seed, end });
+const stack = (ks, bg, { seed, extra, t = 0.55 }) => room(S.pile(ks, bg, { seed, t, extra }));
+const hang = either(S.hang, whole);
+const over = either(S.over, whole);
+const swirl = either(S.swirl, whole);
+const pile = either(S.pile, (ks, bg, o) => whole(last(ks), bg, o));
+const bolt = either(S.bolt, (k, bg, { seed, extra }) => (extra ? stack([k], bg, { seed, extra: () => extra }) : whole(k, bg, { seed })));
+const heap = either(S.heap, (ks, bg, { seed }) => stack([ks[0]], bg, { seed }));
+const three = either(S.three, (ks, bg, { seed }) => stack([...ks].reverse(), bg, { seed, t: 0.36 }));
+const pavadai = S.pavadai;
 const { band, scatter, flower, buti, paisley, vine, temple, dot, leaf, peacock, elephant, star, arcs, dashes, beads, mandala, lotus, petal, place, ikat } = M;
 
 // ---------- grounds: what is woven or printed all over ----------
@@ -642,4 +659,23 @@ const D = {
   "blouse-material/raw-silk": () => heap([{ body: slubs(plain("#d9482b"), "rgba(255,225,205,.28)", "rgba(90,10,0,.22)", 2200), weave: 14, m: SLEEK }, { body: slubs(plain("#5b2a7a"), "rgba(235,215,255,.24)", "rgba(20,0,40,.24)", 2200), weave: 14, m: SLEEK }, { body: slubs(plain("#c9a227"), "rgba(255,245,200,.34)", "rgba(90,60,0,.22)", 2200), weave: 14, m: SLEEK }], "#dcd8cb", { seed: 158 }),
   "blouse-material/tussar-silk": () => bolt({ body: slubs(all("#cfa564", 210, 190, (g, x, y) => (leaf(g, x, y + 30, 66, 0, "#7a2f26"), leaf(g, x, y + 30, 52, -0.8, "#7a2f26"), leaf(g, x, y + 30, 52, 0.8, "#7a2f26"))), "rgba(255,244,214,.42)", "rgba(120,80,30,.25)") }, "#c9d2cb", { seed: 159, extra: reel("#7a2f26", 1.18, 1.72, 1.05) }),
 };
+// Pieces that need a scene of their own: their title has a photograph, or shows something else
+const OWN = {
+  "banaras-silk": () => S.whole({ body: jangla("#8f1230", "#8f1230", 0.85), edge: brocade("#8f1230", "#0f5b45"), eh: 420 }, "#e9dcc6", { seed: 161 }),
+  "chaniya-silk": () => S.whole({ body: gilt("#13766a", "mandala", 256, 240, 60), edge: brocade("#c2185b", "#c2185b"), eh: 460, m: SLEEK }, "#ecdcc6", { seed: 162 }),
+  "adult-pavadai": () => S.pavadai({ body: checks("#0f5f4d", [[0, 7, GOLD]], 128), edge: korvai("#b3202c", "peacock"), eh: 620 }, "#eadcc6", { seed: 163, waist: "#b3202c", tass: "#f0b63a", n: 14 }),
+  "kids-pavadai": () => S.pavadai({ body: gilt("#d8315f", "dot", 160, 150, 54), edge: korvai("#1c4f8c", "elephant"), eh: 640 }, "#dbe2d6", { seed: 164, waist: "#1c4f8c", tass: "#f2b632", small: true, n: 11 }),
+  "silk-dhoti": () => stack([{ body: plain("#f4e8cd"), edge: lines([0.25, 0.05, GOLD], [0.38, 0.5, GOLD]), eh: 340, m: SLEEK, weave: 4 }], "#a98d78", { seed: 165, t: 0.55 }),
+  "silk-dhoti-vastram": () => S.whole({ body: plain("#f5ead2"), edge: korvai("#8c1234", "diamond"), eh: 380, m: SLEEK, weave: 4 }, "#b3a18c", { seed: 166, single: true, wide: 2.4, long: 3.9 }),
+  "silk-shirt-material": () => stack([{ body: plain("#d8b98a"), m: SHINE, weave: 3 }], "#8f9a96", { seed: 167, extra: () => group([0, 1, 2].map((i) => button("#f3ead8", 0.95 + i * 0.3, 1.75 - i * 0.12, 0.02, 1.1))) }),
+};
+export const one = (title) => {
+  forSale = true;
+  try {
+    return (OWN[title] || D[title])();
+  } finally {
+    forSale = false;
+  }
+};
+
 export default Object.fromEntries(Object.entries(D).map(([k, f]) => [`textiles/${k.replace("/", "--")}`, f]));

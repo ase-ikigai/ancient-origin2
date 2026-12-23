@@ -5,6 +5,7 @@ from pathlib import Path
 
 import added_items
 import server
+import textile_items
 from conftest import make_product, run
 from shop_prices import PRICES
 
@@ -17,7 +18,7 @@ def shop():
 
 
 def test_every_piece_shoppers_see_has_a_price_with_a_comparison_behind_it():
-    assert set(PRICES) == set(COMPARED) == {*added_items.BY_SCORE, added_items.PLATE} and len(PRICES) == 100  # not S01, which is hidden
+    assert set(PRICES) == set(COMPARED) == set(added_items.PICTURED) and len(PRICES) == 174  # S01 too, though it is hidden
     for code, r in COMPARED.items():
         low, high = int(r["others_low"]), int(r["others_high"])
         assert PRICES[code] == int(r["price_inr"]) and 0 < low <= high and r["compared_with"], code
@@ -34,11 +35,16 @@ def test_whatever_the_owner_has_not_priced_takes_ours_once(client, db, admin):
     now = {p["id"]: p for p in client.get("/api/products").json()}
     assert now["mine"]["price"] is None and now[by["H16"]["id"]]["price"] == 750
     assert all(now[p["id"]]["price"] == PRICES[sku] for sku, p in by.items() if sku != "H16")
-    assert not run(db.products.find_one({"sku": "S01"}))["price"]
-    # It happens once: a price the owner clears afterwards stays cleared
-    client.patch(f"/api/portal/products/{by['S02']['id']}", headers=admin, json={"clear_price": True})
+    # On the live shop this had run before S01 had a price, which it then got, once, still hidden
+    ksic = lambda: run(db.products.find_one({"sku": "S01"}))
+    run(db.products.update_one({"sku": "S01"}, {"$set": {"price": None}}))
     run(server.first_prices_once())
-    assert client.get(f"/api/products/{by['S02']['id']}").json()["price"] is None
+    assert ksic()["price"] is None
+    run(server.price_the_rest_once())
+    assert ksic()["price"] == PRICES["S01"] and ksic()["status"] == "pending"
+    client.patch(f"/api/portal/products/{ksic()['id']}", headers=admin, json={"price": 21000})
+    run(server.price_the_rest_once())
+    assert ksic()["price"] == 21000
 
 
 def test_our_price_does_not_make_an_added_piece_the_owners(client, db, admin):
@@ -46,7 +52,7 @@ def test_our_price_does_not_make_an_added_piece_the_owners(client, db, admin):
     run(server.first_prices_once())
     by = {p["sku"]: p for p in client.get("/api/products").json()}
     client.patch(f"/api/portal/products/{by['H16']['id']}", headers=admin, json={"price": 750})
-    assert client.delete("/api/admin/added-items", headers=admin).json() == {"removed": len(added_items.MORE)}
+    assert client.delete("/api/admin/added-items", headers=admin).json() == {"removed": len(added_items.MORE) + len(textile_items.PIECES)}
     assert "H16" in {p["sku"] for p in client.get("/api/products").json()}
 
 
@@ -61,6 +67,8 @@ def test_the_holiday_sale_takes_40_percent_off_and_ends_by_itself(client, db, ad
     run(server.holiday_sale_once())
     by = {p["sku"]: p for p in client.get("/api/products").json()}
     for code, price in PRICES.items():
+        if code == "S01":  # hidden
+            continue
         p = by[code]
         assert p["price"] == price and p["sale_price"] == p["holiday_sale"] == price * 60 // 100
         assert round((1 - p["sale_price"] / price) * 100) == 40, code  # what the card says

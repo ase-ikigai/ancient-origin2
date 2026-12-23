@@ -81,7 +81,7 @@ def test_putting_an_item_back_brings_its_category(client, db, admin, before):
     run(db.products.update_one({"id": "loose"}, {"$set": {"category_id": "gone"}}))
     assert client.patch("/api/portal/products/loose", headers=admin, json={"in_store": True}).json()["category_id"] is None
     # A new item can be filed straight under a saved category
-    assert client.post("/api/portal/products", headers=admin, json={"name": "Carved box", "category_id": "wood"}).json()["price"] is None
+    assert client.post("/api/portal/products", headers=admin, json={"name": "Carved box", "price": 900, "category_id": "wood"}).status_code == 200
     assert "Wood" in run(server.category_paths())
 
 
@@ -112,19 +112,20 @@ def test_a_saved_category_joins_one_of_the_same_name(client, db, admin, before):
     assert run(server.ensure_category(["Bidriware"]))["id"] == "bidri"
 
 
-def test_items_can_wait_for_their_price(client, db, admin):
+def test_everything_in_the_shop_has_a_price(client, db, admin):
     add = lambda **more: client.post("/api/portal/products", headers=admin, json={"name": "Lamp", **more})
-    lamp = add().json()
+    assert [add(**bad).status_code for bad in ({}, {"price": 0}, {"sale_price": 10})] == [422] * 3
     add(name="Bowl", price=500)
     add(name="Urli", price=900, sale_price=400)
-    assert add(sale_price=10).status_code == 422 and add(price=0).status_code == 422
     names = lambda sort: [p["name"] for p in client.get(f"/api/products?sort={sort}").json()]
-    assert names("price_asc") == ["Urli", "Bowl", "Lamp"] and names("price_desc") == ["Bowl", "Urli", "Lamp"]
-    url = f"/api/portal/products/{lamp['id']}"
-    assert client.patch(url, headers=admin, json={"sale_price": 10}).status_code == 422
-    assert client.patch(url, headers=admin, json={"price": 700, "sale_price": 600}).json()["sale_price"] == 600
-    now = client.patch(url, headers=admin, json={"clear_price": True}).json()
-    assert (now["price"], now["sale_price"]) == (None, None)
+    assert names("price_asc") == ["Urli", "Bowl"] and names("price_desc") == ["Bowl", "Urli"]
+    # One saved without a price needs one before it goes on sale, or back in the store
+    make_product(db, id="old", price=None, status="rejected")
+    url = "/api/portal/products/old"
+    for body in ({"sale_price": 10}, {"in_store": True}):
+        assert client.patch(url, headers=admin, json=body).status_code == 422
+    now = client.patch(url, headers=admin, json={"price": 700, "sale_price": 600, "in_store": True}).json()
+    assert (now["price"], now["sale_price"], now["status"]) == (700, 600, "approved")
 
 
 def test_the_owners_menu_comes_back_in_order_with_the_items_filed_in_it(client, db, admin, before):

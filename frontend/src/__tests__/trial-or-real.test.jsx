@@ -1,4 +1,4 @@
-import { screen, waitFor } from "@testing-library/react";
+import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { product, renderAt, signIn } from "@/test-utils/render";
 import { ProductCard } from "@/components/site/ProductCard";
@@ -16,7 +16,7 @@ test("an admin marks an item beside it in the shop, and a failed save is put bac
   const [one, two] = [await screen.findByTestId("mark-p1"), screen.getByTestId("mark-p2")];
   expect(one).toHaveAttribute("aria-checked", "false");
   // Only a real one can be bought, from the moment it is marked
-  expect(screen.getByTestId("ask-p1")).toBeInTheDocument();
+  expect(screen.queryByTestId("quick-add-p1")).toBeNull();
   expect(screen.getByTestId("quick-add-p2")).toBeInTheDocument();
   expect(two).toHaveAttribute("aria-checked", "true");
   await userEvent.click(one);
@@ -45,15 +45,14 @@ test.each([["a guest", null], ["a customer", "customer"]])("%s never sees it, no
   expect(called("GET", "/portal/real")).toHaveLength(0);
 });
 
-test("a shopper can ask for a piece that isn't on sale yet, but not buy it", async () => {
+test("a shopper sees the picture and price of a piece on trial, and nothing to press", async () => {
   Object.assign(server.routes, { "GET /products/p1": product({ for_sale: false }), "GET /products": [product({ id: "p2", for_sale: false })] });
   renderAt(<ProductDetail />, { route: "/saree/p1", path: "/saree/:id" });
-  expect(await screen.findByTestId("not-yet")).toHaveTextContent("isn't on sale yet");
+  expect(await screen.findByTestId("not-yet")).toHaveTextContent("Not on sale yet");
   expect(screen.getByTestId("product-price")).toHaveTextContent("₹1,850");
-  expect(screen.getByTestId("ask-for-piece").getAttribute("href")).toContain("/special-requests?product=Neel");
-  expect(await screen.findByTestId("ask-p2")).toBeInTheDocument();
+  expect(within(await screen.findByTestId("related")).getByTestId("saree-card-price")).toHaveTextContent("₹1,850");
   for (const id of ["add-to-cart-button", "qty-inc", "quick-add-p2"]) expect(screen.queryByTestId(id)).toBeNull();
-  expect(screen.queryByText(/trial/i)).toBeNull();
+  expect(screen.queryByText(/trial|ask for|on request/i)).toBeNull();
 });
 
 test("nothing is shown while it isn't known", async () => {

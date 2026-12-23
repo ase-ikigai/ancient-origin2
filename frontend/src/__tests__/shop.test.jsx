@@ -43,8 +43,6 @@ describe("the shop, category by category", () => {
     const sarees = screen.getByTestId("kind-of-sarees");
     expect(within(within(sarees).getByRole("heading")).getByRole("link")).toHaveAttribute("href", "/shop?category=sarees");
     expect(names(sarees)).toEqual(["Plain saree", "Banaras saree", "Second Banaras", "Jamdani saree"]);
-    // A card names only what its heading doesn't
-    expect(within(sarees).getAllByTestId("card-category").map((c) => c.textContent)).toEqual(["Banaras", "Banaras", "Jamdani"]);
     expect(names(screen.getByTestId("kind-of-more-tex"))).toEqual(["Stole"]);
     // One piece in a sub-category, a category with no sub-categories, one with nothing, and a piece under none
     expect(screen.getByTestId("shelf-jewel")).toHaveTextContent("1 piece");
@@ -64,11 +62,39 @@ describe("the shop, category by category", () => {
     const { unmount } = renderAt(<Shop />, { route: "/shop?category=sarees" });
     expect(await screen.findByTestId("kind-of-banaras")).toBeInTheDocument();
     expect(within(screen.getByTestId("arranged")).getAllByRole("heading", { level: 2 }).map((h) => h.textContent)).toEqual(["Banaras", "Jamdani", "More in Sarees"]);
-    expect(screen.queryByTestId("card-category")).toBeNull();
     unmount();
     renderAt(<Shop />, { route: "/shop?category=banaras" });
     await waitFor(() => expect(names(screen.getByTestId("arranged"))).toEqual(["Banaras saree", "Second Banaras"]));
     expect(screen.queryByTestId("kept")).toBeNull();
+  });
+
+  test("by state: every state from A to Z, its pieces under the menu's headings, and those under none last", async () => {
+    const from = { a: "Rajasthan", b: "Rajasthan", c: "Uttar Pradesh", d: "Rajasthan", e: "Rajasthan", h: "Bihar" };
+    stock(ALL.map((p) => ({ ...p, state: from[p.id] })));
+    const user = userEvent.setup();
+    const { unmount } = renderAt(<Shop />, { route: "/shop?sort=state" });
+    const raj = await screen.findByTestId("shelf-Rajasthan");
+    expect(screen.getAllByRole("heading", { level: 2 }).map((h) => h.textContent).slice(0, 4)).toEqual(["Bihar", "Rajasthan", "Uttar Pradesh", "Under no state yet"]);
+    expect(raj).toHaveTextContent("4 pieces");
+    expect(within(within(raj).getByRole("heading", { level: 2 })).getByRole("link")).toHaveAttribute("href", "/shop?state=Rajasthan");
+    const heads = within(raj).getAllByRole("heading", { level: 3 });
+    expect(heads.map((h) => h.textContent)).toEqual(["Jewellery", "Blue Art Pottery"]);
+    expect(within(heads[1]).getByRole("link")).toHaveAttribute("href", "/shop?state=Rajasthan&category=pottery");
+    expect([...names(raj)].sort()).toEqual(["Jhumkas", "Mug", "Stray", "Vase"]); // even the one under no category
+    const none = screen.getByTestId("shelf-no-state");
+    expect([...names(none)].sort()).toEqual(["Plain saree", "Second Banaras", "Stole"]);
+    expect(within(none).getAllByRole("heading", { level: 3 })[0]).toHaveTextContent("Handloom/Textiles");
+    // The states in a row lead to each one's page
+    await user.click(within(screen.getByTestId("state-pills")).getByText("Uttar Pradesh"));
+    expect(loc()).toBe("/shop?state=Uttar%20Pradesh");
+    expect(server.calls.filter((c) => c.url === "/products")[0].params.sort).toBe("newest");
+    unmount();
+    // Inside one category the states need no headings of their own
+    renderAt(<Shop />, { route: "/shop?category=sarees&sort=state" });
+    const bihar = await screen.findByTestId("shelf-Bihar");
+    expect(names(bihar)).toEqual(["Jamdani saree"]);
+    expect(within(bihar).queryAllByRole("heading", { level: 3 })).toEqual([]);
+    expect(within(within(bihar).getByRole("heading", { level: 2 })).getByRole("link")).toHaveAttribute("href", "/shop?state=Bihar&category=sarees");
   });
 
   test("another order is one plain list, each piece naming its whole category, and a shelf since taken away opens everything", async () => {
@@ -77,7 +103,6 @@ describe("the shop, category by category", () => {
     expect(await screen.findByText("Banaras saree")).toBeInTheDocument();
     expect(screen.queryByTestId("arranged")).toBeNull();
     expect(names(screen.getByTestId("product-grid"))).toHaveLength(9);
-    expect(screen.getAllByTestId("card-category")[2]).toHaveTextContent("Handloom/Textiles › Sarees › Banaras");
     unmount();
     renderAt(<Shop />, { route: "/shop?section=hot" });
     expect(await screen.findByTestId("shelf-tex")).toBeInTheDocument();
@@ -181,22 +206,20 @@ describe("the shop page", () => {
     expect(photo.className).not.toMatch(/scale/);
   });
 
-  test("a card shows what is true of the item: badges, messages, what's off, and the owner's delivery line", async () => {
+  test("a card shows what is true of the item: badges, what's off, and the owner's delivery line", async () => {
     stock([product({ id: "a", name: "Lamp", price: 1000, sale_price: 780, is_new: true, is_best: true, highlights: ["Plastic free", "Handmade", "Ready to gift"] }), product({ id: "b", name: "Bowl", price: 500, in_stock: false, is_new: false, origin: "", state: "" })]);
     server.routes["GET /brand"] = { shipping_note: "Free shipping over ₹899" };
     renderAt(<BrandProvider><Shop /></BrandProvider>, { route: "/shop" });
     const lamp = (await screen.findByTestId("saree-card-link-a")).closest("article");
     expect(within(lamp).getByText("Best-seller")).toBeInTheDocument();
     expect(within(lamp).getByText("New")).toBeInTheDocument();
-    expect(within(lamp).getByTestId("saree-card-highlights")).toHaveTextContent("Plastic free ★ Handmade");
+    // Its messages, place and category are for its own page
+    expect(lamp).not.toHaveTextContent(/Plastic free|Jaipur|Rajasthan/);
     expect(within(lamp).getByTestId("saree-card-price")).toHaveTextContent("₹1,000₹78022% off");
     expect(await within(lamp).findByTestId("shipping-note")).toHaveTextContent("Free shipping over ₹899");
     const bowl = screen.getByTestId("saree-card-link-b").closest("article");
     expect(within(bowl).getAllByText("Sold out")).toHaveLength(2);
     expect(within(bowl).getByTestId("quick-add-b")).toBeDisabled();
-    // Nothing is claimed about where or how it was made when the owner hasn't said
-    expect(bowl.querySelector(".bq-place")).toBeNull();
-    expect(within(bowl).queryByTestId("saree-card-highlights")).toBeNull();
     expect(within(bowl).queryByTestId("percent-off")).toBeNull();
   });
 
@@ -643,12 +666,24 @@ describe("shop header and side menu", () => {
     expect(await screen.findByText(/states couldn't be loaded/)).toBeInTheDocument();
   });
 
+  test("the states tab leads to the whole shop by state", async () => {
+    stock([VASE]);
+    server.routes["GET /states"] = [{ id: "r", name: "Rajasthan", count: 1 }];
+    const user = userEvent.setup();
+    renderAt(<Store />, { route: "/store" });
+    await user.click(screen.getByTestId("nav-menu"));
+    await user.click(await screen.findByTestId("menu-tab-states"));
+    await user.click(await screen.findByTestId("menu-all-states"));
+    expect(loc()).toBe("/shop?sort=state");
+  });
+
   test("a state's shelf shows only its pieces until cleared", async () => {
     stock([]);
     server.routes["GET /products"] = (req) => (req.params?.state === "Rajasthan" ? [] : [VASE]);
     const user = userEvent.setup();
     renderAt(<Shop />, { route: "/shop?state=Rajasthan" });
-    expect(await screen.findByTestId("state-shelf")).toHaveTextContent("From Rajasthan");
+    expect(await screen.findByTestId("state-shelf")).toHaveTextContent("Crafts of Rajasthan");
+    expect(screen.getByTestId("shop-title")).toHaveTextContent("Crafts of Rajasthan");
     expect(await screen.findByTestId("request-piece")).toBeInTheDocument();
     expect(server.calls.filter((c) => c.url === "/products").pop().params).toMatchObject({ state: "Rajasthan" });
     await user.click(screen.getByTestId("state-clear"));
@@ -770,30 +805,18 @@ describe("shop header and side menu", () => {
 
 });
 
-describe("a piece whose price isn't settled", () => {
-  const JAMDANI = product({ id: "j", name: "White cotton Jamdani", category_id: "jamdani", price: null, image_url: "", images: [] });
-  const ask = "/special-requests?product=White+cotton+Jamdani&category=jamdani";
-
-  test("is asked for from its card, never added to the bag", async () => {
-    stock([JAMDANI, { ...JAMDANI, id: "gone", in_stock: false }]);
-    renderAt(<Shop />, { route: "/shop" });
-    const card = (await screen.findByTestId("saree-card-link-j")).closest("article");
-    expect(within(card).getByTestId("saree-card-price")).toHaveTextContent(/^Price on request$/);
-    expect(within(card).getByTestId("no-photo")).toHaveTextContent("Photo coming soon");
-    expect(within(card).getByTestId("ask-j")).toHaveAttribute("href", ask);
-    expect(within(card).queryByTestId("quick-add-j")).toBeNull();
-    expect(screen.getByTestId("quick-add-gone")).toBeDisabled();
-  });
-
-  test("says so on its own page, with no quantity to choose", async () => {
-    Object.assign(server.routes, { "GET /categories": CATS, "GET /products": [], "GET /products/j": JAMDANI });
-    renderAt(<ProductDetail />, { route: "/saree/j", path: "/saree/:id" });
-    expect(await screen.findByTestId("product-price")).toHaveTextContent("Price on request");
-    expect(screen.getByTestId("on-request")).toHaveTextContent("our team will write back to you");
-    expect(screen.getByTestId("ask-for-piece")).toHaveAttribute("href", ask);
-    expect(screen.queryByTestId("add-to-cart-button")).toBeNull();
-    expect(screen.queryByText("Quantity")).toBeNull();
-  });
+test("what customers gave an item is beside its price, once somebody has reviewed it", async () => {
+  const reviewed = product({ id: "r", name: "Lamp", rating: { average: 4.5, count: 2 } });
+  Object.assign(server.routes, { "GET /categories": CATS, "GET /products": [reviewed, product({ id: "one", rating: { average: 5, count: 1 } }), product({ id: "none", image_url: "", images: [] })], "GET /products/r": reviewed, "GET /reviews": [] });
+  const { unmount } = renderAt(<Shop />, { route: "/shop" });
+  const card = async (id) => within((await screen.findByTestId(`saree-card-link-${id}`)).closest("article"));
+  expect((await card("r")).getByTestId("rating")).toHaveTextContent("4.5 out of 5 (2 reviews)");
+  expect((await card("one")).getByTestId("rating")).toHaveTextContent("5.0 out of 5 (1 review)");
+  expect((await card("none")).queryByTestId("rating")).toBeNull();
+  expect((await card("none")).getByTestId("no-photo")).toHaveTextContent("Photo coming soon");
+  unmount();
+  renderAt(<ProductDetail />, { route: "/saree/r", path: "/saree/:id" });
+  expect(await screen.findAllByTestId("rating")).not.toHaveLength(0);
 });
 
 test("the kinds' windows name whoever took their photographs", async () => {

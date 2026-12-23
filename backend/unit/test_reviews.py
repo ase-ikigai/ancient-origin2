@@ -67,3 +67,16 @@ def test_all_kanjeevaram_is_everything_in_kanjeevaram(client, db):
     assert ids("all") == ["z"] and ids("zari") == ["z"] and ids("k") == ["z"]
     make_product(db, id="a", category_id="all")
     assert ids("zari") == ["z"] and sorted(ids("all")) == ["a", "z"]
+
+
+def test_what_customers_gave_an_item_goes_with_it_once_somebody_has(client, db, shopper):
+    make_product(db, id="p1")
+    make_product(db, id="p2", name="Bowl")
+    order(db)
+    order(db, "AO-2")
+    assert "rating" not in client.get("/api/products/p1").json()
+    say(client, shopper)
+    say(client, shopper, "AO-2", stars=5)
+    by = {p["id"]: p for p in client.get("/api/products").json()}
+    assert by["p1"]["rating"] == client.get("/api/products/p1").json()["rating"] == {"average": 4.5, "count": 2}
+    assert "rating" not in by["p2"]

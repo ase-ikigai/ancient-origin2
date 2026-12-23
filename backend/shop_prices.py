@@ -4,10 +4,12 @@ The owner asked for these on 23 December 2026. They were set from what other sel
 (prices.csv in .claude/skills/shop_items has the comparison behind each), not from what the owner pays, which
 isn't known. The owner changes any of them in Admin > Inventory, and theirs always wins.
 
-S01, the KSIC saree, has none: it is hidden until its supply is verified, and KSIC sets the price."""
+S01, the KSIC saree, is still hidden until its supply is verified. KSIC sets its price, so check this one with them."""
+
+from textile_items import PRICES as TEXTILES
 
 PRICES = {
-    "S02": 1499, "S03": 1999, "S04": 1999, "S05": 2799, "S06": 2499, "S07": 2499, "S08": 2299, "S09": 1499, "S10": 2499, "S11": 1799,
+    "S01": 14999, "S02": 1499, "S03": 1999, "S04": 1999, "S05": 2799, "S06": 2499, "S07": 2499, "S08": 2299, "S09": 1499, "S10": 2499, "S11": 1799,
     "S12": 2999, "S13": 1299,
     "H01": 699, "H02": 599, "H03": 349, "H04": 599, "H05": 499, "H06": 449, "H07": 999, "H08": 899, "H09": 899, "H10": 499,
     "H11": 1199, "H12": 1299, "H13": 249, "H14": 499, "H15": 699, "H16": 399, "H17": 1499, "H18": 499, "H19": 349, "H20": 1199,
@@ -19,4 +21,5 @@ PRICES = {
     "N31": 1499, "N32": 799, "N33": 299, "N34": 599, "N35": 449, "N36": 499, "N37": 349, "N38": 599, "N39": 2999, "N40": 1199,
     "N41": 699, "N42": 699, "N43": 599, "N44": 899, "N45": 799, "N46": 349, "N47": 1999,
     "GODAWAN": 1299,
+    **TEXTILES,  # written with each piece
 }

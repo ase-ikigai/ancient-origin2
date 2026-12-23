@@ -16,6 +16,14 @@ export function Stars({ n }) {
   );
 }
 
+// What customers gave one item, beside its price
+export const Rating = ({ of: { average, count }, className = "" }) => (
+  <p className={`flex items-center justify-center gap-1.5 text-[16px] text-ao-ink ${className}`} data-testid="rating">
+    <Star aria-hidden className="h-4 w-4 text-ao-accent" fill="currentColor" strokeWidth={0} />
+    <span>{average.toFixed(1)}<span className="sr-only"> out of 5</span> <span className="text-ao-muted">({count}<span className="sr-only"> {count === 1 ? "review" : "reviews"}</span>)</span></span>
+  </p>
+);
+
 // What customers said, about everything or about one `product`. Nothing is shown until somebody has: a
 // made-up review must never be, not even to show an admin the layout.
 export function Reviews({ product = "" }) {
@@ -27,18 +35,7 @@ export function Reviews({ product = "" }) {
   }, [product]);
 
   const admin = user?.role === "admin";
-  if (!list) return null;
-  if (!list.length) {
-    if (!product) return null;
-    return (
-      <section className="mx-auto max-w-[1320px] px-4 pt-14 sm:px-8 sm:pt-20" aria-labelledby="reviews-title" data-testid="reviews">
-        <Reveal className="text-center">
-          <h2 id="reviews-title" className="font-display text-[34px] leading-[1.1] text-ao-ink sm:text-[44px]">What our customers say</h2>
-          <p className="mx-auto mt-3 max-w-[60ch] text-[18px] text-ao-muted" data-testid="reviews-empty">No reviews yet. Every review here comes from a customer it was delivered to — so be the first once yours arrives.</p>
-        </Reveal>
-      </section>
-    );
-  }
+  if (!list?.length) return null;
   const average = (list.reduce((sum, r) => sum + r.stars, 0) / list.length).toFixed(1);
   const remove = async (r) => {
     if (!window.confirm(`Remove ${r.name}'s review? It can't be brought back.`)) return;

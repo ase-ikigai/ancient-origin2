@@ -41,15 +41,13 @@ api.interceptors.response.use(undefined, async (e) => {
 // Pictures drawn by scripts/hot-pictures, which give way to the owner's photographs
 export const isDrawn = (u) => Boolean(u?.startsWith("/hot/"));
 export const img = (u) => (u && u.startsWith("/api") ? BACKEND + u : u);
-// Where a piece comes from: "Jaipur, Rajasthan", or just one of them, never the same name twice
-export const place = (p) => [...new Set([p.origin, p.state].filter(Boolean))].join(", ");
+// Where a piece comes from: "Jaipur, Rajasthan", never the same name twice. With only a state, that is where its
+// craft belongs, since where the piece itself was made isn't known
+export const place = (p) => (p.origin ? [...new Set([p.origin, p.state].filter(Boolean))].join(", ") : p.state ? `Craft of ${p.state}` : "");
 
 export const inr = (n) => "₹" + Number(n || 0).toLocaleString("en-IN");
-// What a piece sells for. The owner can show one before its price is settled; it can be asked for, not bought
-export const priceOf = (p) => (p.price ? p.sale_price || p.price : null);
-export const priceText = (n) => (n ? inr(n) : "Price on request");
-// The request form, already filled in with the piece
-export const askFor = (p) => `/special-requests?${new URLSearchParams({ product: p.name, ...(p.category_id && { category: p.category_id }) })}`;
+// What a piece sells for. Everything in the shop has a price
+export const priceOf = (p) => p.sale_price || p.price;
 export const fmtDate = (s) => new Date(s).toLocaleString("en-IN", { dateStyle: "medium", timeStyle: "short" });
 
 export function errMsg(e) {

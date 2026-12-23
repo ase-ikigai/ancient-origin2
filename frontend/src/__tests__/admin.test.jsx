@@ -981,26 +981,31 @@ describe("choosing categories and states instead of starting with them all", () 
   });
 });
 
+test("a piece with no score still says what to check before it is sold", async () => {
+  backend({ "GET /portal/products": [product({ id: "t", name: "Block print", research: { check: "Ask if it is block printed." } })] });
+  open("/admin?view=inventory&item=t");
+  expect(await screen.findByTestId("research-note")).toHaveTextContent("Before you sell thisAsk if it is block printed. Only admins see this.");
+});
+
 describe("items waiting for a price, and what was taken out of the shop", () => {
   const research = { decision: "Trial", points: 74, check: "Verify handweaving before charging a premium." };
   const waiting = product({ id: "w", name: "Jamdani", price: null, image_url: "", images: [], origin: "", research });
   const away = product({ id: "away", name: "Banarasi", status: "rejected", category_id: "old", demo: true });
 
-  test("say so in the list, and can be bought once they have one", async () => {
+  test("say so in the list, and can't be saved without one", async () => {
     backend({ "GET /portal/products": [waiting, away], "PATCH /portal/products/*": {} });
     const user = userEvent.setup();
     open("/admin?view=inventory");
-    expect(await screen.findByText("1 items in the store, 0 out of stock, 1 waiting for a price. 1 hidden and saved")).toBeInTheDocument();
-    expect(screen.getByTestId("unpriced-note")).toHaveTextContent("Price on request");
-    await user.selectOptions(screen.getByTestId("inventory-show"), "unpriced");
+    expect(await screen.findByText("1 items in the store, 0 out of stock. 1 hidden and saved")).toBeInTheDocument();
+    expect(screen.getByText("No price yet")).toBeInTheDocument();
     await user.click(screen.getByTestId("add-price-w"));
     expect(await screen.findByTestId("research-note")).toHaveTextContent("Trial, 74 out of 100Verify handweaving before charging a premium. Only admins see this.");
     await user.type(screen.getByTestId("product-form-sale-price"), "900");
     await user.click(screen.getByTestId("product-form-submit"));
-    expect(called("PATCH", "/portal/products/w")).toHaveLength(0); // a sale price needs a price
-    await user.clear(screen.getByTestId("product-form-sale-price"));
+    expect(called("PATCH", "/portal/products/w")).toHaveLength(0); // everything needs a price
+    await user.type(screen.getByTestId("product-form-price"), "1500");
     await user.click(screen.getByTestId("product-form-submit"));
-    await waitFor(() => expect(called("PATCH", "/portal/products/w")[0].body).toMatchObject({ price: null, clear_price: true }));
+    await waitFor(() => expect(called("PATCH", "/portal/products/w")[0].body).toMatchObject({ price: 1500, sale_price: 900 }));
   });
 
   test("a saved item is put back from the list on a phone, and its category with it", async () => {

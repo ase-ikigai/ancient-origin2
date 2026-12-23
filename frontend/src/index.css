@@ -1184,7 +1184,6 @@ textarea.field { height: auto; min-height: 112px; padding: 16px 20px; }
 }
 .boutique .bq-ghost:hover { border-color: rgb(var(--ao-accent) / 0.55); background: rgb(var(--ao-accent) / 0.06); }
 .boutique :focus-visible { outline: 2px solid rgb(var(--ao-pop)); outline-offset: 3px; border-radius: 4px; }
-.bq-place { font-size: 15px; color: rgb(var(--ao-muted)); letter-spacing: 0.01em; }
 
 /* Export PDF prints the report alone, dark on white paper whatever the theme */
 @media print {

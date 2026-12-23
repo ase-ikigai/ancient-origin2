@@ -1,5 +1,6 @@
 import * as C from "./core.js";
 import * as M from "./motifs.js";
+import { whole } from "./shapes.js";
 const { V, PI, TAU, sin, cos, fbm, noise, smooth, mix, paint, cloth, GOLD, SILVER, weave, THREE } = C;
 const { band, scatter, flower, buti, paisley, vine, temple, dot, leaf, peacock, star, arcs, dashes, beads, mandala } = M;
 const W = 2048,
@@ -39,19 +40,13 @@ export function pleats(c, { seed = 1, folds = 6.5, top = 3.3, foot = 6.2, tall =
   g.computeVertexNormals();
   return C.put(C.mesh(g, m || cloth(c, { sheen })), at);
 }
-const drape = (draw, bg, o = {}) => {
+// A saree shown whole: `draw` paints its cloth with the border along the foot, for the pleats and for the pallu
+const drape = (draw, bg, { seed = 1, weave: w = 9, sheen = 0.18, key = 9.5 } = {}) => {
   const c = paint(W, H, (g) => {
     draw(g);
-    weave(g, W, H, o.weave ?? 9, o.seed || 1);
+    weave(g, W, H, w, seed);
   });
-  return C.scene(C.put(C.group(pleats(c, o)), { x: o.x ?? 0.15, y: 3.0, z: 0.75, rz: o.tilt ?? 0.13 }), {
-    bg,
-    table: false,
-    from: [0, 0.1, 9.2],
-    look: [0, 0.1, 0],
-    fov: 29,
-    key: o.key ?? 9,
-  });
+  return whole({ m: { sheen } }, bg, { seed, key, skins: [c, c] });
 };
 
 const S = {

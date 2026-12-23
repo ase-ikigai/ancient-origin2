@@ -7,6 +7,7 @@ from pathlib import Path
 import added_items
 import server
 import shop_items
+import textile_items
 from conftest import make_product, run
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -15,6 +16,7 @@ SCORES = ROOT / ".claude/skills/shop_items"
 RESEARCH = {r["product_id"]: r for r in csv.DictReader((SCORES / "products.csv").open(encoding="utf-8"))}
 ADDED = {r["product_id"]: r for r in csv.DictReader((SCORES / "added.csv").open(encoding="utf-8"))}
 SCORED = {**RESEARCH, **ADDED}
+ALL = [*added_items.MORE, *added_items.ASKED, *textile_items.PIECES]  # what is taken away and put back together
 
 
 def shop():
@@ -54,7 +56,7 @@ def test_the_pieces_have_real_names_and_the_owners_categories():
     assert {tuple(path.split(" > ")) for _, _, path, _ in added_items.MORE} <= {tuple(p) for p in server.default_paths()}
     for code, name, _, _ in added_items.MORE:
         assert name.replace("’", "'") == SCORED[code]["product"].replace("’", "'")
-    assert len(added_items.PICTURED) == 101 and set(added_items.PICTURED) == {*TOP, "S01", added_items.PLATE}
+    assert len(added_items.PICTURED) == 174 and set(added_items.PICTURED) == {*TOP, "S01", added_items.PLATE, *textile_items.PIECES}
 
 
 def test_every_piece_has_its_own_picture():
@@ -74,7 +76,7 @@ def test_nothing_is_claimed_that_no_maker_has_confirmed():
 def test_they_reach_the_shop_each_in_its_category(client, db, admin):
     shop()
     run(server.add_items_once())
-    drawn = {p["sku"]: p for p in client.get("/api/products").json()}
+    drawn = {p["sku"]: p for p in client.get("/api/products").json() if p["sku"][0] != "T"}  # test_textile_items.py has those
     assert len(drawn) == 100 and all(p["image_url"] == f"/hot/{sku}.webp" and p["images"] == [p["image_url"]] and p["price"] is None for sku, p in drawn.items())
     names = {c["id"]: c for c in client.get("/api/categories").json()}
     for code, _, path, _ in added_items.MORE:
@@ -123,13 +125,13 @@ def test_the_owners_photographs_and_prices_are_never_lost(client, db, admin):
     client.patch(f"/api/portal/products/{by['H12']['id']}", headers=admin, json={"images": ["/hot/H12.webp", "/api/uploads/lamp.jpg"]})
     client.patch(f"/api/portal/products/{by['H17']['id']}", headers=admin, json={"real": True})
     # Clearing the samples leaves whatever is the owner's, without the sample pictures
-    assert client.delete("/api/admin/added-items", headers=admin).json() == {"removed": len(added_items.MORE) - 2}
+    assert client.delete("/api/admin/added-items", headers=admin).json() == {"removed": len(ALL) - 3}
     now = {p["sku"]: p for p in client.get("/api/products").json()}
     assert now["H12"]["images"] == ["/api/uploads/lamp.jpg"]
     assert now["H16"]["price"] == 750 and now["H16"]["images"] == []
     assert now["S02"]["image_url"] == "/api/uploads/mine.jpg"
     assert now["S04"]["image_url"] == ""
-    assert client.post("/api/admin/added-items", headers=admin).json() == {"added": len(added_items.MORE) - 2}
+    assert client.post("/api/admin/added-items", headers=admin).json() == {"added": len(ALL) - 3}
 
 
 def test_the_godawan_plate_joins_the_live_shop_once(client, db, admin, monkeypatch):

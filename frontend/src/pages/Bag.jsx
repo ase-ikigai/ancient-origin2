@@ -42,7 +42,7 @@ export default function Bag() {
                       <Link to={`/saree/${i.id}`} className="shrink-0"><img src={img(i.image_url)} alt="" className="h-20 w-20 sm:h-24 sm:w-24 object-contain bg-ao-well" /></Link>
                       <div className="flex-1 min-w-0">
                         <div className="flex justify-between gap-3">
-                          <Link to={`/saree/${i.id}`} className="min-w-0 font-display text-[19px] sm:text-[24px] leading-tight text-ao-ink hover:text-ao-ink line-clamp-2">{i.name}</Link>
+                          <Link to={`/saree/${i.id}`} className="min-w-0 font-display text-[19px] sm:text-[24px] leading-tight text-ao-ink hover:text-ao-ink">{i.name}</Link>
                           <button onClick={() => setQty(i.id, 0)} className="-mt-1 h-9 shrink-0 text-[16px] text-ao-muted underline underline-offset-4 hover:text-ao-alert" aria-label={`Remove ${i.name}`} data-testid={`bag-remove-${i.id}`}>Remove</button>
                         </div>
                         <p className="text-[17px] text-ao-accent mt-0.5">{inr(i.price)}</p>
@@ -59,7 +59,7 @@ export default function Bag() {
                 <h2 className="font-display text-[24px] text-ao-ink">Order summary</h2>
                 <ul className="mt-4 space-y-2.5 text-[17px] text-ao-ink-2">
                   {items.map((i) => (
-                    <li key={i.id} className="flex justify-between gap-4"><span className="truncate">{i.name} × {i.qty}</span><span className="tabular-nums">{inr(i.price * i.qty)}</span></li>
+                    <li key={i.id} className="flex justify-between gap-4"><span className="min-w-0">{i.name} × {i.qty}</span><span className="tabular-nums">{inr(i.price * i.qty)}</span></li>
                   ))}
                 </ul>
                 <div className="border-t border-ao-line mt-5 pt-5 flex justify-between items-baseline">

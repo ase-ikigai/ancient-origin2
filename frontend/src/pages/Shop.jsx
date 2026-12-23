@@ -106,26 +106,26 @@ function Kinds({ id, pieces }) {
   );
 }
 
-// Pieces of one sub-category, as wide as they are many, so that small ones stand side by side. A card
-// names what lies deeper than the heading above it: Rajasthani › Bagru, under Sarees.
+// Pieces of one sub-category, as wide as they are many, so that small ones stand side by side.
 const WIDTH = ["", "lg:col-span-1", "lg:col-span-2", "lg:col-span-3", "lg:col-span-4"];
 const INSIDE = ["", "lg:grid-cols-1", "lg:grid-cols-2", "lg:grid-cols-3", "lg:grid-cols-4"];
 
-function Group({ kind, pieces, depth, under }) {
-  const { path } = useCategories();
+function Group({ kind, pieces, under, to = `/shop?category=${kind.id}` }) {
   const wide = Math.min(4, pieces.length);
   const Name = under ? "h3" : "h2";
   return (
     <section className={`row-span-2 grid grid-rows-subgrid gap-y-4 ${pieces.length > 1 ? "col-span-2" : "col-span-1"} ${WIDTH[wide]}`} aria-label={kind.name} data-testid={`kind-of-${kind.id}`}>
       <Name className="self-end border-b border-ao-line-strong pb-2 text-[18px] font-bold leading-tight text-ao-ink sm:text-[21px]">
-        {kind.more ? kind.name : <Link to={`/shop?category=${kind.id}`} className="underline-offset-4 hover:underline">{kind.name}</Link>}
+        {kind.more ? kind.name : <Link to={to} className="underline-offset-4 hover:underline">{kind.name}</Link>}
       </Name>
       <div className={`mb-7 grid gap-3 sm:gap-6 ${pieces.length > 1 ? "grid-cols-2" : "grid-cols-1"} ${INSIDE[wide]}`}>
-        {pieces.map((p, i) => <Reveal key={p.id} i={i % 4}><ProductCard p={p} categoryPath={path(p.category_id).slice(depth + 1).map((n) => n.name).join(" › ")} /></Reveal>)}
+        {pieces.map((p, i) => <Reveal key={p.id} i={i % 4}><ProductCard p={p} /></Reveal>)}
       </div>
     </section>
   );
 }
+
+const Plain = ({ pieces }) => <div className="grid grid-cols-2 gap-3 sm:gap-6 md:grid-cols-3 xl:grid-cols-5">{pieces.map((p, i) => <Reveal key={p.id} i={i % 5}><ProductCard p={p} /></Reveal>)}</div>;
 
 // Everything in one category under the names of its sub-categories, in the order of the menu. What is
 // filed in the category itself comes last, or fills the whole of it if there are no sub-categories in use.
@@ -135,12 +135,25 @@ function Kept({ category, pieces, under = false }) {
   const inside = (id) => pieces.filter((p) => path(p.category_id)[depth]?.id === id);
   const groups = (category.children || []).map((kind) => ({ kind, items: inside(kind.id) })).filter((g) => g.items.length);
   const own = inside(undefined);
-  if (!groups.length) return <div className="grid grid-cols-2 gap-3 sm:gap-6 md:grid-cols-3 xl:grid-cols-5">{own.map((p, i) => <Reveal key={p.id} i={i % 5}><ProductCard p={p} /></Reveal>)}</div>;
+  if (!groups.length) return <Plain pieces={own} />;
   if (own.length) groups.push({ kind: { id: `more-${category.id}`, name: `More in ${category.name}`, more: true }, items: own });
   return (
     <div className="grid grid-cols-2 gap-x-3 gap-y-4 sm:gap-x-6 lg:grid-cols-4" data-testid="kept">
-      {groups.map(({ kind, items }) => <Group key={kind.id} kind={kind} pieces={items} depth={depth} under={under} />)}
+      {groups.map(({ kind, items }) => <Group key={kind.id} kind={kind} pieces={items} under={under} />)}
     </div>
+  );
+}
+
+// One category or state of the whole shop: its name, how many pieces it has, and the pieces
+function Row({ id, name, to, count, children }) {
+  return (
+    <section className="mb-16 sm:mb-24" aria-label={name} data-testid={`shelf-${id}`}>
+      <Reveal className="mb-5 flex flex-wrap items-end justify-between gap-x-4 gap-y-3 sm:mb-7">
+        <h2 className="font-display text-[28px] sm:text-[36px] leading-[1.15] text-ao-ink">{to ? <Link to={to} className="hover:underline underline-offset-8 decoration-1">{name}</Link> : name}</h2>
+        <p className="text-[17px] text-ao-muted">{count} {count === 1 ? "piece" : "pieces"}</p>
+      </Reveal>
+      {children}
+    </section>
   );
 }
 
@@ -149,14 +162,42 @@ function ByCategory({ items }) {
   const { roots, path } = useCategories();
   const rows = [...roots, { name: "More from the shop" }].map((top) => ({ top, pieces: items.filter((p) => path(p.category_id)[0]?.id === top.id) })).filter((r) => r.pieces.length);
   return rows.map(({ top, pieces }) => (
-    <section key={top.id || "more"} className="mb-16 sm:mb-24" aria-label={top.name} data-testid={`shelf-${top.id || "more"}`}>
-      <Reveal className="mb-5 flex flex-wrap items-end justify-between gap-x-4 gap-y-3 sm:mb-7">
-        <h2 className="font-display text-[28px] sm:text-[36px] leading-[1.15] text-ao-ink">{top.id ? <Link to={`/shop?category=${top.id}`} className="hover:underline underline-offset-8 decoration-1">{top.name}</Link> : top.name}</h2>
-        <p className="text-[17px] text-ao-muted">{pieces.length} {pieces.length === 1 ? "piece" : "pieces"}</p>
-      </Reveal>
+    <Row key={top.id || "more"} id={top.id || "more"} name={top.name} to={top.id && `/shop?category=${top.id}`} count={pieces.length}>
       <Kept category={top} pieces={pieces} under />
-    </section>
+    </Row>
   ));
+}
+
+// The same pieces, state by state from A to Z, each state's under the headings of the menu. Inside one
+// category they need no headings. A piece under no state comes last.
+function ByState({ items, category }) {
+  const { roots, path } = useCategories();
+  const names = [...new Set(items.map((p) => p.state).filter(Boolean))].sort((a, b) => a.localeCompare(b));
+  const shelf = (state) => `/shop?state=${encodeURIComponent(state)}${category ? `&category=${category}` : ""}`;
+  const rows = [...names, ""].map((state) => ({ state, pieces: items.filter((p) => (p.state || "") === state) })).filter((r) => r.pieces.length);
+  return (
+    <>
+      {names.length > 1 && (
+        <nav aria-label="States" className={`mb-10 ${pills}`} data-testid="state-pills">
+          {names.map((n) => <Link key={n} to={shelf(n)} className={`${pill} border-ao-line bg-ao-raised text-ao-ink-2 hover:border-ao-accent/60 hover:text-ao-ink`}>{n}</Link>)}
+        </nav>
+      )}
+      {rows.map(({ state, pieces }) => {
+        const groups = category ? [] : roots.map((kind) => ({ kind, here: pieces.filter((p) => path(p.category_id)[0]?.id === kind.id) })).filter((g) => g.here.length);
+        const rest = pieces.filter((p) => !groups.some((g) => g.here.includes(p)));
+        return (
+          <Row key={state} id={state || "no-state"} name={state || "Under no state yet"} to={state && shelf(state)} count={pieces.length}>
+            {groups.length > 0 && (
+              <div className="grid grid-cols-2 gap-x-3 gap-y-4 sm:gap-x-6 lg:grid-cols-4">
+                {groups.map(({ kind, here }) => <Group key={kind.id} kind={kind} pieces={here} under to={state ? `${shelf(state)}&category=${kind.id}` : undefined} />)}
+              </div>
+            )}
+            {rest.length > 0 && <Plain pieces={rest} />}
+          </Row>
+        );
+      })}
+    </>
+  );
 }
 
 // Card-shaped places for the pieces while they are fetched, and a word if that takes a while
@@ -188,14 +229,15 @@ const trigger = "h-11 rounded-md bg-ao-raised border-ao-line text-[17px] text-ao
 // One page for whatever was chosen (a category, a state, new arrivals, or everything), named for it
 export default function Shop() {
   const [sp, setSp] = useSearchParams();
-  const { byId, flat, label, loaded } = useCategories();
+  const { byId, flat, loaded } = useCategories();
   // An address from before a shelf was taken away opens the whole shop
   const section = SECTIONS.find((s) => s.k === sp.get("section"))?.k || "all";
   const origin = sp.get("origin") || "";
   // The whole shop, or a category, is set out by category and sub-category. A shelf like New arrivals isn't
   const usual = section === "all" ? "category" : "newest";
   const sort = sp.get("sort") || usual;
-  const arranged = sort === "category";
+  const byState = sort === "state";
+  const arranged = sort === "category" || byState;
   const category = sp.get("category") || "";
   const state = sp.get("state") || "";
   const [items, setItems] = useState(null);
@@ -230,11 +272,11 @@ export default function Shop() {
   // Pieces of one kind stand together, in the order of the menu
   const turn = arranged ? new Map(flat.map((c, i) => [c.id, i])) : null;
   const inOrder = turn && [...(items || [])].sort((a, b) => (turn.get(a.category_id) ?? 0) - (turn.get(b.category_id) ?? 0));
-  const place = state || origin;
+  const from = state ? `Crafts of ${state}` : origin && `From ${origin}`;
   const waiting = !failed && (items === null || (arranged && !loaded));
   // The whole of a category or state, with nothing in it to buy: an offer to take a request instead
   const nothing = Boolean(category || state) && section === "all" && !origin && Boolean(items) && items.every((p) => !p.in_stock);
-  const title = byId[category]?.name || (section !== "all" && SECTIONS.find((s) => s.k === section)?.l) || (place ? `From ${place}` : "Everything in the shop");
+  const title = byId[category]?.name || (section !== "all" && SECTIONS.find((s) => s.k === section)?.l) || from || "Everything in the shop";
 
   return (
     <div className="boutique min-h-screen" data-testid="shop-page">
@@ -246,7 +288,7 @@ export default function Shop() {
             <Shelf id={category} set={set} counted={section === "all"} />
             {state && (
               <p className="mt-3 flex flex-wrap items-center gap-2 text-[17px] text-ao-muted" data-testid="state-shelf">
-                From <span className="text-ao-accent">{state}</span>
+                Crafts of <span className="text-ao-accent">{state}</span>
                 <button onClick={() => set("state", "")} className="ml-1 inline-flex items-center gap-1 rounded-full border border-ao-accent/60 pl-2.5 pr-1.5 py-0.5 text-[16px] text-ao-accent hover:bg-ao-btn/10" data-testid="state-clear">
                   Clear <X className="h-3 w-3" aria-hidden />
                 </button>
@@ -273,6 +315,7 @@ export default function Shop() {
               <SelectTrigger className={trigger} aria-label="Sort" data-testid="sort-select"><SelectValue /></SelectTrigger>
               <SelectContent className="bg-ao-raised border-ao-line text-ao-ink">
                 <SelectItem value="category" data-testid="sort-category">By category</SelectItem>
+                <SelectItem value="state" data-testid="sort-state">By state</SelectItem>
                 <SelectItem value="newest" data-testid="sort-newest">Newest first</SelectItem>
                 <SelectItem value="price_desc" data-testid="sort-price-desc">Price: high to low</SelectItem>
                 <SelectItem value="price_asc" data-testid="sort-price-asc">Price: low to high</SelectItem>
@@ -291,14 +334,14 @@ export default function Shop() {
           {items?.length === 0 && !nothing && (
             <div className="py-16 text-center" data-testid="store-empty">
               <p className="font-display text-3xl text-ao-ink">Nothing here yet.</p>
-              <p className="text-ao-muted mt-3">{place || category ? "Nothing matches these filters right now." : "This shelf is empty for now."}</p>
-              {(place || category || section !== "all") && <Link to="/shop" className="bq-ghost mt-6">Show everything</Link>}
+              <p className="text-ao-muted mt-3">{from || category ? "Nothing matches these filters right now." : "This shelf is empty for now."}</p>
+              {(from || category || section !== "all") && <Link to="/shop" className="bq-ghost mt-6">Show everything</Link>}
             </div>
           )}
-          {!waiting && items?.length > 0 && arranged && <div key={sp.toString()} data-testid="arranged">{byId[category] ? <Kept category={byId[category]} pieces={inOrder} /> : <ByCategory items={inOrder} />}</div>}
+          {!waiting && items?.length > 0 && arranged && <div key={sp.toString()} data-testid="arranged">{byState ? <ByState items={inOrder} category={byId[category] ? category : ""} /> : byId[category] ? <Kept category={byId[category]} pieces={inOrder} /> : <ByCategory items={inOrder} />}</div>}
           {(waiting || !arranged) && <div key={sp.toString()} className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-6" data-testid="product-grid">
             {waiting && <Fetching />}
-            {!waiting && items?.map((p, i) => <Reveal key={p.id} i={i % 8}><ProductCard p={p} categoryPath={label(p.category_id)} /></Reveal>)}
+            {!waiting && items?.map((p, i) => <Reveal key={p.id} i={i % 8}><ProductCard p={p} /></Reveal>)}
           </div>}
         </div>
       </section>

@@ -22,9 +22,11 @@ from typing import Annotated, List, Literal, Optional
 
 import added_items
 import assistant
+import item_states
 import order_mail
 import shop_items
 import shop_prices
+import textile_items
 import bcrypt
 import httpx
 import razorpay
@@ -503,7 +505,7 @@ class ProductIn(BaseModel):
     origin: str = ""
     state: str = ""
     category_id: Optional[str] = None
-    price: Optional[float] = Field(None, gt=0)  # none: the shop says "Price on request", and it can't be bought
+    price: float = Field(gt=0)  # everything in the shop has one
     sale_price: Optional[float] = Field(None, gt=0)
     cost_price: Optional[float] = Field(None, ge=0)
     sku: str = Field("", max_length=40)
@@ -528,7 +530,6 @@ class ProductPatch(BaseModel):
     category_id: Optional[str] = None
     clear_category: Optional[bool] = None
     price: Optional[float] = None
-    clear_price: Optional[bool] = None
     sale_price: Optional[float] = None
     clear_sale: Optional[bool] = None
     cost_price: Optional[float] = None
@@ -702,7 +703,8 @@ async def list_products(section: str = "all", origin: str = "", sort: str = "new
         items.sort(key=lambda p: (not price_of(p), sign * (price_of(p) or 0)))
     else:
         items.sort(key=lambda p: p.get("created_at") or "", reverse=True)
-    return [for_shoppers(p) for p in items]
+    said = await ratings()
+    return [{**for_shoppers(p), **said.get(p["id"], {})} for p in items]
 
 
 @api.get("/origins")
@@ -778,7 +780,7 @@ async def get_product(pid: str):
     p = await db.products.find_one({"id": pid, **LIVE}, PRIVATE)
     if not p:
         raise HTTPException(404, "Not found")
-    return for_shoppers(p)
+    return {**for_shoppers(p), **(await ratings(pid)).get(pid, {})}
 
 
 def with_photos(data: dict) -> dict:
@@ -811,8 +813,6 @@ async def real_products(_=Depends(admin_only)):
 
 @api.post("/portal/products")
 async def create_product(body: ProductIn, user=Depends(admin_only)):
-    if body.sale_price and not body.price:
-        raise HTTPException(422, "Give it a price before a sale price.")
     doc = with_photos(body.model_dump())
     doc["payee_id"] = doc["payee_id"] or user["id"]
     await check_payee(doc["payee_id"], await admins_by_id())
@@ -848,10 +848,8 @@ async def update_product(pid: str, body: ProductPatch, user=Depends(admin_only))
         data["status"] = "approved" if data.pop("in_store") else "rejected"
     if data.pop("clear_sale", None):
         data["sale_price"] = None
-    if data.pop("clear_price", None):
-        data["price"] = data["sale_price"] = None
-    if data.get("sale_price") and not data.get("price", p.get("price")):
-        raise HTTPException(422, "Give it a price before a sale price.")
+    if (data.get("sale_price") or data.get("status") == "approved") and not data.get("price", p.get("price")):
+        raise HTTPException(422, "Give it a price first. Everything in the shop has one.")
     if data.pop("clear_cost", None):
         data["cost_price"] = None
     if data.pop("clear_category", None):
@@ -1868,6 +1866,14 @@ def review_view(r: dict) -> dict:
     return {"id": hashlib.sha256(r["id"].encode()).hexdigest()[:24], **{k: r[k] for k in ("name", "stars", "text", "at", "product_id", "product_name")}}
 
 
+async def ratings(pid: str = "") -> dict:
+    """What customers gave each item, for beside its price. One nobody has reviewed isn't there."""
+    stars = {}
+    async for r in db.reviews.find({"product_id": pid} if pid else {}, {"_id": 0, "product_id": 1, "stars": 1}):
+        stars.setdefault(r["product_id"], []).append(r["stars"])
+    return {k: {"rating": {"average": round(sum(v) / len(v), 1), "count": len(v)}} for k, v in stars.items()}
+
+
 @api.get("/reviews")
 async def list_reviews(product: str = ""):
     found = await db.reviews.find({"product_id": product} if product else {}, NO_ID).sort("at", -1).to_list(200)
@@ -2451,22 +2457,35 @@ ADDED_MARK = "hot_items_2026_12_23"  # as the live shop has it, from when they w
 OURS = ["research", "placeholder"]  # who added the pieces with codes: never one of the owner's own
 
 
-async def add_items(only: Optional[str] = None) -> int:
+def piece(code: str, name: str, path: str, about: str, price: Optional[float] = None, says: tuple = (), check: str = "") -> dict:
+    """A piece to add, by its code. `check` is what to ask its maker first, which only admins see."""
+    return {"code": code, "path": path, "set": {"name": name, "description": about, "price": price and float(price), "highlights": list(says),
+                                                **({"research": {"check": check}} if check else {})}}
+
+
+def pieces() -> List[dict]:
+    return [*(piece(*row) for row in [*added_items.MORE, *added_items.ASKED]),
+            *(piece(code, name, path, about, price, says, check) for code, (name, path, price, about, says, check) in textile_items.PIECES.items())]
+
+
+async def add_items(only: Optional[List[str]] = None) -> int:
     # Every piece of ours with no picture gets the one drawn for it, never over a photograph of the owner's
     for code in added_items.PICTURED:
         await db.products.update_many({"sku": code, "created_by": {"$in": OURS}, "image_url": {"$in": ["", None]}}, {"$set": with_photos({"image_url": added_items.picture(code)})})
     here = set(await db.products.distinct("sku", {"placeholder": True}))
-    docs, now = [], datetime.now(timezone.utc)
-    for code, name, path, about in [*added_items.MORE, *added_items.ASKED]:
-        if code in here or (only and code != only):
+    states = set(await db.states.distinct("name"))
+    docs, now, order = [], datetime.now(timezone.utc), [*added_items.BY_SCORE, *textile_items.PIECES]
+    for p in pieces():
+        code, home = p["code"], item_states.STATE_OF[p["code"]]
+        if code in here or (only is not None and code not in only):
             continue
-        category = await ensure_category(path.split(" > "))
+        category = await ensure_category(p["path"].split(" > "))
         docs.append(with_photos({
-            "id": str(uuid.uuid4()), "sku": code, "name": name, "category_id": category["id"], "origin": "", "state": "",
-            "price": None, "sale_price": None, "cost_price": None, "description": about, "highlights": [], "image_url": added_items.picture(code), "video_url": "",
+            "id": str(uuid.uuid4()), "sku": code, "category_id": category["id"], "origin": "", "state": home if home in states else "",
+            "sale_price": None, "cost_price": None, **p["set"], "image_url": added_items.picture(code), "video_url": "",
             "is_new": False, "is_best": False, "is_deal": False, "in_stock": True, "status": "approved",
-            # Staggered so "newest first" puts the higher score first
-            "created_at": (now - timedelta(minutes=added_items.BY_SCORE.index(code) if code in added_items.BY_SCORE else 0)).isoformat(),
+            # Staggered so "newest first" puts the higher score first, and then the order of the menu
+            "created_at": (now - timedelta(minutes=order.index(code) if code in order else 0)).isoformat(),
             "created_by": "placeholder", "created_by_name": "Research", "placeholder": True,
         }))
     if docs:
@@ -2496,12 +2515,17 @@ PRICED_MARK = "first_prices_2026_12_23"
 async def first_prices_once():
     if await db.meta.find_one({"_id": PRICED_MARK}):
         return
-    given = 0
-    for code, price in shop_prices.PRICES.items():
-        given += (await db.products.update_many({"sku": code, "created_by": {"$in": OURS}, "price": None}, {"$set": {"price": float(price)}})).modified_count
+    given = await give_first_prices()
     # Marked last: the step above can safely be done twice
     await db.meta.update_one({"_id": PRICED_MARK}, {"$setOnInsert": {"at": now_iso()}}, upsert=True)
     logger.info("first prices: %d pieces priced", given)
+
+
+async def give_first_prices() -> int:
+    given = 0
+    for code, price in shop_prices.PRICES.items():
+        given += (await db.products.update_many({"sku": code, "created_by": {"$in": OURS}, "price": None}, {"$set": {"price": float(price)}})).modified_count
+    return given
 
 
 # The holiday sale the owner asked for (23 December 2026): 40% off every piece until the end of 6 January, India
@@ -2540,7 +2564,7 @@ PLATE_MARK = "godawan_plate_2026_12_23"
 async def godawan_plate_once():
     if await db.meta.find_one({"_id": PLATE_MARK}):
         return
-    added = await add_items(added_items.PLATE)
+    added = await add_items([added_items.PLATE])
     ours = {"sku": added_items.PLATE, "created_by": {"$in": OURS}}
     await db.products.update_many({**ours, "price": None}, {"$set": {"price": float(shop_prices.PRICES[added_items.PLATE])}})
     if not sale_over():  # the sale is on every piece
@@ -2562,6 +2586,62 @@ async def price_godawan_plate_once():
     await db.products.update_many({"sku": added_items.PLATE, "created_by": {"$in": OURS}}, {"$set": PLATE_PRICES, "$unset": {"holiday_sale": ""}})
     # Marked last: the step above can safely be done twice
     await db.meta.update_one({"_id": PLATE_PRICED_MARK}, {"$setOnInsert": {"at": now_iso()}}, upsert=True)
+
+
+# The owner asked for a full listing in every title under Handloom/Textiles, not only a picture beside its name
+# (23 December 2026). Once: the pieces in textile_items.py join the shop, in the sale while it lasts, and the
+# textile pieces that were there get their details. What the owner has written or priced stays as it is.
+TEXTILES_MARK = "textile_pieces_2026_12_23"
+
+
+async def textile_pieces_once():
+    if await db.meta.find_one({"_id": TEXTILES_MARK}):
+        return
+    codes = list(textile_items.PIECES)
+    added = await add_items(codes)
+    for code, _, _, _, _, _, about in shop_items.ITEMS:
+        if code not in textile_items.DETAILS:
+            continue
+        *facts, says = textile_items.DETAILS[code]
+        ours = {"sku": code, "created_by": {"$in": OURS}}
+        await db.products.update_many({**ours, "description": about}, {"$set": {"description": textile_items.written(shop_items.MENU[code], about, *facts)}})
+        await db.products.update_many({**ours, "highlights.0": {"$exists": False}}, {"$set": {"highlights": says}})
+    if not sale_over():  # the sale is on every piece
+        await reduce_for_sale({**LIVE, "sku": {"$in": codes}, "created_by": {"$in": OURS}})
+    # Marked last: every step above can safely be done twice
+    await db.meta.update_one({"_id": TEXTILES_MARK}, {"$setOnInsert": {"at": now_iso()}}, upsert=True)
+    logger.info("textile pieces: %d added", added)
+
+
+# And everything by state as well (23 December 2026). Once: each piece of ours that is under no state goes under
+# the one its craft is known for (item_states.py)
+FILED_MARK = "filed_by_state_2026_12_23"
+
+
+async def file_by_state_once():
+    if await db.meta.find_one({"_id": FILED_MARK}):
+        return
+    states, filed = set(await db.states.distinct("name")), 0
+    for code, home in item_states.STATE_OF.items():
+        if home in states:  # one the owner has removed stays removed
+            filed += (await db.products.update_many({"sku": code, "created_by": {"$in": OURS}, "state": {"$in": ["", None]}}, {"$set": {"state": home}})).modified_count
+    # Marked last: the step above can safely be done twice
+    await db.meta.update_one({"_id": FILED_MARK}, {"$setOnInsert": {"at": now_iso()}}, upsert=True)
+    logger.info("by state: %d pieces filed", filed)
+
+
+# The owner wants a price on everything (24 December 2026), and S01, still hidden, was the one of ours without.
+# Once; one the owner has priced keeps theirs
+ALL_PRICED_MARK = "all_priced_2026_12_24"
+
+
+async def price_the_rest_once():
+    if await db.meta.find_one({"_id": ALL_PRICED_MARK}):
+        return
+    given = await give_first_prices()
+    # Marked last: the step above can safely be done twice
+    await db.meta.update_one({"_id": ALL_PRICED_MARK}, {"$setOnInsert": {"at": now_iso()}}, upsert=True)
+    logger.info("prices for the rest: %d pieces", given)
 
 
 async def end_holiday_sale():
@@ -2932,6 +3012,9 @@ async def seed():
     await holiday_sale_once()
     await godawan_plate_once()
     await price_godawan_plate_once()
+    await textile_pieces_once()
+    await file_by_state_once()
+    await price_the_rest_once()
     await seed_knowledge_once()
     await chat_mail_to_support_once()
     await rename_order_steps()
