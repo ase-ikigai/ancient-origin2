@@ -4,8 +4,9 @@ The owner asked for these on 23 December 2026. They were set from what other sel
 (prices.csv in .claude/skills/shop_items has the comparison behind each), not from what the owner pays, which
 isn't known. The owner changes any of them in Admin > Inventory, and theirs always wins.
 
-S01, the KSIC saree, is still hidden until its supply is verified. KSIC sets its price, so check this one with them."""
+S01, the KSIC saree, is on trial until its supply is verified. KSIC sets its price, so check this one with them."""
 
+from gap_items import PRICES as GAPS
 from textile_items import PRICES as TEXTILES
 
 PRICES = {
@@ -21,5 +22,5 @@ PRICES = {
     "N31": 1499, "N32": 799, "N33": 299, "N34": 599, "N35": 449, "N36": 499, "N37": 349, "N38": 599, "N39": 2999, "N40": 1199,
     "N41": 699, "N42": 699, "N43": 599, "N44": 899, "N45": 799, "N46": 349, "N47": 1999,
     "GODAWAN": 1299,
-    **TEXTILES,  # written with each piece
+    **TEXTILES, **GAPS,  # written with each piece
 }

@@ -4,6 +4,7 @@ from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
 import added_items
+import gap_items
 import server
 import textile_items
 from conftest import make_product, run
@@ -18,7 +19,7 @@ def shop():
 
 
 def test_every_piece_shoppers_see_has_a_price_with_a_comparison_behind_it():
-    assert set(PRICES) == set(COMPARED) == set(added_items.PICTURED) and len(PRICES) == 174  # S01 too, though it is hidden
+    assert set(PRICES) == set(COMPARED) == set(added_items.PICTURED) and len(PRICES) == 189  # S01 too, though it is hidden
     for code, r in COMPARED.items():
         low, high = int(r["others_low"]), int(r["others_high"])
         assert PRICES[code] == int(r["price_inr"]) and 0 < low <= high and r["compared_with"], code
@@ -52,7 +53,7 @@ def test_our_price_does_not_make_an_added_piece_the_owners(client, db, admin):
     run(server.first_prices_once())
     by = {p["sku"]: p for p in client.get("/api/products").json()}
     client.patch(f"/api/portal/products/{by['H16']['id']}", headers=admin, json={"price": 750})
-    assert client.delete("/api/admin/added-items", headers=admin).json() == {"removed": len(added_items.MORE) + len(textile_items.PIECES)}
+    assert client.delete("/api/admin/added-items", headers=admin).json() == {"removed": len(added_items.MORE) + len(textile_items.PIECES) + len(gap_items.PIECES)}
     assert "H16" in {p["sku"] for p in client.get("/api/products").json()}
 
 

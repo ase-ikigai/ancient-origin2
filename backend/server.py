@@ -22,6 +22,7 @@ from datetime import date, datetime, timezone, timedelta
 from typing import Annotated, List, Literal, Optional
 
 import added_items
+import gap_items
 import assistant
 import item_states
 import order_mail
@@ -2520,7 +2521,7 @@ def piece(code: str, name: str, path: str, about: str, price: Optional[float] = 
 
 def pieces() -> List[dict]:
     return [*(piece(*row) for row in [*added_items.MORE, *added_items.ASKED]),
-            *(piece(code, name, path, about, price, says, check) for code, (name, path, price, about, says, check) in textile_items.PIECES.items())]
+            *(piece(code, name, path, about, price, says, check) for code, (name, path, price, about, says, check) in [*textile_items.PIECES.items(), *gap_items.PIECES.items()])]
 
 
 async def add_items(only: Optional[List[str]] = None) -> int:
@@ -2529,7 +2530,7 @@ async def add_items(only: Optional[List[str]] = None) -> int:
         await db.products.update_many({"sku": code, "created_by": {"$in": OURS}, "image_url": {"$in": ["", None]}}, {"$set": with_photos({"image_url": added_items.picture(code)})})
     here = set(await db.products.distinct("sku", {"placeholder": True}))
     states = set(await db.states.distinct("name"))
-    docs, now, order = [], datetime.now(timezone.utc), [*added_items.BY_SCORE, *textile_items.PIECES]
+    docs, now, order = [], datetime.now(timezone.utc), [*added_items.BY_SCORE, *textile_items.PIECES, *gap_items.PIECES]
     for p in pieces():
         code, home = p["code"], item_states.STATE_OF[p["code"]]
         if code in here or (only is not None and code not in only):
@@ -2697,6 +2698,24 @@ async def price_the_rest_once():
     # Marked last: the step above can safely be done twice
     await db.meta.update_one({"_id": ALL_PRICED_MARK}, {"$setOnInsert": {"at": now_iso()}}, upsert=True)
     logger.info("prices for the rest: %d pieces", given)
+
+
+# The owner found titles in the menu with nothing in them and asked for a piece in each (24 December 2026). Once: the
+# pieces in gap_items.py join the shop, in the sale while it lasts, and S01, which waited hidden under KSIC Mysore
+# Silk, is shown there. All are on trial: nobody can buy one until an admin marks it real
+GAPS_MARK = "gap_pieces_2026_12_24"
+
+
+async def gap_pieces_once():
+    if await db.meta.find_one({"_id": GAPS_MARK}):
+        return
+    added, ours = await add_items(list(gap_items.PIECES)), {"created_by": {"$in": OURS}}
+    await db.products.update_many({**ours, "sku": "S01", "status": "pending", "real": {"$ne": True}}, {"$set": {"status": "approved"}})
+    if not sale_over():  # the sale is on every piece
+        await reduce_for_sale({**LIVE, **ours, "sku": {"$in": ["S01", *gap_items.PIECES]}})
+    # Marked last: every step above can safely be done twice
+    await db.meta.update_one({"_id": GAPS_MARK}, {"$setOnInsert": {"at": now_iso()}}, upsert=True)
+    logger.info("gap pieces: %d added", added)
 
 
 async def end_holiday_sale():
@@ -3070,6 +3089,7 @@ async def seed():
     await textile_pieces_once()
     await file_by_state_once()
     await price_the_rest_once()
+    await gap_pieces_once()
     await seed_knowledge_once()
     await chat_mail_to_support_once()
     await rename_order_steps()

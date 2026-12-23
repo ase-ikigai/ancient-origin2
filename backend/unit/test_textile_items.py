@@ -91,7 +91,7 @@ def test_after_the_sale_they_come_at_their_full_price(client, live, monkeypatch)
 
 def test_every_piece_is_filed_under_one_state_on_the_list():
     codes = [c for codes in item_states.CRAFTS.values() for c in codes.split()]
-    assert sorted(codes) == sorted(added_items.PICTURED) and len(codes) == 174
+    assert sorted(codes) == sorted(added_items.PICTURED) and len(codes) == 189
     assert set(item_states.CRAFTS) <= set(server.STATES)
 
 
@@ -106,12 +106,12 @@ def test_everything_is_filed_by_state_once_and_the_owners_choice_stays(client, d
     everything = client.get("/api/products").json()
     now = {p["sku"]: p["state"] for p in everything if p["id"] != "mine"}
     want = {**item_states.STATE_OF, "N07": "Telangana", "H26": "", "N12": ""}  # Kerala isn't on the owner's list
-    assert now == {code: want[code] for code in now} and len(now) == 173
+    assert now == {code: want[code] for code in now} and len(now) == 188
     assert next(p for p in everything if p["id"] == "mine")["state"] == ""
     # Each state's page and its count in the menu agree
     counts = {s["name"]: s["count"] for s in client.get("/api/states").json()}
     assert counts["Assam"] == 1 and counts["Goa"] == 0
-    assert len(client.get("/api/products", params={"state": "Tamil Nadu"}).json()) == counts["Tamil Nadu"] == 24
+    assert len(client.get("/api/products", params={"state": "Tamil Nadu"}).json()) == counts["Tamil Nadu"] == 25
     # Once: one the owner takes out of a state stays out
     client.patch(f"/api/portal/products/{p['T41']['id']}", headers=admin, json={"state": ""})
     run(server.file_by_state_once())
