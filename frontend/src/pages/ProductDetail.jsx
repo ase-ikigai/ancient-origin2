@@ -7,6 +7,7 @@ import { BoutiqueFooter } from "@/components/site/BoutiqueFooter";
 import { HeartButton } from "@/components/site/HeartButton";
 import { QtyStepper as Stepper } from "@/components/site/QtyStepper";
 import { Gallery } from "@/components/site/Gallery";
+import { Reviews } from "@/components/site/Reviews";
 import { Reveal } from "@/components/site/Reveal";
 import { RichText } from "@/components/site/RichText";
 import { Off, ProductCard, ShippingNote } from "@/components/site/ProductCard";
@@ -171,6 +172,7 @@ function Piece({ id }) {
           </section>
         )}
       </div>
+      {p && <Reviews product={p.id} />}
       <BoutiqueFooter />
     </div>
   );

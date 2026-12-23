@@ -525,7 +525,7 @@ def test_orders_belong_to_the_signed_in_customer(client, db, shopper, product):
     r = client.post("/api/orders", headers=shopper, json={**ORDER, "items": [{"product_id": "p1", "qty": 1}]})
     mine = client.get("/api/my/orders", headers=shopper).json()
     assert [o["order_number"] for o in mine] == [r.json()["order_number"]]
-    assert set(mine[0]) == {"order_number", "public_status", "payment_status", "total", "items", "created_at", "steps", "pay_to", "tracking_number"}
+    assert set(mine[0]) == {"order_number", "public_status", "payment_status", "total", "items", "created_at", "steps", "pay_to", "tracking_number", "reviewed"}
     assert client.get("/api/my/orders").status_code == 401
 
 

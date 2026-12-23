@@ -6,30 +6,41 @@ import { useCategories } from "@/context/CategoriesContext";
 import { pictureOf } from "@/content/categoryPictures";
 import { img } from "@/lib/api";
 
-// A name like Handloom/Textiles may go onto a second line after its slash
-const breakable = (name) => name.split("/").map((part, i) => <Fragment key={part}>{i > 0 && <>/<wbr /></>}{part}</Fragment>);
-
-// The top categories as boxes shaped like a jharokha, a palace window, each looking onto its own craft.
-// The owner can add and rename categories: one without a picture of its own shows a piece from its shelf,
-// and with nothing on the shelf, only its name.
-export function CategoryTiles({ pieces }) {
-  const { roots, subtree } = useCategories();
-  if (!roots.length) return null;
-  const pictureFor = (c) => {
+// The picture of a category: the one the owner chose, or the one it started with, or a piece on its shelf
+export function usePictures(pieces) {
+  const { subtree } = useCategories();
+  return (c) => {
+    if (c.image_url) return img(c.image_url);
     const own = pictureOf(c.name);
     if (own) return own.src;
     const ids = subtree(c.id);
     const piece = pieces.find((p) => p.image_url && ids.includes(p.category_id));
     return piece && img(piece.image_url);
   };
-  const credited = roots.map((c) => ({ c, pic: pictureOf(c.name) })).filter(({ pic }) => pic?.by);
+}
+
+// The shape of the windows, which .jh-frame and .jh-view are cut to. Needed once on a page that has any.
+export const Jharokha = () => (
+  <svg width="0" height="0" className="absolute" aria-hidden>
+    <clipPath id="jharokha" clipPathUnits="objectBoundingBox">
+      <path d="M0 1V.3C0 .25 .03 .222 .075 .215C.07 .165 .115 .13 .17 .135C.175 .085 .24 .06 .3 .075C.33 .035 .42 .035 .5 0C.58 .035 .67 .035 .7 .075C.76 .06 .825 .085 .83 .135C.885 .13 .93 .165 .925 .215C.97 .222 1 .25 1 .3V1Z" />
+    </clipPath>
+  </svg>
+);
+
+// A name like Handloom/Textiles may go onto a second line after its slash
+export const breakable = (name) => name.split("/").map((part, i) => <Fragment key={part}>{i > 0 && <>/<wbr /></>}{part}</Fragment>);
+
+// The top categories as boxes shaped like a jharokha, a palace window, each looking onto its own craft.
+// The owner can add and rename categories: one without a picture shows only its name.
+export function CategoryTiles({ pieces }) {
+  const { roots } = useCategories();
+  const pictureFor = usePictures(pieces);
+  if (!roots.length) return null;
+  const credited = roots.map((c) => ({ c, pic: !c.image_url && pictureOf(c.name) })).filter(({ pic }) => pic && pic.by);
   return (
     <section className="mx-auto max-w-[1320px] px-4 pt-14 sm:px-8 sm:pt-20" aria-labelledby="tiles-title" data-testid="category-tiles">
-      <svg width="0" height="0" className="absolute" aria-hidden>
-        <clipPath id="jharokha" clipPathUnits="objectBoundingBox">
-          <path d="M0 1V.3C0 .25 .03 .222 .075 .215C.07 .165 .115 .13 .17 .135C.175 .085 .24 .06 .3 .075C.33 .035 .42 .035 .5 0C.58 .035 .67 .035 .7 .075C.76 .06 .825 .085 .83 .135C.885 .13 .93 .165 .925 .215C.97 .222 1 .25 1 .3V1Z" />
-        </clipPath>
-      </svg>
+      <Jharokha />
       <Reveal className="text-center">
         <h2 id="tiles-title" className="font-display text-[34px] leading-[1.1] text-ao-ink sm:text-[44px]">Shop by craft</h2>
         <p className="mt-2 text-[18px] text-ao-muted">Choose a window and step inside.</p>

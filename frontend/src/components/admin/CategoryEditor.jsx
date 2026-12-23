@@ -3,6 +3,7 @@ import { toast } from "sonner";
 import { motion, AnimatePresence } from "framer-motion";
 import { ArrowDown, ArrowUp, ChevronRight, Plus } from "lucide-react";
 import { useCategories } from "@/context/CategoriesContext";
+import { CategoryPicture } from "@/components/admin/CategoryPicture";
 import { CategoryPicker } from "@/components/admin/CategoryPicker";
 import { ItemChecklist } from "@/components/admin/ItemChecklist";
 import { SuggestionPicker, useSuggestions } from "@/components/admin/Suggestions";
@@ -65,6 +66,8 @@ function Detail({ n, done, select, reveal, products, reloadProducts, go }) {
           {n.children.length > 0 && `. ${n.children.length} ${n.children.length === 1 ? "subcategory" : "subcategories"}`}
         </p>
       </div>
+
+      <CategoryPicture n={n} products={products} busy={busy} save={(image_url) => run(() => api.patch(`/admin/categories/${n.id}`, { image_url }), image_url ? "Picture saved" : "Picture taken off")} />
 
       {go && (
         <ItemChecklist
@@ -180,7 +183,7 @@ export function CategoryEditor({ products = [], reloadProducts, go, selected = n
   return (
     <div data-testid="category-editor">
       <h1 className="font-display text-[40px] leading-none">Categories</h1>
-      <p className="text-[16px] text-ao-muted mt-3 max-w-[64ch]">Shoppers see every category here in the shop menu. One with nothing in it offers to take a request, which is emailed to your support address. Choose a category to tick the items that belong in it, rename it, move it, add types inside it or delete it.</p>
+      <p className="text-[16px] text-ao-muted mt-3 max-w-[64ch]">Shoppers see every category here in the shop menu. One with nothing in it offers to take a request, which is emailed to your support address. Choose a category to pick its picture, tick the items that belong in it, rename it, move it, add types inside it or delete it.</p>
       <div className="mt-8 grid lg:grid-cols-[1fr_400px] gap-8 items-start">
         <div className={node ? "hidden lg:block" : ""}>
           <form onSubmit={addTop} className="flex gap-2 mb-4">

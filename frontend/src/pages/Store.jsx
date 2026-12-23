@@ -17,6 +17,7 @@ import { SANTA_SRC } from "@/components/site/santa";
 import { ShortStories } from "@/components/site/ShortStories";
 import { GodawanTribute } from "@/components/site/GodawanTribute";
 import { CategoryTiles } from "@/components/site/CategoryTiles";
+import { Reviews } from "@/components/site/Reviews";
 import { Reveal } from "@/components/site/Reveal";
 import { useTop } from "@/lib/useTop";
 import { useOpening } from "@/lib/useOpening";
@@ -157,7 +158,7 @@ function Row({ title, note, section, items }) {
 const MOVED = ["category", "section", "origin", "state", "sort"];
 
 // The home page: the theme, the best-sellers and special deals, then at the foot every
-// short story, the Godawan film and a window onto each category
+// short story, the Godawan film, a window onto each category and what customers said
 export default function Store() {
   const loc = useLocation();
   const old = new URLSearchParams(loc.search);
@@ -195,6 +196,7 @@ function Home() {
       <ShortStories />
       <GodawanTribute />
       <CategoryTiles pieces={all || []} />
+      <Reviews />
       <BoutiqueFooter />
     </div>
   );

@@ -7,6 +7,8 @@ import { ProductCard } from "@/components/site/ProductCard";
 import { RequestPiece } from "@/components/site/RequestPiece";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { useCategories } from "@/context/CategoriesContext";
+import { breakable, Jharokha, usePictures } from "@/components/site/CategoryTiles";
+import { Photo } from "@/components/site/Photo";
 import { Reveal } from "@/components/site/Reveal";
 import { useTop } from "@/lib/useTop";
 import { recall, remember } from "@/lib/shelf";
@@ -21,12 +23,13 @@ const SECTIONS = [
   { k: "out", l: "Out of stock" },
 ];
 
-// Where you are in the tree, and the next level down to narrow it further. With
-// no category chosen, that is the top-level ones
+const pill = "rounded-full border px-3.5 py-1.5 text-[17px]";
+
+// Where you are in the tree. With no category chosen, the top-level ones that have pieces
 function Shelf({ id, set }) {
-  const { path, byId, roots } = useCategories();
+  const { path, roots } = useCategories();
   const trail = path(id);
-  const kids = (id ? byId[id]?.children || [] : roots).filter((k) => k.total > 0);
+  const kids = id ? [] : roots.filter((k) => k.total > 0);
   if (!trail.length && !kids.length) return null;
   return (
     <div className="mt-3" data-testid="shelf">
@@ -44,13 +47,55 @@ function Shelf({ id, set }) {
       {kids.length > 0 && (
         <div className="mt-3 flex flex-wrap gap-2">
           {kids.map((k) => (
-            <button key={k.id} onClick={() => set("category", k.id)} className="rounded-full border border-ao-line bg-ao-raised px-3.5 py-1.5 text-[17px] text-ao-ink-2 hover:border-ao-accent/60 hover:text-ao-ink" data-testid={`subcategory-${k.id}`}>
+            <button key={k.id} onClick={() => set("category", k.id)} className={`${pill} border-ao-line bg-ao-raised text-ao-ink-2 hover:border-ao-accent/60 hover:text-ao-ink`} data-testid={`subcategory-${k.id}`}>
               {k.name} <span className="text-ao-faint tabular-nums">{k.total}</span>
             </button>
           ))}
         </div>
       )}
     </div>
+  );
+}
+
+// The way on from a category's page. Sarees shows a window for each kind, Kanjeevaram one for each
+// type, and the last level (All Kanjeevaram, Pure Zari…) its neighbours as tabs, with its own lit.
+// Those with nothing in them yet are here too: their pages offer to take a request.
+function Kinds({ id, pieces }) {
+  const { byId } = useCategories();
+  const pictureFor = usePictures(pieces);
+  const here = byId[id];
+  if (!here) return null;
+  if (here.children.length)
+    return (
+      <nav aria-label={`Kinds of ${here.name}`} className="mt-8" data-testid="kinds">
+        <Jharokha />
+        <ul className="scrollbar-thin flex snap-x gap-4 overflow-x-auto pb-3 pt-2">
+          {here.children.map((k) => {
+            const src = pictureFor(k);
+            return (
+              <li key={k.id} className="w-[138px] shrink-0 snap-start sm:w-[164px]">
+                <Link to={`/shop?category=${k.id}`} className="jh-tile block" data-testid={`subcategory-${k.id}`}>
+                  <span className="jh-frame block aspect-[4/5]">
+                    <span className="jh-view relative block h-full w-full bg-ao-well">
+                      {src && <Photo src={src} alt="" loading="lazy" className="h-full w-full object-cover" />}
+                      <span className="jh-name absolute inset-x-0 bottom-[9%] grid min-h-[52px] place-items-center px-2 py-1.5 text-center text-[16px] font-bold leading-tight text-ao-ink"><span>{breakable(k.name)}</span></span>
+                    </span>
+                  </span>
+                </Link>
+              </li>
+            );
+          })}
+        </ul>
+      </nav>
+    );
+  const beside = byId[here.parent_id]?.children || [];
+  if (beside.length < 2) return null;
+  return (
+    <nav aria-label={`Kinds of ${byId[here.parent_id].name}`} className="mt-7 flex flex-wrap gap-2" data-testid="kind-tabs">
+      {beside.map((k) => (
+        <Link key={k.id} to={`/shop?category=${k.id}`} aria-current={k.id === id ? "page" : undefined} className={`${pill} ${k.id === id ? "border-ao-btn bg-ao-btn font-semibold text-ao-btn-ink" : "border-ao-line bg-ao-raised text-ao-ink-2 hover:border-ao-accent/60 hover:text-ao-ink"}`} data-testid={`kind-${k.id}`}>{k.name}</Link>
+      ))}
+    </nav>
   );
 }
 
@@ -166,6 +211,8 @@ export default function Shop() {
             </Select>
           </div>
         </div>
+
+        <Kinds id={category} pieces={items || []} />
 
         <div className="mt-9">
           {failed && (

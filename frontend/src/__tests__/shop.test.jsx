@@ -97,7 +97,15 @@ describe("the shop page", () => {
     await user.click(screen.getByTestId("subcategory-sarees"));
     await waitFor(() => expect(loc()).toBe("/shop?category=sarees"));
     expect(heading()).toHaveTextContent("Sarees");
-    expect(screen.queryByTestId("subcategory-jamdani")).toBeNull();
+    // On a category's own page every kind has a window, even one with nothing in it yet
+    expect(screen.getByTestId("subcategory-jamdani")).toHaveAttribute("href", "/shop?category=jamdani");
+    await user.click(screen.getByTestId("subcategory-banaras"));
+    await waitFor(() => expect(loc()).toBe("/shop?category=banaras"));
+    // The last level has its neighbours as tabs, with its own lit
+    expect(screen.getByTestId("kind-banaras")).toHaveAttribute("aria-current", "page");
+    expect(screen.getByTestId("kind-jamdani")).not.toHaveAttribute("aria-current");
+    await user.click(screen.getByTestId("kind-jamdani"));
+    await waitFor(() => expect(heading()).toHaveTextContent("Jamdani"));
     await user.click(within(screen.getByTestId("shelf")).getByText("Handloom/Textiles"));
     await waitFor(() => expect(loc()).toBe("/shop?category=tex"));
     await user.click(screen.getByTestId("category-clear"));
@@ -641,7 +649,7 @@ describe("shop header and side menu", () => {
   test("with every order delivered, the list says so and keeps them under Old orders", async () => {
     signIn("customer");
     stock([]);
-    server.routes["GET /my/orders"] = [{ order_number: "AO-9", created_at: "2026-12-01T05:30:00Z", total: 500, public_status: "Delivered", items: [], steps: [] }];
+    server.routes["GET /my/orders"] = [{ order_number: "AO-9", created_at: "2026-12-01T05:30:00Z", total: 500, public_status: "Delivered", items: [{ product_id: "p1", name: "Vase", price: 500, qty: 1 }], steps: [], reviewed: [] }];
     const user = userEvent.setup();
     renderAt(<Store />, { route: "/store" });
     await user.click(await screen.findByTestId("nav-account"));
@@ -650,6 +658,8 @@ describe("shop header and side menu", () => {
     expect(screen.queryByTestId("my-order-AO-9")).toBeNull();
     await user.click(screen.getByTestId("old-orders"));
     expect(screen.getByTestId("my-order-AO-9")).toBeInTheDocument();
+    await user.click(within(screen.getByTestId("my-order-AO-9")).getByRole("button"));
+    expect(screen.getByTestId("review-AO-9-p1")).toHaveTextContent("Review Vase");
   });
 
   test("orders that won't load explain how to retry", async () => {

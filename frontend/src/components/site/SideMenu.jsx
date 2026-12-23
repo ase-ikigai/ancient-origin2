@@ -11,7 +11,8 @@ import { OrderSteps } from "@/components/site/OrderSteps";
 import { api, inr } from "@/lib/api";
 import { OPEN } from "@/lib/notices";
 import { GLIDE } from "@/lib/motion";
-import { CANCELLED, isOld } from "@/lib/orderStates";
+import { CANCELLED, isOld, DELIVERED } from "@/lib/orderStates";
+import { WriteReview } from "@/components/site/Reviews";
 
 export const MENU_TABS = [
   { k: "categories", l: "Categories" },
@@ -174,6 +175,7 @@ function Order({ o }) {
               {o.items.map((i) => <li key={i.product_id} className="flex justify-between gap-3"><span className="truncate">{i.name} × {i.qty}</span><span className="tabular-nums">{inr(i.price * i.qty)}</span></li>)}
             </ul>
             {o.pay_to && <div className="mt-4"><PayTo to={o.pay_to} total={o.total} orderNumber={o.order_number} /></div>}
+            {o.public_status === DELIVERED && o.items.map((i) => <WriteReview key={i.product_id} order={o.order_number} item={i} done={o.reviewed?.includes(i.product_id)} />)}
             {!cancelled && <OrderSteps order={o} className="mt-5 mb-5" />}
             {cancelled && <p className="text-[17px] text-ao-alert mt-3 mb-5">This order was cancelled.</p>}
           </motion.div>

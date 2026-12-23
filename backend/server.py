@@ -612,6 +612,13 @@ async def subtree_ids(cid: str) -> List[str]:
     return out
 
 
+async def shelf_ids(cid: str) -> List[str]:
+    """What a category's page shows. "All Kanjeevaram" inside Kanjeevaram means the whole of Kanjeevaram."""
+    c = await db.categories.find_one({"id": cid}, NO_ID)
+    up = await db.categories.find_one({"id": c["parent_id"]}, NO_ID) if c and c.get("parent_id") else None
+    return await subtree_ids(up["id"] if up and c["name"].lower() == f"all {up['name']}".lower() else cid)
+
+
 async def check_category(cid: Optional[str]):
     if cid and not await db.categories.find_one({"id": cid}):
         raise HTTPException(422, "That category no longer exists. Choose another.")
@@ -631,7 +638,7 @@ async def list_products(section: str = "all", origin: str = "", sort: str = "new
     elif section == "out":
         q["in_stock"] = False
     if category:
-        q["category_id"] = {"$in": await subtree_ids(category)}
+        q["category_id"] = {"$in": await shelf_ids(category)}
     if origin.strip():
         q["origin"] = {"$regex": rf"^\s*{re.escape(origin.strip())}\s*$", "$options": "i"}
     if state.strip():
@@ -813,6 +820,7 @@ class CategoryPatch(BaseModel):
     name: Optional[str] = Field(None, min_length=1, max_length=80)
     parent_id: Optional[str] = None
     to_top: Optional[bool] = None
+    image_url: Optional[str] = Field(None, max_length=500)  # "" goes back to the picture it started with
 
 
 class MoveIn(BaseModel):
@@ -892,6 +900,11 @@ async def update_category(cid: str, body: CategoryPatch, _=Depends(admin_only)):
                 raise HTTPException(400, "A category can't go inside itself or one of its own subcategories")
         upd["parent_id"] = new_parent
         upd["position"] = await next_position(new_parent)
+    if body.image_url is not None:
+        if body.image_url and not (await db.uploads.find_one({"name": body.image_url.removeprefix("/api/uploads/")}, {"_id": 1})
+                                   or await db.products.find_one({"$or": [{"image_url": body.image_url}, {"images": body.image_url}]}, {"_id": 1})):
+            raise HTTPException(422, "Upload the picture again; it wasn't found.")
+        upd["image_url"] = body.image_url
     if upd:
         await db.categories.update_one({"id": cid}, {"$set": upd})
     return await db.categories.find_one({"id": cid}, NO_ID)
@@ -1689,7 +1702,60 @@ def public_order(o: dict) -> dict:
 @api.get("/my/orders")
 async def my_orders(user=Depends(current_user)):
     orders = await db.orders.find({"user_id": user["id"]}, NO_ID).sort("created_at", -1).to_list(200)
-    return [{**public_order(o), "tracking_number": o.get("tracking_number", ""), "pay_to": await pay_to(o)} for o in orders]
+    said = {}
+    async for r in db.reviews.find({"user_id": user["id"]}, NO_ID):
+        said.setdefault(r["order_number"], []).append(r["product_id"])
+    return [{**public_order(o), "tracking_number": o.get("tracking_number", ""), "pay_to": await pay_to(o), "reviewed": said.get(o["order_number"], [])} for o in orders]
+
+
+# ---------- reviews ----------
+# Only somebody whose order was delivered can review what was in it, once for each item, so every
+# review the shop shows is from a customer. An admin can take one down.
+class ReviewIn(BaseModel):
+    product_id: str
+    stars: int = Field(ge=1, le=5)
+    text: str = Field(min_length=1, max_length=1000)
+
+
+@api.post("/my/orders/{order_number}/reviews")
+async def write_review(order_number: str, body: ReviewIn, user=Depends(current_user)):
+    o = await db.orders.find_one({"order_number": order_number, "user_id": user["id"]}, NO_ID)
+    item = next((i for i in o["items"] if i["product_id"] == body.product_id), None) if o else None
+    if not item:
+        raise HTTPException(404, "That item isn't in one of your orders")
+    if o["public_status"] != "Delivered":
+        raise HTTPException(400, "You can review an item once it has been delivered")
+    text = body.text.strip()
+    if not text:
+        raise HTTPException(422, "Write a few words about it")
+    # One id for each item of an order, so that sending it twice can't leave two
+    rid = f"{order_number}-{body.product_id}"
+    if await db.reviews.find_one({"id": rid}, {"_id": 1}):
+        raise HTTPException(409, "You've already reviewed this item")
+    doc = {"id": rid, "order_number": order_number, "user_id": user["id"], "product_id": body.product_id, "product_name": item["name"],
+           "name": (user["name"].split() or ["A customer"])[0], "stars": body.stars, "text": text, "at": now_iso()}
+    await db.reviews.update_one({"id": rid}, {"$setOnInsert": doc}, upsert=True)
+    return review_view(doc)
+
+
+def review_view(r: dict) -> dict:
+    """What everyone may see of a review: a first name, and neither the order nor the account."""
+    return {"id": hashlib.sha256(r["id"].encode()).hexdigest()[:24], **{k: r[k] for k in ("name", "stars", "text", "at", "product_id", "product_name")}}
+
+
+@api.get("/reviews")
+async def list_reviews(product: str = ""):
+    found = await db.reviews.find({"product_id": product} if product else {}, NO_ID).sort("at", -1).to_list(200)
+    return [review_view(r) for r in found]
+
+
+@api.delete("/admin/reviews/{rid}")
+async def remove_review(rid: str, _=Depends(admin_only)):
+    async for r in db.reviews.find({}, NO_ID):
+        if review_view(r)["id"] == rid:
+            await db.reviews.delete_one({"id": r["id"]})
+            return {"ok": True}
+    raise HTTPException(404, "Review not found")
 
 
 @api.get("/track/{order_number}")
@@ -2487,6 +2553,7 @@ async def seed():
     await db.login_attempts.create_index("identifier")
     await db.password_resets.create_index("token_hash")
     await db.uploads.create_index("name", unique=True)
+    await db.reviews.create_index("id", unique=True)
     await one_time_reset()
     await retire_makers()
     await seed_categories_once()
