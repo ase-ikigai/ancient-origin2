@@ -1,6 +1,7 @@
 import { Link } from "react-router-dom";
 import { useCart } from "@/context/CartContext";
 import { useBrand } from "@/context/BrandContext";
+import { Fire } from "@/components/site/Fire";
 import { HeartButton } from "@/components/site/HeartButton";
 import { NoPhoto, Photo } from "@/components/site/Photo";
 import { askFor, img, inr, off, place, priceOf, priceText } from "@/lib/api";
@@ -25,7 +26,8 @@ export function ProductCard({ p, categoryPath = "" }) {
           <span className="block overflow-hidden bg-ao-well">{p.image_url ? <Photo src={img(p.image_url)} alt={p.name} loading="lazy" className={`aspect-square w-full object-cover ${p.in_stock ? "" : "grayscale !opacity-60"}`} /> : <NoPhoto />}</span>
         </Link>
         <HeartButton p={p} className="absolute top-2.5 right-2.5 h-9 w-9 bg-ao-page/80 backdrop-blur hover:bg-ao-page" />
-        <div className="absolute top-2.5 left-2.5 right-14 flex flex-wrap gap-1.5 pointer-events-none">
+        <div className="absolute top-2.5 left-2.5 right-14 flex flex-wrap items-center gap-1.5 pointer-events-none">
+          {p.is_hot && <Fire id={p.id} />}
           {!p.in_stock && <Tag cls="bg-ao-page text-ao-ink">Sold out</Tag>}
           {p.is_best && <Tag cls="bg-ao-pop-fill text-ao-pop-ink">Best-seller</Tag>}
           {p.is_new && p.in_stock && <Tag cls="bg-ao-btn text-ao-btn-ink">New</Tag>}

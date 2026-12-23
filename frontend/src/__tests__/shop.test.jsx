@@ -100,12 +100,21 @@ describe("the home page", () => {
     expect(screen.queryByTestId("hot-wood")).toBeNull();
     expect(within(screen.getByTestId("hot-more")).getByText("Hot stray")).toBeInTheDocument();
     expect(within(screen.getByTestId("hot-more")).queryByTestId("card-category")).toBeNull();
+    // Every one of them has its small fire
+    expect(screen.getAllByTestId("fire")).toHaveLength(5);
     // One category's picks alone, without counting what isn't among them
     expect(screen.getByTestId("subcategory-pottery").textContent.trim()).toBe("Blue Art Pottery");
     await userEvent.click(screen.getByTestId("subcategory-pottery"));
     await waitFor(() => expect(screen.queryByText("Hot saree")).toBeNull());
     expect(screen.queryByTestId("hot-pottery")).toBeNull();
     expect(screen.getByText("Hot mug")).toBeInTheDocument();
+  });
+
+  test("the hot page offers no way in to a category with nothing hot in it", async () => {
+    stock([product({ id: "h1", name: "Hot saree", category_id: "banaras", is_hot: true })]);
+    renderAt(<Shop />, { route: "/shop?section=hot" });
+    expect(await screen.findByTestId("subcategory-tex")).toBeInTheDocument();
+    expect(screen.queryByTestId("subcategory-pottery")).toBeNull(); // though it has pieces
   });
 
   test("the Hot shelf keeps its own order, after what the owner ticked, and no picture is labelled", async () => {
@@ -116,7 +125,7 @@ describe("the home page", () => {
     expect(within(row).getAllByTestId("saree-card").map((c) => within(c).getByRole("img").alt)).toEqual(["The owner's own", "First pick", "Second pick"]);
     expect(within(row).queryByText(/sample/i)).toBeNull();
     // Nothing on it is said to be selling fast: it is what the owner has picked
-    expect(row).toHaveTextContent("Handpicked for this season");
+    expect(row).toHaveTextContent("Our top picks from across the shop");
     unmount();
     renderAt(<Shop />, { route: "/shop?section=hot" });
     expect(await screen.findByText("Our picks first")).toBeInTheDocument();
@@ -325,6 +334,16 @@ describe("Product page", () => {
     expect(photo.style.transform).toBe("");
     expect(photo.className).toContain("object-contain");
     expect(screen.queryByLabelText("Next photo")).toBeNull();
+  });
+
+  test("a hot piece has its small fire by the photograph, and any other piece has none", async () => {
+    Object.assign(server.routes, { "GET /categories": CATS, "GET /products": [product({ id: "p9", name: "Cool mug" })], "GET /products/p1": product({ is_hot: true, video_url: "/v.mp4" }) });
+    at();
+    const gallery = await screen.findByTestId("gallery");
+    expect(within(gallery).getByTestId("fire")).toHaveTextContent("Hot");
+    expect(within(await screen.findByTestId("saree-card")).queryByTestId("fire")).toBeNull();
+    fireEvent.click(screen.getByLabelText("Play the video")); // nothing lies over the video
+    expect(within(gallery).queryByTestId("fire")).toBeNull();
   });
 
   test("several photos can be stepped through or picked, and the description keeps its headings", async () => {

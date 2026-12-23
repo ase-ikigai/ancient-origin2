@@ -43,11 +43,11 @@ The menu keeps the order of the owner's list. Items go by rank, highest first: s
 
 ## The Hot shelf
 
-"Hot right now" is the top five of each of the 16 headings, 80 in all, set out in `backend/hot_items.py`. The owner's rules: the most popular of the research first, real names, never "Wooden handicrafts 1", and each piece connected to its own category. The Hot page groups them by heading, with a link to the rest of each, and every card links to its category.
+"Hot right now" holds **only what is on the owner's list** (the 90 researched designs): under each heading, the five with the most points, or as many as the list has there. That is 35 pieces under 11 of the 16 headings, set out in `backend/hot_items.py`. The owner's rules: real names, never "Wooden handicrafts 1", and each piece connected to its own category. The Hot page groups them by heading, with a link to the rest of each, and every hot piece has a small fire on its picture.
 
-- **The top five** are the researched pieces of a heading by score, then the typical ones. The other 17 that were made for the shelf are still in the shop, under their categories, and not hot.
-- **50 of the 97 are from the research.** 23 were in the shop already. The other 27 (Sample and By order) are there only because of this shelf: being on it is no reason to buy one.
-- **47 are typical pieces**, with codes N01 to N47, for headings the research has too few items for, or none. No research stands behind them, so don't say it does.
+- **Bidriware, Other Wood handicrafts, Lehengas, Jewellery and Leather Works have nothing hot**: the list has nothing for them. Don't fill them with anything that isn't on it.
+- **97 pieces were set out for the shelf, 50 of them from the research.** 23 of those were in the shop already. The other 27 (Sample and By order) are there only because of this shelf: being on it is no reason to buy one.
+- **47 are typical pieces**, with codes N01 to N47, for headings the research has too few items for, or none. They are in the shop and never hot: no research stands behind them, so don't say it does.
 - **Every piece has a picture**, drawn by `scripts/hot-pictures`, S01 and the ones that aren't hot included. The owner had the "Sample picture" labels taken off, so don't put them back. The first photograph the owner uploads takes a drawing's place: a piece needs one before it is given a price.
 - An admin can take away the pieces added for the shelf, and every drawn picture, with `DELETE /api/admin/hot-placeholders`, and put them back with `POST`. Anything the owner has priced or photographed stays.
 - "Hot" says what the owner has picked. Don't say that these are selling fast.

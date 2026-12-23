@@ -1,11 +1,12 @@
-"""The picks for the "Hot right now" shelf: the top five of each of the 16 menu headings, 80 in all. Each
-stays in its own category too, and the Hot page groups them by heading, with a link to each.
+"""The "Hot right now" shelf, and the pieces that were added to the shop for it.
 
-The pieces from the owner's research (codes S, H and J, see shop_items.py) come first: the most popular of
-each heading, then the second of each, and so on, or the shelf would open with five sarees in a row. Five
-headings aren't in the research and others have under five pieces there, so those are made up to five or
-six with the kind of piece each craft is known for (codes N). What is sixth or lower in its heading is in
-the shop, and not hot.
+Only what is on the owner's list is hot (the 90 designs they researched: codes S, H and J, see
+shop_items.py): the five of each menu heading with the most points, or as many as the list has there. The
+most popular of each heading come first, then the second of each, and so on, or the shelf would open with
+five sarees in a row. Each stays in its own category too, and the Hot page groups them by heading.
+
+The codes N aren't on the list. They fill the headings it says little or nothing about, with the kind of
+piece each craft is known for, and are in the shop but never hot.
 
 Every piece has a picture drawn by scripts/hot-pictures: frontend/public/hot/<code>.webp. A photograph the
 owner adds takes its place. As in shop_items.py, nothing here says how, where or by whom a piece was made,
@@ -13,7 +14,7 @@ and there are no prices."""
 from shop_items import MENU
 
 PICTURES = "/hot/"  # a picture whose address starts with this was drawn, and gives way to a photograph
-TOP = 5  # of each heading are hot
+TOP = 5  # of each heading are hot, at most
 
 HOME = "Home Décor/Linen"
 JACKETS = "Handcrafted Jackets"
@@ -118,7 +119,7 @@ def in_turn() -> list:
 
 
 ORDER = [code for code, _ in in_turn()]
-RANK = {code: n for n, code in enumerate(code for code, place in in_turn() if place <= TOP)}
+RANK = {code: n for n, code in enumerate(code for code, place in in_turn() if place <= TOP and code[0] != "N")}
 
 
 def picture(code: str) -> str:

@@ -27,11 +27,11 @@ const SECTIONS = [
 const pill = "rounded-full border px-3.5 py-1.5 text-[17px]";
 
 // Where you are in the tree. With no category chosen, the top-level ones that have pieces, `counted`
-// where everything in them is shown
-function Shelf({ id, set, counted }) {
+// where everything in them is shown, and only those with something `among` the pieces if given any
+function Shelf({ id, set, counted, among }) {
   const { path, roots } = useCategories();
   const trail = path(id);
-  const kids = id ? [] : roots.filter((k) => k.total > 0);
+  const kids = id ? [] : roots.filter((k) => k.total > 0 && (!among || among.some((p) => path(p.category_id)[0]?.id === k.id)));
   if (!trail.length && !kids.length) return null;
   return (
     <div className="mt-3" data-testid="shelf">
@@ -102,7 +102,7 @@ function Kinds({ id, pieces }) {
   );
 }
 
-// The Hot page: the top pieces of each category under its name, in the order of the menu, with the way on
+// The Hot page: the picks of each category under its name, in the order of the menu, with the way on
 // to the rest of it. A piece filed under no category comes last.
 function HotByCategory({ items }) {
   const { roots, path, label } = useCategories();
@@ -199,7 +199,7 @@ export default function Shop() {
         <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-5">
           <div>
             <h1 className="font-display text-[36px] sm:text-[48px] leading-[1.1] text-ao-ink" data-testid="shop-title">{title}</h1>
-            <Shelf id={category} set={set} counted={section === "all"} />
+            <Shelf id={category} set={set} counted={section === "all"} among={section === "hot" ? items || [] : null} />
             {state && (
               <p className="mt-3 flex flex-wrap items-center gap-2 text-[17px] text-ao-muted" data-testid="state-shelf">
                 From <span className="text-ao-accent">{state}</span>

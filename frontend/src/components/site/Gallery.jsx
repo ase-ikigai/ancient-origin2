@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { ChevronLeft, ChevronRight, Play } from "lucide-react";
+import { Fire } from "@/components/site/Fire";
 import { NoPhoto } from "@/components/site/Photo";
 import { img } from "@/lib/api";
 import { PIECE } from "@/lib/motion";
@@ -22,6 +23,7 @@ export function Gallery({ p }) {
         {now.video
           ? <video key={now.src} src={img(now.src)} poster={photos[0] && img(photos[0])} controls playsInline preload="metadata" aria-label={`Video of ${p.name}`} className="block w-full max-h-[86vh]" data-testid="gallery-video" />
           : <img src={img(now.src)} alt={photos.length > 1 ? `${p.name}, photo ${at + 1} of ${photos.length}` : p.name} className={`mx-auto block h-auto w-full max-h-[86vh] object-contain ${p.in_stock ? "" : "grayscale"}`} style={{ viewTransitionName: PIECE }} data-piece data-testid="gallery-main" />}
+        {p.is_hot && !now.video && <Fire id={p.id} className="absolute left-4 top-4 h-12 w-12" />}
         {many && <button onClick={() => step(-1)} className={`${arrow} left-3`} aria-label="Previous photo"><ChevronLeft className="h-6 w-6" /></button>}
         {many && <button onClick={() => step(1)} className={`${arrow} right-3`} aria-label="Next photo"><ChevronRight className="h-6 w-6" /></button>}
       </div>

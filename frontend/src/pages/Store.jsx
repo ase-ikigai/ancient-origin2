@@ -190,7 +190,7 @@ function Home() {
       <BoutiqueHeader />
       <Opening key={mode} mode={mode} onShop={onShop} />
       {failed && <p className="mx-auto max-w-[1520px] px-4 sm:px-8 xl:px-12 pt-14 text-ao-muted" data-testid="store-error">Our best-sellers couldn't be loaded. Refresh the page to try again.</p>}
-      <Row title="Hot right now" note="Handpicked for this season, from every craft in the shop." section="hot" items={hot} showCategory />
+      <Row title="Hot right now" note="Our top picks from across the shop." section="hot" items={hot} showCategory />
       <Row title="Best-sellers" note="The pieces our customers love most." section="best" items={best} />
       <Row title="Special deals" note="Handpicked offers, while they last." section="deals" items={deals} />
       {all && !best.length && !deals.length && !hot.length && user?.role === "admin" && (

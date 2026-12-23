@@ -32,10 +32,13 @@ def headings():
     return Counter(TOP[c] for c in hot_items.RANK)
 
 
-def test_every_heading_has_its_top_five_and_the_names_are_real():
+def test_only_what_is_on_the_owners_list_is_hot_five_a_heading_at_most():
     tops = {e if isinstance(e, str) else e[0] for e in server.CATEGORY_TREE}
-    assert set(headings()) == tops
-    assert all(n == 5 for n in headings().values()), headings()
+    assert set(TOP.values()) == tops  # the shop has something under every heading
+    assert set(hot_items.RANK) <= set(RESEARCH)
+    # As many as the list has there, up to five
+    there = Counter(TOP[c] for c in hot_items.ORDER if c in RESEARCH)
+    assert headings() == {heading: min(n, 5) for heading, n in there.items()}
     names = [name for _, name, _, _ in hot_items.MORE]
     assert len(set(names)) == len(names) and not [n for n in names if re.search(r"\d$", n)]
     # Every category is one of the owner's: nothing new is added to the menu
@@ -45,7 +48,7 @@ def test_every_heading_has_its_top_five_and_the_names_are_real():
 def test_the_research_leads_and_every_heading_takes_its_turn():
     codes = list(hot_items.RANK)
     researched = [c for c in codes if c in RESEARCH]
-    assert codes[:len(researched)] == researched and len(codes) == 80
+    assert codes == researched and len(codes) == 35
     top = TOP
     # The two rows on the home page are eight different crafts, and within each the most popular leads
     assert codes[0] == "S02" and len({top[c] for c in codes[:8]}) == 8
@@ -80,7 +83,7 @@ def test_the_shelf_reaches_the_shop(client, db, admin):
     shop()
     run(server.hot_items_once())
     shelf = hot(client)
-    assert len(shelf) == len(hot_items.RANK) == 80
+    assert len(shelf) == len(hot_items.RANK) == 35
     assert [p["sku"] for p in shelf] == list(hot_items.RANK)  # the most popular of the research first
     assert all(p["image_url"] == f"/hot/{p['sku']}.webp" and p["images"] == [p["image_url"]] and p["category_id"] and p["price"] is None for p in shelf)
     assert hot(client, sort="price_asc")[0]["price"] is None
@@ -95,10 +98,10 @@ def test_the_shelf_reaches_the_shop(client, db, admin):
     fresh = lambda: {p["sku"] for p in client.get("/api/products", params={"section": "fresh"}).json()}
     assert "S02" in fresh() and "N07" not in fresh()
     client.patch(f"/api/portal/products/{drawn['N07']['id']}", headers=admin, json={"is_new": True})
-    assert "N07" in fresh()
+    assert "N07" in fresh() and not drawn["N07"]["is_hot"]
     # Again changes nothing
     run(server.hot_items_once())
-    assert run(server.add_hot_items()) == 0 and len(hot(client)) == 80
+    assert run(server.add_hot_items()) == 0 and len(hot(client)) == 35
 
 
 def test_the_unnamed_pieces_give_way_but_not_what_the_owner_worked_on(client, db):
@@ -124,13 +127,13 @@ def test_the_owners_photographs_and_prices_are_never_lost(client, db, admin):
     run(server.hot_items_once())
     by = {p["sku"]: p for p in hot(client)}
     assert by["S02"]["image_url"] == "/api/uploads/mine.jpg" and "S03" not in by
-    client.patch(f"/api/portal/products/{by['N01']['id']}", headers=admin, json={"price": 750})
-    client.patch(f"/api/portal/products/{by['N02']['id']}", headers=admin, json={"images": ["/hot/N02.webp", "/api/uploads/lamp.jpg"]})
+    client.patch(f"/api/portal/products/{by['H26']['id']}", headers=admin, json={"price": 750})
+    client.patch(f"/api/portal/products/{by['H15']['id']}", headers=admin, json={"images": ["/hot/H15.webp", "/api/uploads/lamp.jpg"]})
     # Clearing the samples leaves whatever is the owner's, without the sample pictures
     assert client.delete("/api/admin/hot-placeholders", headers=admin).json() == {"removed": len(hot_items.MORE) - 2}
     now = {p["sku"]: p for p in client.get("/api/products").json()}
-    assert now["N02"]["images"] == ["/api/uploads/lamp.jpg"] and now["N02"]["is_hot"]
-    assert now["N01"]["price"] == 750 and now["N01"]["images"] == [] and not now["N01"]["is_hot"]
+    assert now["H15"]["images"] == ["/api/uploads/lamp.jpg"] and now["H15"]["is_hot"]
+    assert now["H26"]["price"] == 750 and now["H26"]["images"] == [] and not now["H26"]["is_hot"]
     assert now["S02"]["image_url"] == "/api/uploads/mine.jpg" and now["S02"]["is_hot"]
     assert now["S04"]["image_url"] == "" and not now["S04"]["is_hot"]
     assert client.post("/api/admin/hot-placeholders", headers=admin).json() == {"added": len(hot_items.MORE) - 2}
@@ -143,11 +146,11 @@ def test_the_shelf_of_97_becomes_the_top_five_of_each(client, db, admin):
     run(db.products.update_many({"sku": {"$in": hot_items.ORDER}}, {"$set": {"is_hot": True, "hot_rank": 50}}))
     run(db.products.update_one({"sku": "S01"}, {"$set": {"image_url": "", "images": []}}))
     run(db.products.update_one({"sku": "H08"}, {"$set": {"category_id": None}}))
-    run(db.products.update_one({"sku": "N13"}, {"$set": {"is_hot": False}}))  # one the owner has unticked
+    run(db.products.update_one({"sku": "H13"}, {"$set": {"is_hot": False}}))  # one the owner has unticked
     make_product(db, id="mine", sku="N38", name="My own cuff links", is_hot=True, created_by="owner")  # the same code by chance
     run(server.hot_top_five_once())
     shelf = hot(client)
-    assert [p["sku"] for p in shelf] == ["N38", *(c for c in hot_items.RANK if c != "N13")] and shelf[0]["id"] == "mine"
+    assert [p["sku"] for p in shelf] == ["N38", *(c for c in hot_items.RANK if c != "H13")] and shelf[0]["id"] == "mine"
     assert run(db.products.find_one({"sku": "S01"}))["images"] == ["/hot/S01.webp"]
     # Every piece on it is under a category of the menu
     kinds = {c["id"]: c["name"] for c in client.get("/api/categories").json()}
@@ -161,3 +164,20 @@ def test_the_shelf_of_97_becomes_the_top_five_of_each(client, db, admin):
     # It happens once: the owner's changes after it stay
     run(server.hot_top_five_once())
     assert "N44" in [p["sku"] for p in hot(client)]
+
+
+def test_what_is_not_on_the_owners_list_comes_off_the_shelf_once(client, db, admin):
+    """The live shop had the top five of every heading, 45 of them typical pieces with no research behind them"""
+    shop()
+    run(server.hot_items_once())
+    run(db.products.update_many({"sku": {"$regex": "^N"}}, {"$set": {"is_hot": True, "hot_rank": 60}}))
+    run(db.products.update_one({"sku": "H13"}, {"$set": {"is_hot": False}}))  # one the owner has unticked
+    make_product(db, id="mine", sku="S02", name="Not on the list", is_hot=True, created_by="owner")  # the same code by chance
+    run(server.hot_from_the_list_once())
+    assert [p["sku"] for p in hot(client)] == [c for c in hot_items.RANK if c != "H13"] and "mine" not in {p["id"] for p in hot(client)}
+    everything = {p["sku"]: p for p in client.get("/api/products").json() if p["id"] != "mine"}
+    assert len(everything) == 99 and "hot_rank" not in everything["N07"]  # still in the shop
+    # It happens once: what the owner ticks afterwards stays
+    client.patch(f"/api/portal/products/{everything['N07']['id']}", headers=admin, json={"is_hot": True})
+    run(server.hot_from_the_list_once())
+    assert hot(client)[0]["sku"] == "N07"

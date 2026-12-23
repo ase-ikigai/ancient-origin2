@@ -876,6 +876,20 @@ body {
     60% { transform: scale(1.05, 0.95); }
 }
 .ao-flame { transform-box: fill-box; transform-origin: 50% 100%; animation: flicker 1.8s ease-in-out infinite; }
+/* The small fire on what is hot (Fire.jsx). Only fires on the screen move: the browser rests the others */
+.ao-fire { content-visibility: auto; }
+.ao-fire path { transform-box: fill-box; transform-origin: 50% 100%; animation: fire-sway 1.7s var(--ao-ease) var(--begun, 0s) infinite; }
+.ao-fire .ao-fire-2 { animation-duration: 1.3s; animation-direction: reverse; }
+.ao-fire .ao-fire-3 { animation-duration: 0.95s; }
+.ao-spark { opacity: 0; animation: fire-spark 2.4s ease-out var(--begun, 0s) infinite; }
+.ao-spark-2 { animation-duration: 3.1s; }
+@keyframes fire-sway {
+    0%, 100% { transform: none; }
+    25% { transform: scale(0.94, 1.07) skewX(3deg); }
+    50% { transform: scale(1.04, 0.95) skewX(-2deg); }
+    75% { transform: scale(0.97, 1.04) skewX(-4deg); }
+}
+@keyframes fire-spark { 0%, 35% { opacity: 0; transform: none; } 50% { opacity: 1; } 100% { opacity: 0; transform: translateY(-8px) scale(0.4); } }
 @keyframes bob { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(3px); } }
 .ao-bob { animation: bob 3.4s ease-in-out infinite; }
 @keyframes float-spin { 0%, 100% { transform: translateY(0) rotate(var(--r, 0deg)); } 50% { transform: translateY(-14px) rotate(calc(var(--r, 0deg) + 8deg)); } }
@@ -1414,7 +1428,7 @@ textarea.field { height: auto; min-height: 112px; padding: 16px 20px; }
 }
 
 @media (prefers-reduced-motion: reduce) {
-    .App, .ao-arrive, .ao-panel, .ao-nudge, .App > .boutique > *, .st-theatre { animation: none !important; }
+    .App, .ao-arrive, .ao-panel, .ao-nudge, .App > .boutique > *, .st-theatre, .ao-fire path, .ao-spark { animation: none !important; }
     .ao-photo, .pr-on, .is-dressed .pr-on, .pr-suit, .pr-office { transition: none; }
     ::view-transition-group(*), ::view-transition-old(*), ::view-transition-new(*) { animation: none !important; }
 }
