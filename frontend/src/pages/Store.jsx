@@ -183,13 +183,14 @@ function Home() {
   const onShop = () => nav("/shop");
   const best = (all || []).filter((p) => p.is_best);
   const deals = (all || []).filter((p) => p.is_deal);
-  const hot = (all || []).filter((p) => p.is_hot);
+  // What the owner ticked themselves, then the shelf in its own order, as on the Hot page
+  const hot = (all || []).filter((p) => p.is_hot).sort((a, b) => (a.hot_rank ?? -1) - (b.hot_rank ?? -1));
   return (
     <div className="boutique min-h-screen" data-testid="store-page">
       <BoutiqueHeader />
       <Opening key={mode} mode={mode} onShop={onShop} />
       {failed && <p className="mx-auto max-w-[1520px] px-4 sm:px-8 xl:px-12 pt-14 text-ao-muted" data-testid="store-error">Our best-sellers couldn't be loaded. Refresh the page to try again.</p>}
-      <Row title="Hot right now" note="The pieces flying off our shelves this season." section="hot" items={hot} showCategory />
+      <Row title="Hot right now" note="Handpicked for this season, from every craft in the shop." section="hot" items={hot} showCategory />
       <Row title="Best-sellers" note="The pieces our customers love most." section="best" items={best} />
       <Row title="Special deals" note="Handpicked offers, while they last." section="deals" items={deals} />
       {all && !best.length && !deals.length && !hot.length && user?.role === "admin" && (

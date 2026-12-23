@@ -3,7 +3,7 @@ import { useCart } from "@/context/CartContext";
 import { useBrand } from "@/context/BrandContext";
 import { HeartButton } from "@/components/site/HeartButton";
 import { NoPhoto, Photo } from "@/components/site/Photo";
-import { askFor, img, inr, off, place, priceOf, priceText } from "@/lib/api";
+import { askFor, img, inr, isSample, off, place, priceOf, priceText } from "@/lib/api";
 import { carry } from "@/lib/motion";
 
 // One outlined card for each item: its photograph edge to edge, its name, where it's from, the
@@ -23,6 +23,7 @@ export function ProductCard({ p, categoryPath = "" }) {
         <Link {...own} className="block" data-testid={`saree-card-link-${p.id}`}>
           <span className="block overflow-hidden bg-ao-well">{p.image_url ? <Photo src={img(p.image_url)} alt={p.name} loading="lazy" className={`aspect-square w-full object-cover ${p.in_stock ? "" : "grayscale !opacity-60"}`} /> : <NoPhoto />}</span>
         </Link>
+        {isSample(p.image_url) && <span className="pointer-events-none absolute bottom-2.5 left-2.5 rounded-full bg-ao-page/85 px-2.5 py-0.5 text-[14px] font-medium text-ao-ink backdrop-blur" data-testid="sample-tag">Sample picture</span>}
         <HeartButton p={p} className="absolute top-2.5 right-2.5 h-9 w-9 bg-ao-page/80 backdrop-blur hover:bg-ao-page" />
         <div className="absolute top-2.5 left-2.5 right-14 flex flex-wrap gap-1.5 pointer-events-none">
           {!p.in_stock && <Tag cls="bg-ao-page text-ao-ink">Sold out</Tag>}

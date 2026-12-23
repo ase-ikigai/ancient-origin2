@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { ChevronLeft, ChevronRight, Play } from "lucide-react";
 import { NoPhoto } from "@/components/site/Photo";
-import { img } from "@/lib/api";
+import { img, isSample } from "@/lib/api";
 import { PIECE } from "@/lib/motion";
 
 const arrow = "absolute top-1/2 -translate-y-1/2 h-11 w-11 grid place-items-center rounded-full bg-ao-raised/90 text-ao-ink border border-ao-line hover:text-ao-accent";
@@ -25,6 +25,7 @@ export function Gallery({ p }) {
         {many && <button onClick={() => step(-1)} className={`${arrow} left-3`} aria-label="Previous photo"><ChevronLeft className="h-6 w-6" /></button>}
         {many && <button onClick={() => step(1)} className={`${arrow} right-3`} aria-label="Next photo"><ChevronRight className="h-6 w-6" /></button>}
       </div>
+      {isSample(now.src) && <p className="mt-3 text-center text-[16px] text-ao-muted" data-testid="sample-note">This is a sample picture. Our own photographs are on the way.</p>}
       {many && (
         <ul className="mt-3 sm:mt-4 grid grid-cols-4 sm:grid-cols-5 gap-2.5 sm:gap-4">
           {all.map(({ src, video }, i) => (

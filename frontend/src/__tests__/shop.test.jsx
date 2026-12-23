@@ -85,6 +85,20 @@ describe("the home page", () => {
     expect(screen.getByTestId("card-category")).toHaveTextContent("Handloom/Textiles › Sarees › Banaras");
   });
 
+  test("the Hot shelf keeps its own order, after what the owner ticked, and says which pictures are samples", async () => {
+    const hot = (id, name, more) => product({ id, name, is_hot: true, is_best: false, ...more });
+    stock([hot("h2", "Second pick", { hot_rank: 1, image_url: "/hot/S03.webp" }), hot("h1", "First pick", { hot_rank: 0, image_url: "/hot/S02.webp" }), hot("own", "The owner's own", { image_url: "/api/uploads/a.jpg" })]);
+    const { unmount } = renderAt(<Store />, { route: "/store" });
+    const row = await screen.findByTestId("home-hot");
+    expect(within(row).getAllByTestId("saree-card").map((c) => within(c).getByRole("img").alt)).toEqual(["The owner's own", "First pick", "Second pick"]);
+    expect(within(row).getAllByTestId("sample-tag")).toHaveLength(2);
+    // Nothing on it is said to be selling fast: it is what the owner has picked
+    expect(row).toHaveTextContent("Handpicked for this season");
+    unmount();
+    renderAt(<Shop />, { route: "/shop?section=hot" });
+    expect(await screen.findByText("Our picks first")).toBeInTheDocument();
+  });
+
   test("a failed load says so, and older addresses open the shop page", async () => {
     server.routes["GET /products"] = fail("down", 500);
     const { unmount } = renderAt(<Store />, { route: "/store" });
@@ -288,6 +302,14 @@ describe("Product page", () => {
     expect(photo.style.transform).toBe("");
     expect(photo.className).toContain("object-contain");
     expect(screen.queryByLabelText("Next photo")).toBeNull();
+  });
+
+  test("a sample picture says so under it, and a photograph of the owner's doesn't", async () => {
+    Object.assign(server.routes, { "GET /categories": CATS, "GET /products": [], "GET /products/p1": product({ images: ["/hot/H15.webp", "/b.jpg"] }) });
+    at();
+    expect(await screen.findByTestId("sample-note")).toHaveTextContent("This is a sample picture. Our own photographs are on the way.");
+    fireEvent.click(screen.getByLabelText("Next photo"));
+    expect(screen.queryByTestId("sample-note")).toBeNull();
   });
 
   test("several photos can be stepped through or picked, and the description keeps its headings", async () => {

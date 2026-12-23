@@ -21,6 +21,7 @@ from datetime import date, datetime, timezone, timedelta
 from typing import Annotated, List, Literal, Optional
 
 import assistant
+import hot_items
 import order_mail
 import shop_items
 import bcrypt
@@ -447,7 +448,8 @@ async def get_brand() -> dict:
 
 
 @api.get("/brand")
-async def brand():
+async def brand(response: Response):
+    response.headers["Cache-Control"] = "no-store"  # a phone that kept a copy would stay on the old theme
     return await get_brand()
 
 
@@ -671,7 +673,8 @@ async def list_products(section: str = "all", origin: str = "", sort: str = "new
     q = dict(LIVE)
     if section == "fresh":
         q["in_stock"] = True
-        q["$or"] = [{"is_new": True}, {"created_at": {"$gte": fresh_cutoff()}}]
+        # A piece added only to fill the Hot shelf is no new arrival, unless the owner ticks it as one
+        q["$or"] = [{"is_new": True}, {"created_at": {"$gte": fresh_cutoff()}, "placeholder": {"$ne": True}}]
     elif section in ("best", "deals", "hot"):
         q[{"best": "is_best", "deals": "is_deal", "hot": "is_hot"}[section]] = True
     elif section == "clearance":
@@ -693,6 +696,8 @@ async def list_products(section: str = "all", origin: str = "", sort: str = "new
         items.sort(key=lambda p: (not price_of(p), sign * (price_of(p) or 0)))
     else:
         items.sort(key=lambda p: p.get("created_at") or "", reverse=True)
+        if section == "hot":  # what the owner ticked themselves, then the shelf in its own order (hot_items.py)
+            items.sort(key=lambda p: p.get("hot_rank", -1))
     return items
 
 
@@ -2435,53 +2440,69 @@ async def demo_remove(_=Depends(admin_only)):
     return {"removed": res.deleted_count}
 
 
-# ---------- hot placeholders ----------
-# Five to eight "hot" placeholder pieces per category, each filed under a real sub-category and marked
-# placeholder: True so the owner can clear them in one go once the real, photographed pieces are up.
-HOT_PLACEHOLDER_MARK = "hot_placeholders_2026_12_23"
+# ---------- the hot shelf ----------
+# Five to ten named pieces under each heading (hot_items.py), each with a sample picture until the owner's
+# photoshoot. Those from the research that are in the shop are only marked and given the picture; the rest
+# are added with placeholder: True.
+HOT_MARK = "hot_items_2026_12_23"
 
 
-async def add_hot_placeholders() -> int:
-    rows = hot_placeholder_rows()
-    for path, _ in rows:
-        await ensure_category(path)
-    ids = await category_paths()
-    have = {(p.get("category_id"), p["name"]) async for p in db.products.find({"placeholder": True}, {"_id": 0, "category_id": 1, "name": 1})}
-    docs = []
-    for i, (path, name) in enumerate(rows):
-        cid = ids.get(" > ".join(path))
-        if (cid, name) in have:
+async def add_hot_items() -> int:
+    for code in [*hot_items.IN_SHOP, *hot_items.PICTURE_ONLY]:
+        ours = {"id": fixed_id(code)}
+        if code in hot_items.RANK:
+            await db.products.update_one(ours, {"$set": {"is_hot": True, "hot_rank": hot_items.RANK[code]}})
+        # Never over a photograph of the owner's
+        await db.products.update_one({**ours, "image_url": {"$in": ["", None]}}, {"$set": with_photos({"image_url": hot_items.picture(code)})})
+    here = set(await db.products.distinct("sku", {"placeholder": True}))
+    docs, now = [], datetime.now(timezone.utc)
+    for code, name, path, about in hot_items.MORE:
+        if code in here:
             continue
-        have.add((cid, name))
-        docs.append({
-            "id": str(uuid.uuid4()), "name": name, "category_id": cid, "origin": "", "state": "",
-            "price": None, "sale_price": None, "cost_price": None,
-            "description": f"A {name.lower()} piece, hot this season. Our own photographs are on the way.",
-            "highlights": ["Photoshoot coming soon"], "image_url": "/hot-placeholder.svg",
-            "is_new": False, "is_hot": True, "in_stock": True, "status": "approved",
-            "created_at": (datetime.now(timezone.utc) - timedelta(minutes=i)).isoformat(),
+        category = await ensure_category(path.split(" > "))
+        docs.append(with_photos({
+            "id": str(uuid.uuid4()), "sku": code, "name": name, "category_id": category["id"], "origin": "", "state": "",
+            "price": None, "sale_price": None, "cost_price": None, "description": about, "highlights": [], "image_url": hot_items.picture(code), "video_url": "",
+            "is_new": False, "is_best": False, "is_deal": False, "is_hot": True, "hot_rank": hot_items.RANK[code], "in_stock": True, "status": "approved",
+            "created_at": (now - timedelta(minutes=hot_items.RANK[code])).isoformat(),
             "created_by": "placeholder", "created_by_name": "Hot picks", "placeholder": True,
-        })
+        }))
     if docs:
         await db.products.insert_many(docs)
     return len(docs)
 
 
-async def seed_hot_placeholders_once():
-    if (await db.meta.update_one({"_id": HOT_PLACEHOLDER_MARK}, {"$setOnInsert": {"at": now_iso()}}, upsert=True)).upserted_id is None:
+async def hot_items_once():
+    """The first Hot shelf was 92 pieces named after their category, "Wooden handicrafts 1", all with the same
+    picture of a camera. Once: those give way to these. One the owner has worked on stays."""
+    if await db.meta.find_one({"_id": HOT_MARK}):
         return
-    logger.info("hot placeholders: added %d pieces", await add_hot_placeholders())
+    old = await db.products.find({"placeholder": True, "image_url": "/hot-placeholder.svg", "price": None}, {"_id": 0, "id": 1, "name": 1, "description": 1}).to_list(1000)
+    untouched = [p["id"] for p in old if p.get("description") == f"A {p['name'].lower()} piece, hot this season. Our own photographs are on the way."]
+    await db.products.delete_many({"id": {"$in": untouched}})
+    added = await add_hot_items()
+    # Marked last: every step above can safely be done twice
+    await db.meta.update_one({"_id": HOT_MARK}, {"$setOnInsert": {"at": now_iso()}}, upsert=True)
+    logger.info("hot shelf: %d unnamed pieces gone, %d named ones added", len(untouched), added)
 
 
 @api.post("/admin/hot-placeholders")
 async def hot_placeholders_add(_=Depends(admin_only)):
-    return {"added": await add_hot_placeholders()}
+    return {"added": await add_hot_items()}
 
 
 @api.delete("/admin/hot-placeholders")
 async def hot_placeholders_remove(_=Depends(admin_only)):
-    res = await db.products.delete_many({"placeholder": True})
-    return {"removed": res.deleted_count}
+    """Takes away the sample pieces and pictures. A piece the owner has priced or photographed is theirs, and stays."""
+    removed = 0
+    sampled = {"images": {"$regex": f"^{hot_items.PICTURES}"}}
+    for p in await db.products.find(sampled, {"_id": 0, "id": 1, "images": 1, "price": 1, "placeholder": 1}).to_list(1000):
+        own = [u for u in p["images"] if not u.startswith(hot_items.PICTURES)]
+        if p.get("placeholder") and not own and not p.get("price"):
+            removed += (await db.products.delete_one({"id": p["id"]})).deleted_count
+        else:
+            await db.products.update_one({"id": p["id"]}, {"$set": {**with_photos({"images": own}), **({} if own else {"is_hot": False})}})
+    return {"removed": removed}
 
 
 # ---------- reports ----------
@@ -2576,33 +2597,6 @@ CATEGORY_TREE = [
     "Meenakari Arts & Crafts",
 ]
 CATEGORY_MARK = "categories_2026_12_21"
-
-
-def category_leaves(node, above):
-    """Every deepest node under one category entry, as its path from the top."""
-    name, kids = (node, []) if isinstance(node, str) else node
-    here = [*above, name]
-    if not kids:
-        return [here]
-    out = []
-    for k in kids:
-        out += category_leaves(k, here)
-    return out
-
-
-def hot_placeholder_rows():
-    """For each top-level category, five to eight placeholder pieces spread across its sub-categories,
-    waiting for the owner's photoshoot. Each is (path from the top, the piece's name)."""
-    rows = []
-    for entry in CATEGORY_TREE:
-        lvs = category_leaves(entry, [])
-        target = min(8, max(5, len(lvs)))
-        picks = [lvs[(i * len(lvs)) // target] for i in range(target)]
-        used = {}
-        for p in picks:
-            used[p[-1]] = used.get(p[-1], 0) + 1
-            rows.append((p, p[-1] if picks.count(p) == 1 else f"{p[-1]} {used[p[-1]]}"))
-    return rows
 
 
 def default_paths() -> List[List[str]]:
@@ -2845,7 +2839,7 @@ async def seed():
     await mark_demo_hot_once()
     await shop_items_once()
     await owners_menu_once()
-    await seed_hot_placeholders_once()
+    await hot_items_once()
     await seed_knowledge_once()
     await chat_mail_to_support_once()
     await rename_order_steps()

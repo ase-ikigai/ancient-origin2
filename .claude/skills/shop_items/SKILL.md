@@ -5,7 +5,7 @@ description: What The Ancient Origins sells and why - the owner's research of 90
 
 # Shop items
 
-The owner's rule (23 December 2026): **only the researched items are in the shop, filed in the owner's own menu. Every other item is removed but kept**, so that it can come back. The menu is the owner's list of 16 headings (`CATEGORY_TREE` in `backend/server.py`): the research's three headings replaced it for an hour and the owner asked for theirs back, so never rearrange, merge or shorten the menu unless asked.
+The owner's rule (23 December 2026): **only the researched items are in the shop, filed in the owner's own menu. Every other item is removed but kept**, so that it can come back. The one exception, asked for the same day, is the Hot shelf's sample pieces (below). The menu is the owner's list of 16 headings (`CATEGORY_TREE` in `backend/server.py`): the research's three headings replaced it for an hour and the owner asked for theirs back, so never rearrange, merge or shorten the menu unless asked.
 
 ## The data
 
@@ -29,7 +29,7 @@ What is in the shop is set out in `backend/shop_items.py`. A test (`backend/unit
 | Start | 5 | Yes: S02, S03, S04, S05, H01 |
 | Trial | 20 | Yes: S06 to S13, H02 to H08, J01 to J05 |
 | Verify supply | 1 | S01 (KSIC) is in Inventory but hidden, until its supply and KSIC code are verified |
-| Sample, By order, Enquiry | 64 | No. A menu category with nothing in it offers to take a request |
+| Sample, By order, Enquiry | 64 | No, apart from the 27 on the Hot shelf. A menu category with nothing in it offers to take a request |
 
 For buying stock, by score: 75 and over first, 70 to 74 only within the category limits below, 60 to 69 as pre-orders or samples, and under 60 not at first. The decision in the list says what is shown in the shop.
 
@@ -40,6 +40,16 @@ The menu keeps the order of the owner's list. Items go by rank, highest first: s
 - **Sarees:** Light weaves, Printed cotton, Silk blends, Artisan prints, Occasion drapes, Silk traditions, Everyday drapes
 - **Handicrafts:** Textile décor, Brass and metal, Meenakari, Wooden utility, Pottery, Wooden décor, Toys and games, Stone and marble
 - **Jackets:** Festive kotis, Cropped jackets, Quilted jackets, Printed layers, Men’s jackets, Embroidered layers, Kantha and patchwork, Winter jackets
+
+## The Hot shelf
+
+Until the owner's photoshoot, "Hot right now" has five to ten named pieces under each of the 16 headings: 97 in all, set out in `backend/hot_items.py`. The owner's rule: the most popular of the research first, and real names, never "Wooden handicrafts 1".
+
+- **50 are from the research**, and come first: the most popular of each heading, then the second of each, and so on. 23 were in the shop already. The other 27 (Sample and By order) are there only for this shelf: being on it is no reason to buy one.
+- **47 are typical pieces**, with codes N01 to N47, for headings the research has too few items for, or none. No research stands behind them, so don't say it does.
+- **Every picture is a sample**, drawn by `scripts/hot-pictures` and labelled as one. The first photograph the owner uploads takes its place.
+- An admin can take all the samples away with `DELETE /api/admin/hot-placeholders`, and put them back with `POST`. Anything the owner has priced or photographed stays.
+- "Hot" says what the owner has picked. Don't say that these are selling fast.
 
 ## The first order
 

@@ -206,7 +206,7 @@ export default function Shop() {
             <Select value={sort} onValueChange={(v) => set("sort", v === "newest" ? "" : v)}>
               <SelectTrigger className={trigger} aria-label="Sort" data-testid="sort-select"><SelectValue /></SelectTrigger>
               <SelectContent className="bg-ao-raised border-ao-line text-ao-ink">
-                <SelectItem value="newest" data-testid="sort-newest">Newest first</SelectItem>
+                <SelectItem value="newest" data-testid="sort-newest">{section === "hot" ? "Our picks first" : "Newest first"}</SelectItem>
                 <SelectItem value="price_desc" data-testid="sort-price-desc">Price: high to low</SelectItem>
                 <SelectItem value="price_asc" data-testid="sort-price-asc">Price: low to high</SelectItem>
               </SelectContent>
