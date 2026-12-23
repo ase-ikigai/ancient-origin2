@@ -571,11 +571,11 @@ describe("other pages", () => {
     // Every word of it, and none of the marks it is written with
     const words = PRIVACY.split("\n").map((l) => l.replace(/^(#{1,3}|--?) /, "").replace(/\[([^\]]+)\]\([^)]+\)/g, "$1"));
     for (const w of words) expect(doc.textContent).toContain(w);
-    expect(doc.textContent).not.toMatch(/\]\(|^#|\n- /);
+    expect(doc.textContent).not.toMatch(/\]\(|^#|\n- |generator/i);
     expect(within(doc).getByText(/^Chat transcripts/).closest("ul").parentElement.closest("li")).toHaveTextContent(/^Customer Support Data/);
     expect(within(doc).getByRole("link", { name: "8861248333" })).toHaveAttribute("href", "tel:+918861248333");
     expect(within(doc).getAllByRole("link", { name: "Read their Privacy Policy here." })).toHaveLength(2);
-    expect(screen.getByText(/Last updated: 22 December 2026/)).toBeInTheDocument();
+    expect(screen.getByText(/Last updated: 23 December 2026/)).toBeInTheDocument();
   });
 
   test("the peacock peeps round a half-open door, behind the door, with the sign on the handle", () => {

@@ -1,0 +1,32 @@
+# One look, from one GitHub machine, at whether the pushed version has gone live. deploy.yml calls it
+# again on another machine when `seen` isn't "yes" and the look didn't fail. See scripts/check-live.sh.
+name: Check live
+
+on:
+  workflow_call:
+    inputs:
+      machine:
+        type: string
+        required: true
+      last:
+        description: Nothing comes after this one, so not seeing the site is a failure
+        type: boolean
+        default: false
+    outputs:
+      seen:
+        value: ${{ jobs.look.outputs.seen }}
+
+jobs:
+  look:
+    runs-on: ${{ inputs.machine }}
+    timeout-minutes: 35
+    outputs:
+      seen: ${{ steps.look.outputs.seen }}
+    steps:
+      - uses: actions/checkout@v7
+      - name: Wait for this version on the site
+        id: look
+        env:
+          SITE_URL: https://theancientorigins.com
+          LAST_MACHINE: ${{ inputs.last }}
+        run: bash scripts/check-live.sh

@@ -1,5 +1,5 @@
-# One attempt at deploying, from one GitHub machine. deploy.yml calls it again on a different
-# machine unless `reached` comes back as "yes" (it got through, even if the deploy then failed there)
+# One attempt at deploying, from one GitHub machine. deploy-by-hand.yml calls it again on a
+# different machine unless `reached` comes back as "yes" (it got through, even if the deploy then failed there)
 # or "none" (no server is set up). See scripts/deploy-vps.sh.
 name: Deploy attempt
 
@@ -46,7 +46,6 @@ jobs:
           VPS_PORT: ${{ secrets.VPS_PORT || 22 }}
           VPS_SSH_KEY: ${{ secrets.VPS_SSH_KEY }}
           LAST_MACHINE: ${{ inputs.last }}
-          SITE_URL: https://theancientorigins.com
         run: |
           install -m 700 -d ~/.ssh
           printf '%s\n' "$VPS_SSH_KEY" > ~/.ssh/deploy_key

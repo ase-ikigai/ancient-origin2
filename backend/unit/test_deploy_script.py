@@ -1,4 +1,4 @@
-"""scripts/deploy-vps.sh, run against a fake ssh: connection failures are retried, then handed to
+"""scripts/deploy-vps.sh, the spare way to deploy, run against a fake ssh: connection failures are retried, then handed to
 another machine; real failures on the server are not. And the workflow that does the handing."""
 import os
 import re
@@ -83,40 +83,6 @@ def test_the_last_machine_fails_and_says_where_to_look(tmp_path, on_github):
     assert not out.exists()
 
 
-NEW, OLD = "a" * 40, "b" * 40
-
-
-@pytest.mark.parametrize("answers, reached, looks", [
-    ([OLD, OLD, NEW], "yes", 3),  # it updates itself while this watches
-    ([OLD], "no", 4),             # it never does
-    ([""], "no", 1),              # it doesn't say what it's on, so there is nothing to wait for
-    (["lost"], "no", 3),          # the site can't be reached from here either
-])
-def test_a_server_that_updated_itself_counts_as_deployed(tmp_path, answers, reached, looks):
-    out, tools = tmp_path / "out", tmp_path / "tools"
-    tools.mkdir()
-    (tools / "answers").write_text("\n".join(answers) + "\n")
-    (tools / "curl").write_text("""#!/usr/bin/env bash
-dir="$(dirname "$0")"
-echo x >> "$dir/looks"
-n=$(wc -l < "$dir/looks"); last=$(wc -l < "$dir/answers")
-v=$(sed -n "$(( n < last ? n : last ))p" "$dir/answers")
-[ "$v" != lost ] || exit 28
-printf '{"ok":true,"db":"up","version":"%s"}' "$v"
-""")
-    (tools / "git").write_text("#!/usr/bin/env bash\n")
-    for t in ("curl", "git"):
-        (tools / t).chmod(0o755)
-    path = os.environ["PATH"]
-    os.environ["PATH"] = f"{tools}:{path}"
-    try:
-        run, _, _ = deploy(tmp_path, [255], GITHUB_OUTPUT=str(out), LAST_MACHINE="false", SITE_URL="https://shop.example.com", GITHUB_SHA=NEW, WATCH_TRIES="4", WATCH_DELAY="0")
-    finally:
-        os.environ["PATH"] = path
-    assert run.returncode == 0 and out.read_text() == f"reached={reached}\n"
-    assert len((tools / "looks").read_text().splitlines()) == looks
-
-
 def on_the_server(tmp_path, pull_fails):
     """Runs what is sent to the server, with git and docker stood in for."""
     _, _, remote = deploy(tmp_path, [0])
@@ -162,10 +128,12 @@ def goes_on(condition, result, reached, cancelled=False):
 
 
 def test_each_attempt_follows_one_that_did_not_get_through():
-    jobs = yaml.safe_load((ROOT / ".github/workflows/deploy.yml").read_text())["jobs"]
+    flow = yaml.safe_load((ROOT / ".github/workflows/deploy-by-hand.yml").read_text())
+    jobs = flow["jobs"]
+    assert flow[True] == {"workflow_dispatch": None}  # only when asked for; YAML reads the key `on` as True
     attempt = yaml.safe_load((ROOT / ".github/workflows/deploy-attempt.yml").read_text())
     chain = [k for k in jobs if k.startswith("deploy")]
-    assert len(chain) == 4 and jobs["deploy"]["needs"] == "test"
+    assert len(chain) == 4 and jobs["deploy"]["needs"] == "tested"
     for before, job in zip(chain, chain[1:]):
         cond = jobs[job]["if"]
         assert jobs[job]["needs"] == before and set(re.findall(r"needs\.([\w-]+)\.", cond)) == {before}
@@ -187,26 +155,20 @@ def test_each_attempt_follows_one_that_did_not_get_through():
     assert any(st.get("id") == "none" and "reached=none" in st["run"] for st in steps)
 
 
-def test_a_failed_deploy_is_run_again_but_not_failed_tests_or_forever(tmp_path):
+@pytest.mark.parametrize("result, goes", [("success", True), ("failure", False), ("", False)])
+def test_deploying_by_hand_still_needs_the_tests_to_have_passed(tmp_path, result, goes):
+    from urllib.parse import unquote
     flows = ROOT / ".github/workflows"
-    retry = yaml.safe_load((flows / "deploy-retry.yml").read_text())
-    deploy_flow = yaml.safe_load((flows / "deploy.yml").read_text())
-    # YAML reads the key `on` as True
-    assert retry[True]["workflow_run"] == {"workflows": [deploy_flow["name"]], "types": ["completed"]}
-    assert deploy_flow["jobs"]["test"]["name"].startswith("Unit tests")  # how the retry finds it
-    job = retry["jobs"]["retry"]
-    assert "run_attempt < 3" in job["if"] and "conclusion == 'failure'" in job["if"] and "head_branch == 'main'" in job["if"]
-    for name in ("gh", "sleep"):
-        (tmp_path / name).write_text(f'''#!/usr/bin/env bash
-echo "{name} $*" >> "{tmp_path}/log"
-[ "$1" != api ] || echo "$TESTS"
-''')
-        (tmp_path / name).chmod(0o755)
-    for tests, again in (("success", True), ("failure", False), ("", False)):
-        (tmp_path / "log").write_text("")
-        subprocess.run(["bash", "-e", "-c", job["steps"][0]["run"]], check=True, capture_output=True,
-                       env={**os.environ, "PATH": f"{tmp_path}:{os.environ['PATH']}", "TESTS": tests, "RUN_ID": "7", "GH_REPO": "o/r"})
-        assert ("gh run rerun 7 --failed" in (tmp_path / "log").read_text()) is again
+    tested = yaml.safe_load((flows / "deploy-by-hand.yml").read_text())["jobs"]["tested"]
+    step = tested["steps"][0]["run"]
+    assert tested["if"] == "github.ref == 'refs/heads/main'"
+    name = yaml.safe_load((flows / "deploy.yml").read_text())["jobs"]["test"]["name"]
+    assert unquote(re.search(r"check_name=([^\"]+)", step)[1]) == name
+    (tmp_path / "gh").write_text('#!/usr/bin/env bash\necho "$RESULT"\n')
+    (tmp_path / "gh").chmod(0o755)
+    run = subprocess.run(["bash", "-e", "-c", step], capture_output=True, text=True,
+                         env={**os.environ, "PATH": f"{tmp_path}:{os.environ['PATH']}", "RESULT": result, "GH_REPO": "o/r", "GITHUB_SHA": "a" * 40})
+    assert (run.returncode == 0) is goes and ("::error::" in run.stdout) is not goes
 
 
 @pytest.mark.parametrize("missing", ["VPS_HOST", "VPS_USER", "VPS_KEY_FILE"])

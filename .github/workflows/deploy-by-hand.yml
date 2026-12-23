@@ -1,0 +1,76 @@
+# The spare way to deploy, for when the server isn't updating itself: Actions > Deploy by hand > Run
+# workflow. GitHub connects to the server over SSH, puts the newest commit on main live and sets the
+# server up to update itself again. Needs three repository secrets (Settings > Secrets and variables >
+# Actions): VPS_HOST, VPS_USER and VPS_SSH_KEY. See DEPLOY.md.
+name: Deploy by hand
+
+on:
+  workflow_dispatch:
+
+# One at a time
+concurrency:
+  group: deploy-vps
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+  checks: read
+
+jobs:
+  # The same gate as an ordinary deploy: nothing goes live unless its tests passed
+  tested:
+    name: Its tests passed
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Look up the test result
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          result=$(gh api "repos/$GH_REPO/commits/$GITHUB_SHA/check-runs?check_name=Unit%20tests%20%2895%25%20coverage%20gate%29" --jq '.check_runs[0].conclusion')
+          if [ "$result" != "success" ]; then
+            echo "::error::The tests of ${GITHUB_SHA:0:7} have not passed (${result:-no result yet}), so it is not deployed."
+            exit 1
+          fi
+
+  # The server can't be reached from some of GitHub's machines, whose addresses are refused
+  # somewhere on the way. Each attempt runs on a new machine, and the next one starts unless the one
+  # before says it got through ("yes") or there is nothing to deploy to ("none"). Silence counts as
+  # not getting through: a machine GitHub never hands out, or that dies, reports nothing at all.
+  # Linux only: GitHub runs short of macOS machines, and waiting for one has stopped deploys.
+  deploy:
+    needs: tested
+    uses: ./.github/workflows/deploy-attempt.yml
+    with:
+      machine: ubuntu-latest
+    secrets: inherit
+
+  deploy-2:
+    name: deploy from a second machine
+    needs: deploy
+    if: ${{ !cancelled() && needs.deploy.result != 'skipped' && needs.deploy.outputs.reached != 'yes' && needs.deploy.outputs.reached != 'none' }}
+    uses: ./.github/workflows/deploy-attempt.yml
+    with:
+      machine: ubuntu-24.04-arm
+    secrets: inherit
+
+  deploy-3:
+    name: deploy from a third machine
+    needs: deploy-2
+    if: ${{ !cancelled() && needs.deploy-2.result != 'skipped' && needs.deploy-2.outputs.reached != 'yes' && needs.deploy-2.outputs.reached != 'none' }}
+    uses: ./.github/workflows/deploy-attempt.yml
+    with:
+      machine: ubuntu-latest
+    secrets: inherit
+
+  deploy-4:
+    name: deploy from a fourth machine
+    needs: deploy-3
+    if: ${{ !cancelled() && needs.deploy-3.result != 'skipped' && needs.deploy-3.outputs.reached != 'yes' && needs.deploy-3.outputs.reached != 'none' }}
+    uses: ./.github/workflows/deploy-attempt.yml
+    with:
+      machine: ubuntu-24.04-arm
+      last: true
+    secrets: inherit

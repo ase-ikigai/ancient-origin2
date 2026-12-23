@@ -1,8 +1,8 @@
 // The shop's privacy policy, in the owner's words. One line is one paragraph; a line starting with
 // #, ## or ### is a heading, "- " a bullet, "-- " a bullet under it, and [words](address) a link.
-export const UPDATED = "22 December 2026";
+export const UPDATED = "23 December 2026";
 export const PRIVACY = `This Privacy Policy describes Our policies and procedures on the collection, use and disclosure of Your information when You use the Service and tells You about Your privacy rights and how the law protects You.
-We use Your Personal Data to provide and improve the Service. We collect, use, and disclose Your information as described in this Privacy Policy and, where required by applicable law, only where We have a valid legal basis to do so, including Your consent (where consent is required). This Privacy Policy has been created with the help of the Privacy Policy Generator.
+We use Your Personal Data to provide and improve the Service. We collect, use, and disclose Your information as described in this Privacy Policy and, where required by applicable law, only where We have a valid legal basis to do so, including Your consent (where consent is required).
 # 1. Interpretation and Definitions
 ## Interpretation
 The words whose initial letters are capitalised have meanings defined under the following conditions. The following definitions shall have the same meaning regardless of whether they appear in singular or in plural.

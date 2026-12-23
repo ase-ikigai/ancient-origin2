@@ -1,20 +1,14 @@
-# Tests, then redeploys the VPS on every push to main: runs both unit suites (deploy is blocked
-# unless every test passes with at least 95% coverage), then SSHes in, pulls, rebuilds the
-# containers, and checks the live site answers (deploy-attempt.yml). Pull requests run the tests only. Needs three repository secrets (Settings > Secrets and
-# variables > Actions): VPS_HOST, VPS_USER and VPS_SSH_KEY. Until they exist this job only
-# prints a notice, so pushes never fail for want of them. See DEPLOY.md.
+# Tests every push to main. The server does the rest: every two minutes it asks GitHub for the newest
+# commit whose tests passed here, builds it and puts it live (scripts/server-update.sh), so GitHub's
+# machines never have to reach it. A version that fails a test, or has under 95% coverage, is never
+# deployed. Afterwards this looks at the site to see that the version arrived. Pull requests run the
+# tests only. If the server ever stops updating itself: deploy-by-hand.yml. See DEPLOY.md.
 name: Deploy
 
 on:
   push:
     branches: [main]
   pull_request:
-  workflow_dispatch:
-
-# One deploy at a time; a newer push waits rather than racing an older build
-concurrency:
-  group: deploy-vps
-  cancel-in-progress: false
 
 jobs:
   test:
@@ -90,44 +84,29 @@ jobs:
             frontend/coverage/
           if-no-files-found: ignore
 
-  # The server can't be reached from some of GitHub's machines, whose addresses are refused
-  # somewhere on the way. Each attempt runs on a new machine, and the next one starts unless the one
-  # before says it got through ("yes") or there is nothing to deploy to ("none"). Silence counts as
-  # not getting through: a machine GitHub never hands out, or that dies, reports nothing at all.
-  # Linux only: GitHub runs short of macOS machines, and waiting for one has stopped deploys.
-  # If all this fails, deploy-retry.yml runs it again.
-  deploy:
+  # Reads the public site, nothing more. Some of GitHub's machines can't open it, so up to three look;
+  # the next starts only if the one before saw nothing at all.
+  live:
+    name: is it live
     needs: test
-    if: github.event_name != 'pull_request'
-    uses: ./.github/workflows/deploy-attempt.yml
+    if: github.event_name == 'push'
+    uses: ./.github/workflows/check-live.yml
     with:
       machine: ubuntu-latest
-    secrets: inherit
 
-  deploy-2:
-    name: deploy from a second machine
-    needs: deploy
-    if: ${{ !cancelled() && needs.deploy.result != 'skipped' && needs.deploy.outputs.reached != 'yes' && needs.deploy.outputs.reached != 'none' }}
-    uses: ./.github/workflows/deploy-attempt.yml
+  live-2:
+    name: is it live, seen from another machine
+    needs: live
+    if: ${{ !cancelled() && needs.live.result != 'skipped' && needs.live.outputs.seen != 'yes' }}
+    uses: ./.github/workflows/check-live.yml
     with:
       machine: ubuntu-24.04-arm
-    secrets: inherit
 
-  deploy-3:
-    name: deploy from a third machine
-    needs: deploy-2
-    if: ${{ !cancelled() && needs.deploy-2.result != 'skipped' && needs.deploy-2.outputs.reached != 'yes' && needs.deploy-2.outputs.reached != 'none' }}
-    uses: ./.github/workflows/deploy-attempt.yml
+  live-3:
+    name: is it live, seen from a third machine
+    needs: live-2
+    if: ${{ !cancelled() && needs.live-2.result != 'skipped' && needs.live-2.outputs.seen != 'yes' }}
+    uses: ./.github/workflows/check-live.yml
     with:
       machine: ubuntu-latest
-    secrets: inherit
-
-  deploy-4:
-    name: deploy from a fourth machine
-    needs: deploy-3
-    if: ${{ !cancelled() && needs.deploy-3.result != 'skipped' && needs.deploy-3.outputs.reached != 'yes' && needs.deploy-3.outputs.reached != 'none' }}
-    uses: ./.github/workflows/deploy-attempt.yml
-    with:
-      machine: ubuntu-24.04-arm
       last: true
-    secrets: inherit
